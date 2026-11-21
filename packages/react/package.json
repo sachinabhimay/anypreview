@@ -1,0 +1,64 @@
+{
+  "name": "@doc-preview/react",
+  "version": "0.1.0",
+  "description": "React document viewer: PDF, images, Office, CSV, Markdown, HTML, code and more, rendered in the browser",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": [
+    "*.css",
+    "./src/office-fonts.ts",
+    "./dist/office-fonts.js"
+  ],
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./styles.css": "./src/styles.css",
+    "./office-fonts": {
+      "source": "./src/office-fonts.ts",
+      "import": "./dist/office-fonts.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src/styles.css"
+  ],
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json"
+  },
+  "peerDependencies": {
+    "react": ">=18.3",
+    "react-dom": ">=18.3",
+    "@fontsource/carlito": "^5.3.0",
+    "@fontsource/caladea": "^5.3.0",
+    "@fontsource/arimo": "^5.3.0",
+    "@fontsource/tinos": "^5.3.0",
+    "@fontsource/cousine": "^5.3.0"
+  },
+  "dependencies": {
+    "@doc-preview/core": "^0.1.0",
+    "dompurify": "^3.4.18",
+    "markdown-it": "^15.0.3",
+    "pdfjs-dist": "6.5.438",
+    "shiki": "^4.6.0"
+  },
+  "peerDependenciesMeta": {
+    "@fontsource/carlito": {
+      "optional": true
+    },
+    "@fontsource/caladea": {
+      "optional": true
+    },
+    "@fontsource/arimo": {
+      "optional": true
+    },
+    "@fontsource/tinos": {
+      "optional": true
+    },
+    "@fontsource/cousine": {
+      "optional": true
+    }
+  }
+}

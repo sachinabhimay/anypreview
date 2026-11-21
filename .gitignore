@@ -1,0 +1,11 @@
+node_modules
+dist
+*.tsbuildinfo
+.DS_Store
+coverage
+*.log
+.env
+.env.*
+.vite
+# Local editor / assistant tooling
+.claude/

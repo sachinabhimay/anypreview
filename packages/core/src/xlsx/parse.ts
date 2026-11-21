@@ -1,0 +1,309 @@
+import { OpcPackage } from '../ooxml/package';
+import { attr, boolAttr, element, elements, numAttr, path, textContent, type XmlElement } from '../xml/parse';
+import { readIndexedPalette, readThemeColors, type ColorContext } from './colors';
+import { formatValue, isDateFormat, isoToSerial } from './numfmt';
+import { readFont, readStyles } from './styles';
+import type { Cell, ColInfo, FontStyle, MergeRange, RowInfo, Sheet, TextRun, Workbook } from './types';
+
+/** Column letters → 0-based index ("A" → 0, "AA" → 26). */
+export function columnIndex(letters: string): number {
+  let n = 0;
+  for (let i = 0; i < letters.length; i++) n = n * 26 + (letters.charCodeAt(i) - 64);
+  return n - 1;
+}
+
+/** 0-based index → column letters. */
+export function columnLetters(index: number): string {
+  let s = '';
+  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+}
+
+/** "B3" → { row: 2, col: 1 }. Absolute markers ($) are ignored. */
+export function parseCellRef(ref: string): { row: number; col: number } | undefined {
+  const m = /^\$?([A-Za-z]{1,3})\$?(\d+)$/.exec(ref.trim());
+  if (!m) return undefined;
+  return { col: columnIndex(m[1]!.toUpperCase()), row: Number(m[2]) - 1 };
+}
+
+export function parseRange(ref: string): MergeRange | undefined {
+  const [a, b = a] = ref.split(':') as [string, string?];
+  const s = parseCellRef(a);
+  const e = parseCellRef(b!);
+  if (!s || !e) return undefined;
+  return { r1: Math.min(s.row, e.row), c1: Math.min(s.col, e.col), r2: Math.max(s.row, e.row), c2: Math.max(s.col, e.col) };
+}
+
+/** Excel escapes control characters in strings as _xHHHH_. */
+function unescapeOoxml(s: string): string {
+  return s.indexOf('_x') === -1 ? s : s.replace(/_x([0-9A-Fa-f]{4})_/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+}
+
+interface SharedString {
+  text: string;
+  runs?: TextRun[];
+}
+
+/** Text of an <si> or <is>: either a single <t>, or <r> runs. Phonetic runs (<rPh>) are skipped. */
+function readStringItem(si: XmlElement, ctx: ColorContext): SharedString {
+  const runEls = elements(si, 'r');
+  if (!runEls.length) return { text: unescapeOoxml(textContent(element(si, 't'))) };
+  const runs: TextRun[] = runEls.map((r) => {
+    const font = readFont(element(r, 'rPr'), ctx);
+    return { text: unescapeOoxml(textContent(element(r, 't'))), font: Object.keys(font).length ? font : undefined };
+  });
+  return { text: runs.map((r) => r.text).join(''), runs };
+}
+
+/** Excel column width (characters) → CSS pixels, per ECMA-376 §18.3.1.13. */
+function widthToPx(chars: number, mdw: number): number {
+  return Math.trunc(((256 * chars + Math.trunc(128 / mdw)) / 256) * mdw);
+}
+
+const ptToPx = (pt: number) => Math.round((pt * 4) / 3);
+
+/** Approximate maximum digit width (px) of the workbook's default font. */
+function maxDigitWidth(font: FontStyle): number {
+  return Math.max(5, Math.round(font.size * 0.64));
+}
+
+export interface ParseXlsxOptions {
+  /** Skip cells beyond this many rows per sheet (protects the main thread on huge files). */
+  maxRows?: number;
+}
+
+/** Parse an XLSX / XLSM / XLTX file into a renderable workbook model. */
+export function parseXlsx(bytes: Uint8Array, options: ParseXlsxOptions = {}): Workbook {
+  const pkg = new OpcPackage(bytes);
+  const workbookPath = pkg.mainPart() ?? 'xl/workbook.xml';
+  const workbook = pkg.xml(workbookPath);
+  if (!workbook) throw new Error('This file has no workbook part; it may not be an Excel file.');
+
+  const themeRel = pkg.relOfType(workbookPath, 'theme');
+  const stylesRel = pkg.relOfType(workbookPath, 'styles');
+  const stringsRel = pkg.relOfType(workbookPath, 'sharedStrings');
+  const stylesDoc = stylesRel ? pkg.xml(stylesRel.target) : undefined;
+  const ctx: ColorContext = {
+    theme: readThemeColors(themeRel ? pkg.xml(themeRel.target) : undefined),
+    indexed: readIndexedPalette(stylesDoc),
+  };
+  const { styles, defaultFont } = readStyles(stylesDoc, ctx);
+  const date1904 = boolAttr(element(workbook, 'workbookPr'), 'date1904');
+
+  const shared: SharedString[] = stringsRel
+    ? elements(pkg.xml(stringsRel.target), 'si').map((si) => readStringItem(si, ctx))
+    : [];
+
+  const rels = pkg.rels(workbookPath);
+  const sheets: Sheet[] = [];
+  for (const s of elements(element(workbook, 'sheets'), 'sheet')) {
+    const rel = rels.get(attr(s, 'id') ?? '');
+    const name = attr(s, 'name') ?? `Sheet${sheets.length + 1}`;
+    const state = (attr(s, 'state') ?? 'visible') as Sheet['state'];
+    if (!rel || !rel.type.endsWith('/worksheet')) {
+      // Chart sheets and dialog sheets: listed so the tab exists, rendered as unsupported.
+      sheets.push(emptySheet(name, state, defaultFont, [rel?.type.endsWith('/chartsheet') ? 'chart sheet' : 'non-worksheet sheet']));
+      continue;
+    }
+    const doc = pkg.xml(rel.target);
+    if (!doc) continue;
+    sheets.push(readSheet(doc, name, state, { pkg, sheetPath: rel.target, shared, styles, defaultFont, ctx, date1904, maxRows: options.maxRows ?? Infinity }));
+  }
+  return { sheets, styles, date1904, defaultFont };
+}
+
+function emptySheet(name: string, state: Sheet['state'], font: FontStyle, unsupported: string[] = []): Sheet {
+  const mdw = maxDigitWidth(font);
+  return {
+    name,
+    state,
+    cells: new Map(),
+    rowCount: 0,
+    colCount: 0,
+    rows: new Map(),
+    cols: new Map(),
+    merges: [],
+    frozenRows: 0,
+    frozenCols: 0,
+    showGridLines: true,
+    defaultColWidth: widthToPx(8.43, mdw),
+    defaultRowHeight: ptToPx(15),
+    rightToLeft: false,
+    unsupported,
+  };
+}
+
+interface SheetContext {
+  pkg: OpcPackage;
+  sheetPath: string;
+  shared: SharedString[];
+  styles: Workbook['styles'];
+  defaultFont: FontStyle;
+  ctx: ColorContext;
+  date1904: boolean;
+  maxRows: number;
+}
+
+function readSheet(doc: XmlElement, name: string, state: Sheet['state'], c: SheetContext): Sheet {
+  const sheet = emptySheet(name, state, c.defaultFont);
+  const mdw = maxDigitWidth(c.defaultFont);
+
+  const sheetPr = element(doc, 'sheetPr');
+  sheet.tabColor = sheetPr ? (resolveTab(element(sheetPr, 'tabColor'), c.ctx) ?? undefined) : undefined;
+
+  const view = path(doc, 'sheetViews', 'sheetView');
+  sheet.showGridLines = boolAttr(view, 'showGridLines', true);
+  sheet.rightToLeft = boolAttr(view, 'rightToLeft');
+  const pane = element(view, 'pane');
+  const paneState = attr(pane, 'state');
+  if (pane && (paneState === 'frozen' || paneState === 'frozenSplit')) {
+    sheet.frozenCols = Math.max(0, Math.round(numAttr(pane, 'xSplit') ?? 0));
+    sheet.frozenRows = Math.max(0, Math.round(numAttr(pane, 'ySplit') ?? 0));
+  }
+
+  const fmt = element(doc, 'sheetFormatPr');
+  const defaultColWidth = numAttr(fmt, 'defaultColWidth');
+  const baseColWidth = numAttr(fmt, 'baseColWidth') ?? 8;
+  sheet.defaultColWidth = defaultColWidth ? widthToPx(defaultColWidth, mdw) : baseColWidth * mdw + 2 * Math.ceil(mdw / 4) + 1 + 4;
+  sheet.defaultRowHeight = ptToPx(numAttr(fmt, 'defaultRowHeight') ?? c.defaultFont.size * (15 / 11));
+
+  for (const col of elements(element(doc, 'cols'), 'col')) {
+    const min = (numAttr(col, 'min') ?? 1) - 1;
+    const max = Math.min((numAttr(col, 'max') ?? min + 1) - 1, 16383);
+    const width = numAttr(col, 'width');
+    const info: ColInfo = {
+      width: width !== undefined ? widthToPx(width, mdw) : undefined,
+      hidden: boolAttr(col, 'hidden') || width === 0,
+      style: numAttr(col, 'style'),
+    };
+    for (let i = min; i <= max; i++) sheet.cols.set(i, info);
+  }
+
+  let rowCount = 0;
+  let colCount = 0;
+  let nextRow = 0;
+  for (const rowEl of elements(element(doc, 'sheetData'), 'row')) {
+    const r = (numAttr(rowEl, 'r') ?? nextRow + 1) - 1;
+    nextRow = r + 1;
+    if (r >= c.maxRows) break;
+    const ht = numAttr(rowEl, 'ht');
+    const info: RowInfo = {
+      height: ht !== undefined && (boolAttr(rowEl, 'customHeight') || ht > 0) ? ptToPx(ht) : undefined,
+      hidden: boolAttr(rowEl, 'hidden'),
+      style: boolAttr(rowEl, 'customFormat') ? numAttr(rowEl, 's') : undefined,
+    };
+    if (info.height !== undefined || info.hidden || info.style !== undefined) sheet.rows.set(r, info);
+
+    let rowCells: Map<number, Cell> | undefined;
+    let nextCol = 0;
+    for (const cEl of elements(rowEl, 'c')) {
+      const ref = attr(cEl, 'r');
+      const col = ref ? (parseCellRef(ref)?.col ?? nextCol) : nextCol;
+      nextCol = col + 1;
+      const cell = readCell(cEl, c);
+      if (!cell) continue;
+      rowCells ??= new Map();
+      rowCells.set(col, cell);
+      if (col + 1 > colCount) colCount = col + 1;
+      if (r + 1 > rowCount) rowCount = r + 1;
+    }
+    if (rowCells) sheet.cells.set(r, rowCells);
+  }
+
+  for (const m of elements(element(doc, 'mergeCells'), 'mergeCell')) {
+    const range = parseRange(attr(m, 'ref') ?? '');
+    if (!range) continue;
+    sheet.merges.push(range);
+    rowCount = Math.max(rowCount, range.r2 + 1);
+    colCount = Math.max(colCount, range.c2 + 1);
+  }
+
+  const sheetRels = c.pkg.rels(c.sheetPath);
+  for (const h of elements(element(doc, 'hyperlinks'), 'hyperlink')) {
+    const range = parseRange(attr(h, 'ref') ?? '');
+    if (!range) continue;
+    const rel = sheetRels.get(attr(h, 'id') ?? '');
+    const location = attr(h, 'location');
+    const target = rel?.external ? rel.target + (location ? `#${location}` : '') : location ? `#${location}` : undefined;
+    if (!target) continue;
+    for (let r = range.r1; r <= range.r2; r++) {
+      for (let col = range.c1; col <= range.c2; col++) {
+        const cell = sheet.cells.get(r)?.get(col);
+        if (cell) cell.link = target;
+      }
+    }
+  }
+
+  const unsupported = new Set<string>();
+  if (element(doc, 'drawing')) unsupported.add('images and charts');
+  if (element(doc, 'legacyDrawing')) unsupported.add('comments');
+  if (element(doc, 'conditionalFormatting')) unsupported.add('conditional formatting');
+  if (element(doc, 'dataValidations')) unsupported.add('data validation');
+  sheet.unsupported = [...unsupported];
+
+  sheet.rowCount = rowCount;
+  sheet.colCount = colCount;
+  return sheet;
+}
+
+function resolveTab(el: XmlElement | undefined, ctx: ColorContext): string | undefined {
+  if (!el) return undefined;
+  const rgb = attr(el, 'rgb');
+  if (rgb) return `#${rgb.slice(-6).toLowerCase()}`;
+  const theme = attr(el, 'theme');
+  if (theme !== undefined && ctx.theme[Number(theme)]) return `#${ctx.theme[Number(theme)]!.toLowerCase()}`;
+  return undefined;
+}
+
+function readCell(el: XmlElement, c: SheetContext): Cell | undefined {
+  const t = attr(el, 't') ?? 'n';
+  const style = numAttr(el, 's') ?? 0;
+  const fmt = c.styles[style]?.numFmt ?? 'General';
+  const formulaEl = element(el, 'f');
+  const formula = formulaEl ? textContent(formulaEl) || undefined : undefined;
+  const v = element(el, 'v');
+  const raw = v ? textContent(v) : undefined;
+
+  const base = { style, formula };
+  switch (t) {
+    case 's': {
+      const s = c.shared[Number(raw)];
+      if (!s) return undefined;
+      const r = formatValue(s.text, fmt);
+      return { ...base, type: 'string', value: s.text, text: r.text, formatColor: r.color, runs: r.text === s.text ? s.runs : undefined };
+    }
+    case 'inlineStr': {
+      const is = element(el, 'is');
+      const s = is ? readStringItem(is, c.ctx) : { text: '' };
+      const r = formatValue(s.text, fmt);
+      return { ...base, type: 'string', value: s.text, text: r.text, formatColor: r.color, runs: r.text === s.text ? s.runs : undefined };
+    }
+    case 'str': {
+      const s = unescapeOoxml(raw ?? '');
+      const r = formatValue(s, fmt);
+      return { ...base, type: 'string', value: s, text: r.text, formatColor: r.color };
+    }
+    case 'b': {
+      const b = raw === '1' || raw === 'true';
+      return { ...base, type: 'boolean', value: b, text: b ? 'TRUE' : 'FALSE' };
+    }
+    case 'e':
+      return { ...base, type: 'error', value: raw ?? '#VALUE!', text: raw ?? '#VALUE!' };
+    case 'd': {
+      const serial = raw ? isoToSerial(raw, c.date1904) : undefined;
+      if (serial === undefined) return raw ? { ...base, type: 'string', value: raw, text: raw } : undefined;
+      const r = formatValue(serial, isDateFormat(fmt) ? fmt : 'yyyy-mm-dd', { date1904: c.date1904 });
+      return { ...base, type: 'date', value: serial, text: r.text, formatColor: r.color };
+    }
+    default: {
+      if (raw === undefined || raw === '') {
+        // A styled empty cell still matters: it can carry a fill or borders.
+        return style !== 0 || formula ? { ...base, type: 'string', value: '', text: '' } : undefined;
+      }
+      const num = Number(raw);
+      if (!Number.isFinite(num)) return { ...base, type: 'string', value: raw, text: raw };
+      const r = formatValue(num, fmt, { date1904: c.date1904 });
+      return { ...base, type: isDateFormat(fmt) ? 'date' : 'number', value: num, text: r.text, formatColor: r.color };
+    }
+  }
+}

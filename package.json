@@ -1,0 +1,27 @@
+{
+  "name": "doc-preview-monorepo",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @doc-preview/demo",
+    "build": "npm run build -w @doc-preview/core && npm run build -w @doc-preview/react && npm run build -w @doc-preview/demo",
+    "test": "npm run test -w @doc-preview/core",
+    "typecheck": "tsc -p packages/core && tsc -p packages/react && tsc -p apps/demo"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  }
+}

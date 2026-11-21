@@ -1,0 +1,25 @@
+{
+  "name": "@doc-preview/demo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "samples": "node scripts/make-samples.mjs",
+    "predev": "node scripts/make-samples.mjs",
+    "dev": "vite",
+    "prebuild": "node scripts/make-samples.mjs",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@doc-preview/core": "^0.1.0",
+    "@doc-preview/react": "^0.1.0",
+    "@fontsource/arimo": "^5.3.0",
+    "@fontsource/caladea": "^5.3.0",
+    "@fontsource/carlito": "^5.3.0",
+    "@fontsource/cousine": "^5.3.0",
+    "@fontsource/tinos": "^5.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

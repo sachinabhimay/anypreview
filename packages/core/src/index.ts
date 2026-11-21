@@ -1,0 +1,32 @@
+export type { DocKind, DetectInput, DetectionResult, DetectionSource } from './types';
+export {
+  detect,
+  matchMagic,
+  inspectZip,
+  inspectCfb,
+  readCfbDirectory,
+  classifyText,
+  infoForFileName,
+  infoForMime,
+  extensionOf,
+  EXTENSIONS,
+} from './detect/index';
+export { decodeText, detectEncoding, looksBinary, readBom } from './text/decode';
+export type { DecodedText, TextEncodingName } from './text/decode';
+export { parseCsv, detectDelimiter, scoreDelimiters, CSV_DELIMITERS } from './csv/parse';
+export type { CsvParseOptions, CsvParseResult, DelimiterScore } from './csv/parse';
+export { loadSource } from './load';
+export type { DocSource, LoadOptions, LoadedFile } from './load';
+export { parseXml, element, elements, attr, numAttr, boolAttr, textContent, localName, path as xmlPath, decodeEntities } from './xml/parse';
+export type { XmlElement, XmlNode } from './xml/parse';
+export { OpcPackage, resolvePartPath } from './ooxml/package';
+export type { Relationship } from './ooxml/package';
+export { parseXlsx, columnIndex, columnLetters, parseCellRef, parseRange } from './xlsx/parse';
+export type { ParseXlsxOptions } from './xlsx/parse';
+export { formatValue, formatGeneral, isDateFormat, serialToDate, isoToSerial, builtinFormat, BUILTIN_FORMATS } from './xlsx/numfmt';
+export type { FormatResult, FormatOptions } from './xlsx/numfmt';
+export { applyTint, resolveColor, INDEXED_COLORS, DEFAULT_THEME } from './xlsx/colors';
+export type * from './xlsx/types';
+export { parseDocx } from './docx/parse';
+export type { ParseDocxOptions } from './docx/parse';
+export type * from './docx/types';

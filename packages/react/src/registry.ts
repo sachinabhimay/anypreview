@@ -1,0 +1,45 @@
+import type { DetectionResult } from '@doc-preview/core';
+import type { RendererDefinition } from './types';
+
+/** Built-in renderers. Each one is code-split and only downloaded when a matching file opens. */
+export const defaultRenderers: RendererDefinition[] = [
+  { id: 'pdf', kinds: ['pdf'], load: () => import('./renderers/pdf/PdfRenderer'), zoom: 'native', rotate: true },
+  { id: 'image', kinds: ['image', 'svg'], load: () => import('./renderers/ImageRenderer'), zoom: 'native', rotate: true },
+  { id: 'code', kinds: ['code', 'text', 'xml'], load: () => import('./renderers/CodeRenderer'), zoom: 'css' },
+  { id: 'markdown', kinds: ['markdown'], load: () => import('./renderers/MarkdownRenderer'), zoom: 'css' },
+  { id: 'html', kinds: ['html'], load: () => import('./renderers/HtmlRenderer'), zoom: 'native' },
+  { id: 'csv', kinds: ['csv', 'tsv'], load: () => import('./renderers/CsvRenderer'), zoom: 'css' },
+  { id: 'json', kinds: ['json'], load: () => import('./renderers/JsonRenderer'), zoom: 'css' },
+  {
+    id: 'xlsx',
+    kinds: ['xlsx'],
+    // XLSB is a binary format; it falls through to the unsupported view for now.
+    test: (d) => d.ext !== 'xlsb' && !d.encrypted,
+    load: () => import('./renderers/xlsx/XlsxRenderer'),
+    // Zoom scales only the grid so the formula bar and sheet tabs stay put.
+    zoom: 'native',
+  },
+  {
+    id: 'docx',
+    kinds: ['docx'],
+    test: (d) => !d.encrypted,
+    load: () => import('./renderers/docx/DocxRenderer'),
+    // Zoom scales the pages; layout is measured at 100% so page breaks don't move.
+    zoom: 'native',
+  },
+  { id: 'media', kinds: ['video', 'audio'], load: () => import('./renderers/MediaRenderer'), zoom: 'none' },
+];
+
+export const fallbackRenderer: RendererDefinition = {
+  id: 'unsupported',
+  kinds: [],
+  load: () => import('./renderers/UnsupportedRenderer'),
+  zoom: 'none',
+};
+
+export function pickRenderer(renderers: RendererDefinition[], detection: DetectionResult): RendererDefinition {
+  const matches = renderers
+    .filter((r) => r.kinds.includes(detection.kind) && (!r.test || r.test(detection)))
+    .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
+  return matches[0] ?? fallbackRenderer;
+}

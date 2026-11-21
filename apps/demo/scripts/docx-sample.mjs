@@ -1,0 +1,218 @@
+// Builds a feature-rich DOCX by hand from ECMA-376 WordprocessingML.
+// Used for the demo sample and as a parser test fixture.
+import { strToU8, zipSync } from 'fflate';
+
+const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const t = (text) => `<w:t xml:space="preserve">${esc(text)}</w:t>`;
+const run = (text, rPr = '') => `<w:r>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}${t(text)}</w:r>`;
+const p = (content, pPr = '') => `<w:p>${pPr ? `<w:pPr>${pPr}</w:pPr>` : ''}${content}</w:p>`;
+const styled = (style, content, extra = '') => p(content, `<w:pStyle w:val="${style}"/>${extra}`);
+const field = (instr, cached, rPr = '') =>
+  `<w:r>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}<w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ${instr} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>${run(cached, rPr)}<w:r><w:fldChar w:fldCharType="end"/></w:r>`;
+const listItem = (numId, level, content) => p(content, `<w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="${level}"/><w:numId w:val="${numId}"/></w:numPr>`);
+
+const LOREM = [
+  'Delivery stayed on schedule through the quarter. The platform team shipped the new document pipeline, which now previews PDF, spreadsheet and Word files directly in the browser without sending anything to a server.',
+  'Customer feedback has been positive: support tickets about broken previews dropped sharply after launch, and the average time to open a document fell from several seconds to well under one second on typical laptops.',
+  'The next milestone focuses on presentations and on very large files. Large documents will render only the pages that are visible, which keeps memory use flat regardless of document length.',
+];
+
+function drawing(rid, cx, cy, name, anchor) {
+  const graphic = `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>`;
+  const docPr = `<wp:docPr id="${Math.floor(Math.random() * 1000) + 1}" name="${name}" descr="${name}"/>`;
+  if (!anchor) return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/>${docPr}${graphic}</wp:inline></w:drawing></w:r>`;
+  return `<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="1" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:align>right</wp:align></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="${cx}" cy="${cy}"/><wp:wrapSquare wrapText="bothSides"/>${docPr}${graphic}</wp:anchor></w:drawing></w:r>`;
+}
+
+const STYLES = `${XML}<w:styles ${W}>
+<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:asciiTheme="minorHAnsi" w:hAnsiTheme="minorHAnsi" w:eastAsiaTheme="minorHAnsi" w:cstheme="minorBidi"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault>
+<w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/><w:pPr><w:widowControl/></w:pPr></w:style>
+<w:style w:type="paragraph" w:styleId="TOC1"><w:name w:val="toc 1"/><w:basedOn w:val="Normal"/><w:pPr><w:tabs><w:tab w:val="right" w:leader="dot" w:pos="9350"/></w:tabs><w:spacing w:after="60"/></w:pPr></w:style>
+<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:spacing w:after="80" w:line="240" w:lineRule="auto"/><w:contextualSpacing/></w:pPr><w:rPr><w:rFonts w:asciiTheme="majorHAnsi" w:hAnsiTheme="majorHAnsi"/><w:spacing w:val="-10"/><w:kern w:val="28"/><w:sz w:val="56"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Subtitle"><w:name w:val="Subtitle"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="240"/></w:pPr><w:rPr><w:color w:val="5A5A5A" w:themeColor="text1" w:themeTint="A5"/><w:spacing w:val="15"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="360" w:after="80"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:rFonts w:asciiTheme="majorHAnsi" w:hAnsiTheme="majorHAnsi"/><w:color w:val="2F5496" w:themeColor="accent1" w:themeShade="BF"/><w:sz w:val="32"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Heading1"/><w:next w:val="Normal"/><w:pPr><w:spacing w:before="200" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:sz w:val="26"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:pPr><w:ind w:left="720"/><w:contextualSpacing/></w:pPr></w:style>
+<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:pPr><w:pBdr><w:left w:val="single" w:sz="24" w:space="8" w:color="4472C4" w:themeColor="accent1"/></w:pBdr><w:spacing w:before="200"/><w:ind w:left="864" w:right="864"/></w:pPr><w:rPr><w:i/><w:color w:val="404040" w:themeColor="text1" w:themeTint="BF"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Header"><w:name w:val="header"/><w:basedOn w:val="Normal"/><w:pPr><w:tabs><w:tab w:val="center" w:pos="4680"/><w:tab w:val="right" w:pos="9360"/></w:tabs><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:sz w:val="18"/><w:color w:val="7F7F7F"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Footer"><w:name w:val="footer"/><w:basedOn w:val="Header"/></w:style>
+<w:style w:type="paragraph" w:styleId="FootnoteText"><w:name w:val="footnote text"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:sz w:val="20"/></w:rPr></w:style>
+<w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/></w:style>
+<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="0563C1" w:themeColor="hyperlink"/><w:u w:val="single"/></w:rPr></w:style>
+<w:style w:type="character" w:styleId="FootnoteReference"><w:name w:val="footnote reference"/><w:rPr><w:vertAlign w:val="superscript"/></w:rPr></w:style>
+<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>
+<w:style w:type="table" w:styleId="GridTable4Accent1"><w:name w:val="Grid Table 4 Accent 1"/><w:basedOn w:val="TableNormal"/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:tblPr><w:tblStyleRowBandSize w:val="1"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="8EAADB" w:themeColor="accent1" w:themeTint="99"/><w:left w:val="single" w:sz="4" w:color="8EAADB" w:themeColor="accent1" w:themeTint="99"/><w:bottom w:val="single" w:sz="4" w:color="8EAADB" w:themeColor="accent1" w:themeTint="99"/><w:right w:val="single" w:sz="4" w:color="8EAADB" w:themeColor="accent1" w:themeTint="99"/><w:insideH w:val="single" w:sz="4" w:color="8EAADB" w:themeColor="accent1" w:themeTint="99"/><w:insideV w:val="single" w:sz="4" w:color="8EAADB" w:themeColor="accent1" w:themeTint="99"/></w:tblBorders></w:tblPr>
+<w:tblStylePr w:type="firstRow"><w:rPr><w:b/><w:color w:val="FFFFFF" w:themeColor="background1"/></w:rPr><w:tcPr><w:tcBorders><w:top w:val="single" w:sz="4" w:color="4472C4" w:themeColor="accent1"/><w:left w:val="single" w:sz="4" w:color="4472C4" w:themeColor="accent1"/><w:bottom w:val="single" w:sz="4" w:color="4472C4" w:themeColor="accent1"/><w:right w:val="single" w:sz="4" w:color="4472C4" w:themeColor="accent1"/></w:tcBorders><w:shd w:val="clear" w:color="auto" w:fill="4472C4" w:themeFill="accent1"/></w:tcPr></w:tblStylePr>
+<w:tblStylePr w:type="lastRow"><w:rPr><w:b/></w:rPr><w:tcPr><w:tcBorders><w:top w:val="double" w:sz="4" w:color="4472C4" w:themeColor="accent1"/></w:tcBorders></w:tcPr></w:tblStylePr>
+<w:tblStylePr w:type="firstCol"><w:rPr><w:b/></w:rPr></w:tblStylePr>
+<w:tblStylePr w:type="band1Horz"><w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="D9E2F3" w:themeFill="accent1" w:themeFillTint="33"/></w:tcPr></w:tblStylePr>
+</w:style>
+</w:styles>`;
+
+const NUMBERING = `${XML}<w:numbering ${W}>
+<w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/>
+<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val=""/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Symbol" w:hAnsi="Symbol" w:hint="default"/></w:rPr></w:lvl>
+<w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="o"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="1440" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:hint="default"/></w:rPr></w:lvl>
+<w:lvl w:ilvl="2"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val=""/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="2160" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Wingdings" w:hAnsi="Wingdings" w:hint="default"/></w:rPr></w:lvl>
+</w:abstractNum>
+<w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="multilevel"/>
+<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="360"/></w:pPr></w:lvl>
+<w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1.%2."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="792" w:hanging="432"/></w:pPr></w:lvl>
+<w:lvl w:ilvl="2"><w:start w:val="1"/><w:numFmt w:val="lowerLetter"/><w:lvlText w:val="%3)"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="1224" w:hanging="360"/></w:pPr></w:lvl>
+<w:lvl w:ilvl="3"><w:start w:val="1"/><w:numFmt w:val="upperRoman"/><w:lvlText w:val="%4."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="1728" w:hanging="432"/></w:pPr></w:lvl>
+</w:abstractNum>
+<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+<w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>
+</w:numbering>`;
+
+const THEME = `${XML}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Office Theme"><a:themeElements><a:clrScheme name="Office">
+<a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1><a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="44546A"/></a:dk2><a:lt2><a:srgbClr val="E7E6E6"/></a:lt2>
+<a:accent1><a:srgbClr val="4472C4"/></a:accent1><a:accent2><a:srgbClr val="ED7D31"/></a:accent2><a:accent3><a:srgbClr val="A5A5A5"/></a:accent3><a:accent4><a:srgbClr val="FFC000"/></a:accent4><a:accent5><a:srgbClr val="5B9BD5"/></a:accent5><a:accent6><a:srgbClr val="70AD47"/></a:accent6>
+<a:hlink><a:srgbClr val="0563C1"/></a:hlink><a:folHlink><a:srgbClr val="954F72"/></a:folHlink></a:clrScheme>
+<a:fontScheme name="Office"><a:majorFont><a:latin typeface="Calibri Light"/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/></a:minorFont></a:fontScheme><a:fmtScheme name="Office"/></a:themeElements></a:theme>`;
+
+const cell = (content, { w, span, vMerge, shd, align } = {}) =>
+  `<w:tc><w:tcPr>${w ? `<w:tcW w:w="${w}" w:type="dxa"/>` : ''}${span ? `<w:gridSpan w:val="${span}"/>` : ''}${vMerge ? `<w:vMerge${vMerge === 'restart' ? ' w:val="restart"' : ''}/>` : ''}${shd ? `<w:shd w:val="clear" w:color="auto" w:fill="${shd}"/>` : ''}<w:vAlign w:val="center"/></w:tcPr>${p(content ? run(content) : '', align ? `<w:jc w:val="${align}"/>` : '')}</w:tc>`;
+
+function budgetTable() {
+  const rows = [
+    ['Workstream', 'Owner', 'Q1', 'Q2', 'Status'],
+    ['Document pipeline', 'Platform', '$120,000', '$95,000', 'Done'],
+    ['Spreadsheet viewer', 'Platform', '$64,000', '$71,500', 'Done'],
+    ['Word viewer', 'Docs team', '$48,000', '$88,000', 'In progress'],
+    ['Presentation viewer', 'Docs team', '—', '$40,000', 'Planned'],
+    ['Total', '', '$232,000', '$294,500', ''],
+  ];
+  const widths = [2600, 1500, 1300, 1300, 1660];
+  const grid = `<w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`;
+  const trs = rows.map((r, i) => {
+    const cells = r.map((c, j) => {
+      // Owner column: "Docs team" rows are vertically merged.
+      if (j === 1 && i === 3) return cell(c, { w: widths[j], vMerge: 'restart' });
+      if (j === 1 && i === 4) return cell('', { w: widths[j], vMerge: 'continue' });
+      return cell(c, { w: widths[j], align: j >= 2 && j <= 3 ? 'right' : undefined });
+    });
+    return `<w:tr>${i === 0 ? '<w:trPr><w:tblHeader/></w:trPr>' : ''}${cells.join('')}</w:tr>`;
+  });
+  return `<w:tbl><w:tblPr><w:tblStyle w:val="GridTable4Accent1"/><w:tblW w:w="0" w:type="auto"/><w:tblLook w:val="04E0" w:firstRow="1" w:lastRow="1" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr>${grid}${trs.join('')}</w:tbl>`;
+}
+
+function wideTable() {
+  const widths = [1800, 1700, 1700, 1700, 1700, 1700, 1700, 1700];
+  const head = ['Metric', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Trend'];
+  const data = [
+    ['Documents opened', '12,400', '13,950', '15,100', '16,820', '18,300', '19,750', 'Up'],
+    ['Median open time', '1.9 s', '1.6 s', '1.1 s', '0.8 s', '0.7 s', '0.6 s', 'Down'],
+    ['Errors per 1,000', '4.2', '3.1', '2.4', '1.7', '1.2', '0.9', 'Down'],
+  ];
+  const border = '<w:tblBorders><w:top w:val="single" w:sz="8" w:color="44546A"/><w:bottom w:val="single" w:sz="8" w:color="44546A"/><w:insideH w:val="dotted" w:sz="4" w:color="A5A5A5"/></w:tblBorders>';
+  const row = (r, header) => `<w:tr>${r.map((c, j) => `<w:tc><w:tcPr><w:tcW w:w="${widths[j]}" w:type="dxa"/>${header ? '<w:shd w:val="clear" w:color="auto" w:fill="E7E6E6"/>' : ''}</w:tcPr>${p(run(c, header ? '<w:b/>' : ''), `<w:spacing w:before="60" w:after="60"/>${j > 0 ? '<w:jc w:val="center"/>' : ''}`)}</w:tc>`).join('')}</w:tr>`;
+  return `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>${border}</w:tblPr><w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${row(head, true)}${data.map((d) => row(d)).join('')}</w:tbl>`;
+}
+
+export function buildSampleDocx({ chartPng, photoPng } = {}) {
+  const body = [
+    styled('Title', run('Project Phoenix')),
+    styled('Subtitle', run('Quarterly status report · Q2 2026')),
+    ...[['Summary', 'summary', '1'], ['Highlights', 'summary', '1'], ['Budget', 'summary', '2'], ['Details', 'details', '3'], ['Appendix: landscape section', 'appendix', '5']].map(([label, anchor, page]) =>
+      styled('TOC1', `<w:hyperlink w:anchor="${anchor}"><w:r>${t(label)}</w:r><w:r><w:tab/></w:r><w:r>${t(page)}</w:r></w:hyperlink>`),
+    ),
+    styled('Heading1', `<w:bookmarkStart w:id="1" w:name="summary"/>` + run('Summary') + `<w:bookmarkEnd w:id="1"/>`),
+    p(
+      run('This report was generated for the ') +
+        run('doc-preview', '<w:b/>') +
+        run(' demo. It exercises ') +
+        run('italic', '<w:i/>') + run(', ') +
+        run('underlined', '<w:u w:val="single"/>') + run(', ') +
+        run('struck', '<w:strike/>') + run(', ') +
+        run('coloured', '<w:color w:val="C00000"/>') + run(', ') +
+        run('highlighted', '<w:highlight w:val="yellow"/>') + run(' and ') +
+        run('Small Caps', '<w:smallCaps/>') + run(' text, plus H') + run('2', '<w:vertAlign w:val="subscript"/>') + run('O and E = mc') + run('2', '<w:vertAlign w:val="superscript"/>') +
+        run('. Fonts can change too: ') + run('Georgia', '<w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"/>') + run(' and ') + run('Courier New', '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New"/><w:sz w:val="20"/>') + run('.') +
+        `<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="1"/></w:r>`,
+      '<w:jc w:val="both"/>',
+    ),
+    p(run('Read more at ') + `<w:hyperlink r:id="rIdLink" w:history="1"><w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr>${t('example.com')}</w:r></w:hyperlink>` + run(', or jump to ') + `<w:hyperlink w:anchor="details"><w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr>${t('the details section')}</w:r></w:hyperlink>` + run('.')),
+    styled('Heading2', run('Highlights')),
+    listItem(1, 0, run('Word, Excel and PDF files now preview in the browser.')),
+    listItem(1, 1, run('No uploads: files never leave the device.')),
+    listItem(1, 2, run('Works offline once loaded.')),
+    listItem(1, 0, run('Support tickets about previews fell by 60%.')),
+    listItem(1, 0, run('Open time is under one second for typical files.')),
+    styled('Heading2', run('Plan')),
+    listItem(2, 0, run('Ship presentation previews')),
+    listItem(2, 1, run('Slide masters and layouts')),
+    listItem(2, 1, run('Charts and SmartArt')),
+    listItem(2, 2, run('Bar and line charts first')),
+    listItem(2, 2, run('Then the rest')),
+    listItem(2, 0, run('Render very large files')),
+    listItem(2, 1, run('Virtualised pages')),
+    styled('Quote', run('“The fastest document viewer is the one that never makes you wait for a download.”')),
+    styled('Heading2', run('Budget')),
+    budgetTable(),
+    p('', '<w:spacing w:after="0"/>'),
+    p(run('Figure 1: weekly documents opened', '<w:i/><w:color w:val="595959"/><w:sz w:val="18"/>') , '<w:jc w:val="center"/><w:keepNext/><w:spacing w:before="200"/>'),
+    chartPng ? p(drawing('rIdChart', 4572000, 2286000, 'Chart of documents opened'), '<w:jc w:val="center"/>') : '',
+    p(run('Columns line up with tabs:') + '<w:r><w:tab/></w:r>' + run('Q1') + '<w:r><w:tab/></w:r>' + run('Q2') + '<w:r><w:tab/></w:r>' + run('Q3')),
+    ...[['Hardware', '1,240.5'], ['Licences', '98.75'], ['Travel', '12,004']].map(([k, v]) =>
+      p(run(k) + '<w:r><w:tab/></w:r>' + run(v), '<w:tabs><w:tab w:val="decimal" w:pos="4320"/></w:tabs><w:spacing w:after="0"/>'),
+    ),
+    p(run('Centred paragraph.'), '<w:jc w:val="center"/>'),
+    p(run('Right-aligned paragraph.'), '<w:jc w:val="right"/>'),
+    p(run('Shaded paragraph with a border.'), '<w:pBdr><w:top w:val="single" w:sz="6" w:space="4" w:color="ED7D31"/><w:bottom w:val="single" w:sz="6" w:space="4" w:color="ED7D31"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="FBE4D5"/>'),
+    p(`<w:r><w:br w:type="page"/></w:r>`),
+    p(`<w:bookmarkStart w:id="0" w:name="details"/>` + run('Details') + `<w:bookmarkEnd w:id="0"/>`, '<w:pStyle w:val="Heading1"/>'),
+    photoPng ? p(drawing('rIdPhoto', 2286000, 1428750, 'Floating image', true) + run(LOREM[0])) : p(run(LOREM[0])),
+    ...LOREM.slice(1).map((l) => p(run(l), '<w:jc w:val="both"/>')),
+    ...LOREM.map((l) => p(run(l))),
+    p(run('Long paragraph that continues on the next page. ', '<w:b/>') + run([...LOREM, ...LOREM, ...LOREM].join(' ')) + `<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="2"/></w:r>`, '<w:jc w:val="both"/>'),
+    p(run([...LOREM, ...LOREM].join(' ')), '<w:jc w:val="both"/>'),
+    p(run('Line one') + '<w:r><w:br/></w:r>' + run('line two after a manual line break.')),
+    `<w:p><w:pPr><w:sectPr><w:headerReference w:type="default" r:id="rIdHeader"/><w:footerReference w:type="default" r:id="rIdFooter"/><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/><w:cols w:space="720"/></w:sectPr></w:pPr></w:p>`,
+    styled('Heading1', `<w:bookmarkStart w:id="2" w:name="appendix"/>` + run('Appendix: landscape section') + `<w:bookmarkEnd w:id="2"/>`),
+    p(run('This section uses a landscape page so a wide table fits.')),
+    wideTable(),
+  ].join('');
+
+  const finalSect = `<w:sectPr><w:headerReference w:type="default" r:id="rIdHeader"/><w:footerReference w:type="default" r:id="rIdFooter"/><w:pgSz w:w="15840" w:h="12240" w:orient="landscape"/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>`;
+  const document = `${XML}<w:document ${W}><w:body>${body}${finalSect}</w:body></w:document>`;
+
+  const header = `${XML}<w:hdr ${W}>${p(run('Project Phoenix') + '<w:r><w:tab/></w:r><w:r><w:tab/></w:r>' + run('Q2 2026 status report', '<w:i/>'), '<w:pStyle w:val="Header"/><w:pBdr><w:bottom w:val="single" w:sz="4" w:space="4" w:color="D9D9D9"/></w:pBdr>')}</w:hdr>`;
+  const footer = `${XML}<w:ftr ${W}>${p(run('Page ') + field('PAGE', '1') + run(' of ') + field('NUMPAGES', '1'), '<w:pStyle w:val="Footer"/><w:jc w:val="center"/>')}</w:ftr>`;
+  const footnotes = `${XML}<w:footnotes ${W}><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="1"><w:p><w:pPr><w:pStyle w:val="FootnoteText"/></w:pPr><w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteRef/></w:r>${run(' Footnotes appear at the bottom of the page that references them, above the footer.')}</w:p></w:footnote><w:footnote w:id="2"><w:p><w:pPr><w:pStyle w:val="FootnoteText"/></w:pPr><w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteRef/></w:r>${run(' A second footnote, referenced at the end of a paragraph that was split across pages.')}</w:p></w:footnote></w:footnotes>`;
+
+  const rels = [
+    ['rIdStyles', 'styles', 'styles.xml'],
+    ['rIdNumbering', 'numbering', 'numbering.xml'],
+    ['rIdSettings', 'settings', 'settings.xml'],
+    ['rIdTheme', 'theme', 'theme/theme1.xml'],
+    ['rIdHeader', 'header', 'header1.xml'],
+    ['rIdFooter', 'footer', 'footer1.xml'],
+    ['rIdFootnotes', 'footnotes', 'footnotes.xml'],
+  ];
+  if (chartPng) rels.push(['rIdChart', 'image', 'media/chart.png']);
+  if (photoPng) rels.push(['rIdPhoto', 'image', 'media/photo.png']);
+  const relXml = `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.map(([id, type, target]) => `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${target}"/>`).join('')}<Relationship Id="rIdLink" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.com/" TargetMode="External"/></Relationships>`;
+
+  const files = {
+    '[Content_Types].xml': `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>`,
+    '_rels/.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,
+    'word/document.xml': document,
+    'word/_rels/document.xml.rels': relXml,
+    'word/styles.xml': STYLES,
+    'word/numbering.xml': NUMBERING,
+    'word/settings.xml': `${XML}<w:settings ${W}><w:defaultTabStop w:val="1440"/></w:settings>`,
+    'word/theme/theme1.xml': THEME,
+    'word/header1.xml': header,
+    'word/footer1.xml': footer,
+    'word/footnotes.xml': footnotes,
+  };
+  const out = Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)]));
+  if (chartPng) out['word/media/chart.png'] = new Uint8Array(chartPng);
+  if (photoPng) out['word/media/photo.png'] = new Uint8Array(photoPng);
+  return zipSync(out);
+}

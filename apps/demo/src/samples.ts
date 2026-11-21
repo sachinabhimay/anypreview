@@ -1,0 +1,80 @@
+export interface Sample {
+  file: string;
+  label: string;
+  /** Shown next to the label. */
+  hint?: string;
+}
+
+export interface SampleGroup {
+  title: string;
+  status?: 'next';
+  samples: Sample[];
+}
+
+export const SAMPLE_GROUPS: SampleGroup[] = [
+  {
+    title: 'PDF',
+    samples: [{ file: 'report.pdf', label: 'Two-page report', hint: 'pdf.js' }],
+  },
+  {
+    title: 'Images',
+    samples: [
+      { file: 'landscape.png', label: 'PNG', hint: 'transparency' },
+      { file: 'photo.jpg', label: 'JPEG' },
+      { file: 'animation-frame.gif', label: 'GIF' },
+      { file: 'diagram.svg', label: 'SVG', hint: 'script blocked' },
+      { file: 'modern.avif', label: 'AVIF' },
+      { file: 'bitmap.bmp', label: 'BMP' },
+      { file: 'iphone.heic', label: 'HEIC', hint: 'Safari only' },
+      { file: 'scan.tiff', label: 'TIFF', hint: 'Safari only' },
+    ],
+  },
+  {
+    title: 'Word',
+    samples: [
+      { file: 'report.docx', label: 'Word (DOCX)', hint: 'styles, lists, tables' },
+      { file: 'textutil.docx', label: 'DOCX from macOS', hint: 'textutil' },
+    ],
+  },
+  {
+    title: 'Spreadsheets',
+    samples: [{ file: 'budget.xlsx', label: 'Excel (XLSX)', hint: '3 sheets, styles' }],
+  },
+  {
+    title: 'Data',
+    samples: [
+      { file: 'people.csv', label: 'CSV', hint: 'quotes, newlines' },
+      { file: 'prices-semicolon.csv', label: 'CSV (semicolon)', hint: 'auto-detected' },
+      { file: 'inventory.tsv', label: 'TSV' },
+      { file: 'data.json', label: 'JSON', hint: 'tree view' },
+      { file: 'feed.xml', label: 'XML' },
+    ],
+  },
+  {
+    title: 'Text & code',
+    samples: [
+      { file: 'README.md', label: 'Markdown', hint: 'tables, code' },
+      { file: 'app.ts', label: 'TypeScript' },
+      { file: 'script.py', label: 'Python' },
+      { file: 'notes.txt', label: 'Plain text', hint: 'Unicode' },
+    ],
+  },
+  {
+    title: 'Web',
+    samples: [{ file: 'page.html', label: 'HTML page', hint: 'sandboxed' }],
+  },
+  {
+    title: 'Media',
+    samples: [{ file: 'tone.wav', label: 'WAV audio' }],
+  },
+  {
+    title: 'Office',
+    status: 'next',
+    samples: [
+      { file: 'slides.pptx', label: 'PowerPoint (PPTX)' },
+      { file: 'legacy.doc', label: 'Word 97 (DOC)' },
+      { file: 'open.odt', label: 'OpenDocument (ODT)' },
+      { file: 'rich.rtf', label: 'RTF' },
+    ],
+  },
+];

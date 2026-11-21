@@ -1,0 +1,110 @@
+# doc-preview
+
+Open-source React library that previews documents entirely in the browser — no server, no uploads.
+
+```tsx
+import { DocViewer } from '@doc-preview/react';
+import '@doc-preview/react/styles.css';
+
+<DocViewer source={file} />                        // File, Blob, ArrayBuffer, Uint8Array
+<DocViewer source="https://example.com/a.pdf" />    // URL (CORS must allow it)
+<DocViewer source={{ url, headers: { Authorization: token } }} />
+```
+
+## Packages
+
+| Package | What it is |
+| --- | --- |
+| `@doc-preview/core` | Framework-agnostic: file type detection, loading, text decoding, CSV parsing. Safe to run in a Web Worker. |
+| `@doc-preview/react` | `<DocViewer>` shell, toolbar and renderers. Each renderer is a separate lazy chunk. |
+| `apps/demo` | Demo website for trying every renderer with sample files or your own files. |
+
+## Format support
+
+| Format | Status | Engine |
+| --- | --- | --- |
+| PDF | ✅ | `pdfjs-dist` in a Web Worker, text layer, password prompt |
+| PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, SVG | ✅ | Browser decoders (SVG via `<img>`, so scripts never run) |
+| HEIC, TIFF | ⚠️ Safari only | Own decoder planned |
+| CSV, TSV | ✅ | Own RFC 4180 parser with delimiter detection |
+| JSON | ✅ | Own collapsible tree view |
+| Markdown | ✅ | `markdown-it` (raw HTML off) + DOMPurify + own task-list plugin |
+| Code, text, XML | ✅ | Shiki with the JavaScript regex engine, grammars loaded on demand |
+| HTML | ✅ | Sandboxed `<iframe srcdoc>` (opaque origin), CSP blocks network; scripts opt-in |
+| Audio, video | ✅ | Native `<audio>` / `<video>` |
+| XLSX, XLSM, XLTX | ✅ | Own parser (XML, styles, theme colours, number formats) and grid: sheet tabs, formula bar, merges, frozen panes, borders, fills, rich text, links. Not yet: charts, images, comments, conditional formatting |
+| DOCX, DOCM, DOTX | ✅ | Own parser and page layout: styles, theme fonts and colours, lists, tables (style bands, merges, borders, repeated header rows), images and text wrap, text boxes, links, bookmarks, custom tab stops with leaders, headers and footers with page numbers, footnotes at the bottom of their page, paragraphs split across pages with widow/orphan control and keep-with-next, sections with their own page size. Not yet: charts, SmartArt, comments, columns, EMF/WMF |
+| PPTX | 🔜 detected | Own renderer — next phase |
+| DOC, XLS, PPT, ODT, ODS, ODP, RTF, EPUB | 🔜 detected | Later phases |
+
+## Detection
+
+`detect()` identifies a file from its bytes, strongest signal first: caller override → magic bytes → container
+structure → specific MIME type → extension → content heuristics.
+
+- **ZIP** files: reads only `[Content_Types].xml` / `mimetype` to tell DOCX, XLSX, PPTX (and macro variants), ODF and EPUB apart.
+- **CFB** files: reads the compound-file directory to tell DOC, XLS and PPT apart, and to spot password-protected Office files.
+- **Text**: WHATWG binary sniffing, BOM / UTF-16 / UTF-8 detection, then HTML, XML, SVG, JSON, CSV/TSV, Markdown and shebang checks.
+
+## Dependency policy
+
+Open source (MIT), and we only depend on actively maintained libraries, pinned to current releases:
+`pdfjs-dist`, `fflate`, `dompurify`, `markdown-it`, `shiki`. Detection, CSV parsing, the JSON tree, the viewer
+shell and (next) the Office renderers are our own code. Unmaintained or restrictively-licensed libraries
+(AGPL, non-commercial) are not used.
+
+## Viewer props
+
+| Prop | Description |
+| --- | --- |
+| `source` | URL, `{ url, headers, credentials }`, File, Blob, ArrayBuffer or Uint8Array. Keep it stable between renders. |
+| `fileName`, `mimeType` | Hints for detection when the source has none. |
+| `type` | Force a document kind and skip detection. |
+| `theme` | `'auto'` (default), `'light'` or `'dark'`. Override any `--dp-*` CSS variable on `.dp-root`. |
+| `pdf.assetsUrl` | Where pdf.js `cmaps/`, `standard_fonts/`, `wasm/`, `iccs/` are served (copy them from `pdfjs-dist`). |
+| `pdf.createWorker` | Supply your own pdf.js worker. |
+| `html.allowScripts`, `html.allowExternalResources` | Loosen the HTML sandbox. Both off by default. |
+| `renderers` | Replace or extend the built-in renderers (`defaultRenderers` is exported). |
+| `maxBytes` | Refuse larger files. |
+| `onLoad`, `onError` | Callbacks with the detection result or the error. |
+
+### Office fonts (optional)
+
+Word and Excel files use fonts like Calibri and Cambria that most non-Windows machines lack, which changes
+line breaks. For Word-accurate layout, install the metric-compatible open fonts and import them once:
+
+```bash
+npm i @fontsource/carlito @fontsource/caladea @fontsource/arimo @fontsource/tinos @fontsource/cousine
+```
+
+```ts
+import '@doc-preview/react/office-fonts';
+```
+
+## Development
+
+```bash
+npm install
+```
+
+```bash
+npm run dev        # demo at http://localhost:5173 (regenerates sample files first)
+```
+
+```bash
+npm test           # core unit tests + detection against real sample files
+```
+
+```bash
+npm run typecheck && npm run build
+```
+
+Sample files are generated by `apps/demo/scripts/make-samples.mjs`. On macOS it also uses `sips` and `textutil`
+to produce JPEG/GIF/TIFF/HEIC/AVIF/BMP and DOCX/DOC/ODT/RTF samples.
+
+## Roadmap
+
+1. **Office, small documents:** own PPTX renderer; DOCX columns, comments and charts; XLSX charts, images, comments and conditional formatting; XLS / ODS.
+2. **HEIC / TIFF decoders** for browsers without native support.
+3. **Large documents:** virtualized PDF pages, canvas grid for spreadsheets, virtualized code view, range requests.
+4. **Search, print, thumbnails, outline** across formats.

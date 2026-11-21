@@ -1,0 +1,408 @@
+// Generates the demo's sample files into public/samples.
+// Pure Node for most formats; macOS `sips` / `textutil` (when present) add JPEG, GIF, TIFF, HEIC, AVIF, BMP, DOCX, DOC, ODT, RTF.
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { deflateSync } from 'node:zlib';
+import { strToU8, zipSync } from 'fflate';
+import { buildSampleXlsx } from './xlsx-sample.mjs';
+import { buildSampleDocx } from './docx-sample.mjs';
+
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const out = join(root, 'public', 'samples');
+mkdirSync(out, { recursive: true });
+const write = (name, data) => writeFileSync(join(out, name), data);
+const has = (cmd) => {
+  try {
+    execFileSync('which', [cmd], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// ---------- PNG (gradient with shapes and transparency) ----------
+function crc32(buf) {
+  let c = ~0;
+  for (const b of buf) {
+    c ^= b;
+    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+  }
+  return ~c >>> 0;
+}
+function pngChunk(type, data) {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length);
+  const td = Buffer.concat([Buffer.from(type), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(td));
+  return Buffer.concat([len, td, crc]);
+}
+function makePng(w, h) {
+  const raw = Buffer.alloc((w * 4 + 1) * h);
+  for (let y = 0; y < h; y++) {
+    raw[y * (w * 4 + 1)] = 0;
+    for (let x = 0; x < w; x++) {
+      const i = y * (w * 4 + 1) + 1 + x * 4;
+      const t = x / w;
+      let r = Math.round(40 + 180 * t), g = Math.round(90 + 100 * (y / h)), b = Math.round(220 - 120 * t), a = 255;
+      const dx = x - w * 0.32, dy = y - h * 0.5;
+      if (dx * dx + dy * dy < (h * 0.28) ** 2) [r, g, b] = [255, 200, 60];
+      if (x > w * 0.58 && x < w * 0.88 && y > h * 0.25 && y < h * 0.75) [r, g, b] = [245, 245, 250];
+      if (y > h * 0.9) a = Math.round(255 * (1 - (y - h * 0.9) / (h * 0.1)));
+      raw[i] = r; raw[i + 1] = g; raw[i + 2] = b; raw[i + 3] = a;
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8; ihdr[9] = 6; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', deflateSync(raw)),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+write('landscape.png', makePng(1200, 750));
+
+/** A simple bar chart image for the DOCX sample. */
+function makeChartPng(w, h) {
+  const raw = Buffer.alloc((w * 4 + 1) * h);
+  const bars = [42, 55, 61, 58, 72, 80, 86, 91];
+  for (let y = 0; y < h; y++) {
+    raw[y * (w * 4 + 1)] = 0;
+    for (let x = 0; x < w; x++) {
+      const i = y * (w * 4 + 1) + 1 + x * 4;
+      let [r, g, b] = [255, 255, 255];
+      if (y === h - 30 && x > 30) [r, g, b] = [120, 120, 120];
+      if ((h - 30 - y) % 50 === 0 && y < h - 30 && x > 30) [r, g, b] = [230, 230, 230];
+      const slot = Math.floor((x - 50) / 68);
+      const inBar = x > 50 && (x - 50) % 68 < 44 && slot < bars.length;
+      if (inBar && y < h - 30 && h - 30 - y < bars[slot] * 2.6) [r, g, b] = slot === bars.length - 1 ? [237, 125, 49] : [68, 114, 196];
+      raw[i] = r; raw[i + 1] = g; raw[i + 2] = b; raw[i + 3] = 255;
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8; ihdr[9] = 6;
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), pngChunk('IHDR', ihdr), pngChunk('IDAT', deflateSync(raw)), pngChunk('IEND', Buffer.alloc(0))]);
+}
+
+if (has('sips')) {
+  const src = join(out, 'landscape.png');
+  const conv = (fmt, name, width) => {
+    try {
+      const resize = width ? ['--resampleWidth', String(width)] : [];
+      execFileSync('sips', ['-s', 'format', fmt, ...resize, src, '--out', join(out, name)], { stdio: 'ignore' });
+    } catch {
+      console.warn(`sips could not write ${name}`);
+    }
+  };
+  conv('jpeg', 'photo.jpg');
+  conv('gif', 'animation-frame.gif');
+  conv('tiff', 'scan.tiff', 480);
+  conv('heic', 'iphone.heic');
+  conv('avif', 'modern.avif');
+  conv('bmp', 'bitmap.bmp', 320);
+}
+
+// ---------- SVG ----------
+write('diagram.svg', `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#4f7cff"/><stop offset="1" stop-color="#9b5cff"/></linearGradient></defs>
+  <rect width="640" height="360" rx="24" fill="url(#g)"/>
+  <g font-family="system-ui, sans-serif" fill="#fff">
+    <text x="40" y="80" font-size="34" font-weight="700">doc-preview</text>
+    <text x="40" y="118" font-size="18" opacity=".85">Vector images stay sharp at any zoom level.</text>
+  </g>
+  <g fill="none" stroke="#fff" stroke-width="3">
+    <rect x="40" y="170" width="150" height="120" rx="12"/><rect x="245" y="170" width="150" height="120" rx="12"/><rect x="450" y="170" width="150" height="120" rx="12"/>
+    <path d="M190 230h55M395 230h55"/>
+  </g>
+  <g font-family="system-ui, sans-serif" fill="#fff" font-size="18" text-anchor="middle">
+    <text x="115" y="236">Load</text><text x="320" y="236">Detect</text><text x="525" y="236">Render</text>
+  </g>
+  <script>alert('scripts inside SVG never run in the viewer')</script>
+</svg>
+`);
+
+// ---------- PDF (hand-written, two pages, standard fonts) ----------
+function makePdf() {
+  const esc = (s) => s.replace(/[\\()]/g, (c) => '\\' + c);
+  const text = (x, y, size, font, s) => `BT /${font} ${size} Tf ${x} ${y} Td (${esc(s)}) Tj ET`;
+  const page1 = [
+    '0.18 0.44 0.87 rg 0 742 612 50 re f',
+    '1 1 1 rg', text(50, 760, 22, 'F2', 'doc-preview sample PDF'),
+    '0.1 0.12 0.18 rg',
+    text(50, 700, 16, 'F2', '1. Rendered in your browser'),
+    text(50, 676, 12, 'F1', 'This PDF is drawn with pdf.js running in a Web Worker. No server is involved.'),
+    text(50, 660, 12, 'F1', 'Try selecting this text: a transparent text layer sits on top of the canvas.'),
+    text(50, 620, 16, 'F2', '2. Zoom and rotate'),
+    text(50, 596, 12, 'F1', 'Use the toolbar to zoom from 25% to 500% and to rotate pages in 90 degree steps.'),
+    text(50, 580, 12, 'F1', 'Pages are re-rendered at the new scale so text stays sharp.'),
+    text(50, 540, 16, 'F2', '3. Standard fonts'),
+    text(50, 516, 12, 'F1', 'Helvetica is not embedded in this file; pdf.js loads its standard font data instead.'),
+    text(50, 500, 12, 'F3', 'Courier: the quick brown fox jumps over the lazy dog 0123456789'),
+    '0.93 0.95 0.98 rg 50 380 512 90 re f', '0.18 0.44 0.87 RG 2 w 50 380 512 90 re S',
+    '0.1 0.12 0.18 rg', text(66, 440, 13, 'F2', 'Tip'), text(66, 420, 12, 'F1', 'Open your own PDF from the sidebar to test real-world documents.'),
+    text(50, 60, 10, 'F1', 'Page 1 of 2'),
+  ].join('\n');
+  const rows = [['Format', 'Engine', 'Status'], ['PDF', 'pdf.js', 'Ready'], ['Images', 'Browser', 'Ready'], ['CSV', 'Own parser', 'Ready'], ['DOCX', 'Own renderer', 'Next'], ['XLSX', 'Own renderer', 'Next'], ['PPTX', 'Own renderer', 'Next']];
+  const table = rows.flatMap((r, i) => {
+    const y = 680 - i * 28;
+    return [
+      i === 0 ? '0.18 0.44 0.87 rg 50 ' + (y - 8) + ' 512 28 re f' : i % 2 ? '0.95 0.96 0.98 rg 50 ' + (y - 8) + ' 512 28 re f' : '',
+      i === 0 ? '1 1 1 rg' : '0.1 0.12 0.18 rg',
+      text(62, y, 12, i === 0 ? 'F2' : 'F1', r[0]), text(232, y, 12, i === 0 ? 'F2' : 'F1', r[1]), text(422, y, 12, i === 0 ? 'F2' : 'F1', r[2]),
+    ];
+  });
+  const page2 = ['0.1 0.12 0.18 rg', text(50, 740, 20, 'F2', 'Format support'), ...table,
+    '0.2 0.7 0.4 rg 50 300 120 120 re f', '0.95 0.6 0.2 rg 196 300 120 120 re f', '0.85 0.25 0.3 rg 342 300 120 120 re f',
+    '0.1 0.12 0.18 rg', text(50, 270, 12, 'F1', 'Vector shapes and colours are drawn by the PDF content stream.'),
+    text(50, 60, 10, 'F1', 'Page 2 of 2')].join('\n');
+
+  const objs = [];
+  objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+  objs[2] = '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>';
+  const res = '<< /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R >> >>';
+  objs[3] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources ${res} /Contents 8 0 R >>`;
+  objs[4] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources ${res} /Contents 9 0 R >>`;
+  objs[5] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+  objs[6] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  objs[7] = '<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>';
+  objs[8] = `<< /Length ${Buffer.byteLength(page1)} >>\nstream\n${page1}\nendstream`;
+  objs[9] = `<< /Length ${Buffer.byteLength(page2)} >>\nstream\n${page2}\nendstream`;
+  objs[10] = '<< /Title (doc-preview sample) /Producer (doc-preview make-samples) >>';
+
+  let pdf = '%PDF-1.7\n%\xE2\xE3\xCF\xD3\n';
+  const offsets = [];
+  for (let i = 1; i < objs.length; i++) {
+    offsets[i] = Buffer.byteLength(pdf, 'latin1');
+    pdf += `${i} 0 obj\n${objs[i]}\nendobj\n`;
+  }
+  const xref = Buffer.byteLength(pdf, 'latin1');
+  pdf += `xref\n0 ${objs.length}\n0000000000 65535 f \n`;
+  for (let i = 1; i < objs.length; i++) pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+  pdf += `trailer\n<< /Size ${objs.length} /Root 1 0 R /Info 10 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf, 'latin1');
+}
+write('report.pdf', makePdf());
+
+// ---------- text formats ----------
+write('README.md', `# doc-preview
+
+A React library that previews **documents in the browser** — no server, no uploads.
+
+## Supported today
+
+| Format | Engine | Notes |
+| --- | --- | --- |
+| PDF | pdf.js | Text selection, zoom, rotate |
+| Images | Browser | PNG, JPEG, GIF, WebP, AVIF, SVG… |
+| CSV / TSV | Own parser | Delimiter detection |
+| Markdown | markdown-it | Sanitized, highlighted code |
+
+## Example
+
+\`\`\`tsx
+import { DocViewer } from '@doc-preview/react';
+import '@doc-preview/react/styles.css';
+
+export function Preview({ file }: { file: File }) {
+  return <DocViewer source={file} />;
+}
+\`\`\`
+
+> Raw HTML in Markdown is ignored, so this is safe: <script>alert(1)</script>
+
+- [x] Detection by magic bytes
+- [x] Sandboxed HTML
+- [ ] DOCX, XLSX, PPTX — next
+
+Visit https://example.com for more.
+`);
+
+write('app.ts', `// A small TypeScript sample for the code viewer.
+type Kind = 'pdf' | 'image' | 'csv';
+
+interface Doc {
+  name: string;
+  kind: Kind;
+  size: number;
+}
+
+export function largest(docs: Doc[]): Doc | undefined {
+  return docs.reduce<Doc | undefined>((best, d) => (!best || d.size > best.size ? d : best), undefined);
+}
+
+const docs: Doc[] = [
+  { name: 'report.pdf', kind: 'pdf', size: 4_200 },
+  { name: 'photo.jpg', kind: 'image', size: 88_000 },
+  { name: 'people.csv', kind: 'csv', size: 512 },
+];
+
+console.log(\`Largest: \${largest(docs)?.name}\`);
+`);
+
+write('script.py', `#!/usr/bin/env python3
+"""Detected as Python by its file name; the shebang works too."""
+from dataclasses import dataclass
+
+
+@dataclass
+class Page:
+    number: int
+    text: str
+
+    def words(self) -> int:
+        return len(self.text.split())
+
+
+pages = [Page(i, "lorem ipsum " * i) for i in range(1, 4)]
+print(sum(p.words() for p in pages))
+`);
+
+write('notes.txt', `Plain text sample
+=================
+
+Plain text files are shown with line numbers and an optional word wrap toggle.
+The encoding is detected automatically (UTF-8, UTF-16 with or without BOM, or Windows-1252).
+
+Unicode works: café · naïve · 日本語 · emoji 📄
+\tTabs are preserved.
+This is a very long line that keeps going so you can try the wrap toggle in the viewer toolbar and see how the text reflows inside the available width instead of scrolling sideways.
+`);
+
+write('people.csv', `id,name,email,city,joined,score
+1,Ada Lovelace,ada@example.com,London,1843-07-10,98.5
+2,Alan Turing,alan@example.com,Wilmslow,1936-05-28,99.1
+3,Grace Hopper,grace@example.com,"New York, NY",1952-01-01,97.3
+4,"Edsger ""EWD"" Dijkstra",edsger@example.com,Austin,1959-12-01,96.0
+5,Barbara Liskov,barbara@example.com,Boston,1974-06-01,95.4
+6,Ken Thompson,ken@example.com,"Murray Hill, NJ",1969-08-01,94.8
+7,Margaret Hamilton,margaret@example.com,Cambridge,1965-03-15,99.4
+8,Donald Knuth,don@example.com,Stanford,1962-09-01,97.9
+9,Frances Allen,fran@example.com,"Peru, NY",1957-07-15,95.0
+10,"Multi-line
+note",multi@example.com,Nowhere,2000-01-01,
+`);
+
+write('prices-semicolon.csv', `Product;Price;Stock
+Notebook;3,50;120
+Pen;1,20;800
+Backpack;24,99;35
+`);
+
+write('inventory.tsv', `sku\tproduct\tqty\tprice
+A-100\tWidget\t12\t3.99
+A-101\tGadget\t4\t12.50
+B-200\tDoohickey\t0\t7.25
+`);
+
+write('data.json', JSON.stringify({
+  name: 'doc-preview',
+  version: '0.1.0',
+  formats: { ready: ['pdf', 'image', 'csv', 'markdown', 'html', 'json', 'code'], next: ['docx', 'xlsx', 'pptx'] },
+  features: [
+    { id: 'detect', description: 'Magic bytes, ZIP and CFB container inspection', done: true },
+    { id: 'zoom', description: 'Zoom 25% – 500%', done: true },
+    { id: 'virtualize', description: 'Render only visible pages', done: false },
+  ],
+  limits: { maxBytes: null, workers: true },
+  numbers: Array.from({ length: 30 }, (_, i) => i * i),
+}, null, 2));
+
+write('feed.xml', `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>doc-preview releases</title>
+    <link>https://example.com</link>
+    <item>
+      <title>0.1.0</title>
+      <description>PDF, images, CSV, Markdown, HTML, JSON and code.</description>
+    </item>
+  </channel>
+</rss>
+`);
+
+write('page.html', `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>HTML sample</title>
+  <style>
+    body { font-family: Georgia, serif; max-width: 680px; margin: 40px auto; padding: 0 20px; color: #222; line-height: 1.6; }
+    h1 { color: #2f6fde; }
+    .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px 20px; background: #fafbff; }
+    #status { font-family: system-ui; font-weight: 600; color: #1a7f37; }
+  </style>
+</head>
+<body>
+  <h1>Sandboxed HTML</h1>
+  <p>This page is shown in an <code>&lt;iframe sandbox&gt;</code> with its own opaque origin, so it can't read the host page.</p>
+  <div class="card">
+    <p id="status">Scripts are blocked — this text did not change.</p>
+    <p>External images are blocked too: <img src="https://example.com/tracker.png" alt="(blocked image)"></p>
+    <p><a href="https://example.com">Links</a> open in a new tab.</p>
+  </div>
+  <script>document.getElementById('status').textContent = 'Scripts are running (allowScripts is on).';</script>
+</body>
+</html>
+`);
+
+// ---------- audio (2 s, 440 Hz → 660 Hz) ----------
+function makeWav() {
+  const rate = 22050, seconds = 2, n = rate * seconds;
+  const buf = Buffer.alloc(44 + n * 2);
+  buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write('WAVE', 8);
+  buf.write('fmt ', 12); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(rate, 24); buf.writeUInt32LE(rate * 2, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34);
+  buf.write('data', 36); buf.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) {
+    const f = i < n / 2 ? 440 : 660;
+    const env = Math.min(1, i / 800, (n - i) / 800);
+    buf.writeInt16LE(Math.round(Math.sin((2 * Math.PI * f * i) / rate) * 9000 * env), 44 + i * 2);
+  }
+  return buf;
+}
+write('tone.wav', makeWav());
+
+// ---------- Office ----------
+const officeHtml = join(out, '.office-source.html');
+writeFileSync(officeHtml, `<html><body><h1>Quarterly report</h1><p>This document was generated for the doc-preview demo.</p>
+<h2>Highlights</h2><ul><li><b>Revenue</b> grew 12%</li><li><i>Costs</i> fell 3%</li></ul>
+<table border="1"><tr><th>Region</th><th>Q1</th><th>Q2</th></tr><tr><td>North</td><td>120</td><td>140</td></tr><tr><td>South</td><td>98</td><td>101</td></tr></table>
+</body></html>`);
+if (has('textutil')) {
+  for (const [fmt, name] of [['docx', 'textutil.docx'], ['doc', 'legacy.doc'], ['odt', 'open.odt'], ['rtf', 'rich.rtf']]) {
+    execFileSync('textutil', ['-convert', fmt, officeHtml, '-output', join(out, name)]);
+  }
+}
+rmSync(officeHtml);
+
+// Feature-rich DOCX built from the WordprocessingML spec (see docx-sample.mjs).
+write('report.docx', buildSampleDocx({ chartPng: makeChartPng(600, 300), photoPng: makePng(480, 300) }));
+
+// Feature-rich XLSX built from the SpreadsheetML spec (see xlsx-sample.mjs).
+write('budget.xlsx', buildSampleXlsx());
+
+// Placeholder PPTX: enough structure for detection. Replaced by a full deck with the PPTX renderer.
+write('slides.pptx', zipSync({
+  '[Content_Types].xml': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
+</Types>`),
+  '_rels/.rels': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>
+</Relationships>`),
+  'ppt/presentation.xml': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>`),
+}));
+
+console.log(`Samples written to ${out}`);
+console.log(existsSync(join(out, 'photo.jpg')) ? 'Image conversions: yes' : 'Image conversions skipped (no sips)');
