@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { RendererProps } from '../types';
 import { useObjectUrl } from '../useObjectUrl';
+import { useFitScale } from '../fit';
 
 /** Formats only some browsers decode natively. */
 const PARTIAL_SUPPORT: Record<string, string> = {
@@ -10,13 +11,12 @@ const PARTIAL_SUPPORT: Record<string, string> = {
   'image/jxl': 'JPEG XL',
 };
 
-export default function ImageRenderer({ data, detection, fileName, zoom, rotation }: RendererProps) {
+export default function ImageRenderer({ data, detection, fileName, zoom, rotation, onInfo }: RendererProps) {
   const mime = detection.kind === 'svg' ? 'image/svg+xml' : detection.mime;
   // SVG goes through <img>, where scripts and external loads never run.
   const url = useObjectUrl(data, mime);
   const containerRef = useRef<HTMLDivElement>(null);
   const [natural, setNatural] = useState<{ w: number; h: number }>();
-  const [fit, setFit] = useState(1);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -25,23 +25,8 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
   }, [url]);
 
   const sideways = rotation % 180 !== 0;
-
-  // Fit large images to the container at 100% zoom; never upscale small ones.
-  useLayoutEffect(() => {
-    const el = containerRef.current;
-    if (!el || !natural) return;
-    const update = () => {
-      const w = sideways ? natural.h : natural.w;
-      const h = sideways ? natural.w : natural.h;
-      const availW = el.clientWidth - 32;
-      const availH = el.clientHeight - 32;
-      setFit(Math.min(1, availW / w, availH > 100 ? availH / h : Infinity));
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [natural, sideways]);
+  const rotated = natural ? (sideways ? { w: natural.h, h: natural.w } : natural) : undefined;
+  const scale = useFitScale(containerRef, zoom, rotated, onInfo, { x: 32, y: 32 }, 'page');
 
   if (failed) {
     const name = PARTIAL_SUPPORT[detection.mime];
@@ -57,7 +42,6 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
     );
   }
 
-  const scale = fit * zoom;
   const w = natural ? natural.w * scale : undefined;
   const h = natural ? natural.h * scale : undefined;
   const boxW = natural ? (sideways ? h : w) : undefined;

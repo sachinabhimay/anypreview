@@ -1420,3 +1420,32 @@ img.dp-xl__drawing {
   vertical-align: bottom;
   text-indent: 0;
 }
+
+.dp-toolbar__pages {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.dp-toolbar__page-input {
+  width: 3.2em;
+  height: 28px;
+  padding: 0 6px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.dp-toolbar__zoom {
+  min-width: 76px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dp-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.dp-btn:disabled:hover {
+  background: transparent;
+}

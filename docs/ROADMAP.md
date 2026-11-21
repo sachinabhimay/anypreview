@@ -7,6 +7,83 @@ Where the project stands and what comes next, in the order agreed:
 Sizes are rough: **S** ≈ a day, **M** ≈ a few days, **L** ≈ a week or more.
 Every item ships with sample files in the demo, parser tests, and a browser check.
 
+## Working backlog (one at a time, locally; push and optimise later)
+
+This merges the pending per-format work (Phase 1), the everyday viewer features people use most
+(Phase 2), and file types we don't open yet, into one order. The phase sections below keep the detail.
+
+### A. Everyday viewer features we don't have yet
+
+Based on what the most widely used viewers (Adobe Acrobat Reader, Google Drive preview, Microsoft's
+online Office viewers, macOS Preview) put front and centre and bind to keyboard shortcuts.
+
+| Feature | Today | Applies to |
+| --- | --- | --- |
+| Page / slide / sheet navigation: "3 of 12" box, previous/next, PgUp/PgDn/Home/End | Slide counter only | PDF, DOCX, PPTX, XLSX sheets |
+| Fit width / fit page / actual size | Zoom only (DOCX/PPTX auto-fit) | PDF, DOCX, PPTX, images |
+| Search (Ctrl+F) with highlights, match count, next/previous | None | All text formats |
+| Thumbnails sidebar | None | PDF, DOCX, PPTX |
+| Outline / table of contents panel | None | PDF bookmarks, DOCX headings, PPTX titles, Markdown |
+| Print | None | All |
+| Copy: consistent text selection; copy cell ranges | Partial | All; XLSX ranges |
+| Remember position (page, zoom) when reopening | None | All |
+| Keyboard and screen-reader access throughout | Partial | All |
+| UI text in other languages, right-to-left UI | English only | All |
+
+Already have: download, full screen, zoom, rotate, light/dark theme, presenter (PPTX), speaker notes.
+
+### B. Pending features per document type
+
+| Type | Pending |
+| --- | --- |
+| **XLSX** | Comments/notes, conditional formatting, shapes and text boxes on sheets, `####` overflow, shrink-to-fit, freeze-pane line polish |
+| **DOCX** | Comments margin, multi-column sections, SmartArt (from saved drawing), tracked-changes view, EMF/WMF images, more field types |
+| **PPTX** | ~110 rarer preset shapes, video/audio playback, transitions and entrance animations, EMF/WMF images |
+| **PDF** | Outline panel, form filling, annotation display options (via pdf.js) |
+| **Images** | TIFF (own decoder), HEIC outside Safari, multi-page TIFF, EXIF orientation check |
+| **Charts** | Office 2016 types (waterfall, treemap, sunburst, histogram, box and whisker, funnel), trendlines, error bars |
+
+### C. File types we don't open yet
+
+| Type | Today | Plan |
+| --- | --- | --- |
+| Password-protected DOCX/XLSX/PPTX | Detected | Ask for password, decrypt with WebCrypto |
+| ODT / ODS / ODP | Detected | Map OpenDocument XML onto our Word / Excel / PowerPoint models |
+| RTF | Detected | Own tokenizer → Word model |
+| EPUB | Detected | Chapters in the sandboxed HTML view + table of contents |
+| XLS, XLSB | Detected | Binary records → Excel model |
+| DOC, PPT | Detected | Binary formats → Word / PowerPoint models (largest effort) |
+| Email: EML, MSG | MSG detected | Headers, body (sandboxed HTML), attachments list opening in the viewer |
+| ZIP archives | Detected | File list; open contained files in the viewer |
+| Jupyter notebooks (.ipynb) | Shown as JSON | Cells: Markdown, highlighted code, outputs (images, tables) |
+| Apple Pages / Numbers / Keynote | Not detected | Show the preview image the file embeds |
+| Fonts: TTF, OTF, WOFF, WOFF2 | Not detected | Glyph sheet and sample text |
+| Visio (VSDX), XPS / OXPS | Not detected | Later; lower demand |
+
+### Order
+
+| # | Item | From | Size |
+| --- | --- | --- | --- |
+| 1 | ✅ Viewer controller + page/slide/sheet navigation + fit width/page/actual (foundation for 2, 4, 5 and the hooks API) | A | M |
+| 2 | Search with highlights across all formats | A | L |
+| 3 | XLSX comments, conditional formatting, `####`, shapes | B | M |
+| 4 | Thumbnails sidebar + outline panel | A | M |
+| 5 | Print | A | M |
+| 6 | DOCX comments, columns, SmartArt | B | M |
+| 7 | Password-protected Office files | C | M |
+| 8 | Jupyter notebooks, ZIP listing, email (EML/MSG) | C | M |
+| 9 | EMF/WMF images | B | L |
+| 10 | TIFF decoder, HEIC | B | M |
+| 11 | PPTX: remaining shapes, media playback, transitions | B | M |
+| 12 | OpenDocument (ODT/ODS/ODP) | C | L |
+| 13 | RTF, EPUB, Apple iWork previews, fonts | C | M each |
+| 14 | XLS, XLSB | C | L |
+| 15 | Copy/selection polish, remember position, accessibility audit, translations | A | M |
+| 16 | Office 2016 chart types, trendlines | B | M |
+| 17 | DOC, PPT | C | L |
+
+Then: Phase 3 (virtualization), Phase 4 (benchmarks, optimisation, release), Phase 5 (public hooks API).
+
 ## Phase 0 — groundwork ✅ (done, except Linux baselines and CI's first run, which need a GitHub remote)
 
 Everything after this relies on real documents and real browsers, so set these up before adding features.

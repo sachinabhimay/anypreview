@@ -66,7 +66,10 @@ shell and (next) the Office renderers are our own code. Unmaintained or restrict
 | `html.allowScripts`, `html.allowExternalResources` | Loosen the HTML sandbox. Both off by default. |
 | `renderers` | Replace or extend the built-in renderers (`defaultRenderers` is exported). |
 | `maxBytes` | Refuse larger files. |
+| `defaultZoom` | `'auto'` (default), `'fit-width'`, `'fit-page'`, `'actual'`, or a number (1 = 100%). |
 | `onLoad`, `onError` | Callbacks with the detection result or the error. |
+| `onPageChange`, `onZoomChange` | Page / slide / sheet in view, and zoom changes. |
+| `ref` | `DocViewerHandle`: `goTo`, `next`, `prev`, `setZoom`, `zoomIn`, `zoomOut`, `rotate`, `download`, `getState`. |
 
 ### Office fonts (optional)
 

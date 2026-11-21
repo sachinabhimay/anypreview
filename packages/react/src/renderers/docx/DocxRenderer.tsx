@@ -3,6 +3,7 @@ import { parseDocx, type Block, type DocxDocument, type DocxSection, type Inline
 import type { RendererProps } from '../../types';
 import { BlockBox, Blocks, DocxContext, TableView, type DocxRenderContext } from './blocks';
 import { useBlobUrls } from '../../useObjectUrl';
+import { useFitScale, usePageTracking } from '../../fit';
 
 /** A piece of a block placed on a page: a whole block, some table rows, or a vertical slice of a paragraph. */
 interface PageItem {
@@ -231,7 +232,7 @@ function lineCuts(block: HTMLElement): number[] {
   return cuts;
 }
 
-export default function DocxRenderer({ data, zoom, onInfo }: RendererProps) {
+export default function DocxRenderer({ data, zoom, onInfo, registerNavigation }: RendererProps) {
   const parsed = useMemo((): { doc: DocxDocument } | { error: Error } => {
     try {
       return { doc: parseDocx(data) };
@@ -248,7 +249,7 @@ export default function DocxRenderer({ data, zoom, onInfo }: RendererProps) {
       </div>
     );
   }
-  return <DocxView doc={parsed.doc} zoom={zoom} onInfo={onInfo} />;
+  return <DocxView doc={parsed.doc} zoom={zoom} onInfo={onInfo} registerNavigation={registerNavigation} />;
 }
 
 /** blob: URLs for embedded images (shared, reference-counted cache). */
@@ -258,7 +259,7 @@ function useMediaUrls(doc: DocxDocument): Map<string, string> {
   );
 }
 
-function DocxView({ doc, zoom, onInfo }: { doc: DocxDocument; zoom: number; onInfo?: RendererProps['onInfo'] }) {
+function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument } & Pick<RendererProps, 'zoom' | 'onInfo' | 'registerNavigation'>) {
   const media = useMediaUrls(doc);
   const measureRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -304,22 +305,14 @@ function DocxView({ doc, zoom, onInfo }: { doc: DocxDocument; zoom: number; onIn
     setLayout({ epoch: fontEpoch, pages: paginate(doc, m) });
   }, [needsMeasure, fontEpoch, doc]);
 
-  // At 100% zoom, shrink pages to fit a narrow viewer (like "fit width"); zooming in goes past it.
-  const [fit, setFit] = useState(1);
-  const widest = useMemo(() => Math.max(...doc.sections.map((s) => s.page.width)), [doc]);
-  useLayoutEffect(() => {
-    const scroller = rootRef.current?.parentElement;
-    if (!scroller) return;
-    const update = () => setFit(Math.min(1, (scroller.clientWidth - 8) / (widest + 32)));
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(scroller);
-    return () => ro.disconnect();
-  }, [widest]);
-
+  // Fit modes use the widest page (plus the gutter around pages) and the first page's height.
+  const natural = useMemo(() => {
+    const first = doc.sections[0]!.page;
+    return { w: Math.max(...doc.sections.map((s) => s.page.width)) + 32, h: first.height + 40 };
+  }, [doc]);
   // Scale with a transform, not CSS zoom: zoom can re-wrap text differently from the measured
   // layout, while a transform is purely visual. The outer box reserves the scaled size for scrolling.
-  const scale = zoom * fit;
+  const scale = useFitScale(rootRef, zoom, natural, onInfo, { x: 8, y: 0 });
   const hasLayout = !!layout;
   const pagesRef = useRef<HTMLDivElement>(null);
   const [pagesSize, setPagesSize] = useState<{ w: number; h: number }>();
@@ -334,9 +327,7 @@ function DocxView({ doc, zoom, onInfo }: { doc: DocxDocument; zoom: number; onIn
   }, [hasLayout]);
 
   const pages = layout?.pages;
-  useEffect(() => {
-    if (pages) onInfo?.({ pageCount: pages.length });
-  }, [pages, onInfo]);
+  usePageTracking(rootRef, '.dp-docx__page', pages?.length ?? 0, onInfo, registerNavigation, 'page');
 
   const onInternalLink = useCallback((anchor: string) => {
     const root = rootRef.current?.querySelector('.dp-docx__pages');

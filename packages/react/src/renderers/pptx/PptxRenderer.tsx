@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { parsePptx, type Presentation } from '@doc-preview/core';
 import type { RendererProps } from '../../types';
 import { useBlobUrls } from '../../useObjectUrl';
+import { useFitScale, usePageTracking } from '../../fit';
 import { SlideCanvas, SlideContext, type SlideRenderContext } from './slide';
 
-export default function PptxRenderer({ data, zoom, onInfo }: RendererProps) {
+export default function PptxRenderer({ data, zoom, onInfo, registerNavigation }: RendererProps) {
   const parsed = useMemo((): { pres: Presentation } | { error: Error } => {
     try {
       return { pres: parsePptx(data) };
@@ -22,60 +23,21 @@ export default function PptxRenderer({ data, zoom, onInfo }: RendererProps) {
       </div>
     );
   }
-  return <PresentationView pres={parsed.pres} zoom={zoom} onInfo={onInfo} />;
+  return <PresentationView pres={parsed.pres} zoom={zoom} onInfo={onInfo} registerNavigation={registerNavigation} />;
 }
 
-function PresentationView({ pres, zoom, onInfo }: { pres: Presentation; zoom: number; onInfo?: RendererProps['onInfo'] }) {
+function PresentationView({ pres, zoom, onInfo, registerNavigation }: { pres: Presentation } & Pick<RendererProps, 'zoom' | 'onInfo' | 'registerNavigation'>) {
   const media = useBlobUrls(pres.media, () =>
     [...pres.media].map(([path, m]) => [path, new Blob([m.bytes as BlobPart], { type: m.mime })] as [string, Blob]),
   );
   const rootRef = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState(1);
   const [showNotes, setShowNotes] = useState(false);
   const [presenting, setPresenting] = useState<number>();
-  const [current, setCurrent] = useState(1);
   const hasNotes = pres.slides.some((s) => s.notes);
-  const scale = fit * zoom;
-
-  useEffect(() => onInfo?.({ pageCount: pres.slides.length }), [pres, onInfo]);
-
-  // Fit slides to the viewer width at 100% zoom.
-  useLayoutEffect(() => {
-    const scroller = rootRef.current?.parentElement;
-    if (!scroller) return;
-    const update = () => setFit(Math.min(1, (scroller.clientWidth - 48) / pres.width));
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(scroller);
-    return () => ro.disconnect();
-  }, [pres.width]);
-
-  // Track the slide in view for the counter: the last slide whose top has passed the upper third.
-  useEffect(() => {
-    const root = rootRef.current;
-    const scroller = root?.parentElement;
-    if (!root || !scroller) return;
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const line = scroller.getBoundingClientRect().top + scroller.clientHeight / 3;
-      let n = 1;
-      for (const el of root.querySelectorAll<HTMLElement>('[data-slide]')) {
-        if (el.getBoundingClientRect().top <= line) n = Number(el.dataset.slide);
-        else break;
-      }
-      setCurrent(n);
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    update();
-    scroller.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      scroller.removeEventListener('scroll', onScroll);
-      cancelAnimationFrame(frame);
-    };
-  }, [pres, scale]);
+  // Fit modes use one slide plus its caption and the gutter around it.
+  const natural = useMemo(() => ({ w: pres.width + 48, h: pres.height + 72 }), [pres]);
+  const scale = useFitScale(rootRef, zoom, natural, onInfo, { x: 0, y: 0 });
+  usePageTracking(rootRef, '[data-slide]', pres.slides.length, onInfo, registerNavigation, 'slide');
 
   const goTo = useCallback(
     (n: number) => {
@@ -91,10 +53,7 @@ function PresentationView({ pres, zoom, onInfo }: { pres: Presentation; zoom: nu
     <SlideContext.Provider value={ctx}>
       <div ref={rootRef} className="dp-pptx">
         <div className="dp-subbar">
-          <span>
-            Slide {current} of {pres.slides.length}
-            {pres.unsupported.length > 0 && ` · Not shown yet: ${pres.unsupported.join(', ')}`}
-          </span>
+          <span>{pres.unsupported.length > 0 ? `Not shown yet: ${pres.unsupported.join(', ')}` : `${pres.slides.length} slides`}</span>
           <span className="dp-row">
             {hasNotes && (
               <label className="dp-check">

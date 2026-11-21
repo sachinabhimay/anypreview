@@ -10,6 +10,7 @@ import {
   type RenderTask,
 } from 'pdfjs-dist';
 import type { PdfOptions, RendererProps } from '../../types';
+import { useFitScale, usePageTracking } from '../../fit';
 
 /** Above this the canvas gets too large on phones; text stays sharp enough. */
 const MAX_DEVICE_PIXEL_RATIO = 2;
@@ -47,13 +48,11 @@ interface PasswordRequest {
   incorrect: boolean;
 }
 
-export default function PdfRenderer({ data, zoom, rotation, options, onInfo }: RendererProps) {
+export default function PdfRenderer({ data, zoom, rotation, options, onInfo, registerNavigation }: RendererProps) {
   const [doc, setDoc] = useState<PDFDocumentProxy>();
   const [error, setError] = useState<Error>();
   const [passwordRequest, setPasswordRequest] = useState<PasswordRequest>();
   const assetsUrl = options.pdf?.assetsUrl;
-  const onInfoRef = useRef(onInfo);
-  onInfoRef.current = onInfo;
 
   useEffect(() => {
     setDoc(undefined);
@@ -69,7 +68,6 @@ export default function PdfRenderer({ data, zoom, rotation, options, onInfo }: R
         if (!active) return;
         setPasswordRequest(undefined);
         setDoc(d);
-        onInfoRef.current?.({ pageCount: d.numPages });
       },
       (err: unknown) => {
         // A destroyed task rejects with "Loading aborted"; that is expected after cleanup.
@@ -101,10 +99,30 @@ export default function PdfRenderer({ data, zoom, rotation, options, onInfo }: R
       </div>
     );
   }
+  return <PdfDocumentView doc={doc} zoom={zoom} rotation={rotation} onInfo={onInfo} registerNavigation={registerNavigation} />;
+}
+
+function PdfDocumentView({ doc, zoom, rotation, onInfo, registerNavigation }: { doc: PDFDocumentProxy } & Pick<RendererProps, 'zoom' | 'rotation' | 'onInfo' | 'registerNavigation'>) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  // Fit modes are computed from the first page's size at 100%.
+  const [natural, setNatural] = useState<{ w: number; h: number }>();
+  useEffect(() => {
+    let alive = true;
+    void doc.getPage(1).then((page) => {
+      if (!alive) return;
+      const vp = page.getViewport({ scale: PixelsPerInch.PDF_TO_CSS_UNITS, rotation: (page.rotate + rotation) % 360 });
+      setNatural({ w: vp.width, h: vp.height });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [doc, rotation]);
+  const scale = useFitScale(rootRef, zoom, natural, onInfo);
+  usePageTracking(rootRef, '.dp-pdf__page', doc.numPages, onInfo, registerNavigation, 'page');
   return (
-    <div className="dp-pdf">
+    <div ref={rootRef} className="dp-pdf">
       {Array.from({ length: doc.numPages }, (_, i) => (
-        <PdfPage key={i + 1} doc={doc} pageNumber={i + 1} scale={zoom} rotation={rotation} />
+        <PdfPage key={i + 1} doc={doc} pageNumber={i + 1} scale={scale} rotation={rotation} />
       ))}
     </div>
   );

@@ -166,7 +166,9 @@ function computeLayout(sheet: Sheet): Layout {
   };
 }
 
-export default function XlsxRenderer({ data, zoom }: RendererProps) {
+export default function XlsxRenderer({ data, zoom: zoomRequest, onInfo, registerNavigation }: RendererProps) {
+  // Spreadsheets have no page to fit: fit modes mean 100%.
+  const zoom = typeof zoomRequest === 'number' ? zoomRequest : 1;
   const parsed = useMemo((): { wb: Workbook } | { error: Error } => {
     try {
       return { wb: parseXlsx(data) };
@@ -183,15 +185,31 @@ export default function XlsxRenderer({ data, zoom }: RendererProps) {
       </div>
     );
   }
-  return <WorkbookView wb={parsed.wb} zoom={zoom} />;
+  return <WorkbookView wb={parsed.wb} zoom={zoom} onInfo={onInfo} registerNavigation={registerNavigation} />;
 }
 
-function WorkbookView({ wb, zoom }: { wb: Workbook; zoom: number }) {
+function WorkbookView({ wb, zoom, onInfo, registerNavigation }: { wb: Workbook; zoom: number } & Pick<RendererProps, 'onInfo' | 'registerNavigation'>) {
   const visible = useMemo(() => wb.sheets.map((s, i) => ({ s, i })).filter(({ s }) => s.state === 'visible'), [wb]);
   const [active, setActive] = useState(visible[0]?.i ?? 0);
   const [selection, setSelection] = useState<Selection>({ row: 0, col: 0 });
   const [pendingScroll, setPendingScroll] = useState<Selection>();
   const sheet = wb.sheets[active];
+  // Sheets are the "pages" for navigation.
+  const activeIndex = Math.max(0, visible.findIndex((v) => v.i === active));
+  useEffect(() => {
+    onInfo?.({ pageCount: visible.length, currentPage: activeIndex + 1, pageLabel: 'sheet', scale: zoom });
+  }, [visible.length, activeIndex, zoom, onInfo]);
+  useEffect(() => {
+    registerNavigation?.({
+      goTo: (n) => {
+        const target = visible[Math.min(Math.max(n, 1), visible.length) - 1];
+        if (!target) return;
+        setActive(target.i);
+        setSelection({ row: 0, col: 0 });
+      },
+    });
+    return () => registerNavigation?.(null);
+  }, [visible, registerNavigation]);
   const media = useBlobUrls(wb.media, () => [...wb.media].map(([p, m]) => [p, new Blob([m.bytes as BlobPart], { type: m.mime })] as [string, Blob]));
 
   const followLink = (href: string) => {

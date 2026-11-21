@@ -1,11 +1,13 @@
 import {
   Component,
+  forwardRef,
   lazy,
   Suspense,
   useCallback,
   useEffect,
   useMemo,
   useRef,
+  useImperativeHandle,
   useState,
   type ComponentType,
   type CSSProperties,
@@ -17,7 +19,7 @@ import { defaultRenderers, pickRenderer } from './registry';
 import { Toolbar } from './Toolbar';
 import { useResolvedTheme } from './useResolvedTheme';
 import { formatBytes } from './util';
-import type { RendererDefinition, RendererInfo, RendererProps, ThemeMode, ViewerOptions } from './types';
+import type { NavigationHandle, RendererDefinition, RendererInfo, RendererProps, ThemeMode, ViewerOptions, Zoom } from './types';
 
 export interface DocViewerProps extends ViewerOptions {
   /** URL, `{ url, headers }`, File, Blob, ArrayBuffer or Uint8Array. Keep it stable between renders. */
@@ -35,8 +37,27 @@ export interface DocViewerProps extends ViewerOptions {
   maxBytes?: number;
   className?: string;
   style?: CSSProperties;
+  /** Initial zoom: a fit mode or an exact scale (1 = 100%). Defaults to `auto`. */
+  defaultZoom?: Zoom;
   onLoad?: (info: { detection: DetectionResult; byteLength: number; fileName?: string }) => void;
   onError?: (error: Error) => void;
+  /** Fires when the page, slide or sheet in view changes (1-based). */
+  onPageChange?: (page: number, pageCount: number) => void;
+  /** Fires when the zoom request or the resulting scale changes. */
+  onZoomChange?: (zoom: Zoom, scale: number) => void;
+}
+
+/** Imperative controls, for apps that build their own toolbar. */
+export interface DocViewerHandle {
+  goTo: (page: number) => void;
+  next: () => void;
+  prev: () => void;
+  setZoom: (zoom: Zoom) => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
+  rotate: () => void;
+  download: () => void;
+  getState: () => { page?: number; pageCount?: number; zoom: Zoom; scale?: number; rotation: number };
 }
 
 type State =
@@ -44,7 +65,7 @@ type State =
   | { status: 'ready'; data: Uint8Array; detection: DetectionResult; fileName?: string }
   | { status: 'error'; error: Error };
 
-const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
+export const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
 
 // One lazy component per renderer definition, so React keeps component identity stable.
 const lazyCache = new WeakMap<RendererDefinition, LazyExoticComponent<ComponentType<RendererProps>>>();
@@ -84,7 +105,7 @@ function sourceKey(source: DocSource): unknown {
   return source;
 }
 
-export function DocViewer(props: DocViewerProps) {
+export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function DocViewer(props, ref) {
   const {
     source,
     fileName,
@@ -98,26 +119,37 @@ export function DocViewer(props: DocViewerProps) {
     style,
     onLoad,
     onError,
+    onPageChange,
+    onZoomChange,
+    defaultZoom = 'auto',
     pdf,
     html,
   } = props;
 
   const [state, setState] = useState<State>({ status: 'loading', loaded: 0 });
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState<Zoom>(defaultZoom);
   const [rotation, setRotation] = useState(0);
   const [info, setInfo] = useState<RendererInfo>({});
   const rootRef = useRef<HTMLDivElement>(null);
   const resolvedTheme = useResolvedTheme(theme);
 
+  const navRef = useRef<NavigationHandle | null>(null);
+
   // Keep callbacks out of the effect's dependencies.
-  const callbacks = useRef({ onLoad, onError });
-  callbacks.current = { onLoad, onError };
+  const callbacks = useRef({ onLoad, onError, onPageChange, onZoomChange });
+  callbacks.current = { onLoad, onError, onPageChange, onZoomChange };
+
+  // Renderers report partial updates; merge them.
+  const onInfo = useCallback((next: RendererInfo) => setInfo((prev) => ({ ...prev, ...next })), []);
+  const registerNavigation = useCallback((h: NavigationHandle | null) => {
+    navRef.current = h;
+  }, []);
 
   const key = sourceKey(source);
   useEffect(() => {
     const controller = new AbortController();
     setState({ status: 'loading', loaded: 0 });
-    setZoom(1);
+    setZoom(defaultZoom);
     setRotation(0);
     setInfo({});
     (async () => {
@@ -149,12 +181,32 @@ export function DocViewer(props: DocViewerProps) {
   const zoomMode = renderer?.zoom ?? 'none';
   const options = useMemo<ViewerOptions>(() => ({ pdf, html }), [pdf, html]);
 
-  const stepZoom = useCallback((dir: 1 | -1) => {
-    setZoom((z) => {
-      const next = dir > 0 ? ZOOM_STEPS.find((s) => s > z + 1e-6) : [...ZOOM_STEPS].reverse().find((s) => s < z - 1e-6);
-      return next ?? z;
-    });
-  }, []);
+  // Zoom steps start from the scale actually shown, so "zoom in" from fit-width is smooth.
+  const currentScale = info.scale ?? (typeof zoom === 'number' ? zoom : 1);
+  const stepZoom = useCallback(
+    (dir: 1 | -1) => {
+      const next = dir > 0 ? ZOOM_STEPS.find((s) => s > currentScale + 1e-3) : [...ZOOM_STEPS].reverse().find((s) => s < currentScale - 1e-3);
+      if (next !== undefined) setZoom(next);
+    },
+    [currentScale],
+  );
+
+  const pageCount = info.pageCount ?? 0;
+  const page = info.currentPage ?? (pageCount ? 1 : undefined);
+  const goTo = useCallback(
+    (n: number) => {
+      if (!pageCount) return;
+      navRef.current?.goTo(Math.min(Math.max(1, Math.round(n)), pageCount));
+    },
+    [pageCount],
+  );
+
+  useEffect(() => {
+    if (page && pageCount) callbacks.current.onPageChange?.(page, pageCount);
+  }, [page, pageCount]);
+  useEffect(() => {
+    callbacks.current.onZoomChange?.(zoom, currentScale);
+  }, [zoom, currentScale]);
 
   const download = useCallback(() => {
     if (state.status !== 'ready') return;
@@ -174,8 +226,34 @@ export function DocViewer(props: DocViewerProps) {
     else void el.requestFullscreen?.();
   }, []);
 
+  useImperativeHandle(
+    ref,
+    () => ({
+      goTo,
+      next: () => page && goTo(page + 1),
+      prev: () => page && goTo(page - 1),
+      setZoom,
+      zoomIn: () => stepZoom(1),
+      zoomOut: () => stepZoom(-1),
+      rotate: () => setRotation((r) => (r + 90) % 360),
+      download,
+      getState: () => ({ page, pageCount: pageCount || undefined, zoom, scale: info.scale, rotation }),
+    }),
+    [goTo, page, pageCount, stepZoom, download, zoom, info.scale, rotation],
+  );
+
   // Keyboard shortcuts while focus is inside the viewer.
   const onKeyDown = (e: React.KeyboardEvent) => {
+    const target = e.target as HTMLElement;
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable;
+    if (!typing && pageCount > 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const to = e.key === 'PageDown' ? (page ?? 1) + 1 : e.key === 'PageUp' ? (page ?? 1) - 1 : e.key === 'Home' ? 1 : e.key === 'End' ? pageCount : undefined;
+      if (to !== undefined) {
+        e.preventDefault();
+        goTo(to);
+        return;
+      }
+    }
     if (!(e.ctrlKey || e.metaKey) || zoomMode === 'none') return;
     if (e.key === '=' || e.key === '+') {
       e.preventDefault();
@@ -185,7 +263,7 @@ export function DocViewer(props: DocViewerProps) {
       stepZoom(-1);
     } else if (e.key === '0') {
       e.preventDefault();
-      setZoom(1);
+      setZoom('auto');
     }
   };
 
@@ -215,7 +293,8 @@ export function DocViewer(props: DocViewerProps) {
         rotation={rotation}
         theme={resolvedTheme}
         options={options}
-        onInfo={setInfo}
+        onInfo={onInfo}
+        registerNavigation={registerNavigation}
       />
     );
     body = (
@@ -228,7 +307,7 @@ export function DocViewer(props: DocViewerProps) {
             </div>
           }
         >
-          {zoomMode === 'css' ? <div className="dp-css-zoom" style={{ zoom }}>{content}</div> : content}
+          {zoomMode === 'css' ? <div className="dp-css-zoom" style={{ zoom: typeof zoom === 'number' ? zoom : 1 }}>{content}</div> : content}
         </Suspense>
       </RendererBoundary>
     );
@@ -246,13 +325,18 @@ export function DocViewer(props: DocViewerProps) {
         <Toolbar
           fileName={state.status === 'ready' ? state.fileName : undefined}
           detection={state.status === 'ready' ? state.detection : undefined}
-          pageCount={info.pageCount}
+          page={page}
+          pageCount={pageCount || undefined}
+          pageLabel={info.pageLabel ?? 'page'}
+          onGoTo={goTo}
           zoom={zoom}
+          scale={currentScale}
           canZoom={zoomMode !== 'none'}
+          canFit={!!renderer?.fit}
           canRotate={!!renderer?.rotate}
           onZoomIn={() => stepZoom(1)}
           onZoomOut={() => stepZoom(-1)}
-          onZoomReset={() => setZoom(1)}
+          onZoom={setZoom}
           onRotate={() => setRotation((r) => (r + 90) % 360)}
           onDownload={state.status === 'ready' ? download : undefined}
           onFullscreen={fullscreen}
@@ -263,4 +347,4 @@ export function DocViewer(props: DocViewerProps) {
       </div>
     </div>
   );
-}
+});
