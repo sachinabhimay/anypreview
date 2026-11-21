@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   columnLetters,
   parseCellRef,
@@ -8,11 +8,14 @@ import {
   type CellStyle,
   type FontStyle,
   type Sheet,
+  type SheetDrawing,
   type TextRun,
   type Workbook,
 } from '@doc-preview/core';
 import type { RendererProps } from '../../types';
 import { fontFamily } from '../../fonts';
+import { ChartView } from '../../chart/ChartView';
+import { useBlobUrls } from '../../useObjectUrl';
 
 /** Phase 1 renders plain DOM; beyond this many cells we truncate (virtualized grid comes later). */
 const MAX_CELLS = 60_000;
@@ -189,6 +192,7 @@ function WorkbookView({ wb, zoom }: { wb: Workbook; zoom: number }) {
   const [selection, setSelection] = useState<Selection>({ row: 0, col: 0 });
   const [pendingScroll, setPendingScroll] = useState<Selection>();
   const sheet = wb.sheets[active];
+  const media = useBlobUrls(wb.media, () => [...wb.media].map(([p, m]) => [p, new Blob([m.bytes as BlobPart], { type: m.mime })] as [string, Blob]));
 
   const followLink = (href: string) => {
     // Internal links look like "#Sheet2!B4" or "#'My sheet'!A1".
@@ -220,10 +224,14 @@ function WorkbookView({ wb, zoom }: { wb: Workbook; zoom: number }) {
       {sheet.unsupported.length > 0 && (
         <div className="dp-xl__notice">Not shown yet: {sheet.unsupported.join(', ')}.</div>
       )}
+      {sheet.isChartSheet ? (
+        <ChartSheetView key={active} sheet={sheet} zoom={zoom} />
+      ) : (
       <SheetGrid
         key={active}
         wb={wb}
         sheet={sheet}
+        media={media}
         zoom={zoom}
         selection={selection}
         onSelect={setSelection}
@@ -231,6 +239,7 @@ function WorkbookView({ wb, zoom }: { wb: Workbook; zoom: number }) {
         scrollTo={pendingScroll}
         onScrolled={() => setPendingScroll(undefined)}
       />
+      )}
       {visible.length > 0 && (
         <div className="dp-xl__tabs" role="tablist" aria-label="Sheets">
           {visible.map(({ s, i }) => (
@@ -258,6 +267,7 @@ function WorkbookView({ wb, zoom }: { wb: Workbook; zoom: number }) {
 interface GridProps {
   wb: Workbook;
   sheet: Sheet;
+  media: Map<string, string>;
   zoom: number;
   selection: Selection;
   onSelect: (s: Selection) => void;
@@ -266,7 +276,7 @@ interface GridProps {
   onScrolled: () => void;
 }
 
-function SheetGrid({ wb, sheet, zoom, selection, onSelect, onLink, scrollTo, onScrolled }: GridProps) {
+function SheetGrid({ wb, sheet, media, zoom, selection, onSelect, onLink, scrollTo, onScrolled }: GridProps) {
   const layout = useMemo(() => computeLayout(sheet), [sheet]);
   const styleCss = useMemo(() => wb.styles.map(baseCss), [wb]);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -312,7 +322,8 @@ function SheetGrid({ wb, sheet, zoom, selection, onSelect, onLink, scrollTo, onS
 
   return (
     <div ref={scrollRef} className="dp-xl__scroll" dir={sheet.rightToLeft ? 'rtl' : undefined}>
-      <table className="dp-xl__grid" style={{ width: totalWidth, zoom }}>
+      <div className="dp-xl__canvas" style={{ zoom, width: totalWidth }}>
+      <table className="dp-xl__grid" style={{ width: totalWidth }}>
         <colgroup>
           <col style={{ width: rowHeaderWidth }} />
           {layout.cols.map((c) => (
@@ -440,10 +451,102 @@ function SheetGrid({ wb, sheet, zoom, selection, onSelect, onLink, scrollTo, onS
           })}
         </tbody>
       </table>
+      {sheet.drawings.map((d, i) => {
+        const box = drawingBox(d, sheet, layout, rowHeaderWidth, colWidth, rowHeight);
+        return box ? <DrawingView key={i} d={d} box={box} media={media} /> : null;
+      })}
+      </div>
       {(layout.truncatedRows || layout.truncatedCols) && (
         <div className="dp-xl__truncated">
           Showing the first {layout.rows.length.toLocaleString()} rows and {layout.cols.length} columns. Large-sheet support is coming.
         </div>
+      )}
+    </div>
+  );
+}
+
+/** Pixel position of a drawing over the grid, from its cell anchors and the visible column/row sizes. */
+function drawingBox(
+  d: SheetDrawing,
+  sheet: Sheet,
+  layout: { rows: number[]; cols: number[] },
+  rowHeaderWidth: number,
+  colWidth: (c: number) => number,
+  rowHeight: (r: number) => number,
+): { x: number; y: number; w: number; h: number } | undefined {
+  const xOf = (col: number, off: number) => {
+    let x = rowHeaderWidth;
+    for (const c of layout.cols) {
+      if (c >= col) break;
+      x += colWidth(c);
+    }
+    // Beyond the rendered columns: extend with default widths.
+    const last = layout.cols[layout.cols.length - 1] ?? -1;
+    if (col > last + 1) x += (col - last - 1) * sheet.defaultColWidth;
+    return x + (sheet.cols.get(col)?.hidden ? 0 : off);
+  };
+  const yOf = (row: number, off: number) => {
+    let y = HEADER_HEIGHT;
+    for (const r of layout.rows) {
+      if (r >= row) break;
+      y += rowHeight(r);
+    }
+    const last = layout.rows[layout.rows.length - 1] ?? -1;
+    if (row > last + 1) y += (row - last - 1) * sheet.defaultRowHeight;
+    return y + (sheet.rows.get(row)?.hidden ? 0 : off);
+  };
+  if (d.from) {
+    const x = xOf(d.from.col, d.from.colOff);
+    const y = yOf(d.from.row, d.from.rowOff);
+    if (d.to) return { x, y, w: Math.max(1, xOf(d.to.col, d.to.colOff) - x), h: Math.max(1, yOf(d.to.row, d.to.rowOff) - y) };
+    if (d.size) return { x, y, ...{ w: d.size.w, h: d.size.h } };
+  }
+  if (d.pos && d.size) return { x: rowHeaderWidth + d.pos.x, y: HEADER_HEIGHT + d.pos.y, w: d.size.w, h: d.size.h };
+  return undefined;
+}
+
+function DrawingView({ d, box, media }: { d: SheetDrawing; box: { x: number; y: number; w: number; h: number }; media: Map<string, string> }) {
+  const style: CSSProperties = { position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h };
+  if (d.kind === 'chart' && d.chart) {
+    return (
+      <div className="dp-xl__drawing" style={style}>
+        <ChartView chart={d.chart} width={box.w} height={box.h} label={d.name} />
+      </div>
+    );
+  }
+  const url = d.src ? media.get(d.src) : undefined;
+  if (d.kind === 'image' && url) {
+    return <img className="dp-xl__drawing" src={url} alt={d.name ?? ''} style={{ ...style, objectFit: 'fill' }} draggable={false} />;
+  }
+  return (
+    <div className="dp-xl__drawing dp-xl__drawing--placeholder" style={style}>
+      {d.name ?? 'Drawing'}
+    </div>
+  );
+}
+
+/** A chart sheet: one chart filling the view. */
+function ChartSheetView({ sheet, zoom }: { sheet: Sheet; zoom: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 800, h: 500 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => setSize({ w: Math.max(200, el.clientWidth - 32), h: Math.max(160, el.clientHeight - 32) });
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const chart = sheet.drawings.find((d) => d.kind === 'chart')?.chart;
+  return (
+    <div ref={ref} className="dp-xl__chartsheet">
+      {chart ? (
+        <div style={{ zoom }}>
+          <ChartView chart={chart} width={size.w / zoom} height={size.h / zoom} label={sheet.name} />
+        </div>
+      ) : (
+        <div className="dp-message">This chart sheet has no chart that can be shown yet.</div>
       )}
     </div>
   );

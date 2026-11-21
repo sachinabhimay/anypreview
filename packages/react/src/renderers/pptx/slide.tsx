@@ -13,6 +13,7 @@ import type {
   TextParagraph,
 } from '@doc-preview/core';
 import { fontFamily } from '../../fonts';
+import { ChartView } from '../../chart/ChartView';
 
 export interface SlideRenderContext {
   media: Map<string, string>;
@@ -346,6 +347,12 @@ export function ElementView({ el }: { el: SlideElement }): ReactNode {
           {el.children.map((c, i) => (
             <ElementView key={i} el={c} />
           ))}
+        </div>
+      );
+    case 'chart':
+      return (
+        <div className="dp-slide__el" style={boxCss(el)}>
+          <ChartView chart={el.chart} width={Math.max(1, el.w)} height={Math.max(1, el.h)} />
         </div>
       );
     case 'placeholder':

@@ -22,7 +22,9 @@ Everything after this relies on real documents and real browsers, so set these u
 
 Ordered by how many documents each one affects.
 
-### 1.1 Charts (shared by DOCX, XLSX, PPTX) — L
+### 1.1 Charts (shared by DOCX, XLSX, PPTX) — L ✅
+Done: own ChartML parser and SVG renderer (bar/column clustered, stacked and 100%, line, area, pie, doughnut, scatter, radar, combo with secondary axis, data labels, legends, manual layout); 3D, stock, bubble and pie-of-pie drawn approximately; charts in PPTX, DOCX, XLSX sheets and chart sheets; XLSX sheet images. Remaining: Office 2016 chart types (waterfall, treemap, sunburst, histogram, box and whisker, funnel), trendlines, error bars.
+
 Charts appear in all three Office formats and are the most visible gap.
 - Parse ChartML (`c:chartSpace`): series, categories, cached values, axes, legend, titles, data labels, colours (reuse `drawingml/color`).
 - Our own SVG chart renderer: column/bar (clustered, stacked, 100%), line, area, pie/doughnut, scatter, then combo charts.
@@ -169,7 +171,7 @@ const thumbs = useThumbnails(viewer, { width: 120 });
 | Format | Status |
 | --- | --- |
 | PDF, images (except HEIC/TIFF outside Safari), CSV/TSV, JSON, Markdown, HTML, code/text, audio/video | ✅ |
-| XLSX | ✅ except charts, images, comments, conditional formatting |
-| DOCX | ✅ except charts, columns, comments, EMF/WMF |
-| PPTX | ✅ except charts, animations, transitions, media playback, ~110 rarer shapes |
+| XLSX | ✅ except comments, conditional formatting, shapes |
+| DOCX | ✅ except columns, comments, SmartArt, EMF/WMF |
+| PPTX | ✅ except animations, transitions, media playback, ~110 rarer shapes |
 | DOC, XLS, PPT, ODT, ODS, ODP, RTF, EPUB, XLSB, encrypted Office | Detected only |

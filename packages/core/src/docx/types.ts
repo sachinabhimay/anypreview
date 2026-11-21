@@ -139,7 +139,14 @@ export interface Paragraph {
   anchors?: string[];
 }
 
-export type Inline = TextInline | LineBreak | TabStop | ImageInline | LinkInline | NoteRef | FieldInline | Placeholder | TextBox;
+export type Inline = TextInline | LineBreak | TabStop | ImageInline | LinkInline | NoteRef | FieldInline | Placeholder | TextBox | ChartInline;
+
+export interface ChartInline extends Floating {
+  type: 'chart';
+  width: number;
+  height: number;
+  chart: import('../chart/types').ChartModel;
+}
 
 export interface TextInline {
   type: 'text';

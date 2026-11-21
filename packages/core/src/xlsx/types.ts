@@ -5,6 +5,8 @@
 
 export interface Workbook {
   sheets: Sheet[];
+  /** Images used by sheet drawings, by package path. */
+  media: Map<string, { bytes: Uint8Array; mime: string }>;
   /** Resolved cell styles; `Cell.style` indexes into this. */
   styles: CellStyle[];
   date1904: boolean;
@@ -35,6 +37,31 @@ export interface Sheet {
   rightToLeft: boolean;
   /** Things in the sheet this version does not render yet (charts, images, comments...). */
   unsupported: string[];
+  /** Charts and pictures floating over the grid. */
+  drawings: SheetDrawing[];
+  /** A chart sheet: a tab that holds only a chart (in `drawings`). */
+  isChartSheet: boolean;
+}
+
+/** Cell-relative position: column/row index plus an offset in px inside that cell. */
+export interface CellAnchor {
+  col: number;
+  row: number;
+  colOff: number;
+  rowOff: number;
+}
+
+export interface SheetDrawing {
+  /** twoCell: from + to; oneCell: from + size; absolute: position + size (px). */
+  from?: CellAnchor;
+  to?: CellAnchor;
+  size?: { w: number; h: number };
+  pos?: { x: number; y: number };
+  kind: 'chart' | 'image' | 'placeholder';
+  chart?: import('../chart/types').ChartModel;
+  /** Package path of the image; look it up in Workbook.media. */
+  src?: string;
+  name?: string;
 }
 
 export interface RowInfo {

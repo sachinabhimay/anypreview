@@ -1,6 +1,8 @@
 import { OpcPackage } from '../ooxml/package';
 import { attr, boolAttr, element, elements, localName, numAttr, textContent, relId, type XmlElement } from '../xml/parse';
 import { Numbering, mapSymbolChar } from './numbering';
+import { parseChartPart } from '../chart/parse';
+import { DEFAULT_CLR_MAP } from '../drawingml/color';
 import {
   colorFrom,
   emu,
@@ -598,7 +600,18 @@ class DocxParser {
         this.emit(segments, { type: 'placeholder', label: 'Shape', width, height, ...wrap });
       }
     } else if (uri.endsWith('/chart')) {
-      this.unsupported.add('charts');
+      const rel = this.pkg.rels(part).get(relId(findDeep(graphicData, 'chart')) ?? '');
+      try {
+        if (!rel) throw new Error('missing chart part');
+        const chart = parseChartPart(this.pkg, rel.target, { scheme: this.sheet.theme.colors, clrMap: DEFAULT_CLR_MAP });
+        for (const u of chart.unsupported) this.unsupported.add(u);
+        this.emit(segments, { type: 'chart', width, height, chart, ...wrap });
+      } catch {
+        this.unsupported.add('some charts');
+        this.emit(segments, { type: 'placeholder', label: 'Chart', width, height, ...wrap });
+      }
+    } else if (uri.includes('chartex')) {
+      this.unsupported.add('Office 2016 chart types (waterfall, treemap, ...)');
       this.emit(segments, { type: 'placeholder', label: 'Chart', width, height, ...wrap });
     } else if (uri.endsWith('/diagram')) {
       this.unsupported.add('SmartArt');

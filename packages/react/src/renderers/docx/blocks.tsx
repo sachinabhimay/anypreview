@@ -1,6 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { Block, BorderLine, Inline, Paragraph, ParagraphStyle, RunStyle, Table } from '@doc-preview/core';
 import { fontFamily, singleLineFactor } from '../../fonts';
+import { ChartView } from '../../chart/ChartView';
 
 export interface DocxRenderContext {
   /** Package path → blob: URL. */
@@ -155,6 +156,12 @@ function InlineView({ inline }: { inline: Inline }): ReactNode {
       return (
         <span className="dp-docx__placeholder" style={{ width: inline.width, height: inline.height, ...floatCss(inline.wrap), display: inline.wrap === 'block' ? 'flex' : 'inline-flex' }}>
           {inline.label}
+        </span>
+      );
+    case 'chart':
+      return (
+        <span className="dp-docx__chart" style={{ width: inline.width, height: inline.height, ...floatCss(inline.wrap), display: inline.wrap === 'block' ? 'block' : 'inline-block' }}>
+          <ChartView chart={inline.chart} width={inline.width} height={inline.height} />
         </span>
       );
     case 'textbox':

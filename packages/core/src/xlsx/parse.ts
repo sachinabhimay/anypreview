@@ -1,9 +1,12 @@
 import { OpcPackage } from '../ooxml/package';
-import { attr, boolAttr, element, elements, numAttr, path, textContent, relId, type XmlElement } from '../xml/parse';
+import { attr, boolAttr, element, elements, localName, numAttr, path, textContent, relId, type XmlElement } from '../xml/parse';
 import { readIndexedPalette, readThemeColors, type ColorContext } from './colors';
+import { parseChartPart } from '../chart/parse';
+import { DEFAULT_CLR_MAP, readColorScheme, type ColorContext as DrawingColorContext } from '../drawingml/color';
+import { emuPx } from '../drawingml/fill';
 import { formatValue, isDateFormat, isoToSerial } from './numfmt';
 import { readFont, readStyles } from './styles';
-import type { Cell, ColInfo, FontStyle, MergeRange, RowInfo, Sheet, TextRun, Workbook } from './types';
+import type { Cell, CellAnchor, ColInfo, FontStyle, MergeRange, RowInfo, Sheet, SheetDrawing, TextRun, Workbook } from './types';
 
 /** Column letters → 0-based index ("A" → 0, "AA" → 26). */
 export function columnIndex(letters: string): number {
@@ -96,20 +99,36 @@ export function parseXlsx(bytes: Uint8Array, options: ParseXlsxOptions = {}): Wo
 
   const rels = pkg.rels(workbookPath);
   const sheets: Sheet[] = [];
+  const media = new Map<string, { bytes: Uint8Array; mime: string }>();
+  const drawingCtx: DrawingContext = {
+    pkg,
+    media,
+    color: { scheme: readColorScheme(themeRel ? pkg.xml(themeRel.target) : undefined), clrMap: DEFAULT_CLR_MAP },
+  };
   for (const s of elements(element(workbook, 'sheets'), 'sheet')) {
     const rel = rels.get(relId(s) ?? '');
     const name = attr(s, 'name') ?? `Sheet${sheets.length + 1}`;
     const state = (attr(s, 'state') ?? 'visible') as Sheet['state'];
+    if (rel?.type.endsWith('/chartsheet')) {
+      const sheet = emptySheet(name, state, defaultFont);
+      sheet.isChartSheet = true;
+      const chartDoc = pkg.xml(rel.target);
+      sheet.drawings = readDrawings(element(chartDoc, 'drawing'), rel.target, drawingCtx, sheet.unsupported);
+      sheets.push(sheet);
+      continue;
+    }
     if (!rel || !rel.type.endsWith('/worksheet')) {
-      // Chart sheets and dialog sheets: listed so the tab exists, rendered as unsupported.
-      sheets.push(emptySheet(name, state, defaultFont, [rel?.type.endsWith('/chartsheet') ? 'chart sheet' : 'non-worksheet sheet']));
+      // Dialog and macro sheets: listed so the tab exists, rendered as unsupported.
+      sheets.push(emptySheet(name, state, defaultFont, ['non-worksheet sheet']));
       continue;
     }
     const doc = pkg.xml(rel.target);
     if (!doc) continue;
-    sheets.push(readSheet(doc, name, state, { pkg, sheetPath: rel.target, shared, styles, defaultFont, ctx, date1904, maxRows: options.maxRows ?? Infinity }));
+    const sheet = readSheet(doc, name, state, { pkg, sheetPath: rel.target, shared, styles, defaultFont, ctx, date1904, maxRows: options.maxRows ?? Infinity });
+    sheet.drawings = readDrawings(element(doc, 'drawing'), rel.target, drawingCtx, sheet.unsupported);
+    sheets.push(sheet);
   }
-  return { sheets, styles, date1904, defaultFont };
+  return { sheets, styles, date1904, defaultFont, media };
 }
 
 function emptySheet(name: string, state: Sheet['state'], font: FontStyle, unsupported: string[] = []): Sheet {
@@ -130,7 +149,96 @@ function emptySheet(name: string, state: Sheet['state'], font: FontStyle, unsupp
     defaultRowHeight: ptToPx(15),
     rightToLeft: false,
     unsupported,
+    drawings: [],
+    isChartSheet: false,
   };
+}
+
+interface DrawingContext {
+  pkg: OpcPackage;
+  media: Map<string, { bytes: Uint8Array; mime: string }>;
+  color: DrawingColorContext;
+}
+
+const IMAGE_MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml' };
+
+function readAnchor(el: XmlElement | undefined): CellAnchor | undefined {
+  if (!el) return undefined;
+  const n = (name: string) => Number(textContent(element(el, name)) || 0);
+  return { col: n('col'), row: n('row'), colOff: emuPx(n('colOff')), rowOff: emuPx(n('rowOff')) };
+}
+
+/** Charts and pictures in a sheet's drawing part (xdr:wsDr). Shapes are reported as unsupported. */
+function readDrawings(drawingEl: XmlElement | undefined, sheetPath: string, c: DrawingContext, unsupported: string[]): SheetDrawing[] {
+  const rel = drawingEl ? c.pkg.rels(sheetPath).get(relId(drawingEl) ?? '') : undefined;
+  const doc = rel ? c.pkg.xml(rel.target) : undefined;
+  if (!rel || !doc) return [];
+  const drawingRels = c.pkg.rels(rel.target);
+  const out: SheetDrawing[] = [];
+  const note = (u: string) => {
+    if (!unsupported.includes(u)) unsupported.push(u);
+  };
+  for (const anchor of elements(doc)) {
+    const tag = localName(anchor.name);
+    if (!tag.endsWith('Anchor')) continue;
+    const ext = element(anchor, 'ext');
+    const pos = element(anchor, 'pos');
+    const base: Omit<SheetDrawing, 'kind'> = {
+      from: readAnchor(element(anchor, 'from')),
+      to: tag === 'twoCellAnchor' ? readAnchor(element(anchor, 'to')) : undefined,
+      size: ext ? { w: emuPx(numAttr(ext, 'cx')), h: emuPx(numAttr(ext, 'cy')) } : undefined,
+      pos: pos ? { x: emuPx(numAttr(pos, 'x')), y: emuPx(numAttr(pos, 'y')) } : undefined,
+    };
+    const content = elements(anchor).find((e) => ['graphicFrame', 'pic', 'sp', 'grpSp', 'cxnSp', 'AlternateContent'].includes(localName(e.name)));
+    if (!content) continue;
+    const kind = localName(content.name);
+    const name = attr(findDescendant(content, 'cNvPr'), 'name');
+    if (kind === 'graphicFrame') {
+      const data = findDescendant(content, 'graphicData');
+      const uri = attr(data, 'uri') ?? '';
+      const chartRel = drawingRels.get(relId(findDescendant(data, 'chart')) ?? '');
+      if (uri.endsWith('/chart') && chartRel) {
+        try {
+          const chart = parseChartPart(c.pkg, chartRel.target, c.color);
+          for (const u of chart.unsupported) note(u);
+          out.push({ ...base, kind: 'chart', chart, name });
+          continue;
+        } catch {
+          // fall through
+        }
+      }
+      note(uri.includes('chartex') ? 'Office 2016 chart types (waterfall, treemap, ...)' : 'some charts');
+      out.push({ ...base, kind: 'placeholder', name: name ?? 'Chart' });
+    } else if (kind === 'pic') {
+      const imgRel = drawingRels.get(attr(findDescendant(content, 'blip'), 'embed') ?? '');
+      if (imgRel && !imgRel.external) {
+        const ext2 = imgRel.target.split('.').pop()?.toLowerCase() ?? '';
+        const mime = IMAGE_MIME[ext2];
+        const bytes = c.pkg.bytes(imgRel.target);
+        if (mime && bytes) {
+          c.media.set(imgRel.target, { bytes, mime });
+          out.push({ ...base, kind: 'image', src: imgRel.target, name });
+          continue;
+        }
+        note(ext2 === 'emf' || ext2 === 'wmf' ? 'EMF/WMF images' : 'some images');
+      }
+      out.push({ ...base, kind: 'placeholder', name: name ?? 'Picture' });
+    } else {
+      note('shapes and text boxes');
+    }
+  }
+  return out;
+}
+
+function findDescendant(el: XmlElement | undefined, local: string): XmlElement | undefined {
+  if (!el) return undefined;
+  for (const ch of el.children) {
+    if (typeof ch === 'string') continue;
+    if (localName(ch.name) === local) return ch;
+    const hit = findDescendant(ch, local);
+    if (hit) return hit;
+  }
+  return undefined;
 }
 
 interface SheetContext {
@@ -235,7 +343,6 @@ function readSheet(doc: XmlElement, name: string, state: Sheet['state'], c: Shee
   }
 
   const unsupported = new Set<string>();
-  if (element(doc, 'drawing')) unsupported.add('images and charts');
   if (element(doc, 'legacyDrawing')) unsupported.add('comments');
   if (element(doc, 'conditionalFormatting')) unsupported.add('conditional formatting');
   if (element(doc, 'dataValidations')) unsupported.add('data validation');

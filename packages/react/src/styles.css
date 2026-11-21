@@ -1380,3 +1380,43 @@
   color: #ffffff;
   font: 12px system-ui, sans-serif;
 }
+
+.dp-xl__canvas {
+  position: relative;
+}
+
+.dp-xl__drawing {
+  z-index: 2;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+img.dp-xl__drawing {
+  box-shadow: none;
+  background: transparent;
+}
+
+.dp-xl__drawing--placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px dashed #9aa0a6;
+  color: #5c6575;
+  font: 12px system-ui, sans-serif;
+}
+
+.dp-xl__chartsheet {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: #ffffff;
+  overflow: auto;
+}
+
+.dp-docx__chart {
+  vertical-align: bottom;
+  text-indent: 0;
+}

@@ -97,9 +97,9 @@ describe('parsePptx: shapes', () => {
     ]);
   });
 
-  it('keeps charts as placeholders', () => {
-    expect(slide(5).elements.find((e) => e.type === 'placeholder')).toMatchObject({ label: 'Chart' });
-    expect(pres.unsupported).toContain('charts');
+  it('reads charts', () => {
+    expect(slide(5).elements.find((e) => e.type === 'chart')).toMatchObject({ type: 'chart' });
+    expect(pres.unsupported).not.toContain('charts');
   });
 });
 

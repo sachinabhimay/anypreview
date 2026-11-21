@@ -32,9 +32,9 @@ import '@doc-preview/react/styles.css';
 | Code, text, XML | ✅ | Shiki with the JavaScript regex engine, grammars loaded on demand |
 | HTML | ✅ | Sandboxed `<iframe srcdoc>` (opaque origin), CSP blocks network; scripts opt-in |
 | Audio, video | ✅ | Native `<audio>` / `<video>` |
-| XLSX, XLSM, XLTX | ✅ | Own parser (XML, styles, theme colours, number formats) and grid: sheet tabs, formula bar, merges, frozen panes, borders, fills, rich text, links. Not yet: charts, images, comments, conditional formatting |
-| DOCX, DOCM, DOTX | ✅ | Own parser and page layout: styles, theme fonts and colours, lists, tables (style bands, merges, borders, repeated header rows), images and text wrap, text boxes, links, bookmarks, custom tab stops with leaders, headers and footers with page numbers, footnotes at the bottom of their page, paragraphs split across pages with widow/orphan control and keep-with-next, sections with their own page size. Not yet: charts, SmartArt, comments, columns, EMF/WMF |
-| PPTX, PPTM, PPSX, POTX | ✅ | Own parser and renderer: master → layout → slide inheritance, theme colours / fonts / style references, ~70 preset shapes and custom geometry, gradients, shadows, arrowheads, pictures with crop, tables with table styles, groups, SmartArt (from its saved drawing), bullets and numbering, links, speaker notes, hidden slides, full-screen presenter. Not yet: charts, animations, transitions, video playback, EMF/WMF |
+| XLSX, XLSM, XLTX | ✅ | Own parser (XML, styles, theme colours, number formats) and grid: sheet tabs, formula bar, merges, frozen panes, borders, fills, rich text, links. Charts and images on sheets, chart sheets. Not yet: comments, conditional formatting, shapes |
+| DOCX, DOCM, DOTX | ✅ | Own parser and page layout: styles, theme fonts and colours, lists, tables (style bands, merges, borders, repeated header rows), images and text wrap, text boxes, links, bookmarks, custom tab stops with leaders, headers and footers with page numbers, footnotes at the bottom of their page, paragraphs split across pages with widow/orphan control and keep-with-next, sections with their own page size, charts. Not yet: SmartArt, comments, columns, EMF/WMF |
+| PPTX, PPTM, PPSX, POTX | ✅ | Own parser and renderer: master → layout → slide inheritance, theme colours / fonts / style references, ~70 preset shapes and custom geometry, gradients, shadows, arrowheads, pictures with crop, tables with table styles, groups, SmartArt (from its saved drawing), bullets and numbering, links, speaker notes, hidden slides, full-screen presenter, charts. Not yet: animations, transitions, video playback, EMF/WMF |
 | DOC, XLS, PPT, ODT, ODS, ODP, RTF, EPUB | 🔜 detected | Later phases |
 
 ## Detection
@@ -121,7 +121,7 @@ to produce JPEG/GIF/TIFF/HEIC/AVIF/BMP and DOCX/DOC/ODT/RTF samples.
 
 ## Roadmap
 
-1. **Office, small documents:** charts (DOCX, XLSX, PPTX); DOCX columns and comments; XLSX charts, images, comments and conditional formatting; XLS / ODS.
+1. **Office, small documents:** DOCX columns and comments; XLSX charts, images, comments and conditional formatting; XLS / ODS.
 2. **HEIC / TIFF decoders** for browsers without native support.
 3. **Large documents:** virtualized PDF pages, canvas grid for spreadsheets, virtualized code view, range requests.
 4. **Search, print, thumbnails, outline** across formats.

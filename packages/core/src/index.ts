@@ -35,3 +35,5 @@ export type * from './pptx/types';
 export { resolveColor as resolveDrawingColor, readColorScheme, readClrMap, DEFAULT_CLR_MAP } from './drawingml/color';
 export type { ColorContext as DrawingColorContext } from './drawingml/color';
 export { presetGeometry, customGeometry, presetNames } from './drawingml/geometry';
+export { parseChartXml, parseChartPart } from './chart/parse';
+export type * from './chart/types';

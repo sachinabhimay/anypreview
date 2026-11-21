@@ -33,7 +33,12 @@ export interface Box {
   flipV: boolean;
 }
 
-export type SlideElement = ShapeElement | PictureElement | TableElement | GroupElement | PlaceholderElement;
+export type SlideElement = ShapeElement | PictureElement | TableElement | GroupElement | PlaceholderElement | ChartElement;
+
+export interface ChartElement extends Box {
+  type: 'chart';
+  chart: import('../chart/types').ChartModel;
+}
 
 export interface GradientStop {
   /** 0..1 */

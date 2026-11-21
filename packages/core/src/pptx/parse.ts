@@ -4,6 +4,7 @@ import { DEFAULT_CLR_MAP, readClrMap, readColorScheme, resolveColor, type ColorC
 import { emuPx, fillElement, readFill, readLine, readShadow } from '../drawingml/fill';
 import { customGeometry, presetGeometry } from '../drawingml/geometry';
 import { plainText, readTextBody, type TextContext, type ThemeFonts } from './text';
+import { parseChartPart } from '../chart/parse';
 import type {
   Box,
   ShapeFill,
@@ -496,8 +497,22 @@ class PptxParser {
       this.unsupported.add('SmartArt');
       return { type: 'placeholder', ...box, label: 'SmartArt' };
     }
-    if (uri.includes('/chart')) {
-      this.unsupported.add('charts');
+    if (uri.endsWith('/chart')) {
+      const rel = this.pkg.rels(ctx.part).get(relId(findDeep(data, 'chart')) ?? '');
+      if (rel) {
+        try {
+          const chart = parseChartPart(this.pkg, rel.target, ctx.color);
+          for (const u of chart.unsupported) this.unsupported.add(u);
+          return { type: 'chart', ...box, chart };
+        } catch {
+          // Fall through to the placeholder.
+        }
+      }
+      this.unsupported.add('some charts');
+      return { type: 'placeholder', ...box, label: 'Chart' };
+    }
+    if (uri.includes('chartex')) {
+      this.unsupported.add('Office 2016 chart types (waterfall, treemap, ...)');
       return { type: 'placeholder', ...box, label: 'Chart' };
     }
     // OLE objects usually carry a preview picture.

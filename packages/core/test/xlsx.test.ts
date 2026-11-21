@@ -36,6 +36,7 @@ describe('parseXlsx: workbook', () => {
       ['Data', 'visible'],
       ['Formats', 'visible'],
       ['Secret', 'hidden'],
+      ['Cost mix', 'visible'],
     ]);
   });
 

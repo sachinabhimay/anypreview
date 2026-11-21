@@ -15,7 +15,9 @@ export default defineConfig({
   snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}/{platform}/{arg}{ext}',
   timeout: 60_000,
   expect: {
-    toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled', caret: 'hide' },
+    // threshold: per-pixel colour tolerance. Playwright's default (0.2) ignores light greys such as
+    // gridlines and notice bars, which let a missing chart pass; 0.05 still absorbs anti-aliasing.
+    toHaveScreenshot: { threshold: 0.05, maxDiffPixelRatio: 0.01, animations: 'disabled', caret: 'hide' },
   },
   fullyParallel: true,
   workers: process.env.CI ? 2 : undefined,
