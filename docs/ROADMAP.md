@@ -22,8 +22,8 @@ online Office viewers, macOS Preview) put front and centre and bind to keyboard 
 | Page / slide / sheet navigation: "3 of 12" box, previous/next, PgUp/PgDn/Home/End | Slide counter only | PDF, DOCX, PPTX, XLSX sheets |
 | Fit width / fit page / actual size | Zoom only (DOCX/PPTX auto-fit) | PDF, DOCX, PPTX, images |
 | Search (Ctrl+F) with highlights, match count, next/previous | ✅ Done | All text formats |
-| Thumbnails sidebar | None | PDF, DOCX, PPTX |
-| Outline / table of contents panel | None | PDF bookmarks, DOCX headings, PPTX titles, Markdown |
+| Thumbnails sidebar | ✅ Done | PDF, DOCX, PPTX |
+| Outline / table of contents panel | ✅ Done | PDF bookmarks, DOCX headings, PPTX titles, Markdown |
 | Print | None | All |
 | Copy: consistent text selection; copy cell ranges | Partial | All; XLSX ranges |
 | Remember position (page, zoom) when reopening | None | All |
@@ -67,7 +67,7 @@ Already have: download, full screen, zoom, rotate, light/dark theme, presenter (
 | 1 | ✅ Viewer controller + page/slide/sheet navigation + fit width/page/actual (foundation for 2, 4, 5 and the hooks API) | A | M |
 | 2 | ✅ Search with highlights across all formats | A | L |
 | 3 | ✅ XLSX comments, conditional formatting, `####`, column/row resizing (shapes moved to 11 with PPTX shapes work) | B | M |
-| 4 | Thumbnails sidebar + outline panel | A | M |
+| 4 | ✅ Thumbnails sidebar + outline panel | A | M |
 | 5 | Print | A | M |
 | 6 | DOCX comments, columns, SmartArt | B | M |
 | 7 | Password-protected Office files | C | M |

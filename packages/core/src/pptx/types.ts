@@ -20,6 +20,8 @@ export interface Slide {
   /** Master and layout decorations first, then the slide's own content, in drawing order. */
   elements: SlideElement[];
   notes?: string;
+  /** Text of the slide's title placeholder, if it has one. */
+  title?: string;
 }
 
 export interface Box {

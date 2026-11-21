@@ -16,6 +16,30 @@ export type Zoom = ZoomMode | number;
 export interface NavigationHandle {
   /** Go to a page, slide or sheet (1-based). */
   goTo: (page: number) => void;
+  /** Go to an outline destination the renderer created (e.g. a PDF named destination). */
+  goToDestination?: (dest: unknown) => void;
+}
+
+/** An entry in the document's outline (PDF bookmarks, headings, slide titles). */
+export interface OutlineItem {
+  title: string;
+  /** 1-based page, slide or sheet, when known. */
+  page?: number;
+  /**
+   * Where the entry points. A string is a CSS selector inside the viewer body; anything else is
+   * handed back to the renderer's `goToDestination`. Without one, `page` is used.
+   */
+  dest?: unknown;
+  items?: OutlineItem[];
+}
+
+/** Draws small previews of pages for the sidebar. */
+export interface ThumbnailProvider {
+  count: number;
+  /** Height / width of page `index` (0-based), so placeholders have the right shape. */
+  aspect: (index: number) => number;
+  /** Draw page `index` into `container` at `width` CSS px. May return a cleanup function. */
+  render: (index: number, container: HTMLElement, width: number) => void | (() => void);
 }
 export type ResolvedTheme = 'light' | 'dark';
 
@@ -70,6 +94,9 @@ export interface RendererInfo {
   pageLabel?: 'page' | 'slide' | 'sheet';
   /** Effective scale after resolving fit modes (1 = 100%). */
   scale?: number;
+  /** Bookmarks / headings / slide titles; an empty array means the document has none. */
+  outline?: OutlineItem[];
+  thumbnails?: ThumbnailProvider;
   [key: string]: unknown;
 }
 

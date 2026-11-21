@@ -238,7 +238,10 @@ class PptxParser {
       const body = collectPlaceholders(notesDoc).find((p) => p.type === 'body');
       notes = plainText(element(body?.sp, 'txBody')) || undefined;
     }
-    return { number, hidden: attr(doc, 'show') === '0', background, elements: elementsOut, notes };
+    // The title placeholder's text names the slide (outline, thumbnails, slideshow).
+    const titlePh = collectPlaceholders(doc).find((p) => p.type === 'title' || p.type === 'ctrTitle');
+    const title = plainText(element(titlePh?.sp, 'txBody')).replace(/\s+/g, ' ').trim() || undefined;
+    return { number, hidden: attr(doc, 'show') === '0', background, elements: elementsOut, notes, title };
   }
 
   private background(doc: XmlElement, part: string, color: ColorContext): ShapeFill | undefined {

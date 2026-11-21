@@ -167,3 +167,12 @@ describe('auto numbering', () => {
     ['alphaUcParenBoth', 27, '(AA)'],
   ])('%s #%d → %s', (scheme, n, expected) => expect(autoNumber(scheme, n)).toBe(expected));
 });
+
+describe('slide titles', () => {
+  it('takes each slide title from its title placeholder', () => {
+    const titles = pres.slides.map((s) => s.title);
+    expect(titles[0]).toBe('Project Phoenix');
+    expect(titles[1]).toBe('What we shipped');
+    expect(titles.every((t) => t === undefined || !/\s{2,}|\n/.test(t))).toBe(true);
+  });
+});

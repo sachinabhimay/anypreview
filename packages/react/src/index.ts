@@ -14,7 +14,11 @@ export type {
   Zoom,
   ZoomMode,
   NavigationHandle,
+  OutlineItem,
+  ThumbnailProvider,
 } from './types';
+export type { SidebarTab } from './Sidebar';
+export { domOutline, domThumbnails } from './outline';
 export { formatBytes } from './util';
 export { detect } from '@doc-preview/core';
 export type { DetectionResult, DocKind, DocSource } from '@doc-preview/core';

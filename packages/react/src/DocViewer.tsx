@@ -18,10 +18,11 @@ import { detect, loadSource, type DetectionResult, type DocKind, type DocSource 
 import { defaultRenderers, pickRenderer } from './registry';
 import { Toolbar } from './Toolbar';
 import { SearchBar, useSearch } from './SearchBar';
+import { Sidebar, type SidebarTab } from './Sidebar';
 import type { SearchOptions } from './search';
 import { useResolvedTheme } from './useResolvedTheme';
 import { formatBytes } from './util';
-import type { NavigationHandle, RendererDefinition, RendererInfo, RendererProps, ThemeMode, ViewerOptions, Zoom } from './types';
+import type { NavigationHandle, OutlineItem, RendererDefinition, RendererInfo, RendererProps, ThemeMode, ViewerOptions, Zoom } from './types';
 
 export interface DocViewerProps extends ViewerOptions {
   /** URL, `{ url, headers }`, File, Blob, ArrayBuffer or Uint8Array. Keep it stable between renders. */
@@ -41,6 +42,11 @@ export interface DocViewerProps extends ViewerOptions {
   style?: CSSProperties;
   /** Initial zoom: a fit mode or an exact scale (1 = 100%). Defaults to `auto`. */
   defaultZoom?: Zoom;
+  /**
+   * Open the side panel with page thumbnails / the outline when a document loads: `true` picks
+   * thumbnails, or name the tab. Closed by default; users can toggle it from the toolbar.
+   */
+  defaultSidebar?: boolean | SidebarTab;
   onLoad?: (info: { detection: DetectionResult; byteLength: number; fileName?: string }) => void;
   onError?: (error: Error) => void;
   /** Fires when the page, slide or sheet in view changes (1-based). */
@@ -64,6 +70,10 @@ export interface DocViewerHandle {
   findNext: () => void;
   findPrev: () => void;
   clearSearch: () => void;
+  /** Open or close the side panel (thumbnails / outline); toggles without an argument. */
+  toggleSidebar: (open?: boolean, tab?: SidebarTab) => void;
+  /** Go to an outline entry from `getState().outline`. */
+  goToOutline: (item: OutlineItem) => void;
   getState: () => {
     page?: number;
     pageCount?: number;
@@ -71,6 +81,8 @@ export interface DocViewerHandle {
     scale?: number;
     rotation: number;
     search: { query: string; count: number; current: number };
+    sidebar: { open: boolean; tab: SidebarTab };
+    outline: OutlineItem[];
   };
 }
 
@@ -136,6 +148,7 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
     onPageChange,
     onZoomChange,
     defaultZoom = 'auto',
+    defaultSidebar = false,
     pdf,
     html,
   } = props;
@@ -147,6 +160,8 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
   const rootRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(!!defaultSidebar);
+  const [sidebarTab, setSidebarTab] = useState<SidebarTab>(defaultSidebar === 'outline' ? 'outline' : 'pages');
   const resolvedTheme = useResolvedTheme(theme);
 
   const navRef = useRef<NavigationHandle | null>(null);
@@ -237,6 +252,34 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
     callbacks.current.onZoomChange?.(zoom, currentScale);
   }, [zoom, currentScale]);
 
+  const canSidebar = state.status === 'ready' && (!!info.thumbnails || !!info.outline?.length);
+  const toggleSidebar = useCallback((open?: boolean, tab?: SidebarTab) => {
+    setSidebarOpen((o) => open ?? !o);
+    if (tab) setSidebarTab(tab);
+  }, []);
+  const goToOutline = useCallback(
+    (item: OutlineItem) => {
+      const dest = item.dest;
+      if (typeof dest === 'string') {
+        const el = bodyRef.current?.querySelector<HTMLElement>(dest);
+        if (el) {
+          el.scrollIntoView({ block: 'start' });
+          return;
+        }
+      } else if (dest !== undefined && navRef.current?.goToDestination) {
+        navRef.current.goToDestination(dest);
+        return;
+      }
+      if (item.page !== undefined) goTo(item.page);
+    },
+    [goTo],
+  );
+
+  // On narrow viewers the panel floats over the document (see styles.css): close it after a jump.
+  const closeSidebarIfFloating = () => {
+    if ((rootRef.current?.offsetWidth ?? Infinity) <= 560) setSidebarOpen(false);
+  };
+
   const download = useCallback(() => {
     if (state.status !== 'ready') return;
     const blob = new Blob([state.data as BlobPart], { type: state.detection.mime });
@@ -274,6 +317,8 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
       findNext: search.next,
       findPrev: search.prev,
       clearSearch: closeSearch,
+      toggleSidebar,
+      goToOutline,
       getState: () => ({
         page,
         pageCount: pageCount || undefined,
@@ -281,9 +326,11 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
         scale: info.scale,
         rotation,
         search: { query: search.state.query, count: search.state.count, current: search.state.current },
+        sidebar: { open: sidebarOpen, tab: sidebarTab },
+        outline: info.outline ?? [],
       }),
     }),
-    [goTo, page, pageCount, stepZoom, download, zoom, info.scale, rotation, canSearch, search, closeSearch],
+    [goTo, page, pageCount, stepZoom, download, zoom, info.scale, info.outline, rotation, canSearch, search, closeSearch, toggleSidebar, goToOutline, sidebarOpen, sidebarTab],
   );
 
   // Keyboard shortcuts while focus is inside the viewer.
@@ -392,6 +439,9 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
           canRotate={!!renderer?.rotate}
           canSearch={canSearch}
           searchOpen={searchOpen}
+          canSidebar={canSidebar}
+          sidebarOpen={sidebarOpen}
+          onToggleSidebar={() => toggleSidebar()}
           onToggleSearch={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
           onZoomIn={() => stepZoom(1)}
           onZoomOut={() => stepZoom(-1)}
@@ -404,8 +454,28 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
       {searchOpen && canSearch && (
         <SearchBar state={search.state} onSearch={(q, o) => search.search(q, o)} onNext={search.next} onPrev={search.prev} onClose={closeSearch} />
       )}
-      <div ref={bodyRef} className="dp-body" tabIndex={-1}>
-        {body}
+      <div className="dp-main">
+        {sidebarOpen && canSidebar && (
+          <Sidebar
+            tab={sidebarTab}
+            onTab={setSidebarTab}
+            thumbnails={info.thumbnails}
+            outline={info.outline}
+            currentPage={page}
+            pageLabel={info.pageLabel ?? 'page'}
+            onGoTo={(n) => {
+              goTo(n);
+              closeSidebarIfFloating();
+            }}
+            onOutline={(item) => {
+              goToOutline(item);
+              closeSidebarIfFloating();
+            }}
+          />
+        )}
+        <div ref={bodyRef} className="dp-body" tabIndex={-1}>
+          {body}
+        </div>
       </div>
     </div>
   );

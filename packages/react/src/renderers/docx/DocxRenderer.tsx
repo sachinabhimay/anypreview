@@ -4,6 +4,7 @@ import type { RendererProps } from '../../types';
 import { BlockBox, Blocks, DocxContext, TableView, type DocxRenderContext } from './blocks';
 import { useBlobUrls } from '../../useObjectUrl';
 import { useFitScale, usePageTracking } from '../../fit';
+import { domOutline, domThumbnails, pageIndexOf } from '../../outline';
 
 /** A piece of a block placed on a page: a whole block, some table rows, or a vertical slice of a paragraph. */
 interface PageItem {
@@ -328,6 +329,24 @@ function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument
 
   const pages = layout?.pages;
   usePageTracking(rootRef, '.dp-docx__page', pages?.length ?? 0, onInfo, registerNavigation, 'page');
+
+  // Headings make the outline; laid-out pages make the thumbnails. Both follow re-layouts.
+  useEffect(() => {
+    const root = pagesRef.current;
+    if (!root || !pages) return;
+    const heads: HTMLElement[] = [];
+    for (const el of root.querySelectorAll<HTMLElement>('.dp-docx__page [role="heading"]')) {
+      if (el.closest('.dp-docx__header, .dp-docx__footer, .dp-docx__footnotes')) continue;
+      // A heading split across pages appears once per slice; keep the first.
+      const prev = heads[heads.length - 1];
+      if (prev && el.closest('.dp-docx__slice') && prev.closest('.dp-docx__slice') && prev.textContent === el.textContent) continue;
+      heads.push(el);
+    }
+    onInfo?.({
+      outline: domOutline(heads, (el) => Number(el.getAttribute('aria-level')) || 1, (el) => pageIndexOf(el, root, '.dp-docx__page')),
+      thumbnails: domThumbnails(root, '.dp-docx__page', pages.length),
+    });
+  }, [pages, onInfo]);
 
   const onInternalLink = useCallback((anchor: string) => {
     const root = rootRef.current?.querySelector('.dp-docx__pages');

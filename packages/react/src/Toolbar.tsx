@@ -19,6 +19,10 @@ export interface ToolbarProps {
   canRotate: boolean;
   canSearch: boolean;
   searchOpen: boolean;
+  /** The document has thumbnails or an outline for the side panel. */
+  canSidebar: boolean;
+  sidebarOpen: boolean;
+  onToggleSidebar: () => void;
   onToggleSearch: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
@@ -85,7 +89,16 @@ export function Toolbar(p: ToolbarProps) {
   return (
     <div className="dp-toolbar" role="toolbar" aria-label="Document controls">
       <div className="dp-toolbar__title">
-        <FileIcon />
+        {p.canSidebar ? (
+          <button type="button" className="dp-btn" onClick={p.onToggleSidebar} aria-label="Toggle side panel" aria-pressed={p.sidebarOpen} title="Pages and outline">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+              <rect x="2" y="2.5" width="12" height="11" rx="1.5" />
+              <path d="M6 2.5v11" />
+            </svg>
+          </button>
+        ) : (
+          <FileIcon />
+        )}
         <span className="dp-toolbar__name" title={p.fileName}>
           {p.fileName ?? 'Document'}
         </span>

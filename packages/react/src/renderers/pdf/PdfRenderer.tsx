@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   getDocument,
   PasswordResponses,
@@ -9,7 +9,7 @@ import {
   type PDFDocumentProxy,
   type RenderTask,
 } from 'pdfjs-dist';
-import type { PdfOptions, RendererProps } from '../../types';
+import type { NavigationHandle, OutlineItem, PdfOptions, RendererProps } from '../../types';
 import { useFitScale, usePageTracking } from '../../fit';
 
 /** Above this the canvas gets too large on phones; text stays sharp enough. */
@@ -118,7 +118,38 @@ function PdfDocumentView({ doc, zoom, rotation, onInfo, registerNavigation }: { 
     };
   }, [doc, rotation]);
   const scale = useFitScale(rootRef, zoom, natural, onInfo);
-  usePageTracking(rootRef, '.dp-pdf__page', doc.numPages, onInfo, registerNavigation, 'page');
+
+  // Outline destinations scroll to the exact spot on the page, which needs the current scale.
+  const destRef = useRef<(dest: unknown) => void>(undefined);
+  destRef.current = (dest) => void goToPdfDestination(doc, dest, rootRef.current, scale, rotation);
+  const register = useCallback(
+    (h: NavigationHandle | null) => registerNavigation?.(h ? { ...h, goToDestination: (d) => destRef.current?.(d) } : null),
+    [registerNavigation],
+  );
+  usePageTracking(rootRef, '.dp-pdf__page', doc.numPages, onInfo, register, 'page');
+
+  // Bookmarks, with the page each one points to.
+  useEffect(() => {
+    let alive = true;
+    void pdfOutline(doc)
+      .then((outline) => alive && onInfo?.({ outline }))
+      .catch((err: unknown) => console.warn('[doc-preview] could not read the PDF outline', err));
+    return () => {
+      alive = false;
+    };
+  }, [doc, onInfo]);
+
+  useEffect(() => {
+    if (!natural) return;
+    const fallback = natural.h / natural.w;
+    onInfo?.({
+      thumbnails: {
+        count: doc.numPages,
+        aspect: () => fallback,
+        render: (i, container, width) => renderPdfThumbnail(doc, i + 1, rotation, container, width),
+      },
+    });
+  }, [doc, natural, rotation, onInfo]);
   return (
     <div ref={rootRef} className="dp-pdf">
       {Array.from({ length: doc.numPages }, (_, i) => (
@@ -126,6 +157,89 @@ function PdfDocumentView({ doc, zoom, rotation, onInfo, registerNavigation }: { 
       ))}
     </div>
   );
+}
+
+/** A PDF destination: a name, or an explicit array [pageRef, { name: 'XYZ' | 'FitH' | ... }, ...args]. */
+type PdfDest = string | unknown[];
+
+async function resolveDest(doc: PDFDocumentProxy, dest: PdfDest): Promise<{ page: number; explicit: unknown[] } | undefined> {
+  const explicit = typeof dest === 'string' ? await doc.getDestination(dest) : dest;
+  if (!Array.isArray(explicit)) return undefined;
+  const ref = explicit[0];
+  const index = typeof ref === 'number' ? ref : await doc.getPageIndex(ref as never);
+  return { page: index + 1, explicit };
+}
+
+async function pdfOutline(doc: PDFDocumentProxy): Promise<OutlineItem[]> {
+  const raw = await doc.getOutline();
+  if (!raw) return [];
+  type Raw = (typeof raw)[number];
+  const map = (items: Raw[]): Promise<OutlineItem[]> =>
+    Promise.all(
+      items.map(async (it) => {
+        let page: number | undefined;
+        if (it.dest) page = (await resolveDest(doc, it.dest as PdfDest).catch(() => undefined))?.page;
+        return {
+          title: it.title || 'Untitled',
+          page,
+          dest: it.dest ? { pdf: it.dest } : undefined,
+          items: it.items?.length ? await map(it.items) : undefined,
+        };
+      }),
+    );
+  return map(raw);
+}
+
+async function goToPdfDestination(doc: PDFDocumentProxy, dest: unknown, root: HTMLElement | null, scale: number, rotation: number) {
+  const target = (dest as { pdf?: PdfDest } | undefined)?.pdf;
+  const scroller = root?.closest<HTMLElement>('.dp-body');
+  if (!target || !root || !scroller) return;
+  const resolved = await resolveDest(doc, target);
+  if (!resolved) return;
+  const el = root.querySelector<HTMLElement>(`.dp-pdf__page[data-page-number="${resolved.page}"]`);
+  if (!el) return;
+  // XYZ / FitH / FitBH carry a "top" in PDF units; convert it to a y offset inside the page.
+  let y = 0;
+  const kind = (resolved.explicit[1] as { name?: string } | undefined)?.name;
+  const top = kind === 'XYZ' ? resolved.explicit[3] : kind === 'FitH' || kind === 'FitBH' ? resolved.explicit[2] : undefined;
+  if (typeof top === 'number') {
+    const page = await doc.getPage(resolved.page);
+    const left = kind === 'XYZ' && typeof resolved.explicit[2] === 'number' ? resolved.explicit[2] : 0;
+    const vp = page.getViewport({ scale: scale * PixelsPerInch.PDF_TO_CSS_UNITS, rotation: (page.rotate + rotation) % 360 });
+    y = Math.max(0, vp.convertToViewportPoint(left, top)[1]!);
+  }
+  scroller.scrollTop += el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + y - 8;
+}
+
+function renderPdfThumbnail(doc: PDFDocumentProxy, pageNumber: number, rotation: number, container: HTMLElement, width: number) {
+  let cancelled = false;
+  let task: RenderTask | undefined;
+  void doc
+    .getPage(pageNumber)
+    .then((page) => {
+      if (cancelled) return;
+      const rot = (page.rotate + rotation) % 360;
+      const base = page.getViewport({ scale: 1, rotation: rot });
+      const viewport = page.getViewport({ scale: width / base.width, rotation: rot });
+      const dpr = Math.min(window.devicePixelRatio || 1, MAX_DEVICE_PIXEL_RATIO);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.floor(viewport.width * dpr);
+      canvas.height = Math.floor(viewport.height * dpr);
+      canvas.style.width = `${viewport.width}px`;
+      canvas.style.height = `${viewport.height}px`;
+      container.style.height = `${viewport.height}px`;
+      container.replaceChildren(canvas);
+      task = page.render({ canvas, viewport, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined });
+      return task.promise;
+    })
+    .catch((err: unknown) => {
+      if (!(err instanceof RenderingCancelledException) && !cancelled) console.warn(`[doc-preview] thumbnail ${pageNumber} failed`, err);
+    });
+  return () => {
+    cancelled = true;
+    task?.cancel();
+    container.replaceChildren();
+  };
 }
 
 function PdfPage({ doc, pageNumber, scale, rotation }: { doc: PDFDocumentProxy; pageNumber: number; scale: number; rotation: number }) {

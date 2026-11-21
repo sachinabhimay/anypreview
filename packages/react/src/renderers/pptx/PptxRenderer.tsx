@@ -4,6 +4,7 @@ import { parsePptx, type Presentation } from '@doc-preview/core';
 import type { RendererProps } from '../../types';
 import { useBlobUrls } from '../../useObjectUrl';
 import { useFitScale, usePageTracking } from '../../fit';
+import { domThumbnails } from '../../outline';
 import { SlideCanvas, SlideContext, type SlideRenderContext } from './slide';
 
 export default function PptxRenderer({ data, zoom, onInfo, registerNavigation }: RendererProps) {
@@ -38,6 +39,16 @@ function PresentationView({ pres, zoom, onInfo, registerNavigation }: { pres: Pr
   const natural = useMemo(() => ({ w: pres.width + 48, h: pres.height + 72 }), [pres]);
   const scale = useFitScale(rootRef, zoom, natural, onInfo, { x: 0, y: 0 });
   usePageTracking(rootRef, '[data-slide]', pres.slides.length, onInfo, registerNavigation, 'slide');
+
+  // Slide titles make the outline; rendered slides make the thumbnails.
+  useEffect(() => {
+    const titled = pres.slides.some((sl) => sl.title);
+    onInfo?.({ outline: titled ? pres.slides.map((sl) => ({ title: sl.title ?? `Slide ${sl.number}`, page: sl.number })) : [] });
+  }, [pres, onInfo]);
+  useEffect(() => {
+    const root = rootRef.current?.querySelector<HTMLElement>('.dp-pptx__slides');
+    if (root) onInfo?.({ thumbnails: domThumbnails(root, '[data-slide] .dp-pptx__frame > div > *', pres.slides.length) });
+  }, [pres, media, onInfo]);
 
   const goTo = useCallback(
     (n: number) => {

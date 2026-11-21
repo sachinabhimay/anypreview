@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import MarkdownIt, { type MarkdownIt as MarkdownItInstance, type StateCore } from 'markdown-it';
 import DOMPurify from 'dompurify';
 import { decodeText } from '@doc-preview/core';
 import type { RendererProps } from '../types';
+import { domOutline } from '../outline';
 import { ensureLanguage, getHighlighter, highlightToHtml } from './highlighter';
 
 /** GitHub-style task lists: `- [ ] todo` / `- [x] done` become disabled checkboxes. */
@@ -49,10 +50,18 @@ function fenceLanguages(src: string): string[] {
   return [...langs];
 }
 
-export default function MarkdownRenderer({ data, detection }: RendererProps) {
+export default function MarkdownRenderer({ data, detection, onInfo }: RendererProps) {
   const source = useMemo(() => decodeText(data, detection.encoding).text, [data, detection.encoding]);
   const [html, setHtml] = useState(() => purifier.sanitize(md.render(source)));
   const [view, setView] = useState<'rendered' | 'source'>('rendered');
+  const articleRef = useRef<HTMLElement>(null);
+
+  // Headings make the outline.
+  useEffect(() => {
+    const article = articleRef.current;
+    const heads = view === 'rendered' && article ? [...article.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')] : [];
+    onInfo?.({ outline: domOutline(heads, (el) => Number(el.tagName[1])) });
+  }, [html, view, onInfo]);
 
   // Render immediately, then again with highlighted code blocks once grammars load.
   useEffect(() => {
@@ -87,7 +96,7 @@ export default function MarkdownRenderer({ data, detection }: RendererProps) {
         </div>
       </div>
       {view === 'rendered' ? (
-        <article className="dp-markdown" dangerouslySetInnerHTML={{ __html: html }} />
+        <article ref={articleRef} className="dp-markdown" dangerouslySetInnerHTML={{ __html: html }} />
       ) : (
         <pre className="dp-markdown-source">{source}</pre>
       )}
