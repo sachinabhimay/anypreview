@@ -17,6 +17,8 @@ import {
 import { detect, loadSource, type DetectionResult, type DocKind, type DocSource } from '@doc-preview/core';
 import { defaultRenderers, pickRenderer } from './registry';
 import { Toolbar } from './Toolbar';
+import { SearchBar, useSearch } from './SearchBar';
+import type { SearchOptions } from './search';
 import { useResolvedTheme } from './useResolvedTheme';
 import { formatBytes } from './util';
 import type { NavigationHandle, RendererDefinition, RendererInfo, RendererProps, ThemeMode, ViewerOptions, Zoom } from './types';
@@ -57,7 +59,19 @@ export interface DocViewerHandle {
   zoomOut: () => void;
   rotate: () => void;
   download: () => void;
-  getState: () => { page?: number; pageCount?: number; zoom: Zoom; scale?: number; rotation: number };
+  /** Find text; returns the number of matches and highlights them. */
+  search: (query: string, options?: SearchOptions) => number;
+  findNext: () => void;
+  findPrev: () => void;
+  clearSearch: () => void;
+  getState: () => {
+    page?: number;
+    pageCount?: number;
+    zoom: Zoom;
+    scale?: number;
+    rotation: number;
+    search: { query: string; count: number; current: number };
+  };
 }
 
 type State =
@@ -131,6 +145,8 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
   const [rotation, setRotation] = useState(0);
   const [info, setInfo] = useState<RendererInfo>({});
   const rootRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
   const resolvedTheme = useResolvedTheme(theme);
 
   const navRef = useRef<NavigationHandle | null>(null);
@@ -180,6 +196,19 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
   const Renderer = renderer ? lazyFor(renderer) : undefined;
   const zoomMode = renderer?.zoom ?? 'none';
   const options = useMemo<ViewerOptions>(() => ({ pdf, html }), [pdf, html]);
+  const canSearch = state.status === 'ready' && renderer?.search !== false;
+  const search = useSearch(bodyRef, canSearch);
+  const closeSearch = useCallback(() => {
+    setSearchOpen(false);
+    search.clear();
+    bodyRef.current?.focus();
+  }, [search]);
+  // A new document starts with search closed.
+  useEffect(() => {
+    setSearchOpen(false);
+    search.clear();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 
   // Zoom steps start from the scale actually shown, so "zoom in" from fit-width is smooth.
   const currentScale = info.scale ?? (typeof zoom === 'number' ? zoom : 1);
@@ -237,15 +266,42 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
       zoomOut: () => stepZoom(-1),
       rotate: () => setRotation((r) => (r + 90) % 360),
       download,
-      getState: () => ({ page, pageCount: pageCount || undefined, zoom, scale: info.scale, rotation }),
+      search: (query, opts) => {
+        if (!canSearch) return 0;
+        setSearchOpen(!!query);
+        return search.search(query, opts);
+      },
+      findNext: search.next,
+      findPrev: search.prev,
+      clearSearch: closeSearch,
+      getState: () => ({
+        page,
+        pageCount: pageCount || undefined,
+        zoom,
+        scale: info.scale,
+        rotation,
+        search: { query: search.state.query, count: search.state.count, current: search.state.current },
+      }),
     }),
-    [goTo, page, pageCount, stepZoom, download, zoom, info.scale, rotation],
+    [goTo, page, pageCount, stepZoom, download, zoom, info.scale, rotation, canSearch, search, closeSearch],
   );
 
   // Keyboard shortcuts while focus is inside the viewer.
   const onKeyDown = (e: React.KeyboardEvent) => {
     const target = e.target as HTMLElement;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && canSearch) {
+      e.preventDefault();
+      if (searchOpen) (rootRef.current?.querySelector('.dp-search__input') as HTMLInputElement | null)?.select();
+      setSearchOpen(true);
+      return;
+    }
+    if (e.key === 'F3' && searchOpen) {
+      e.preventDefault();
+      if (e.shiftKey) search.prev();
+      else search.next();
+      return;
+    }
     if (!typing && pageCount > 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const to = e.key === 'PageDown' ? (page ?? 1) + 1 : e.key === 'PageUp' ? (page ?? 1) - 1 : e.key === 'Home' ? 1 : e.key === 'End' ? pageCount : undefined;
       if (to !== undefined) {
@@ -334,6 +390,9 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
           canZoom={zoomMode !== 'none'}
           canFit={!!renderer?.fit}
           canRotate={!!renderer?.rotate}
+          canSearch={canSearch}
+          searchOpen={searchOpen}
+          onToggleSearch={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
           onZoomIn={() => stepZoom(1)}
           onZoomOut={() => stepZoom(-1)}
           onZoom={setZoom}
@@ -342,7 +401,10 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
           onFullscreen={fullscreen}
         />
       )}
-      <div className="dp-body" tabIndex={-1}>
+      {searchOpen && canSearch && (
+        <SearchBar state={search.state} onSearch={(q, o) => search.search(q, o)} onNext={search.next} onPrev={search.prev} onClose={closeSearch} />
+      )}
+      <div ref={bodyRef} className="dp-body" tabIndex={-1}>
         {body}
       </div>
     </div>

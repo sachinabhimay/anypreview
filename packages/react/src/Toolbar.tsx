@@ -17,6 +17,9 @@ export interface ToolbarProps {
   /** The renderer supports fit-width / fit-page / actual. */
   canFit: boolean;
   canRotate: boolean;
+  canSearch: boolean;
+  searchOpen: boolean;
+  onToggleSearch: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onZoom: (zoom: Zoom) => void;
@@ -90,6 +93,14 @@ export function Toolbar(p: ToolbarProps) {
       </div>
       {p.page !== undefined && p.pageCount !== undefined && p.pageCount > 1 && <PageBox page={p.page} pageCount={p.pageCount} label={p.pageLabel} onGoTo={p.onGoTo} />}
       <div className="dp-toolbar__actions">
+        {p.canSearch && (
+          <button type="button" className="dp-btn" onClick={p.onToggleSearch} aria-label="Find in document" aria-pressed={p.searchOpen} title="Find (Ctrl F)">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+              <circle cx="7" cy="7" r="4.5" />
+              <path d="M10.5 10.5 14 14" strokeLinecap="round" />
+            </svg>
+          </button>
+        )}
         {p.canZoom && (
           <>
             <button type="button" className="dp-btn" onClick={p.onZoomOut} aria-label="Zoom out" title="Zoom out (Ctrl −)">

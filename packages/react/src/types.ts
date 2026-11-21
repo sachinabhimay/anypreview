@@ -86,6 +86,8 @@ export interface RendererDefinition {
   rotate?: boolean;
   /** Supports fit-width / fit-page / actual-size zoom modes. */
   fit?: boolean;
+  /** Text can be found with the search bar (default true). */
+  search?: boolean;
   /** Higher wins when several renderers match. Defaults to 0. */
   priority?: number;
 }

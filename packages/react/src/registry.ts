@@ -4,10 +4,10 @@ import type { RendererDefinition } from './types';
 /** Built-in renderers. Each one is code-split and only downloaded when a matching file opens. */
 export const defaultRenderers: RendererDefinition[] = [
   { id: 'pdf', kinds: ['pdf'], load: () => import('./renderers/pdf/PdfRenderer'), zoom: 'native', rotate: true, fit: true },
-  { id: 'image', kinds: ['image', 'svg'], load: () => import('./renderers/ImageRenderer'), zoom: 'native', rotate: true, fit: true },
+  { id: 'image', kinds: ['image', 'svg'], load: () => import('./renderers/ImageRenderer'), zoom: 'native', rotate: true, fit: true, search: false },
   { id: 'code', kinds: ['code', 'text', 'xml'], load: () => import('./renderers/CodeRenderer'), zoom: 'css' },
   { id: 'markdown', kinds: ['markdown'], load: () => import('./renderers/MarkdownRenderer'), zoom: 'css' },
-  { id: 'html', kinds: ['html'], load: () => import('./renderers/HtmlRenderer'), zoom: 'native' },
+  { id: 'html', kinds: ['html'], load: () => import('./renderers/HtmlRenderer'), zoom: 'native', search: false },
   { id: 'csv', kinds: ['csv', 'tsv'], load: () => import('./renderers/CsvRenderer'), zoom: 'css' },
   { id: 'json', kinds: ['json'], load: () => import('./renderers/JsonRenderer'), zoom: 'css' },
   {
@@ -36,7 +36,7 @@ export const defaultRenderers: RendererDefinition[] = [
     zoom: 'native',
     fit: true,
   },
-  { id: 'media', kinds: ['video', 'audio'], load: () => import('./renderers/MediaRenderer'), zoom: 'none' },
+  { id: 'media', kinds: ['video', 'audio'], load: () => import('./renderers/MediaRenderer'), zoom: 'none', search: false },
 ];
 
 export const fallbackRenderer: RendererDefinition = {
@@ -44,6 +44,7 @@ export const fallbackRenderer: RendererDefinition = {
   kinds: [],
   load: () => import('./renderers/UnsupportedRenderer'),
   zoom: 'none',
+  search: false,
 };
 
 export function pickRenderer(renderers: RendererDefinition[], detection: DetectionResult): RendererDefinition {

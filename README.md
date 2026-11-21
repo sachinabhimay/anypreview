@@ -69,7 +69,9 @@ shell and (next) the Office renderers are our own code. Unmaintained or restrict
 | `defaultZoom` | `'auto'` (default), `'fit-width'`, `'fit-page'`, `'actual'`, or a number (1 = 100%). |
 | `onLoad`, `onError` | Callbacks with the detection result or the error. |
 | `onPageChange`, `onZoomChange` | Page / slide / sheet in view, and zoom changes. |
-| `ref` | `DocViewerHandle`: `goTo`, `next`, `prev`, `setZoom`, `zoomIn`, `zoomOut`, `rotate`, `download`, `getState`. |
+| `ref` | `DocViewerHandle`: `goTo`, `next`, `prev`, `setZoom`, `zoomIn`, `zoomOut`, `rotate`, `download`, `search(query, { matchCase, wholeWord })` (returns the match count), `findNext`, `findPrev`, `clearSearch`, `getState`. |
+
+Keyboard: Ctrl/Cmd+F opens search (Enter / Shift+Enter or F3 move between matches, Esc closes), PgUp/PgDn/Home/End move between pages, Ctrl+0 resets zoom. Search works in every text format (PDF text layer, DOCX, PPTX, XLSX, Markdown, code, CSV, JSON); matches are painted with the CSS Custom Highlight API (`::highlight(dp-search)` and `::highlight(dp-search-current)`).
 
 ### Office fonts (optional)
 
@@ -127,4 +129,4 @@ to produce JPEG/GIF/TIFF/HEIC/AVIF/BMP and DOCX/DOC/ODT/RTF samples.
 1. **Office, small documents:** DOCX columns and comments; XLSX charts, images, comments and conditional formatting; XLS / ODS.
 2. **HEIC / TIFF decoders** for browsers without native support.
 3. **Large documents:** virtualized PDF pages, canvas grid for spreadsheets, virtualized code view, range requests.
-4. **Search, print, thumbnails, outline** across formats.
+4. **Print, thumbnails, outline** across formats (search is done).
