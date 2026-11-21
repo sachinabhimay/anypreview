@@ -1,0 +1,1292 @@
+{
+  "$comment": "Real-world test documents, pinned to exact upstream commits. Files are downloaded by `npm run corpus:fetch` into corpus/files (not committed).",
+  "files": [
+    {
+      "file": "poi/SampleDoc.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 11611,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/SampleDoc.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/SampleDoc.docx"
+      }
+    },
+    {
+      "file": "poi/sample.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 14860,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/sample.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/sample.docx"
+      }
+    },
+    {
+      "file": "poi/Styles.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 10905,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/Styles.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/Styles.docx"
+      }
+    },
+    {
+      "file": "poi/ComplexNumberedLists.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 14458,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/ComplexNumberedLists.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/ComplexNumberedLists.docx"
+      }
+    },
+    {
+      "file": "poi/NumberingWOverrides.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 15190,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/NumberingWOverrides.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/NumberingWOverrides.docx"
+      }
+    },
+    {
+      "file": "poi/WithTabs.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 14190,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/WithTabs.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/WithTabs.docx"
+      }
+    },
+    {
+      "file": "poi/FieldCodes.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 17034,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/FieldCodes.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/FieldCodes.docx"
+      }
+    },
+    {
+      "file": "poi/headerFooter.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 28423,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/headerFooter.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/headerFooter.docx"
+      }
+    },
+    {
+      "file": "poi/headerPic.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 16206,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/headerPic.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/headerPic.docx"
+      }
+    },
+    {
+      "file": "poi/footnotes.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 12823,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/footnotes.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/footnotes.docx"
+      }
+    },
+    {
+      "file": "poi/table_footnotes.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 13177,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/table_footnotes.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/table_footnotes.docx"
+      }
+    },
+    {
+      "file": "poi/TestTableColumns.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 12672,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/TestTableColumns.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/TestTableColumns.docx"
+      }
+    },
+    {
+      "file": "poi/table-alignment.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 15519,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/table-alignment.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/table-alignment.docx"
+      }
+    },
+    {
+      "file": "poi/table-indent.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 7639,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/table-indent.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/table-indent.docx"
+      }
+    },
+    {
+      "file": "poi/deep-table-cell.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 17198,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/deep-table-cell.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/deep-table-cell.docx"
+      }
+    },
+    {
+      "file": "poi/shapes-with-text.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 27520,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/shapes-with-text.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/shapes-with-text.docx"
+      }
+    },
+    {
+      "file": "poi/chartex.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 133304,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/chartex.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/chartex.docx"
+      }
+    },
+    {
+      "file": "poi/testComment.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 65298,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/testComment.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/testComment.docx"
+      }
+    },
+    {
+      "file": "poi/bug56075-changeTracking_on.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 12606,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/bug56075-changeTracking_on.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/bug56075-changeTracking_on.docx"
+      }
+    },
+    {
+      "file": "python-docx/tbl-having-applied-style.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 50294,
+      "license": "MIT",
+      "source": {
+        "repo": "python-openxml/python-docx",
+        "path": "features/steps/test_files/tbl-having-applied-style.docx",
+        "commit": "d360409273a9fdfd2d6a26a7f35b8f3bfc781f04",
+        "url": "https://raw.githubusercontent.com/python-openxml/python-docx/d360409273a9fdfd2d6a26a7f35b8f3bfc781f04/features/steps/test_files/tbl-having-applied-style.docx"
+      }
+    },
+    {
+      "file": "python-docx/tab-stops.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 13170,
+      "license": "MIT",
+      "source": {
+        "repo": "python-openxml/python-docx",
+        "path": "features/steps/test_files/tab-stops.docx",
+        "commit": "d360409273a9fdfd2d6a26a7f35b8f3bfc781f04",
+        "url": "https://raw.githubusercontent.com/python-openxml/python-docx/d360409273a9fdfd2d6a26a7f35b8f3bfc781f04/features/steps/test_files/tab-stops.docx"
+      }
+    },
+    {
+      "file": "python-docx/doc-odd-even-hdrs.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 17711,
+      "license": "MIT",
+      "source": {
+        "repo": "python-openxml/python-docx",
+        "path": "features/steps/test_files/doc-odd-even-hdrs.docx",
+        "commit": "d360409273a9fdfd2d6a26a7f35b8f3bfc781f04",
+        "url": "https://raw.githubusercontent.com/python-openxml/python-docx/d360409273a9fdfd2d6a26a7f35b8f3bfc781f04/features/steps/test_files/doc-odd-even-hdrs.docx"
+      }
+    },
+    {
+      "file": "python-docx/sct-first-page-hdrftr.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 14849,
+      "license": "MIT",
+      "source": {
+        "repo": "python-openxml/python-docx",
+        "path": "features/steps/test_files/sct-first-page-hdrftr.docx",
+        "commit": "d360409273a9fdfd2d6a26a7f35b8f3bfc781f04",
+        "url": "https://raw.githubusercontent.com/python-openxml/python-docx/d360409273a9fdfd2d6a26a7f35b8f3bfc781f04/features/steps/test_files/sct-first-page-hdrftr.docx"
+      }
+    },
+    {
+      "file": "python-docx/par-hyperlinks.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 12385,
+      "license": "MIT",
+      "source": {
+        "repo": "python-openxml/python-docx",
+        "path": "features/steps/test_files/par-hyperlinks.docx",
+        "commit": "d360409273a9fdfd2d6a26a7f35b8f3bfc781f04",
+        "url": "https://raw.githubusercontent.com/python-openxml/python-docx/d360409273a9fdfd2d6a26a7f35b8f3bfc781f04/features/steps/test_files/par-hyperlinks.docx"
+      }
+    },
+    {
+      "file": "python-docx/txt-font-props.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 37924,
+      "license": "MIT",
+      "source": {
+        "repo": "python-openxml/python-docx",
+        "path": "features/steps/test_files/txt-font-props.docx",
+        "commit": "d360409273a9fdfd2d6a26a7f35b8f3bfc781f04",
+        "url": "https://raw.githubusercontent.com/python-openxml/python-docx/d360409273a9fdfd2d6a26a7f35b8f3bfc781f04/features/steps/test_files/txt-font-props.docx"
+      }
+    },
+    {
+      "file": "python-docx/txt-font-highlight-color.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 12859,
+      "license": "MIT",
+      "source": {
+        "repo": "python-openxml/python-docx",
+        "path": "features/steps/test_files/txt-font-highlight-color.docx",
+        "commit": "d360409273a9fdfd2d6a26a7f35b8f3bfc781f04",
+        "url": "https://raw.githubusercontent.com/python-openxml/python-docx/d360409273a9fdfd2d6a26a7f35b8f3bfc781f04/features/steps/test_files/txt-font-highlight-color.docx"
+      }
+    },
+    {
+      "file": "python-docx/shp-inline-shape-access.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 122610,
+      "license": "MIT",
+      "source": {
+        "repo": "python-openxml/python-docx",
+        "path": "features/steps/test_files/shp-inline-shape-access.docx",
+        "commit": "d360409273a9fdfd2d6a26a7f35b8f3bfc781f04",
+        "url": "https://raw.githubusercontent.com/python-openxml/python-docx/d360409273a9fdfd2d6a26a7f35b8f3bfc781f04/features/steps/test_files/shp-inline-shape-access.docx"
+      }
+    },
+    {
+      "file": "python-docx/num-having-numbering-part.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 24334,
+      "license": "MIT",
+      "source": {
+        "repo": "python-openxml/python-docx",
+        "path": "features/steps/test_files/num-having-numbering-part.docx",
+        "commit": "d360409273a9fdfd2d6a26a7f35b8f3bfc781f04",
+        "url": "https://raw.githubusercontent.com/python-openxml/python-docx/d360409273a9fdfd2d6a26a7f35b8f3bfc781f04/features/steps/test_files/num-having-numbering-part.docx"
+      }
+    },
+    {
+      "file": "python-docx/par-rendered-page-breaks.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 12244,
+      "license": "MIT",
+      "source": {
+        "repo": "python-openxml/python-docx",
+        "path": "features/steps/test_files/par-rendered-page-breaks.docx",
+        "commit": "d360409273a9fdfd2d6a26a7f35b8f3bfc781f04",
+        "url": "https://raw.githubusercontent.com/python-openxml/python-docx/d360409273a9fdfd2d6a26a7f35b8f3bfc781f04/features/steps/test_files/par-rendered-page-breaks.docx"
+      }
+    },
+    {
+      "file": "python-docx/doc-word-default-blank.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 21309,
+      "license": "MIT",
+      "source": {
+        "repo": "python-openxml/python-docx",
+        "path": "features/steps/test_files/doc-word-default-blank.docx",
+        "commit": "d360409273a9fdfd2d6a26a7f35b8f3bfc781f04",
+        "url": "https://raw.githubusercontent.com/python-openxml/python-docx/d360409273a9fdfd2d6a26a7f35b8f3bfc781f04/features/steps/test_files/doc-word-default-blank.docx"
+      }
+    },
+    {
+      "file": "poi/SampleSS.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 9112,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/SampleSS.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/SampleSS.xlsx"
+      }
+    },
+    {
+      "file": "poi/sample.strict.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 11937,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/sample.strict.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/sample.strict.xlsx"
+      }
+    },
+    {
+      "file": "poi/50784-font_theme_colours.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 12342,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/50784-font_theme_colours.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/50784-font_theme_colours.xlsx"
+      }
+    },
+    {
+      "file": "poi/Themes.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 9506,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/Themes.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/Themes.xlsx"
+      }
+    },
+    {
+      "file": "poi/customIndexedColors.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 19534,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/customIndexedColors.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/customIndexedColors.xlsx"
+      }
+    },
+    {
+      "file": "poi/SheetTabColors.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 7008,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/SheetTabColors.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/SheetTabColors.xlsx"
+      }
+    },
+    {
+      "file": "poi/DateFormatTests.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 12394,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/DateFormatTests.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/DateFormatTests.xlsx"
+      }
+    },
+    {
+      "file": "poi/NumberFormatTests.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 21470,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/NumberFormatTests.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/NumberFormatTests.xlsx"
+      }
+    },
+    {
+      "file": "poi/FormatChoiceTests.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 46589,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/FormatChoiceTests.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/FormatChoiceTests.xlsx"
+      }
+    },
+    {
+      "file": "poi/ElapsedFormatTests.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 36062,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/ElapsedFormatTests.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/ElapsedFormatTests.xlsx"
+      }
+    },
+    {
+      "file": "poi/GeneralFormatTests.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 36134,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/GeneralFormatTests.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/GeneralFormatTests.xlsx"
+      }
+    },
+    {
+      "file": "poi/TextFormatTests.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 47360,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/TextFormatTests.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/TextFormatTests.xlsx"
+      }
+    },
+    {
+      "file": "poi/Formatting.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 8847,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/Formatting.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/Formatting.xlsx"
+      }
+    },
+    {
+      "file": "poi/62629_toMerge.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 21827,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/62629_toMerge.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/62629_toMerge.xlsx"
+      }
+    },
+    {
+      "file": "poi/WithConditionalFormatting.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 10219,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/WithConditionalFormatting.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/WithConditionalFormatting.xlsx"
+      }
+    },
+    {
+      "file": "poi/NewStyleConditionalFormattings.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 13378,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/NewStyleConditionalFormattings.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/NewStyleConditionalFormattings.xlsx"
+      }
+    },
+    {
+      "file": "poi/WithChart.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 10138,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/WithChart.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/WithChart.xlsx"
+      }
+    },
+    {
+      "file": "poi/WithThreeCharts.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 13841,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/WithThreeCharts.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/WithThreeCharts.xlsx"
+      }
+    },
+    {
+      "file": "poi/SimpleScatterChart.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 18278,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/SimpleScatterChart.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/SimpleScatterChart.xlsx"
+      }
+    },
+    {
+      "file": "poi/WithChartSheet.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 30333,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/WithChartSheet.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/WithChartSheet.xlsx"
+      }
+    },
+    {
+      "file": "poi/SimpleWithComments.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 10060,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/SimpleWithComments.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/SimpleWithComments.xlsx"
+      }
+    },
+    {
+      "file": "poi/commentTest.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 36701,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/commentTest.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/commentTest.xlsx"
+      }
+    },
+    {
+      "file": "poi/WithDrawing.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 101696,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/WithDrawing.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/WithDrawing.xlsx"
+      }
+    },
+    {
+      "file": "poi/picture-and-shape-same-size.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 13204,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/picture-and-shape-same-size.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/picture-and-shape-same-size.xlsx"
+      }
+    },
+    {
+      "file": "poi/FillWithoutColor.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 18806,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/FillWithoutColor.xlsx",
+        "commit": "9f2a35c48679fa20ce0d4ec00da50e2ec566183f",
+        "url": "https://raw.githubusercontent.com/apache/poi/9f2a35c48679fa20ce0d4ec00da50e2ec566183f/test-data/spreadsheet/FillWithoutColor.xlsx"
+      }
+    },
+    {
+      "file": "poi/SampleShow.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 39083,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/SampleShow.pptx",
+        "commit": "3263f814984c0d6340482c12b6d97f70b5318076",
+        "url": "https://raw.githubusercontent.com/apache/poi/3263f814984c0d6340482c12b6d97f70b5318076/test-data/slideshow/SampleShow.pptx"
+      }
+    },
+    {
+      "file": "poi/WithMaster.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 47505,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/WithMaster.pptx",
+        "commit": "3263f814984c0d6340482c12b6d97f70b5318076",
+        "url": "https://raw.githubusercontent.com/apache/poi/3263f814984c0d6340482c12b6d97f70b5318076/test-data/slideshow/WithMaster.pptx"
+      }
+    },
+    {
+      "file": "poi/layouts.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 62901,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/layouts.pptx",
+        "commit": "3263f814984c0d6340482c12b6d97f70b5318076",
+        "url": "https://raw.githubusercontent.com/apache/poi/3263f814984c0d6340482c12b6d97f70b5318076/test-data/slideshow/layouts.pptx"
+      }
+    },
+    {
+      "file": "poi/backgrounds.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 63442,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/backgrounds.pptx",
+        "commit": "3263f814984c0d6340482c12b6d97f70b5318076",
+        "url": "https://raw.githubusercontent.com/apache/poi/3263f814984c0d6340482c12b6d97f70b5318076/test-data/slideshow/backgrounds.pptx"
+      }
+    },
+    {
+      "file": "poi/customGeo.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 1046067,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/customGeo.pptx",
+        "commit": "3263f814984c0d6340482c12b6d97f70b5318076",
+        "url": "https://raw.githubusercontent.com/apache/poi/3263f814984c0d6340482c12b6d97f70b5318076/test-data/slideshow/customGeo.pptx"
+      }
+    },
+    {
+      "file": "poi/SmartArt.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 41382,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/SmartArt.pptx",
+        "commit": "3263f814984c0d6340482c12b6d97f70b5318076",
+        "url": "https://raw.githubusercontent.com/apache/poi/3263f814984c0d6340482c12b6d97f70b5318076/test-data/slideshow/SmartArt.pptx"
+      }
+    },
+    {
+      "file": "poi/bar-chart.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 44410,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/bar-chart.pptx",
+        "commit": "3263f814984c0d6340482c12b6d97f70b5318076",
+        "url": "https://raw.githubusercontent.com/apache/poi/3263f814984c0d6340482c12b6d97f70b5318076/test-data/slideshow/bar-chart.pptx"
+      }
+    },
+    {
+      "file": "poi/line-chart.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 44700,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/line-chart.pptx",
+        "commit": "3263f814984c0d6340482c12b6d97f70b5318076",
+        "url": "https://raw.githubusercontent.com/apache/poi/3263f814984c0d6340482c12b6d97f70b5318076/test-data/slideshow/line-chart.pptx"
+      }
+    },
+    {
+      "file": "poi/54542_cropped_bitmap.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 100030,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/54542_cropped_bitmap.pptx",
+        "commit": "3263f814984c0d6340482c12b6d97f70b5318076",
+        "url": "https://raw.githubusercontent.com/apache/poi/3263f814984c0d6340482c12b6d97f70b5318076/test-data/slideshow/54542_cropped_bitmap.pptx"
+      }
+    },
+    {
+      "file": "poi/crop-to-0.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 10314,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/crop-to-0.pptx",
+        "commit": "3263f814984c0d6340482c12b6d97f70b5318076",
+        "url": "https://raw.githubusercontent.com/apache/poi/3263f814984c0d6340482c12b6d97f70b5318076/test-data/slideshow/crop-to-0.pptx"
+      }
+    },
+    {
+      "file": "poi/picture-transparency.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 11793,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/picture-transparency.pptx",
+        "commit": "3263f814984c0d6340482c12b6d97f70b5318076",
+        "url": "https://raw.githubusercontent.com/apache/poi/3263f814984c0d6340482c12b6d97f70b5318076/test-data/slideshow/picture-transparency.pptx"
+      }
+    },
+    {
+      "file": "poi/minimal-gradient-fill-issue.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 36775,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/minimal-gradient-fill-issue.pptx",
+        "commit": "3263f814984c0d6340482c12b6d97f70b5318076",
+        "url": "https://raw.githubusercontent.com/apache/poi/3263f814984c0d6340482c12b6d97f70b5318076/test-data/slideshow/minimal-gradient-fill-issue.pptx"
+      }
+    },
+    {
+      "file": "poi/highlight-test-case.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 36284,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/highlight-test-case.pptx",
+        "commit": "3263f814984c0d6340482c12b6d97f70b5318076",
+        "url": "https://raw.githubusercontent.com/apache/poi/3263f814984c0d6340482c12b6d97f70b5318076/test-data/slideshow/highlight-test-case.pptx"
+      }
+    },
+    {
+      "file": "poi/keyframes.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 389330,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/keyframes.pptx",
+        "commit": "3263f814984c0d6340482c12b6d97f70b5318076",
+        "url": "https://raw.githubusercontent.com/apache/poi/3263f814984c0d6340482c12b6d97f70b5318076/test-data/slideshow/keyframes.pptx"
+      }
+    },
+    {
+      "file": "poi/EmbeddedVideo.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 201418,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/EmbeddedVideo.pptx",
+        "commit": "3263f814984c0d6340482c12b6d97f70b5318076",
+        "url": "https://raw.githubusercontent.com/apache/poi/3263f814984c0d6340482c12b6d97f70b5318076/test-data/slideshow/EmbeddedVideo.pptx"
+      }
+    },
+    {
+      "file": "poi/aptia.pptx",
+      "format": "pptx",
+      "tier": "realworld",
+      "size": 398175,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/aptia.pptx",
+        "commit": "3263f814984c0d6340482c12b6d97f70b5318076",
+        "url": "https://raw.githubusercontent.com/apache/poi/3263f814984c0d6340482c12b6d97f70b5318076/test-data/slideshow/aptia.pptx"
+      }
+    },
+    {
+      "file": "poi/clusterfuzz-testcase-minimized-POIXSLFFuzzer-4838644450394112.pptx",
+      "format": "pptx",
+      "tier": "robustness",
+      "size": 23331,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/clusterfuzz-testcase-minimized-POIXSLFFuzzer-4838644450394112.pptx",
+        "commit": "3263f814984c0d6340482c12b6d97f70b5318076",
+        "url": "https://raw.githubusercontent.com/apache/poi/3263f814984c0d6340482c12b6d97f70b5318076/test-data/slideshow/clusterfuzz-testcase-minimized-POIXSLFFuzzer-4838644450394112.pptx"
+      }
+    },
+    {
+      "file": "poi/clusterfuzz-testcase-minimized-POIXSLFFuzzer-6254434927378432.pptx",
+      "format": "pptx",
+      "tier": "robustness",
+      "size": 7296,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/clusterfuzz-testcase-minimized-POIXSLFFuzzer-6254434927378432.pptx",
+        "commit": "3263f814984c0d6340482c12b6d97f70b5318076",
+        "url": "https://raw.githubusercontent.com/apache/poi/3263f814984c0d6340482c12b6d97f70b5318076/test-data/slideshow/clusterfuzz-testcase-minimized-POIXSLFFuzzer-6254434927378432.pptx"
+      }
+    },
+    {
+      "file": "poi/crash-57308ca363f5b71763c489d1b432aff009d4bc4f.pptx",
+      "format": "pptx",
+      "tier": "robustness",
+      "size": 74295,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/crash-57308ca363f5b71763c489d1b432aff009d4bc4f.pptx",
+        "commit": "3263f814984c0d6340482c12b6d97f70b5318076",
+        "url": "https://raw.githubusercontent.com/apache/poi/3263f814984c0d6340482c12b6d97f70b5318076/test-data/slideshow/crash-57308ca363f5b71763c489d1b432aff009d4bc4f.pptx"
+      }
+    },
+    {
+      "file": "python-pptx/ph-inherit-props.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 23566,
+      "license": "MIT",
+      "source": {
+        "repo": "scanny/python-pptx",
+        "path": "features/steps/test_files/ph-inherit-props.pptx",
+        "commit": "af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba",
+        "url": "https://raw.githubusercontent.com/scanny/python-pptx/af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba/features/steps/test_files/ph-inherit-props.pptx"
+      }
+    },
+    {
+      "file": "python-pptx/mst-placeholders.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 25251,
+      "license": "MIT",
+      "source": {
+        "repo": "scanny/python-pptx",
+        "path": "features/steps/test_files/mst-placeholders.pptx",
+        "commit": "af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba",
+        "url": "https://raw.githubusercontent.com/scanny/python-pptx/af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba/features/steps/test_files/mst-placeholders.pptx"
+      }
+    },
+    {
+      "file": "python-pptx/shp-shapes.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 125205,
+      "license": "MIT",
+      "source": {
+        "repo": "scanny/python-pptx",
+        "path": "features/steps/test_files/shp-shapes.pptx",
+        "commit": "af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba",
+        "url": "https://raw.githubusercontent.com/scanny/python-pptx/af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba/features/steps/test_files/shp-shapes.pptx"
+      }
+    },
+    {
+      "file": "python-pptx/shp-autoshape-adjustments.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 17626,
+      "license": "MIT",
+      "source": {
+        "repo": "scanny/python-pptx",
+        "path": "features/steps/test_files/shp-autoshape-adjustments.pptx",
+        "commit": "af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba",
+        "url": "https://raw.githubusercontent.com/scanny/python-pptx/af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba/features/steps/test_files/shp-autoshape-adjustments.pptx"
+      }
+    },
+    {
+      "file": "python-pptx/shp-freeform.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 16704,
+      "license": "MIT",
+      "source": {
+        "repo": "scanny/python-pptx",
+        "path": "features/steps/test_files/shp-freeform.pptx",
+        "commit": "af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba",
+        "url": "https://raw.githubusercontent.com/scanny/python-pptx/af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba/features/steps/test_files/shp-freeform.pptx"
+      }
+    },
+    {
+      "file": "python-pptx/shp-groupshape.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 23786,
+      "license": "MIT",
+      "source": {
+        "repo": "scanny/python-pptx",
+        "path": "features/steps/test_files/shp-groupshape.pptx",
+        "commit": "af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba",
+        "url": "https://raw.githubusercontent.com/scanny/python-pptx/af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba/features/steps/test_files/shp-groupshape.pptx"
+      }
+    },
+    {
+      "file": "python-pptx/shp-connector-props.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 22899,
+      "license": "MIT",
+      "source": {
+        "repo": "scanny/python-pptx",
+        "path": "features/steps/test_files/shp-connector-props.pptx",
+        "commit": "af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba",
+        "url": "https://raw.githubusercontent.com/scanny/python-pptx/af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba/features/steps/test_files/shp-connector-props.pptx"
+      }
+    },
+    {
+      "file": "python-pptx/dml-fill.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 778084,
+      "license": "MIT",
+      "source": {
+        "repo": "scanny/python-pptx",
+        "path": "features/steps/test_files/dml-fill.pptx",
+        "commit": "af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba",
+        "url": "https://raw.githubusercontent.com/scanny/python-pptx/af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba/features/steps/test_files/dml-fill.pptx"
+      }
+    },
+    {
+      "file": "python-pptx/dml-line.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 27246,
+      "license": "MIT",
+      "source": {
+        "repo": "scanny/python-pptx",
+        "path": "features/steps/test_files/dml-line.pptx",
+        "commit": "af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba",
+        "url": "https://raw.githubusercontent.com/scanny/python-pptx/af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba/features/steps/test_files/dml-line.pptx"
+      }
+    },
+    {
+      "file": "python-pptx/dml-effect.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 21620,
+      "license": "MIT",
+      "source": {
+        "repo": "scanny/python-pptx",
+        "path": "features/steps/test_files/dml-effect.pptx",
+        "commit": "af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba",
+        "url": "https://raw.githubusercontent.com/scanny/python-pptx/af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba/features/steps/test_files/dml-effect.pptx"
+      }
+    },
+    {
+      "file": "python-pptx/txt-paragraph-spacing.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 24620,
+      "license": "MIT",
+      "source": {
+        "repo": "scanny/python-pptx",
+        "path": "features/steps/test_files/txt-paragraph-spacing.pptx",
+        "commit": "af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba",
+        "url": "https://raw.githubusercontent.com/scanny/python-pptx/af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba/features/steps/test_files/txt-paragraph-spacing.pptx"
+      }
+    },
+    {
+      "file": "python-pptx/txt-fit-text.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 21337,
+      "license": "MIT",
+      "source": {
+        "repo": "scanny/python-pptx",
+        "path": "features/steps/test_files/txt-fit-text.pptx",
+        "commit": "af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba",
+        "url": "https://raw.githubusercontent.com/scanny/python-pptx/af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba/features/steps/test_files/txt-fit-text.pptx"
+      }
+    },
+    {
+      "file": "python-pptx/txt-text-frame.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 27659,
+      "license": "MIT",
+      "source": {
+        "repo": "scanny/python-pptx",
+        "path": "features/steps/test_files/txt-text-frame.pptx",
+        "commit": "af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba",
+        "url": "https://raw.githubusercontent.com/scanny/python-pptx/af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba/features/steps/test_files/txt-text-frame.pptx"
+      }
+    },
+    {
+      "file": "python-pptx/tbl-cell.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 28247,
+      "license": "MIT",
+      "source": {
+        "repo": "scanny/python-pptx",
+        "path": "features/steps/test_files/tbl-cell.pptx",
+        "commit": "af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba",
+        "url": "https://raw.githubusercontent.com/scanny/python-pptx/af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba/features/steps/test_files/tbl-cell.pptx"
+      }
+    },
+    {
+      "file": "python-pptx/sld-background.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 17676,
+      "license": "MIT",
+      "source": {
+        "repo": "scanny/python-pptx",
+        "path": "features/steps/test_files/sld-background.pptx",
+        "commit": "af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba",
+        "url": "https://raw.githubusercontent.com/scanny/python-pptx/af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba/features/steps/test_files/sld-background.pptx"
+      }
+    },
+    {
+      "file": "python-pptx/prs-notes.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 86792,
+      "license": "MIT",
+      "source": {
+        "repo": "scanny/python-pptx",
+        "path": "features/steps/test_files/prs-notes.pptx",
+        "commit": "af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba",
+        "url": "https://raw.githubusercontent.com/scanny/python-pptx/af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba/features/steps/test_files/prs-notes.pptx"
+      }
+    },
+    {
+      "file": "python-pptx/cht-charts.pptx",
+      "format": "pptx",
+      "tier": "feature",
+      "size": 77751,
+      "license": "MIT",
+      "source": {
+        "repo": "scanny/python-pptx",
+        "path": "features/steps/test_files/cht-charts.pptx",
+        "commit": "af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba",
+        "url": "https://raw.githubusercontent.com/scanny/python-pptx/af6a8f7b83c9c33b5fedfa0987d54f817f3b3cba/features/steps/test_files/cht-charts.pptx"
+      }
+    },
+    {
+      "file": "pdf.js/TAMReview.pdf",
+      "format": "pdf",
+      "tier": "feature",
+      "size": 674629,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "mozilla/pdf.js",
+        "path": "test/pdfs/TAMReview.pdf",
+        "commit": "3fcff09111ff902956fcb6894c079fd39e749c63",
+        "url": "https://raw.githubusercontent.com/mozilla/pdf.js/3fcff09111ff902956fcb6894c079fd39e749c63/test/pdfs/TAMReview.pdf"
+      }
+    },
+    {
+      "file": "pdf.js/alphatrans.pdf",
+      "format": "pdf",
+      "tier": "feature",
+      "size": 16910,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "mozilla/pdf.js",
+        "path": "test/pdfs/alphatrans.pdf",
+        "commit": "3fcff09111ff902956fcb6894c079fd39e749c63",
+        "url": "https://raw.githubusercontent.com/mozilla/pdf.js/3fcff09111ff902956fcb6894c079fd39e749c63/test/pdfs/alphatrans.pdf"
+      }
+    },
+    {
+      "file": "pdf.js/ArabicCIDTrueType.pdf",
+      "format": "pdf",
+      "tier": "feature",
+      "size": 39370,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "mozilla/pdf.js",
+        "path": "test/pdfs/ArabicCIDTrueType.pdf",
+        "commit": "3fcff09111ff902956fcb6894c079fd39e749c63",
+        "url": "https://raw.githubusercontent.com/mozilla/pdf.js/3fcff09111ff902956fcb6894c079fd39e749c63/test/pdfs/ArabicCIDTrueType.pdf"
+      }
+    },
+    {
+      "file": "pdf.js/annotation-link-text-popup.pdf",
+      "format": "pdf",
+      "tier": "feature",
+      "size": 98997,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "mozilla/pdf.js",
+        "path": "test/pdfs/annotation-link-text-popup.pdf",
+        "commit": "3fcff09111ff902956fcb6894c079fd39e749c63",
+        "url": "https://raw.githubusercontent.com/mozilla/pdf.js/3fcff09111ff902956fcb6894c079fd39e749c63/test/pdfs/annotation-link-text-popup.pdf"
+      }
+    },
+    {
+      "file": "pdf.js/annotation-highlight.pdf",
+      "format": "pdf",
+      "tier": "feature",
+      "size": 92397,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "mozilla/pdf.js",
+        "path": "test/pdfs/annotation-highlight.pdf",
+        "commit": "3fcff09111ff902956fcb6894c079fd39e749c63",
+        "url": "https://raw.githubusercontent.com/mozilla/pdf.js/3fcff09111ff902956fcb6894c079fd39e749c63/test/pdfs/annotation-highlight.pdf"
+      }
+    },
+    {
+      "file": "pdf.js/annotation-text-widget.pdf",
+      "format": "pdf",
+      "tier": "feature",
+      "size": 93171,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "mozilla/pdf.js",
+        "path": "test/pdfs/annotation-text-widget.pdf",
+        "commit": "3fcff09111ff902956fcb6894c079fd39e749c63",
+        "url": "https://raw.githubusercontent.com/mozilla/pdf.js/3fcff09111ff902956fcb6894c079fd39e749c63/test/pdfs/annotation-text-widget.pdf"
+      }
+    },
+    {
+      "file": "pdf.js/ShowText-ShadingPattern.pdf",
+      "format": "pdf",
+      "tier": "feature",
+      "size": 4671,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "mozilla/pdf.js",
+        "path": "test/pdfs/ShowText-ShadingPattern.pdf",
+        "commit": "3fcff09111ff902956fcb6894c079fd39e749c63",
+        "url": "https://raw.githubusercontent.com/mozilla/pdf.js/3fcff09111ff902956fcb6894c079fd39e749c63/test/pdfs/ShowText-ShadingPattern.pdf"
+      }
+    },
+    {
+      "file": "pdf.js/compressed.tracemonkey-pldi-09.pdf",
+      "format": "pdf",
+      "tier": "realworld",
+      "size": 1016315,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "mozilla/pdf.js",
+        "path": "web/compressed.tracemonkey-pldi-09.pdf",
+        "commit": "7f5c7a3130e1f888edefe04c7f4ddffb033f75ee",
+        "url": "https://raw.githubusercontent.com/mozilla/pdf.js/7f5c7a3130e1f888edefe04c7f4ddffb033f75ee/web/compressed.tracemonkey-pldi-09.pdf"
+      }
+    }
+  ]
+}

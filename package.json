@@ -10,10 +10,17 @@
     "dev": "npm run dev -w @doc-preview/demo",
     "build": "npm run build -w @doc-preview/core && npm run build -w @doc-preview/react && npm run build -w @doc-preview/demo",
     "test": "npm run test -w @doc-preview/core",
-    "typecheck": "tsc -p packages/core && tsc -p packages/react && tsc -p apps/demo"
+    "typecheck": "tsc -p packages/core && tsc -p packages/react && tsc -p apps/demo && tsc -p tests/visual",
+    "corpus:fetch": "node scripts/corpus.mjs fetch",
+    "corpus:verify": "node scripts/corpus.mjs verify",
+    "corpus:list": "node scripts/corpus.mjs list",
+    "test:visual": "playwright test",
+    "test:visual:update": "playwright test --update-snapshots",
+    "test:visual:chromium": "playwright test --project=chromium"
   },
   "license": "MIT",
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

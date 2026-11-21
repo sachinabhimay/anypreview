@@ -67,6 +67,9 @@ interface CellContext {
   rPr: Partial<RunStyle>;
 }
 
+/** Word itself won't nest tables much deeper than this. */
+const MAX_TABLE_DEPTH = 32;
+
 const DEFAULT_PAGE: PageSetup = {
   width: 816, // 8.5in
   height: 1056, // 11in
@@ -99,6 +102,8 @@ class DocxParser {
   private readonly noteLabels = new Map<string, string>();
   private readonly hfCache = new Map<string, Block[]>();
   private fields: OpenField[] = [];
+  /** Current table nesting depth; deeper tables are flattened (see MAX_TABLE_DEPTH). */
+  private tableDepth = 0;
   /** Label printed by <w:footnoteRef/> while parsing a note body. */
   private currentNoteLabel?: string;
 
@@ -226,8 +231,15 @@ class DocxParser {
     switch (localName(el.name)) {
       case 'p':
         return this.paragraph(el, part, cell);
-      case 'tbl':
-        return [this.table(el, part)];
+      case 'tbl': {
+        if (this.tableDepth >= MAX_TABLE_DEPTH) return this.flattenTable(el, part, cell);
+        this.tableDepth++;
+        try {
+          return [this.table(el, part)];
+        } finally {
+          this.tableDepth--;
+        }
+      }
       case 'sdt':
         return elements(element(el, 'sdtContent')).flatMap((c) => this.block(c, part, cell));
       case 'customXml':
@@ -241,6 +253,26 @@ class DocxParser {
       default:
         return [];
     }
+  }
+
+  /**
+   * Pathologically nested tables (thousands deep in malformed or generated files) would overflow the
+   * stack. Past MAX_TABLE_DEPTH, keep the text: collect the paragraphs with an explicit stack.
+   */
+  private flattenTable(tbl: XmlElement, part: string, cell: CellContext | undefined): Block[] {
+    this.unsupported.add('tables nested more than 32 deep (shown as plain paragraphs)');
+    const out: Block[] = [];
+    const stack: XmlElement[] = [tbl];
+    while (stack.length) {
+      const el = stack.pop()!;
+      if (localName(el.name) === 'p') {
+        out.push(...this.paragraph(el, part, cell));
+        continue;
+      }
+      const kids = elements(el);
+      for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]!);
+    }
+    return out;
   }
 
   private paragraph(p: XmlElement, part: string, cell: CellContext | undefined): Block[] {

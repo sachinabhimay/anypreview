@@ -1,0 +1,44 @@
+import { defineConfig, devices } from '@playwright/test';
+
+const PORT = 5199;
+
+/**
+ * Visual regression and robustness tests over the real-file corpus and the demo samples.
+ *   npm run test:visual            compare against baselines
+ *   npm run test:visual:update     accept the current rendering as the new baseline
+ * Baselines are stored per browser and per OS (fonts render differently on each), so a macOS
+ * baseline never fails a Linux CI run and vice versa.
+ */
+export default defineConfig({
+  testDir: 'tests/visual',
+  outputDir: 'test-results',
+  snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}/{platform}/{arg}{ext}',
+  timeout: 60_000,
+  expect: {
+    toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled', caret: 'hide' },
+  },
+  fullyParallel: true,
+  workers: process.env.CI ? 2 : undefined,
+  retries: process.env.CI ? 1 : 0,
+  reporter: [['list'], ['html', { open: 'never' }]],
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    viewport: { width: 1280, height: 900 },
+    deviceScaleFactor: 1,
+    colorScheme: 'light',
+    locale: 'en-US',
+    timezoneId: 'UTC',
+    trace: 'retain-on-failure',
+  },
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 } },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 } },
+  ],
+  webServer: {
+    command: `npm run dev -w @doc-preview/demo -- --port ${PORT} --strictPort`,
+    url: `http://localhost:${PORT}/harness.html`,
+    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+  },
+});

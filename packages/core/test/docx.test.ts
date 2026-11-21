@@ -184,6 +184,26 @@ describe('parseDocx: inline content', () => {
   });
 });
 
+describe('parseDocx: robustness', () => {
+  it('flattens absurdly deep table nesting instead of overflowing the stack', async () => {
+    const { strToU8, zipSync } = await import('fflate');
+    const depth = 3000;
+    const inner = '<w:p><w:r><w:t>deepest</w:t></w:r></w:p>';
+    let body = inner;
+    for (let i = 0; i < depth; i++) body = `<w:tbl><w:tr><w:tc>${body}</w:tc></w:tr></w:tbl>`;
+    const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+    const file = zipSync({
+      '[Content_Types].xml': strToU8('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'),
+      '_rels/.rels': strToU8('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'),
+      'word/document.xml': strToU8(`<w:document ${W}><w:body>${body}</w:body></w:document>`),
+    });
+    const parsed = parseDocx(file);
+    expect(parsed.unsupported.some((u) => u.includes('nested'))).toBe(true);
+    const json = JSON.stringify(parsed.sections[0]!.blocks, (_k, v) => (v instanceof Map ? undefined : v));
+    expect(json).toContain('deepest');
+  });
+});
+
 describe('numbering helpers', () => {
   it.each([
     [4, 'upperRoman', 'IV'],

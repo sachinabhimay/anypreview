@@ -47,8 +47,12 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
     const name = PARTIAL_SUPPORT[detection.mime];
     return (
       <div className="dp-message dp-message--error" role="alert">
-        <strong>{name ? `This browser can't display ${name} images.` : 'The image could not be decoded.'}</strong>
-        <span>{name ? 'Safari supports it natively; a built-in decoder for other browsers is planned.' : 'The file may be corrupt.'}</span>
+        <strong>{name ? `This browser can't display ${name} images.` : `This browser couldn't decode this ${detection.ext.toUpperCase()} image.`}</strong>
+        <span>
+          {name
+            ? 'Safari supports it natively; a built-in decoder for other browsers is planned.'
+            : 'It may use a variant of the format this browser does not support, or the file may be damaged. Try another browser or download it.'}
+        </span>
       </div>
     );
   }

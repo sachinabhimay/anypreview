@@ -46,8 +46,32 @@ function pdfjsAssets(): Plugin {
   };
 }
 
+const corpusDir = join(dirname(new URL(import.meta.url).pathname), '../../corpus/files');
+
+/** Serves the downloaded test corpus at /corpus/ (dev and preview only; never part of a build). */
+function corpusFiles(): Plugin {
+  const serve: Plugin['configureServer'] = (server) => {
+    server.middlewares.use('/corpus', (req, res, next) => {
+      const path = decodeURIComponent((req.url ?? '').split('?')[0]!);
+      if (path.includes('..')) return next();
+      const file = join(corpusDir, path);
+      try {
+        if (!statSync(file).isFile()) return next();
+      } catch {
+        return next();
+      }
+      res.setHeader('Content-Type', 'application/octet-stream');
+      createReadStream(file).pipe(res);
+    });
+  };
+  return { name: 'doc-preview:corpus', configureServer: serve, configurePreviewServer: serve as never };
+}
+
 export default defineConfig({
-  plugins: [react(), pdfjsAssets()],
+  plugins: [react(), pdfjsAssets(), corpusFiles()],
+  build: {
+    rollupOptions: { input: { main: 'index.html', harness: 'harness.html' } },
+  },
   // Resolve workspace packages to their TypeScript sources during development.
   resolve: { conditions: ['source', ...defaultClientConditions] },
   worker: { format: 'es' },
