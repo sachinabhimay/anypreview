@@ -30,3 +30,8 @@ export type * from './xlsx/types';
 export { parseDocx } from './docx/parse';
 export type { ParseDocxOptions } from './docx/parse';
 export type * from './docx/types';
+export { parsePptx } from './pptx/parse';
+export type * from './pptx/types';
+export { resolveColor as resolveDrawingColor, readColorScheme, readClrMap, DEFAULT_CLR_MAP } from './drawingml/color';
+export type { ColorContext as DrawingColorContext } from './drawingml/color';
+export { presetGeometry, customGeometry, presetNames } from './drawingml/geometry';

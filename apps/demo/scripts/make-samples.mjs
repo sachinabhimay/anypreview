@@ -8,6 +8,7 @@ import { deflateSync } from 'node:zlib';
 import { strToU8, zipSync } from 'fflate';
 import { buildSampleXlsx } from './xlsx-sample.mjs';
 import { buildSampleDocx } from './docx-sample.mjs';
+import { buildSamplePptx } from './pptx-sample.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const out = join(root, 'public', 'samples');
@@ -388,21 +389,8 @@ write('report.docx', buildSampleDocx({ chartPng: makeChartPng(600, 300), photoPn
 // Feature-rich XLSX built from the SpreadsheetML spec (see xlsx-sample.mjs).
 write('budget.xlsx', buildSampleXlsx());
 
-// Placeholder PPTX: enough structure for detection. Replaced by a full deck with the PPTX renderer.
-write('slides.pptx', zipSync({
-  '[Content_Types].xml': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-<Default Extension="xml" ContentType="application/xml"/>
-<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
-</Types>`),
-  '_rels/.rels': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>
-</Relationships>`),
-  'ppt/presentation.xml': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>`),
-}));
+// Feature-rich PPTX built from the PresentationML spec (see pptx-sample.mjs).
+write('slides.pptx', buildSamplePptx({ photoPng: makePng(800, 500) }));
 
 console.log(`Samples written to ${out}`);
 console.log(existsSync(join(out, 'photo.jpg')) ? 'Image conversions: yes' : 'Image conversions skipped (no sips)');

@@ -1,5 +1,5 @@
 import { OpcPackage } from '../ooxml/package';
-import { attr, boolAttr, element, elements, localName, numAttr, textContent, type XmlElement } from '../xml/parse';
+import { attr, boolAttr, element, elements, localName, numAttr, textContent, relId, type XmlElement } from '../xml/parse';
 import { Numbering, mapSymbolChar } from './numbering';
 import {
   colorFrom,
@@ -191,7 +191,7 @@ class DocxParser {
     for (const [tag, set] of [['headerReference', headers], ['footerReference', footers]] as const) {
       for (const ref of elements(sectPr, tag)) {
         const type = (attr(ref, 'type') ?? 'default') as keyof HeaderFooterSet;
-        const rel = this.pkg.rels(this.main).get(attr(ref, 'id') ?? '');
+        const rel = this.pkg.rels(this.main).get(relId(ref) ?? '');
         if (rel) set[type] = this.headerFooter(rel.target);
       }
     }
@@ -330,7 +330,7 @@ class DocxParser {
           this.fields = [];
           this.inlines(elements(c), part, base, inner, anchors);
           this.fields = saved;
-          const rel = this.pkg.rels(part).get(attr(c, 'id') ?? '');
+          const rel = this.pkg.rels(part).get(relId(c) ?? '');
           const anchor = attr(c, 'anchor');
           const href = rel?.external ? rel.target + (anchor ? `#${anchor}` : '') : anchor ? `#${anchor}` : undefined;
           const flat = inner.flat();
@@ -618,7 +618,7 @@ class DocxParser {
     const height = len(css.height) ?? 100;
     const imagedata = findDeep(el, 'imagedata');
     const txbx = findDeep(el, 'txbxContent');
-    if (imagedata) this.image(part, attr(imagedata, 'id'), width, height, attr(imagedata, 'title'), { wrap: 'inline' }, segments);
+    if (imagedata) this.image(part, relId(imagedata), width, height, attr(imagedata, 'title'), { wrap: 'inline' }, segments);
     else if (txbx) this.emit(segments, { type: 'textbox', width, height, blocks: elements(txbx).flatMap((c) => this.block(c, part, undefined)), wrap: 'inline' });
   }
 

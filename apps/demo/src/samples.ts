@@ -37,6 +37,10 @@ export const SAMPLE_GROUPS: SampleGroup[] = [
     ],
   },
   {
+    title: 'Presentations',
+    samples: [{ file: 'slides.pptx', label: 'PowerPoint (PPTX)', hint: 'shapes, tables, notes' }],
+  },
+  {
     title: 'Spreadsheets',
     samples: [{ file: 'budget.xlsx', label: 'Excel (XLSX)', hint: '3 sheets, styles' }],
   },
@@ -71,7 +75,6 @@ export const SAMPLE_GROUPS: SampleGroup[] = [
     title: 'Office',
     status: 'next',
     samples: [
-      { file: 'slides.pptx', label: 'PowerPoint (PPTX)' },
       { file: 'legacy.doc', label: 'Word 97 (DOC)' },
       { file: 'open.odt', label: 'OpenDocument (ODT)' },
       { file: 'rich.rtf', label: 'RTF' },

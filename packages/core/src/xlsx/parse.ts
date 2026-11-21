@@ -1,5 +1,5 @@
 import { OpcPackage } from '../ooxml/package';
-import { attr, boolAttr, element, elements, numAttr, path, textContent, type XmlElement } from '../xml/parse';
+import { attr, boolAttr, element, elements, numAttr, path, textContent, relId, type XmlElement } from '../xml/parse';
 import { readIndexedPalette, readThemeColors, type ColorContext } from './colors';
 import { formatValue, isDateFormat, isoToSerial } from './numfmt';
 import { readFont, readStyles } from './styles';
@@ -97,7 +97,7 @@ export function parseXlsx(bytes: Uint8Array, options: ParseXlsxOptions = {}): Wo
   const rels = pkg.rels(workbookPath);
   const sheets: Sheet[] = [];
   for (const s of elements(element(workbook, 'sheets'), 'sheet')) {
-    const rel = rels.get(attr(s, 'id') ?? '');
+    const rel = rels.get(relId(s) ?? '');
     const name = attr(s, 'name') ?? `Sheet${sheets.length + 1}`;
     const state = (attr(s, 'state') ?? 'visible') as Sheet['state'];
     if (!rel || !rel.type.endsWith('/worksheet')) {
@@ -222,7 +222,7 @@ function readSheet(doc: XmlElement, name: string, state: Sheet['state'], c: Shee
   for (const h of elements(element(doc, 'hyperlinks'), 'hyperlink')) {
     const range = parseRange(attr(h, 'ref') ?? '');
     if (!range) continue;
-    const rel = sheetRels.get(attr(h, 'id') ?? '');
+    const rel = sheetRels.get(relId(h) ?? '');
     const location = attr(h, 'location');
     const target = rel?.external ? rel.target + (location ? `#${location}` : '') : location ? `#${location}` : undefined;
     if (!target) continue;

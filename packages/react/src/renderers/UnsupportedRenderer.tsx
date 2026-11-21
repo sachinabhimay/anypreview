@@ -2,7 +2,6 @@ import type { RendererProps } from '../types';
 import { formatBytes } from '../util';
 
 const PLANNED: Partial<Record<string, string>> = {
-  pptx: 'PowerPoint presentations',
   xlsx: 'Excel binary workbooks (XLSB)',
   ods: 'OpenDocument spreadsheets',
   odt: 'OpenDocument text',

@@ -27,6 +27,13 @@ export const defaultRenderers: RendererDefinition[] = [
     // Zoom scales the pages; layout is measured at 100% so page breaks don't move.
     zoom: 'native',
   },
+  {
+    id: 'pptx',
+    kinds: ['pptx'],
+    test: (d) => !d.encrypted,
+    load: () => import('./renderers/pptx/PptxRenderer'),
+    zoom: 'native',
+  },
   { id: 'media', kinds: ['video', 'audio'], load: () => import('./renderers/MediaRenderer'), zoom: 'none' },
 ];
 

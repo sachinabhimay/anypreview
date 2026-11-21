@@ -188,6 +188,17 @@ export function attr(el: XmlElement | undefined, name: string): string | undefin
   return undefined;
 }
 
+/**
+ * Relationship id (`r:id`, or any prefixed `*:id`). Use this instead of attr(el, 'id') on elements
+ * that also carry a plain `id`, such as p:sldId.
+ */
+export function relId(el: XmlElement | undefined): string | undefined {
+  if (!el) return undefined;
+  if (el.attrs['r:id'] !== undefined) return el.attrs['r:id'];
+  for (const k in el.attrs) if (k.endsWith(':id')) return el.attrs[k];
+  return undefined;
+}
+
 export function numAttr(el: XmlElement | undefined, name: string): number | undefined {
   const v = attr(el, name);
   if (v === undefined || v === '') return undefined;

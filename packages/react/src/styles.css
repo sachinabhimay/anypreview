@@ -1222,3 +1222,161 @@
 .dp-docx__note + .dp-docx__note {
   margin-top: 6px;
 }
+
+/* ---------- presentations ---------- */
+
+.dp-pptx {
+  min-height: 100%;
+  background: var(--dp-canvas);
+}
+
+.dp-pptx__slides {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  padding: 20px 16px 32px;
+}
+
+.dp-pptx__item {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  scroll-margin-top: 48px;
+}
+
+.dp-pptx__item[data-hidden] .dp-pptx__frame {
+  opacity: 0.55;
+}
+
+.dp-pptx__frame {
+  overflow: hidden;
+  box-shadow: var(--dp-page-shadow);
+  background: #ffffff;
+}
+
+.dp-pptx__caption {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--dp-muted);
+  font-size: 12px;
+}
+
+.dp-pptx__notes {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: var(--dp-bg);
+  border: 1px solid var(--dp-border);
+  color: var(--dp-text);
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+
+/* Slides always render like PowerPoint, whatever the viewer theme (also used in the presenter, outside .dp-root). */
+.dp-slide {
+  position: relative;
+  overflow: hidden;
+  background: #ffffff;
+  color: #000000;
+  font-family: Carlito, Calibri, 'Segoe UI', system-ui, sans-serif;
+  font-size: 18pt;
+  line-height: 1.2;
+  color-scheme: light;
+  font-kerning: normal;
+}
+
+.dp-slide *,
+.dp-slide *::before,
+.dp-slide *::after {
+  box-sizing: border-box;
+}
+
+.dp-slide__el {
+  position: absolute;
+  transform-origin: center;
+}
+
+.dp-slide__svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.dp-slide__text {
+  overflow: visible;
+  overflow-wrap: break-word;
+}
+
+.dp-slide__p {
+  margin: 0;
+}
+
+.dp-slide__bullet {
+  display: inline-block;
+  text-indent: 0;
+  white-space: pre;
+}
+
+.dp-slide__link {
+  color: inherit;
+  cursor: pointer;
+}
+
+.dp-slide__shape-link {
+  color: inherit;
+}
+
+.dp-slide__table {
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.dp-slide__table td {
+  position: relative;
+  padding: 0;
+  vertical-align: top;
+}
+
+.dp-slide__cell {
+  position: relative;
+  height: 100%;
+}
+
+.dp-slide__placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px dashed #9aa0a6;
+  background: repeating-linear-gradient(45deg, #f6f7f9, #f6f7f9 10px, #eef0f3 10px, #eef0f3 20px);
+  color: #5c6575;
+  font: 600 14px system-ui, sans-serif;
+}
+
+.dp-presenter {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000000;
+  outline: none;
+  cursor: pointer;
+}
+
+.dp-presenter__count {
+  position: absolute;
+  right: 16px;
+  bottom: 12px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+  font: 12px system-ui, sans-serif;
+}
