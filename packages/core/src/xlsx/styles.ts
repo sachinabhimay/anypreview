@@ -1,7 +1,7 @@
 import { attr, boolAttr, element, elements, numAttr, type XmlElement } from '../xml/parse';
 import { resolveColor, type ColorContext } from './colors';
 import { builtinFormat } from './numfmt';
-import type { BorderEdge, BorderStyle, CellStyle, Fill, FontStyle } from './types';
+import type { BorderEdge, BorderStyle, CellStyle, DiffStyle, Fill, FontStyle } from './types';
 
 export const FALLBACK_FONT: FontStyle = {
   name: 'Calibri',
@@ -94,8 +94,33 @@ function readBorder(el: XmlElement | undefined, ctx: ColorContext): CellStyle['b
   };
 }
 
+/** A conditional-formatting <dxf>. Solid fills there put the colour in bgColor, not fgColor. */
+function readDxf(el: XmlElement, numFmts: Map<number, string>, ctx: ColorContext): DiffStyle {
+  const out: DiffStyle = {};
+  const font = readFont(element(el, 'font'), ctx);
+  if (Object.keys(font).length) out.font = font;
+  const pattern = element(element(el, 'fill'), 'patternFill');
+  if (pattern) {
+    const type = attr(pattern, 'patternType') ?? 'solid';
+    const color = resolveColor(element(pattern, 'bgColor'), ctx) ?? resolveColor(element(pattern, 'fgColor'), ctx);
+    if (type !== 'none' && color) out.fill = { color };
+  } else {
+    const fill = readFill(element(el, 'fill'), ctx);
+    if (fill) out.fill = fill;
+  }
+  const border = readBorder(element(el, 'border'), ctx);
+  if (border.top || border.right || border.bottom || border.left) out.border = border;
+  const nf = element(el, 'numFmt');
+  if (nf) {
+    const id = numAttr(nf, 'numFmtId') ?? 0;
+    out.numFmt = attr(nf, 'formatCode') ?? numFmts.get(id) ?? builtinFormat(id);
+  }
+  return out;
+}
+
 export interface StyleSheet {
   styles: CellStyle[];
+  dxfs: DiffStyle[];
   defaultFont: FontStyle;
   /** Shared by rich-text parsing. */
   ctx: ColorContext;
@@ -137,5 +162,6 @@ export function readStyles(doc: XmlElement | undefined, ctx: ColorContext): Styl
   if (!styles.length) {
     styles.push({ font: baseFont, border: {}, numFmt: 'General', align: { wrap: false, indent: 0, rotation: 0, shrink: false } });
   }
-  return { styles, defaultFont: baseFont, ctx };
+  const dxfs = elements(element(doc, 'dxfs'), 'dxf').map((d) => readDxf(d, numFmts, ctx));
+  return { styles, dxfs, defaultFont: baseFont, ctx };
 }

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import {
   columnLetters,
   parseCellRef,
@@ -8,6 +8,7 @@ import {
   type CellStyle,
   type FontStyle,
   type Sheet,
+  type SheetComment,
   type SheetDrawing,
   type TextRun,
   type Workbook,
@@ -16,12 +17,27 @@ import type { RendererProps } from '../../types';
 import { fontFamily } from '../../fonts';
 import { ChartView } from '../../chart/ChartView';
 import { useBlobUrls } from '../../useObjectUrl';
+import { CfIcon } from './CfIcon';
+import { fitNumber, fontString, measureText, useFontsVersion } from './cellFit';
 
 /** Phase 1 renders plain DOM; beyond this many cells we truncate (virtualized grid comes later). */
 const MAX_CELLS = 60_000;
 const MAX_COLS = 200;
 const HEADER_HEIGHT = 20;
 const GRIDLINE = '1px solid #e1e1e1';
+/** Horizontal padding plus the right border of a cell. */
+const CELL_CHROME = 7;
+/** Room a number may use before it counts as too wide: the cell minus its border and part of the padding (Excel's margins are ~2px). */
+const FIT_CHROME = 5;
+/** Smallest size a drag can give a column / row, so its edge stays reachable. */
+const MIN_COL = 4;
+const MIN_ROW = 4;
+
+/** Column widths / row heights the viewer changed, by index (CSS px at 100%). */
+interface SizeOverrides {
+  cols: Record<number, number>;
+  rows: Record<number, number>;
+}
 
 function fontCss(font: Partial<FontStyle>): CSSProperties {
   const css: CSSProperties = {};
@@ -193,6 +209,19 @@ function WorkbookView({ wb, zoom, onInfo, registerNavigation }: { wb: Workbook; 
   const [active, setActive] = useState(visible[0]?.i ?? 0);
   const [selection, setSelection] = useState<Selection>({ row: 0, col: 0 });
   const [pendingScroll, setPendingScroll] = useState<Selection>();
+  // Resized columns and rows, kept per sheet so switching tabs doesn't lose them.
+  const [sizes, setSizes] = useState<Record<number, SizeOverrides>>({});
+  const onResize = useCallback(
+    (kind: 'cols' | 'rows', index: number, size: number | undefined) =>
+      setSizes((all) => {
+        const cur = all[active] ?? { cols: {}, rows: {} };
+        const next = { ...cur[kind] };
+        if (size === undefined) delete next[index];
+        else next[index] = size;
+        return { ...all, [active]: { ...cur, [kind]: next } };
+      }),
+    [active],
+  );
   const sheet = wb.sheets[active];
   // Sheets are the "pages" for navigation.
   const activeIndex = Math.max(0, visible.findIndex((v) => v.i === active));
@@ -251,6 +280,8 @@ function WorkbookView({ wb, zoom, onInfo, registerNavigation }: { wb: Workbook; 
         sheet={sheet}
         media={media}
         zoom={zoom}
+        sizes={sizes[active]}
+        onResize={onResize}
         selection={selection}
         onSelect={setSelection}
         onLink={followLink}
@@ -287,6 +318,8 @@ interface GridProps {
   sheet: Sheet;
   media: Map<string, string>;
   zoom: number;
+  sizes?: SizeOverrides;
+  onResize: (kind: 'cols' | 'rows', index: number, size: number | undefined) => void;
   selection: Selection;
   onSelect: (s: Selection) => void;
   onLink: (href: string) => void;
@@ -294,13 +327,24 @@ interface GridProps {
   onScrolled: () => void;
 }
 
-function SheetGrid({ wb, sheet, media, zoom, selection, onSelect, onLink, scrollTo, onScrolled }: GridProps) {
+function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelect, onLink, scrollTo, onScrolled }: GridProps) {
   const layout = useMemo(() => computeLayout(sheet), [sheet]);
   const styleCss = useMemo(() => wb.styles.map(baseCss), [wb]);
+  const styleFont = useMemo(() => wb.styles.map((st) => fontString(st.font)), [wb]);
+  useFontsVersion();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
+  const guideRef = useRef<HTMLDivElement>(null);
+  const comments = useMemo(() => new Map(sheet.comments.map((cm) => [`${cm.row},${cm.col}`, cm])), [sheet]);
+  // The comment shown: the one under the pointer, else the one on the cell the user clicked
+  // (so touch and keyboard users can read it too; not the default A1 selection on load).
+  const [hoverComment, setHoverComment] = useState<string>();
+  const [pinnedComment, setPinnedComment] = useState<string>();
+  const shownComment = hoverComment ?? pinnedComment;
 
-  const colWidth = (c: number) => sheet.cols.get(c)?.width ?? sheet.defaultColWidth;
-  const rowHeight = (r: number) => sheet.rows.get(r)?.height ?? sheet.defaultRowHeight;
+  const colWidth = (c: number) => sizes?.cols[c] ?? sheet.cols.get(c)?.width ?? sheet.defaultColWidth;
+  const rowHeight = (r: number) => sizes?.rows[r] ?? sheet.rows.get(r)?.height ?? sheet.defaultRowHeight;
   const rowHeaderWidth = Math.max(36, String((layout.rows[layout.rows.length - 1] ?? 0) + 1).length * 8 + 14);
 
   // Offsets for frozen (sticky) rows and columns.
@@ -338,14 +382,102 @@ function SheetGrid({ wb, sheet, media, zoom, selection, onSelect, onLink, scroll
 
   const totalWidth = rowHeaderWidth + layout.cols.reduce((a, c) => a + colWidth(c), 0);
 
+  /** Screen px per sheet px (CSS zoom on the canvas). */
+  const screenScale = () => {
+    const el = canvasRef.current;
+    return el && el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : zoom;
+  };
+
+  // Drag a column's right edge or a row's bottom edge. The DOM is updated directly while dragging
+  // (re-rendering every cell per pointer move is too slow); the size is committed on release.
+  const startResize = (e: ReactPointerEvent<HTMLElement>, kind: 'cols' | 'rows', index: number) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const handle = e.currentTarget;
+    const table = tableRef.current;
+    const canvas = canvasRef.current;
+    if (!table || !canvas) return;
+    handle.setPointerCapture(e.pointerId);
+    const scale = screenScale();
+    const horizontal = kind === 'cols';
+    const dir = horizontal && sheet.rightToLeft ? -1 : 1;
+    const start = horizontal ? colWidth(index) : rowHeight(index);
+    const origin = horizontal ? e.clientX : e.clientY;
+    const colEl = horizontal ? table.querySelector<HTMLElement>(`col[data-col="${index}"]`) : null;
+    const rowEl = horizontal ? null : table.querySelector<HTMLElement>(`tr[data-row="${index}"]`);
+    const guide = guideRef.current;
+    let size = start;
+    const apply = () => {
+      if (colEl) {
+        colEl.style.width = `${size}px`;
+        const w = `${totalWidth - start + size}px`;
+        table.style.width = w;
+        canvas.style.width = w;
+      }
+      if (rowEl) rowEl.style.height = `${size}px`;
+      if (guide) {
+        guide.hidden = false;
+        guide.textContent = horizontal ? `Width: ${Math.round(size)} px` : `Height: ${Math.round(size)} px`;
+        const rect = handle.getBoundingClientRect();
+        const host = scrollRef.current!.getBoundingClientRect();
+        guide.style.left = `${rect.left - host.left + scrollRef.current!.scrollLeft + 8}px`;
+        guide.style.top = `${rect.top - host.top + scrollRef.current!.scrollTop + 8}px`;
+      }
+    };
+    const move = (ev: PointerEvent) => {
+      const delta = ((horizontal ? ev.clientX : ev.clientY) - origin) / scale;
+      size = Math.max(horizontal ? MIN_COL : MIN_ROW, Math.round(start + dir * delta));
+      apply();
+    };
+    const end = () => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', end);
+      handle.removeEventListener('pointercancel', end);
+      if (guide) guide.hidden = true;
+      if (size !== start) onResize(kind, index, size);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  };
+
+  // Double-click an edge: fit the column / row to its widest / tallest content, as Excel does.
+  const autoFit = (kind: 'cols' | 'rows', index: number) => {
+    const table = tableRef.current;
+    if (!table) return;
+    const scale = screenScale();
+    const horizontal = kind === 'cols';
+    const cells = horizontal
+      ? [...table.querySelectorAll<HTMLTableCellElement>(`td[data-cell$=",${index}"]`)].filter((td) => td.colSpan === 1)
+      : [...table.querySelectorAll<HTMLTableCellElement>(`tr[data-row="${index}"] > td`)].filter((td) => td.rowSpan === 1);
+    let max = 0;
+    const range = document.createRange();
+    for (const td of cells) {
+      // Measure the real value, not the "###" shown when it didn't fit.
+      const full = td.dataset.full;
+      if (horizontal && full !== undefined) {
+        const font = getComputedStyle(td).font;
+        max = Math.max(max, measureText(full, font));
+        continue;
+      }
+      if (!td.textContent) continue;
+      range.selectNodeContents(td);
+      const r = range.getBoundingClientRect();
+      max = Math.max(max, (horizontal ? r.width : r.height) / scale);
+    }
+    if (horizontal) onResize('cols', index, max ? Math.ceil(max + CELL_CHROME + 2) : sheet.defaultColWidth);
+    else onResize('rows', index, max ? Math.ceil(max + 4) : sheet.defaultRowHeight);
+  };
+
   return (
     <div ref={scrollRef} className="dp-xl__scroll" dir={sheet.rightToLeft ? 'rtl' : undefined}>
-      <div className="dp-xl__canvas" style={{ zoom, width: totalWidth }}>
-      <table className="dp-xl__grid" style={{ width: totalWidth }}>
+      <div ref={canvasRef} className="dp-xl__canvas" style={{ zoom, width: totalWidth }}>
+      <table ref={tableRef} className="dp-xl__grid" style={{ width: totalWidth }}>
         <colgroup>
           <col style={{ width: rowHeaderWidth }} />
           {layout.cols.map((c) => (
-            <col key={c} style={{ width: colWidth(c) }} />
+            <col key={c} data-col={c} style={{ width: colWidth(c) }} />
           ))}
         </colgroup>
         <thead>
@@ -359,6 +491,13 @@ function SheetGrid({ wb, sheet, media, zoom, selection, onSelect, onLink, scroll
                 style={stickyLeft.has(c) ? { left: stickyLeft.get(c), zIndex: 5 } : undefined}
               >
                 {columnLetters(c)}
+                <span
+                  className="dp-xl__resize dp-xl__resize--col"
+                  aria-hidden
+                  title="Drag to resize, double-click to fit"
+                  onPointerDown={(e) => startResize(e, 'cols', c)}
+                  onDoubleClick={() => autoFit('cols', c)}
+                />
               </th>
             ))}
           </tr>
@@ -367,13 +506,20 @@ function SheetGrid({ wb, sheet, media, zoom, selection, onSelect, onLink, scroll
           {layout.rows.map((r) => {
             const top = stickyTop.get(r);
             return (
-              <tr key={r} style={{ height: rowHeight(r) }}>
+              <tr key={r} data-row={r} style={{ height: rowHeight(r) }}>
                 <th
                   className="dp-xl__rowhead"
                   data-active={r === selection.row || undefined}
                   style={top !== undefined ? { top, zIndex: 5 } : undefined}
                 >
                   {r + 1}
+                  <span
+                    className="dp-xl__resize dp-xl__resize--row"
+                    aria-hidden
+                    title="Drag to resize, double-click to fit"
+                    onPointerDown={(e) => startResize(e, 'rows', r)}
+                    onDoubleClick={() => autoFit('rows', r)}
+                  />
                 </th>
                 {layout.cols.map((c, ci) => {
                   const key = `${r},${c}`;
@@ -384,6 +530,19 @@ function SheetGrid({ wb, sheet, media, zoom, selection, onSelect, onLink, scroll
                   const css: CSSProperties = { ...styleCss[styleOf(r, c, cell)] };
                   css.textAlign = horizontalAlign(style, cell);
                   if (cell?.formatColor) css.color = cell.formatColor;
+                  const cf = sheet.conditional.get(r)?.get(c);
+                  if (cf?.scaleColor) {
+                    css.backgroundColor = cf.scaleColor;
+                    css.backgroundImage = undefined;
+                  }
+                  if (cf?.style) {
+                    if (cf.style.font) Object.assign(css, fontCss(cf.style.font));
+                    if (cf.style.fill?.color) {
+                      css.backgroundColor = cf.style.fill.color;
+                      css.backgroundImage = undefined;
+                    }
+                  }
+                  if (cf?.textColor) css.color = cf.textColor;
 
                   // Each grid line is drawn once, by the cell on its left / above.
                   const lastRow = span ? span.r2 : r;
@@ -398,9 +557,16 @@ function SheetGrid({ wb, sheet, media, zoom, selection, onSelect, onLink, scroll
                   // Left / top borders of the first column / row have no cell before them.
                   if (ci === 0 && style.border.left) css.borderLeft = edgeCss(style.border.left);
                   if (r === layout.rows[0] && style.border.top) css.borderTop = edgeCss(style.border.top);
+                  const cfBorder = cf?.style?.border;
+                  if (cfBorder) {
+                    if (cfBorder.right) css.borderRight = edgeCss(cfBorder.right);
+                    if (cfBorder.bottom) css.borderBottom = edgeCss(cfBorder.bottom);
+                    if (cfBorder.left) css.borderLeft = edgeCss(cfBorder.left);
+                    if (cfBorder.top) css.borderTop = edgeCss(cfBorder.top);
+                  }
 
                   // Text that doesn't fit spills into empty cells to the right, as in Excel.
-                  const text = cell?.text ?? '';
+                  const text = cf?.text ?? cell?.text ?? '';
                   const nextEmpty = rightNeighbor === undefined || !cellAt(r, rightNeighbor)?.text;
                   const spills =
                     !!text && !span && !style.align.wrap && cell?.type === 'string' && css.textAlign === 'left' && nextEmpty;
@@ -418,7 +584,23 @@ function SheetGrid({ wb, sheet, media, zoom, selection, onSelect, onLink, scroll
                   if (c === lastFrozenCol) css.boxShadow = `${css.boxShadow ? `${css.boxShadow}, ` : ''}inset -1px 0 0 #9aa0a6`;
 
                   const isSelected = selection.row === r && selection.col === c;
-                  let content: ReactNode = cell?.runs ? <Runs runs={cell.runs} /> : text;
+                  let content: ReactNode = cell?.runs && !cf?.text ? <Runs runs={cell.runs} /> : text;
+                  // Numbers and dates never spill or wrap: too wide, they shorten or show "####".
+                  let full: string | undefined;
+                  if (text && (cell?.type === 'number' || cell?.type === 'date') && !style.align.wrap && !style.align.shrink && !style.align.rotation) {
+                    let available = -FIT_CHROME - (style.align.indent ? style.align.indent * 9 : 0) - (cf?.icon ? 16 : 0);
+                    for (let k = 0; k < (span?.colSpan ?? 1); k++) {
+                      const cc = layout.cols[ci + k];
+                      if (cc !== undefined) available += colWidth(cc);
+                    }
+                    const general = /^general$/i.test(style.numFmt || 'General');
+                    const font = cf?.style?.font ? fontString({ ...style.font, ...cf.style.font }) : styleFont[styleOf(r, c, cell)]!;
+                    const shown = fitNumber(text, cell.value as number, general && cell.type === 'number' && !cf?.text, available, font);
+                    if (shown !== text) {
+                      full = text;
+                      content = shown;
+                    }
+                  }
                   if (cell?.link && text) {
                     const external = !cell.link.startsWith('#');
                     content = (
@@ -450,15 +632,52 @@ function SheetGrid({ wb, sheet, media, zoom, selection, onSelect, onLink, scroll
                     );
                   }
 
+                  if (cf?.showValue === false) content = null;
+                  const comment = comments.get(key);
+                  if (cf?.dataBar || cf?.icon) {
+                    const bar = cf.dataBar;
+                    content = (
+                      <>
+                        {bar && (
+                          <span
+                            className="dp-xl__databar"
+                            style={{
+                              left: `${bar.start * 100}%`,
+                              width: `${(bar.end - bar.start) * 100}%`,
+                              background: bar.gradient ? `linear-gradient(${bar.negative ? 'to left' : 'to right'}, ${bar.color}, ${bar.color}22)` : bar.color,
+                              borderColor: bar.borderColor ?? (bar.gradient ? bar.color : 'transparent'),
+                            }}
+                          />
+                        )}
+                        {cf.icon && <CfIcon set={cf.icon.set} index={cf.icon.index} />}
+                        <span className="dp-xl__cftext">{content}</span>
+                      </>
+                    );
+                    if (cf.icon) css.paddingLeft = 19;
+                  }
+                  const classes = [
+                    isSelected && 'dp-xl__sel',
+                    spills && 'dp-xl__spill',
+                    (cf?.dataBar || cf?.icon) && 'dp-xl__cfcell',
+                    comment && (comment.threaded ? 'dp-xl__hasthread' : 'dp-xl__hasnote'),
+                  ];
+
                   return (
                     <td
                       key={c}
                       data-cell={key}
                       rowSpan={span && span.rowSpan > 1 ? span.rowSpan : undefined}
                       colSpan={span && span.colSpan > 1 ? span.colSpan : undefined}
-                      className={[isSelected && 'dp-xl__sel', spills && 'dp-xl__spill'].filter(Boolean).join(' ') || undefined}
+                      className={classes.filter(Boolean).join(' ') || undefined}
+                      onMouseEnter={comment ? () => setHoverComment(key) : undefined}
+                      onMouseLeave={comment ? () => setHoverComment(undefined) : undefined}
                       style={css}
-                      onClick={() => onSelect({ row: r, col: c })}
+                      title={full}
+                      data-full={full}
+                      onClick={() => {
+                        onSelect({ row: r, col: c });
+                        setPinnedComment(comment ? key : undefined);
+                      }}
                     >
                       {spills ? <span className="dp-xl__spilltext">{content}</span> : content}
                     </td>
@@ -474,11 +693,58 @@ function SheetGrid({ wb, sheet, media, zoom, selection, onSelect, onLink, scroll
         return box ? <DrawingView key={i} d={d} box={box} media={media} /> : null;
       })}
       </div>
+      {shownComment && comments.get(shownComment) && (
+        <CommentPopover key={shownComment} comment={comments.get(shownComment)!} table={tableRef} canvas={canvasRef} rtl={sheet.rightToLeft} />
+      )}
+      <div ref={guideRef} className="dp-xl__sizeguide" hidden aria-hidden data-search-skip />
       {(layout.truncatedRows || layout.truncatedCols) && (
         <div className="dp-xl__truncated">
           Showing the first {layout.rows.length.toLocaleString()} rows and {layout.cols.length} columns. Large-sheet support is coming.
         </div>
       )}
+    </div>
+  );
+}
+
+/** A note or comment thread, placed beside its cell like Excel's hover card. */
+function CommentPopover({ comment, table, canvas, rtl }: { comment: SheetComment; table: React.RefObject<HTMLTableElement | null>; canvas: React.RefObject<HTMLDivElement | null>; rtl: boolean }) {
+  const [pos, setPos] = useState<{ x: number; y: number }>();
+  useLayoutEffect(() => {
+    const td = table.current?.querySelector<HTMLElement>(`[data-cell="${comment.row},${comment.col}"]`);
+    const host = canvas.current;
+    if (!td || !host) {
+      setPos(undefined);
+      return;
+    }
+    const scale = host.offsetWidth ? host.getBoundingClientRect().width / host.offsetWidth : 1;
+    const a = td.getBoundingClientRect();
+    const h = host.getBoundingClientRect();
+    setPos({ x: ((rtl ? a.left : a.right) - h.left) / scale + (rtl ? -8 : 8), y: (a.top - h.top) / scale });
+  }, [comment, table, canvas, rtl]);
+  if (!pos) return null;
+  const date = (iso?: string) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  };
+  return (
+    <div
+      className={`dp-xl__comment${comment.threaded ? ' dp-xl__comment--thread' : ''}`}
+      role="note"
+      aria-label={comment.threaded ? 'Comment' : 'Note'}
+      style={rtl ? { right: `calc(100% - ${pos.x}px)`, top: pos.y } : { left: pos.x, top: pos.y }}
+    >
+      {comment.thread.map((e, i) => (
+        <div key={i} className="dp-xl__comment-entry">
+          {(e.author || e.date) && comment.threaded && (
+            <div className="dp-xl__comment-head">
+              <strong>{e.author ?? 'Unknown'}</strong>
+              {e.date && <span>{date(e.date)}</span>}
+            </div>
+          )}
+          <div className="dp-xl__comment-body">{e.runs ? <Runs runs={e.runs} /> : e.text}</div>
+        </div>
+      ))}
     </div>
   );
 }

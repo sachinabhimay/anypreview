@@ -25,6 +25,9 @@ export { parseXlsx, columnIndex, columnLetters, parseCellRef, parseRange } from 
 export type { ParseXlsxOptions } from './xlsx/parse';
 export { formatValue, formatGeneral, isDateFormat, serialToDate, isoToSerial, builtinFormat, BUILTIN_FORMATS } from './xlsx/numfmt';
 export type { FormatResult, FormatOptions } from './xlsx/numfmt';
+export { evaluateConditionalFormats, readConditionalFormats, iconCount, todaySerial } from './xlsx/conditional';
+export { evaluateFormula, FormulaUnsupported } from './xlsx/formula';
+export type { FormulaContext, Scalar as FormulaScalar } from './xlsx/formula';
 export { applyTint, resolveColor, INDEXED_COLORS, DEFAULT_THEME } from './xlsx/colors';
 export type * from './xlsx/types';
 export { parseDocx } from './docx/parse';

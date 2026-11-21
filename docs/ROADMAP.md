@@ -36,7 +36,7 @@ Already have: download, full screen, zoom, rotate, light/dark theme, presenter (
 
 | Type | Pending |
 | --- | --- |
-| **XLSX** | Comments/notes, conditional formatting, shapes and text boxes on sheets, `####` overflow, shrink-to-fit, freeze-pane line polish |
+| **XLSX** | ✅ Comments/notes, conditional formatting, `####` overflow, column/row resizing. Still to do: shapes and text boxes on sheets, shrink-to-fit, freeze-pane line polish, a "show all comments" panel |
 | **DOCX** | Comments margin, multi-column sections, SmartArt (from saved drawing), tracked-changes view, EMF/WMF images, more field types |
 | **PPTX** | ~110 rarer preset shapes, video/audio playback, transitions and entrance animations, EMF/WMF images |
 | **PDF** | Outline panel, form filling, annotation display options (via pdf.js) |
@@ -66,7 +66,7 @@ Already have: download, full screen, zoom, rotate, light/dark theme, presenter (
 | --- | --- | --- | --- |
 | 1 | ✅ Viewer controller + page/slide/sheet navigation + fit width/page/actual (foundation for 2, 4, 5 and the hooks API) | A | M |
 | 2 | ✅ Search with highlights across all formats | A | L |
-| 3 | XLSX comments, conditional formatting, `####`, shapes | B | M |
+| 3 | ✅ XLSX comments, conditional formatting, `####`, column/row resizing (shapes moved to 11 with PPTX shapes work) | B | M |
 | 4 | Thumbnails sidebar + outline panel | A | M |
 | 5 | Print | A | M |
 | 6 | DOCX comments, columns, SmartArt | B | M |
@@ -74,7 +74,7 @@ Already have: download, full screen, zoom, rotate, light/dark theme, presenter (
 | 8 | Jupyter notebooks, ZIP listing, email (EML/MSG) | C | M |
 | 9 | EMF/WMF images | B | L |
 | 10 | TIFF decoder, HEIC | B | M |
-| 11 | PPTX: remaining shapes, media playback, transitions | B | M |
+| 11 | PPTX: remaining shapes, media playback, transitions; shapes and text boxes on XLSX sheets | B | M |
 | 12 | OpenDocument (ODT/ODS/ODP) | C | L |
 | 13 | RTF, EPUB, Apple iWork previews, fonts | C | M each |
 | 14 | XLS, XLSB | C | L |
@@ -110,9 +110,10 @@ Charts appear in all three Office formats and are the most visible gap.
 
 ### 1.2 Spreadsheet gaps — M
 - Images, shapes and text boxes on sheets (`xl/drawings`, reusing the DrawingML code from PPTX).
-- Comments and notes: corner marker plus a tooltip, and a "show all comments" panel.
-- Conditional formatting: cell-value rules, top/bottom, colour scales, data bars, icon sets (the common subset).
-- `####` when a number doesn't fit its column; shrink-to-fit text.
+- ✅ Comments and notes: corner marker plus a card on hover or click (threaded comments with replies). Still to do: a "show all comments" panel.
+- ✅ Conditional formatting: highlight rules (with a small formula evaluator for expression rules), colour scales, data bars, icon sets, Excel 2010 extensions.
+- ✅ `####` when a number doesn't fit its column (General numbers shorten first). Still to do: shrink-to-fit text.
+- ✅ Resize columns and rows by dragging header edges; double-click to fit content.
 
 ### 1.3 Word gaps — M
 - Multi-column sections (CSS columns inside the page body, measured for pagination).
@@ -248,7 +249,7 @@ const thumbs = useThumbnails(viewer, { width: 120 });
 | Format | Status |
 | --- | --- |
 | PDF, images (except HEIC/TIFF outside Safari), CSV/TSV, JSON, Markdown, HTML, code/text, audio/video | ✅ |
-| XLSX | ✅ except comments, conditional formatting, shapes |
+| XLSX | ✅ except shapes on sheets |
 | DOCX | ✅ except columns, comments, SmartArt, EMF/WMF |
 | PPTX | ✅ except animations, transitions, media playback, ~110 rarer shapes |
 | DOC, XLS, PPT, ODT, ODS, ODP, RTF, EPUB, XLSB, encrypted Office | Detected only |

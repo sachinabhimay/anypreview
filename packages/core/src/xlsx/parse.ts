@@ -6,7 +6,8 @@ import { DEFAULT_CLR_MAP, readColorScheme, type ColorContext as DrawingColorCont
 import { emuPx } from '../drawingml/fill';
 import { formatValue, isDateFormat, isoToSerial } from './numfmt';
 import { readFont, readStyles } from './styles';
-import type { Cell, CellAnchor, ColInfo, FontStyle, MergeRange, RowInfo, Sheet, SheetDrawing, TextRun, Workbook } from './types';
+import { evaluateConditionalFormats, readConditionalFormats } from './conditional';
+import type { Cell, CellAnchor, ColInfo, DiffStyle, FontStyle, MergeRange, RowInfo, Sheet, SheetComment, SheetDrawing, TextRun, Workbook } from './types';
 
 /** Column letters → 0-based index ("A" → 0, "AA" → 26). */
 export function columnIndex(letters: string): number {
@@ -90,7 +91,7 @@ export function parseXlsx(bytes: Uint8Array, options: ParseXlsxOptions = {}): Wo
     theme: readThemeColors(themeRel ? pkg.xml(themeRel.target) : undefined),
     indexed: readIndexedPalette(stylesDoc),
   };
-  const { styles, defaultFont } = readStyles(stylesDoc, ctx);
+  const { styles, dxfs, defaultFont } = readStyles(stylesDoc, ctx);
   const date1904 = boolAttr(element(workbook, 'workbookPr'), 'date1904');
 
   const shared: SharedString[] = stringsRel
@@ -98,6 +99,13 @@ export function parseXlsx(bytes: Uint8Array, options: ParseXlsxOptions = {}): Wo
     : [];
 
   const rels = pkg.rels(workbookPath);
+  // Threaded-comment authors.
+  const persons = new Map<string, string>();
+  const personRel = [...rels.values()].find((r) => r.type.endsWith('/person'));
+  for (const p of elements(personRel ? pkg.xml(personRel.target) : undefined, 'person')) {
+    const id = attr(p, 'id');
+    if (id) persons.set(id, attr(p, 'displayName') ?? '');
+  }
   const sheets: Sheet[] = [];
   const media = new Map<string, { bytes: Uint8Array; mime: string }>();
   const drawingCtx: DrawingContext = {
@@ -124,11 +132,11 @@ export function parseXlsx(bytes: Uint8Array, options: ParseXlsxOptions = {}): Wo
     }
     const doc = pkg.xml(rel.target);
     if (!doc) continue;
-    const sheet = readSheet(doc, name, state, { pkg, sheetPath: rel.target, shared, styles, defaultFont, ctx, date1904, maxRows: options.maxRows ?? Infinity });
+    const sheet = readSheet(doc, name, state, { pkg, sheetPath: rel.target, shared, styles, dxfs, persons, defaultFont, ctx, date1904, maxRows: options.maxRows ?? Infinity });
     sheet.drawings = readDrawings(element(doc, 'drawing'), rel.target, drawingCtx, sheet.unsupported);
     sheets.push(sheet);
   }
-  return { sheets, styles, date1904, defaultFont, media };
+  return { sheets, styles, dxfs, date1904, defaultFont, media };
 }
 
 function emptySheet(name: string, state: Sheet['state'], font: FontStyle, unsupported: string[] = []): Sheet {
@@ -151,6 +159,9 @@ function emptySheet(name: string, state: Sheet['state'], font: FontStyle, unsupp
     unsupported,
     drawings: [],
     isChartSheet: false,
+    comments: [],
+    conditionalFormats: [],
+    conditional: new Map(),
   };
 }
 
@@ -246,6 +257,8 @@ interface SheetContext {
   sheetPath: string;
   shared: SharedString[];
   styles: Workbook['styles'];
+  dxfs: DiffStyle[];
+  persons: Map<string, string>;
   defaultFont: FontStyle;
   ctx: ColorContext;
   date1904: boolean;
@@ -343,14 +356,71 @@ function readSheet(doc: XmlElement, name: string, state: Sheet['state'], c: Shee
   }
 
   const unsupported = new Set<string>();
-  if (element(doc, 'legacyDrawing')) unsupported.add('comments');
-  if (element(doc, 'conditionalFormatting')) unsupported.add('conditional formatting');
   if (element(doc, 'dataValidations')) unsupported.add('data validation');
-  sheet.unsupported = [...unsupported];
+
+  sheet.comments = readComments(c, sheetRels);
+  for (const cm of sheet.comments) {
+    rowCount = Math.max(rowCount, cm.row + 1);
+    colCount = Math.max(colCount, cm.col + 1);
+  }
 
   sheet.rowCount = rowCount;
   sheet.colCount = colCount;
+
+  sheet.conditionalFormats = readConditionalFormats(doc, c.ctx, parseRange);
+  if (sheet.conditionalFormats.length) {
+    const { results, unsupported: cfUnsupported } = evaluateConditionalFormats(sheet, { dxfs: c.dxfs, date1904: c.date1904 });
+    sheet.conditional = results;
+    for (const u of cfUnsupported) unsupported.add(u);
+  }
+  sheet.unsupported = [...unsupported];
   return sheet;
+}
+
+/** Legacy notes plus threaded comments (Excel 365). A threaded comment replaces the note Excel writes for older versions. */
+function readComments(c: SheetContext, sheetRels: ReturnType<OpcPackage['rels']>): SheetComment[] {
+  const byRef = new Map<string, SheetComment>();
+  for (const rel of sheetRels.values()) {
+    if (!rel.type.endsWith('/threadedComment')) continue;
+    const doc = c.pkg.xml(rel.target);
+    const roots = new Map<string, SheetComment>();
+    for (const tc of elements(doc, 'threadedComment')) {
+      const ref = parseCellRef(attr(tc, 'ref') ?? '');
+      if (!ref) continue;
+      const entry = {
+        author: c.persons.get(attr(tc, 'personId') ?? '') || undefined,
+        text: textContent(element(tc, 'text')),
+        date: attr(tc, 'dT'),
+      };
+      const parent = attr(tc, 'parentId');
+      const root = parent ? roots.get(parent) : undefined;
+      if (root) {
+        root.thread.push(entry);
+        continue;
+      }
+      const comment: SheetComment = { row: ref.row, col: ref.col, thread: [entry], threaded: true };
+      roots.set(attr(tc, 'id') ?? '', comment);
+      byRef.set(`${ref.row},${ref.col}`, comment);
+    }
+  }
+  for (const rel of sheetRels.values()) {
+    if (!rel.type.endsWith('/comments')) continue;
+    const doc = c.pkg.xml(rel.target);
+    const authors = elements(element(doc, 'authors'), 'author').map((a) => textContent(a));
+    for (const cm of elements(element(doc, 'commentList'), 'comment')) {
+      const ref = parseCellRef(attr(cm, 'ref') ?? '');
+      if (!ref || byRef.has(`${ref.row},${ref.col}`)) continue;
+      const s = readStringItem(element(cm, 'text') ?? cm, c.ctx);
+      const author = authors[numAttr(cm, 'authorId') ?? -1];
+      byRef.set(`${ref.row},${ref.col}`, {
+        row: ref.row,
+        col: ref.col,
+        thread: [{ author: author || undefined, text: s.text, runs: s.runs }],
+        threaded: false,
+      });
+    }
+  }
+  return [...byRef.values()].sort((a, b) => a.row - b.row || a.col - b.col);
 }
 
 function resolveTab(el: XmlElement | undefined, ctx: ColorContext): string | undefined {
