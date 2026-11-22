@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { decodeText } from '@doc-preview/core';
 import type { RendererProps } from '../types';
 import { ensureLanguage, getHighlighter, highlightToHtml } from './highlighter';
+import { useI18n } from '../messages';
 
 /** Highlighting very large files blocks the main thread; phase 2 moves this to a virtualized editor. */
 const HIGHLIGHT_LIMIT = 300 * 1024;
@@ -11,6 +12,7 @@ export default function CodeRenderer({ data, detection }: RendererProps) {
   const lang = detection.kind === 'xml' ? 'xml' : detection.kind === 'code' ? detection.language : undefined;
   const [html, setHtml] = useState<string>();
   const [wrap, setWrap] = useState(detection.kind === 'text');
+  const { m } = useI18n();
 
   useEffect(() => {
     setHtml(undefined);
@@ -32,11 +34,11 @@ export default function CodeRenderer({ data, detection }: RendererProps) {
     <div className="dp-code" data-wrap={wrap || undefined}>
       <div className="dp-subbar">
         <span>
-          {lang ?? 'plain text'} · {lineCount.toLocaleString()} lines · {detection.encoding ?? 'utf-8'}
-          {text.length > HIGHLIGHT_LIMIT && ' · highlighting off for large files'}
+          {m.codeInfo(lang, lineCount, detection.encoding ?? 'utf-8')}
+          {text.length > HIGHLIGHT_LIMIT && ` · ${m.highlightingOff}`}
         </span>
         <label className="dp-check">
-          <input type="checkbox" checked={wrap} onChange={(e) => setWrap(e.target.checked)} /> Wrap lines
+          <input type="checkbox" checked={wrap} onChange={(e) => setWrap(e.target.checked)} /> {m.wrapLines}
         </label>
       </div>
       {html ? (

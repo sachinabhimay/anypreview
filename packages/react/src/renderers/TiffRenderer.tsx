@@ -3,6 +3,7 @@ import { decodeTiffPage, readTiff, type DecodedTiffPage, type TiffPageInfo } fro
 import type { RendererProps } from '../types';
 import { useFitScale, usePageTracking } from '../fit';
 import { domThumbnails } from '../outline';
+import { useI18n } from '../messages';
 
 /** Upright size of a page after its EXIF-style orientation (5–8 swap width and height). */
 const upright = (p: { width: number; height: number; orientation: number }) => (p.orientation >= 5 ? { w: p.height, h: p.width } : { w: p.width, h: p.height });
@@ -72,6 +73,7 @@ export default function TiffRenderer({ data, zoom, rotation, onInfo, registerNav
   }, [data]);
   const pages = 'pages' in parsed ? parsed.pages : [];
   const [states, setStates] = useState<PageState[]>([]);
+  const { m } = useI18n();
   const rootRef = useRef<HTMLDivElement>(null);
 
   // Decode pages one after another, yielding between them so the page stays responsive.
@@ -121,7 +123,7 @@ export default function TiffRenderer({ data, zoom, rotation, onInfo, registerNav
   if ('error' in parsed) {
     return (
       <div className="dp-message dp-message--error" role="alert">
-        <strong>This TIFF image could not be read.</strong>
+        <strong>{m.readFailed('tiff')}</strong>
         <span>{parsed.error}</span>
       </div>
     );
@@ -134,11 +136,11 @@ export default function TiffRenderer({ data, zoom, rotation, onInfo, registerNav
         const [bw, bh] = sideways ? [h * scale, w * scale] : [w * scale, h * scale];
         const state = states[i];
         return (
-          <div key={i} className="dp-tiff__page" data-page-number={i + 1} aria-label={`Page ${i + 1}`} style={{ width: bw, height: bh }}>
+          <div key={i} className="dp-tiff__page" data-page-number={i + 1} aria-label={m.pageImage(i + 1)} style={{ width: bw, height: bh }}>
             {state && 'url' in state && (
               <img
                 src={state.url}
-                alt={`Page ${i + 1}`}
+                alt={m.pageImage(i + 1)}
                 draggable={false}
                 style={{ width: w * scale, height: h * scale, transform: `translate(-50%, -50%) rotate(${rotation}deg)` }}
               />

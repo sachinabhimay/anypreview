@@ -26,6 +26,7 @@ import { CfIcon } from './CfIcon';
 import { ElementView, SlideContext } from '../pptx/slide';
 import { fitNumber, fontString, measureText, useFontsVersion } from './cellFit';
 import { onTabListKeyDown } from '../../a11y';
+import { useI18n } from '../../messages';
 
 /** Phase 1 renders plain DOM; beyond this many cells we truncate (virtualized grid comes later). */
 const MAX_CELLS = 60_000;
@@ -195,6 +196,7 @@ function computeLayout(sheet: Sheet): Layout {
 export default function XlsxRenderer({ data, detection, zoom: zoomRequest, onInfo, registerNavigation }: RendererProps) {
   // Spreadsheets have no page to fit: fit modes mean 100%.
   const zoom = typeof zoomRequest === 'number' ? zoomRequest : 1;
+  const { m } = useI18n();
   const parsed = useMemo((): { wb: Workbook } | { error: Error } => {
     try {
       return { wb: detection.kind === 'ods' ? parseOds(data) : parseXlsx(data) };
@@ -206,7 +208,7 @@ export default function XlsxRenderer({ data, detection, zoom: zoomRequest, onInf
   if ('error' in parsed) {
     return (
       <div className="dp-message dp-message--error" role="alert">
-        <strong>The spreadsheet could not be read.</strong>
+        <strong>{m.readFailed('spreadsheet')}</strong>
         <span>{parsed.error.message}</span>
       </div>
     );
@@ -216,6 +218,7 @@ export default function XlsxRenderer({ data, detection, zoom: zoomRequest, onInf
 
 function WorkbookView({ wb, zoom, onInfo, registerNavigation }: { wb: Workbook; zoom: number } & Pick<RendererProps, 'onInfo' | 'registerNavigation'>) {
   const visible = useMemo(() => wb.sheets.map((s, i) => ({ s, i })).filter(({ s }) => s.state === 'visible'), [wb]);
+  const { m } = useI18n();
   const [active, setActive] = useState(visible[0]?.i ?? 0);
   const [selection, setSelection] = useState<Selection>({ row: 0, col: 0 });
   const [pendingScroll, setPendingScroll] = useState<Selection>();
@@ -263,7 +266,7 @@ function WorkbookView({ wb, zoom, onInfo, registerNavigation }: { wb: Workbook; 
     setPendingScroll(ref);
   };
 
-  if (!sheet) return <div className="dp-message">This workbook has no visible sheets.</div>;
+  if (!sheet) return <div className="dp-message">{m.noVisibleSheets}</div>;
   const selected = sheet.cells.get(selection.row)?.get(selection.col);
   const formulaText = selected ? (selected.formula ? `=${selected.formula}` : selected.type === 'string' ? String(selected.value) : selected.text) : '';
 
@@ -279,7 +282,7 @@ function WorkbookView({ wb, zoom, onInfo, registerNavigation }: { wb: Workbook; 
         </span>
       </div>
       {sheet.unsupported.length > 0 && (
-        <div className="dp-xl__notice">Not shown yet: {sheet.unsupported.join(', ')}.</div>
+        <div className="dp-xl__notice">{m.notShownYet(sheet.unsupported)}</div>
       )}
       {sheet.isChartSheet ? (
         <ChartSheetView key={active} sheet={sheet} zoom={zoom} />
@@ -300,7 +303,7 @@ function WorkbookView({ wb, zoom, onInfo, registerNavigation }: { wb: Workbook; 
       />
       )}
       {visible.length > 0 && (
-        <div className="dp-xl__tabs" role="tablist" aria-label="Sheets" onKeyDown={onTabListKeyDown}>
+        <div className="dp-xl__tabs" role="tablist" aria-label={m.sheets} onKeyDown={onTabListKeyDown}>
           {visible.map(({ s, i }) => (
             <button
               key={i}
@@ -340,6 +343,7 @@ interface GridProps {
 
 function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelect, onLink, scrollTo, onScrolled }: GridProps) {
   const layout = useMemo(() => computeLayout(sheet), [sheet]);
+  const { m } = useI18n();
   const styleCss = useMemo(() => wb.styles.map(baseCss), [wb]);
   const styleFont = useMemo(() => wb.styles.map((st) => fontString(st.font)), [wb]);
   useFontsVersion();
@@ -601,7 +605,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
       if (rowEl) rowEl.style.height = `${size}px`;
       if (guide) {
         guide.hidden = false;
-        guide.textContent = horizontal ? `Width: ${Math.round(size)} px` : `Height: ${Math.round(size)} px`;
+        guide.textContent = horizontal ? m.resizeWidth(Math.round(size)) : m.resizeHeight(Math.round(size));
         const rect = handle.getBoundingClientRect();
         const host = scrollRef.current!.getBoundingClientRect();
         guide.style.left = `${rect.left - host.left + scrollRef.current!.scrollLeft + 8}px`;
@@ -662,7 +666,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
         style={{ width: totalWidth }}
         role="grid"
         tabIndex={0}
-        aria-label={`Sheet ${sheet.name}`}
+        aria-label={m.sheetGrid(sheet.name)}
         aria-multiselectable
         aria-readonly
         aria-activedescendant={activeId}
@@ -683,7 +687,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
           <tr style={{ height: HEADER_HEIGHT }}>
             <th
               className="dp-xl__corner"
-              title="Select all"
+              title={m.selectAll}
               onPointerDown={(e) => {
                 if (e.button !== 0) return;
                 e.preventDefault();
@@ -691,7 +695,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                 onSelect({ row: firstRow, col: firstCol, end: { row: lastRow, col: lastCol } });
               }}
             >
-              <span className="dp-sr">Select all</span>
+              <span className="dp-sr">{m.selectAll}</span>
             </th>
             {layout.cols.map((c) => (
               <th
@@ -706,7 +710,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                 <span
                   className="dp-xl__resize dp-xl__resize--col"
                   aria-hidden
-                  title="Drag to resize, double-click to fit"
+                  title={m.resizeHint}
                   onPointerDown={(e) => startResize(e, 'cols', c)}
                   onDoubleClick={() => autoFit('cols', c)}
                 />
@@ -730,7 +734,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                   <span
                     className="dp-xl__resize dp-xl__resize--row"
                     aria-hidden
-                    title="Drag to resize, double-click to fit"
+                    title={m.resizeHint}
                     onPointerDown={(e) => startResize(e, 'rows', r)}
                     onDoubleClick={() => autoFit('rows', r)}
                   />
@@ -918,7 +922,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
       <div ref={guideRef} className="dp-xl__sizeguide" hidden aria-hidden data-search-skip />
       {(layout.truncatedRows || layout.truncatedCols) && (
         <div className="dp-xl__truncated">
-          Showing the first {layout.rows.length.toLocaleString()} rows and {layout.cols.length} columns. Large-sheet support is coming.
+          {m.largeSheet(layout.rows.length, layout.cols.length)}
         </div>
       )}
     </div>
@@ -928,6 +932,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
 /** A note or comment thread, placed beside its cell like Excel's hover card. */
 function CommentPopover({ comment, table, canvas, rtl }: { comment: SheetComment; table: React.RefObject<HTMLTableElement | null>; canvas: React.RefObject<HTMLDivElement | null>; rtl: boolean }) {
   const [pos, setPos] = useState<{ x: number; y: number }>();
+  const { m, locale } = useI18n();
   useLayoutEffect(() => {
     const td = table.current?.querySelector<HTMLElement>(`[data-cell="${comment.row},${comment.col}"]`);
     const host = canvas.current;
@@ -944,20 +949,20 @@ function CommentPopover({ comment, table, canvas, rtl }: { comment: SheetComment
   const date = (iso?: string) => {
     if (!iso) return '';
     const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
   };
   return (
     <div
       className={`dp-xl__comment${comment.threaded ? ' dp-xl__comment--thread' : ''}`}
       role="note"
-      aria-label={comment.threaded ? 'Comment' : 'Note'}
+      aria-label={comment.threaded ? m.comment : m.note}
       style={rtl ? { right: `calc(100% - ${pos.x}px)`, top: pos.y } : { left: pos.x, top: pos.y }}
     >
       {comment.thread.map((e, i) => (
         <div key={i} className="dp-xl__comment-entry">
           {(e.author || e.date) && comment.threaded && (
             <div className="dp-xl__comment-head">
-              <strong>{e.author ?? 'Unknown'}</strong>
+              <strong>{e.author ?? m.unknownAuthor}</strong>
               {e.date && <span>{date(e.date)}</span>}
             </div>
           )}
@@ -1010,6 +1015,7 @@ function drawingBox(
 
 function DrawingView({ d, box, media }: { d: SheetDrawing; box: { x: number; y: number; w: number; h: number }; media: Map<string, string> }) {
   const style: CSSProperties = { position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h };
+  const { m } = useI18n();
   if (d.kind === 'chart' && d.chart) {
     return (
       <div className="dp-xl__drawing" style={style}>
@@ -1041,7 +1047,7 @@ function DrawingView({ d, box, media }: { d: SheetDrawing; box: { x: number; y: 
   }
   return (
     <div className="dp-xl__drawing dp-xl__drawing--placeholder" style={style}>
-      {d.name ?? 'Drawing'}
+      {d.name ?? m.drawing}
     </div>
   );
 }
@@ -1050,6 +1056,7 @@ function DrawingView({ d, box, media }: { d: SheetDrawing; box: { x: number; y: 
 function ChartSheetView({ sheet, zoom }: { sheet: Sheet; zoom: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 500 });
+  const { m } = useI18n();
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -1067,7 +1074,7 @@ function ChartSheetView({ sheet, zoom }: { sheet: Sheet; zoom: number }) {
           <ChartView chart={chart} width={size.w / zoom} height={size.h / zoom} label={sheet.name} />
         </div>
       ) : (
-        <div className="dp-message">This chart sheet has no chart that can be shown yet.</div>
+        <div className="dp-message">{m.noChart}</div>
       )}
     </div>
   );

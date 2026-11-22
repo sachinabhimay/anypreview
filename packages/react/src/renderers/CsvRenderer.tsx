@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { decodeText, parseCsv } from '@doc-preview/core';
 import type { RendererProps } from '../types';
+import { useI18n } from '../messages';
 
 /** Phase 1 renders a plain table; phase 2 swaps in a virtualized grid for large files. */
 const MAX_ROWS = 5000;
 
-const DELIMITER_LABELS: Record<string, string> = { ',': 'Comma', '\t': 'Tab', ';': 'Semicolon', '|': 'Pipe' };
+const DELIMITERS = [',', '\t', ';', '|'] as const;
 
 export function columnName(index: number): string {
   let name = '';
@@ -18,6 +19,7 @@ export default function CsvRenderer({ data, detection }: RendererProps) {
   const [delimiter, setDelimiter] = useState<string | undefined>(detection.kind === 'tsv' ? '\t' : undefined);
   const parsed = useMemo(() => parseCsv(text, { delimiter, maxRows: MAX_ROWS + 1 }), [text, delimiter]);
   const [hasHeader, setHasHeader] = useState(true);
+  const { m } = useI18n();
 
   const header = hasHeader ? parsed.rows[0] : undefined;
   const body = (hasHeader ? parsed.rows.slice(1) : parsed.rows).slice(0, MAX_ROWS);
@@ -28,22 +30,21 @@ export default function CsvRenderer({ data, detection }: RendererProps) {
     <div className="dp-table-wrap">
       <div className="dp-subbar">
         <span>
-          {body.length.toLocaleString()}
-          {truncated ? '+' : ''} rows · {cols} columns
-          {truncated && ` · showing first ${MAX_ROWS.toLocaleString()}`}
+          {m.rowsAndColumns(body.length, truncated, cols)}
+          {truncated && ` · ${m.showingFirst(MAX_ROWS)}`}
         </span>
         <label className="dp-check">
-          Delimiter
+          {m.delimiter}
           <select className="dp-select" value={parsed.delimiter} onChange={(e) => setDelimiter(e.target.value)}>
-            {Object.entries(DELIMITER_LABELS).map(([d, label]) => (
-              <option key={label} value={d}>
-                {label}
+            {DELIMITERS.map((d) => (
+              <option key={d} value={d}>
+                {m.delimiterName(d)}
               </option>
             ))}
           </select>
         </label>
         <label className="dp-check">
-          <input type="checkbox" checked={hasHeader} onChange={(e) => setHasHeader(e.target.checked)} /> First row is header
+          <input type="checkbox" checked={hasHeader} onChange={(e) => setHasHeader(e.target.checked)} /> {m.firstRowHeader}
         </label>
       </div>
       <div className="dp-table-scroll">

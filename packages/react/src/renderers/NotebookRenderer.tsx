@@ -4,6 +4,7 @@ import type { RendererProps } from '../types';
 import { domOutline } from '../outline';
 import { ensureLanguage, getHighlighter, highlightToHtml } from './highlighter';
 import { md, purifier, sanitizeFragment } from './markdown';
+import { useI18n } from '../messages';
 
 /** Richest representation first, as Jupyter picks it. */
 const MIME_ORDER = ['text/html', 'image/svg+xml', 'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'text/markdown', 'text/latex', 'application/json', 'text/plain'];
@@ -98,6 +99,7 @@ export default function NotebookRenderer({ data, detection, onInfo }: RendererPr
 
   // Code cells are highlighted once the grammar for the notebook's language loads.
   const [highlight, setHighlight] = useState<{ fn: Highlight }>({ fn: () => undefined });
+  const { m } = useI18n();
   const language = 'nb' in parsed ? parsed.nb.language : undefined;
   useEffect(() => {
     if (!language) return;
@@ -123,7 +125,7 @@ export default function NotebookRenderer({ data, detection, onInfo }: RendererPr
   if ('error' in parsed) {
     return (
       <div className="dp-message dp-message--error" role="alert">
-        <strong>The notebook could not be read.</strong>
+        <strong>{m.readFailed('notebook')}</strong>
         <span>{parsed.error.message}</span>
       </div>
     );
@@ -134,9 +136,9 @@ export default function NotebookRenderer({ data, detection, onInfo }: RendererPr
     <div ref={rootRef} className="dp-nb">
       <div className="dp-subbar">
         <span>
-          Jupyter notebook · {nb.language} · {nb.cells.length} cells
+          {m.notebookInfo(nb.language, nb.cells.length)}
         </span>
-        <span>Saved outputs, not re-run</span>
+        <span>{m.savedOutputs}</span>
       </div>
       <div className="dp-nb__cells">{cells}</div>
     </div>

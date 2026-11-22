@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { formatValue, type Axis, type ChartModel, type ChartText, type PlotGroup, type Series } from '@doc-preview/core';
+import { useI18n } from '../messages';
 
 /** Chart rendering shared by the DOCX, XLSX and PPTX viewers. Pure SVG, sized in px. */
 
@@ -172,8 +173,9 @@ export interface ChartViewProps {
 /** Draw a DrawingML chart as SVG. */
 export function ChartView({ chart, width, height, label }: ChartViewProps) {
   const content = useMemo(() => renderChart(chart, width, height), [chart, width, height]);
+  const { m } = useI18n();
   return (
-    <svg className="dp-chart" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label ?? chart.title?.text ?? 'Chart'} style={{ display: 'block', overflow: 'hidden' }}>
+    <svg className="dp-chart" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label ?? chart.title?.text ?? m.chart} style={{ display: 'block', overflow: 'hidden' }}>
       {content}
     </svg>
   );

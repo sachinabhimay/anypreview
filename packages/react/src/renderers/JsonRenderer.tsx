@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { decodeText } from '@doc-preview/core';
 import type { RendererProps } from '../types';
 import { onTabListKeyDown } from '../a11y';
+import { useI18n } from '../messages';
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
@@ -18,6 +19,7 @@ export default function JsonRenderer({ data, detection }: RendererProps) {
     }
   }, [text]);
   const [view, setView] = useState<'tree' | 'raw'>('tree');
+  const { m } = useI18n();
   const [expandDepth, setExpandDepth] = useState(2);
   const [generation, setGeneration] = useState(0);
 
@@ -25,7 +27,7 @@ export default function JsonRenderer({ data, detection }: RendererProps) {
     return (
       <div className="dp-json">
         <div className="dp-message dp-message--error dp-message--inline" role="alert">
-          <strong>Invalid JSON</strong>
+          <strong>{m.invalidJson}</strong>
           <span>{parsed.error}</span>
         </div>
         <pre className="dp-markdown-source">{text}</pre>
@@ -41,20 +43,20 @@ export default function JsonRenderer({ data, detection }: RendererProps) {
   return (
     <div className="dp-json">
       <div className="dp-subbar">
-        <div className="dp-segmented" role="tablist" onKeyDown={onTabListKeyDown} aria-label="View">
+        <div className="dp-segmented" role="tablist" onKeyDown={onTabListKeyDown} aria-label={m.view}>
           {(['tree', 'raw'] as const).map((v) => (
             <button key={v} type="button" role="tab" aria-selected={view === v} tabIndex={view === v ? 0 : -1} className="dp-segmented__item" onClick={() => setView(v)}>
-              {v === 'tree' ? 'Tree' : 'Raw'}
+              {v === 'tree' ? m.tree : m.raw}
             </button>
           ))}
         </div>
         {view === 'tree' && (
           <span className="dp-row">
             <button type="button" className="dp-btn dp-btn--text" onClick={() => setAll(Infinity)}>
-              Expand all
+              {m.expandAll}
             </button>
             <button type="button" className="dp-btn dp-btn--text" onClick={() => setAll(1)}>
-              Collapse all
+              {m.collapseAll}
             </button>
           </span>
         )}
@@ -78,6 +80,7 @@ function Primitive({ value }: { value: Json }) {
 }
 
 function JsonNode({ name, value, depth, expandDepth, isLast }: { name?: string; value: Json; depth: number; expandDepth: number; isLast: boolean }) {
+  const { m } = useI18n();
   const isContainer = value !== null && typeof value === 'object';
   const [open, setOpen] = useState(depth < expandDepth);
   const [limit, setLimit] = useState(PAGE);
@@ -114,7 +117,7 @@ function JsonNode({ name, value, depth, expandDepth, isLast }: { name?: string; 
   return (
     <div role="treeitem" aria-expanded={open}>
       <div className="dp-json__line">
-        <button type="button" className="dp-json__toggle" onClick={() => setOpen(!open)} aria-label={open ? 'Collapse' : 'Expand'}>
+        <button type="button" className="dp-json__toggle" onClick={() => setOpen(!open)} aria-label={open ? m.collapse : m.expand}>
           {open ? '▾' : '▸'}
         </button>
         {label}

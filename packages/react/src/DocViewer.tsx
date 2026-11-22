@@ -4,6 +4,7 @@ import {
   lazy,
   Suspense,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -23,7 +24,7 @@ import { Sidebar, type SidebarTab } from './Sidebar';
 import type { SearchOptions } from './search';
 import { useResolvedTheme } from './useResolvedTheme';
 import { loadPosition, usePositionMemory, type RememberPositionOptions } from './position';
-import { formatBytes } from './util';
+import { createI18n, I18nContext, useI18n, type Messages } from './messages';
 import type { NavigationHandle, OutlineItem, RendererDefinition, RendererInfo, RendererProps, ThemeMode, ViewerOptions, Zoom } from './types';
 
 export interface DocViewerProps extends ViewerOptions {
@@ -59,6 +60,18 @@ export interface DocViewerProps extends ViewerOptions {
    * Kept in `localStorage` by default, keyed by a fingerprint of the file's bytes. Off by default.
    */
   rememberPosition?: boolean | RememberPositionOptions;
+  /**
+   * Replace any of the viewer's own text (labels, tooltips, messages, announcements); anything left
+   * out stays English. See `Messages` for the keys.
+   */
+  messages?: Partial<Messages>;
+  /** BCP 47 locale for numbers and sizes in the viewer's UI, e.g. `"de"` or `"ar-EG"`. */
+  locale?: string;
+  /**
+   * Direction of the viewer's UI. Defaults to the locale's direction. Documents keep their own
+   * direction either way.
+   */
+  dir?: 'ltr' | 'rtl';
   onLoad?: (info: { detection: DetectionResult; byteLength: number; fileName?: string }) => void;
   onError?: (error: Error) => void;
   /** Fires when the page, slide or sheet in view changes (1-based). */
@@ -117,6 +130,8 @@ function lazyFor(def: RendererDefinition) {
 }
 
 class RendererBoundary extends Component<{ children: ReactNode; onError?: (e: Error) => void }, { error?: Error }> {
+  static override contextType = I18nContext;
+  declare context: React.ContextType<typeof I18nContext>;
   override state: { error?: Error } = {};
   static getDerivedStateFromError(error: Error) {
     return { error };
@@ -128,7 +143,7 @@ class RendererBoundary extends Component<{ children: ReactNode; onError?: (e: Er
     if (this.state.error) {
       return (
         <div className="dp-message dp-message--error" role="alert">
-          <strong>This document could not be displayed.</strong>
+          <strong>{this.context.m.displayFailed}</strong>
           <span>{this.state.error.message}</span>
         </div>
       );
@@ -162,11 +177,21 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
     defaultZoom = 'auto',
     defaultSidebar = false,
     rememberPosition = false,
+    messages,
+    locale,
+    dir,
     pdf,
     html,
     password,
   } = props;
 
+  // A viewer nested in another (a file in a ZIP, an email attachment) speaks the outer one's language.
+  const parent = useContext(I18nContext);
+  const i18n = useMemo(
+    () => createI18n(messages ?? parent.m, locale ?? parent.locale, dir ?? (locale ? undefined : parent.dir)),
+    [messages, locale, dir, parent],
+  );
+  const { m } = i18n;
   const [state, setState] = useState<State>({ status: 'loading', loaded: 0 });
   const [zoom, setZoom] = useState<Zoom>(defaultZoom);
   const [rotation, setRotation] = useState(0);
@@ -280,15 +305,15 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
   const page = info.currentPage ?? (pageCount ? 1 : undefined);
   // Explicit jumps (keys, buttons, page box) are announced to screen readers; scrolling is not.
   const [announcement, setAnnouncement] = useState('');
-  const pageWord = info.pageLabel === 'slide' ? 'Slide' : info.pageLabel === 'sheet' ? 'Sheet' : 'Page';
+  const pageKind = info.pageLabel ?? 'page';
   const goTo = useCallback(
     (n: number) => {
       if (!pageCount) return;
       const to = Math.min(Math.max(1, Math.round(n)), pageCount);
       navRef.current?.goTo(to);
-      setAnnouncement(`${pageWord} ${to} of ${pageCount}`);
+      setAnnouncement(m.pageAnnouncement(pageKind, to, pageCount));
     },
-    [pageCount, pageWord],
+    [pageCount, pageKind, m],
   );
 
   usePositionMemory({
@@ -436,13 +461,13 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
     body = (
       <div className="dp-message" role="status" aria-live="polite">
         <div className="dp-spinner" aria-hidden />
-        <span>Loading{pct !== undefined ? ` ${pct}%` : state.loaded ? ` ${formatBytes(state.loaded)}` : '…'}</span>
+        <span>{pct !== undefined ? m.loadingProgress(pct) : state.loaded ? m.loadingBytes(i18n.bytes(state.loaded)) : m.loading}</span>
       </div>
     );
   } else if (state.status === 'error') {
     body = (
       <div className="dp-message dp-message--error" role="alert">
-        <strong>Could not open the file.</strong>
+        <strong>{m.openFailed}</strong>
         <span>{state.error.message}</span>
       </div>
     );
@@ -468,7 +493,7 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
           fallback={
             <div className="dp-message" role="status">
               <div className="dp-spinner" aria-hidden />
-              <span>Preparing viewer…</span>
+              <span>{m.preparing}</span>
             </div>
           }
         >
@@ -479,12 +504,15 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
   }
 
   return (
+    <I18nContext.Provider value={i18n}>
     <div
       ref={rootRef}
       className={['dp-root', className].filter(Boolean).join(' ')}
       data-theme={resolvedTheme}
+      dir={i18n.dir}
+      lang={i18n.locale}
       role="region"
-      aria-label={state.status === 'ready' && state.fileName ? `Document viewer: ${state.fileName}` : 'Document viewer'}
+      aria-label={state.status === 'ready' && state.fileName ? m.viewerFor(state.fileName) : m.viewer}
       style={style}
       onKeyDown={onKeyDown}
     >
@@ -537,7 +565,7 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
             }}
           />
         )}
-        <div ref={bodyRef} className="dp-body" tabIndex={0} role="document" aria-label="Document content">
+        <div ref={bodyRef} className="dp-body" tabIndex={0} role="document" aria-label={m.documentContent} dir="ltr">
           {body}
         </div>
         <div className="dp-sr" role="status" aria-live="polite">
@@ -545,6 +573,7 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
         </div>
       </div>
     </div>
+    </I18nContext.Provider>
   );
 });
 
@@ -553,6 +582,7 @@ const DEFAULT_PASSWORD = 'VelvetSweatshop';
 
 /** Unlocks a protected Office file: tries the host's password and Excel's default, then asks. */
 function OfficeUnlock({ data, password, onUnlocked }: { data: Uint8Array; password?: string; onUnlocked: (plain: Uint8Array) => void }) {
+  const { m } = useI18n();
   const [phase, setPhase] = useState<'auto' | 'ask' | 'busy'>('auto');
   const [incorrect, setIncorrect] = useState(false);
   const [error, setError] = useState<string>();
@@ -594,13 +624,13 @@ function OfficeUnlock({ data, password, onUnlocked }: { data: Uint8Array; passwo
     return (
       <div className="dp-message" role="status">
         <div className="dp-spinner" aria-hidden />
-        <span>Unlocking…</span>
+        <span>{m.unlocking}</span>
       </div>
     );
   }
   return (
     <PasswordForm
-      title="This file is password-protected."
+      title={m.protectedFile}
       incorrect={incorrect}
       busy={phase === 'busy'}
       error={error}

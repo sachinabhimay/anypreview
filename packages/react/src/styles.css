@@ -226,7 +226,7 @@
   grid-template-columns: auto auto;
   gap: 4px 12px;
   margin: 8px 0;
-  text-align: left;
+  text-align: start;
 }
 
 .dp-facts dt {
@@ -1377,7 +1377,7 @@
 
 .dp-presenter__count {
   position: absolute;
-  right: 16px;
+  inset-inline-end: 16px;
   bottom: 12px;
   padding: 2px 10px;
   border-radius: 999px;
@@ -1651,7 +1651,7 @@ img.dp-xl__drawing {
   flex-direction: column;
   width: 184px;
   min-height: 0;
-  border-right: 1px solid var(--dp-border);
+  border-inline-end: 1px solid var(--dp-border);
   background: var(--dp-surface);
   color: var(--dp-text);
 }
@@ -1660,7 +1660,8 @@ img.dp-xl__drawing {
 @container dp-root (max-width: 560px) {
   .dp-sidebar {
     position: absolute;
-    inset: 0 auto 0 0;
+    inset-block: 0;
+    inset-inline-start: 0;
     z-index: 30;
     box-shadow: 4px 0 16px rgb(0 0 0 / 0.18);
   }
@@ -1787,7 +1788,7 @@ img.dp-xl__drawing {
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -2090,7 +2091,7 @@ pre.dp-nb__input {
   min-height: 0;
   overflow: auto;
   padding: 6px 0;
-  border-right: 1px solid var(--dp-border);
+  border-inline-end: 1px solid var(--dp-border);
   background: var(--dp-surface);
   font: 13px var(--dp-font);
 }
@@ -2111,7 +2112,7 @@ pre.dp-nb__input {
   background: none;
   color: var(--dp-text);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -2172,7 +2173,7 @@ pre.dp-nb__input {
 
 .dp-zip__path {
   flex: 0 1 auto;
-  margin-right: auto;
+  margin-inline-end: auto;
   min-width: 0;
   overflow: hidden;
   font-weight: 600;
@@ -2508,4 +2509,39 @@ pre.dp-nb__input {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* ---------- Right-to-left UI ----------
+ * The root's `dir` sets the UI direction; documents keep their own (the document area is ltr and
+ * each renderer applies the document's direction). The viewer's own bars and messages inside the
+ * document area follow the UI.
+ */
+.dp-root[dir='rtl'] .dp-body :is(
+    .dp-subbar,
+    .dp-message,
+    .dp-xl__formula,
+    .dp-xl__tabs,
+    .dp-xl__notice,
+    .dp-docx__notice,
+    .dp-email__head,
+    .dp-email__notice,
+    .dp-zip__tree,
+    .dp-zip__head
+  ) {
+  direction: rtl;
+}
+
+/* Arrows that mean "previous / next" point the other way in right-to-left reading. */
+.dp-root[dir='rtl'] .dp-toolbar__pages svg {
+  transform: scaleX(-1);
+}
+
+@container dp-root (max-width: 560px) {
+  .dp-root[dir='rtl'] .dp-sidebar {
+    box-shadow: -4px 0 16px rgb(0 0 0 / 0.18);
+  }
+}
+
+.dp-root[dir='rtl'] .dp-outline__toggle[aria-expanded='false'] svg {
+  transform: scaleX(-1);
 }

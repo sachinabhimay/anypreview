@@ -5,6 +5,7 @@ import { BlockBox, Blocks, DocxContext, TableView, type DocxRenderContext } from
 import { useBlobUrls } from '../../useObjectUrl';
 import { useFitScale, usePageTracking } from '../../fit';
 import { domOutline, domThumbnails, pageIndexOf } from '../../outline';
+import { useI18n } from '../../messages';
 
 /** A piece of a block placed on a page: a whole block, some table rows, or a vertical slice of a paragraph. */
 interface PageItem {
@@ -368,6 +369,7 @@ function lineCuts(block: HTMLElement): number[] {
 }
 
 export default function DocxRenderer({ data, detection, zoom, onInfo, registerNavigation }: RendererProps) {
+  const { m } = useI18n();
   const parsed = useMemo((): { doc: DocxDocument } | { error: Error } => {
     try {
       return { doc: detection.kind === 'odt' ? parseOdt(data) : parseDocx(data) };
@@ -379,7 +381,7 @@ export default function DocxRenderer({ data, detection, zoom, onInfo, registerNa
   if ('error' in parsed) {
     return (
       <div className="dp-message dp-message--error" role="alert">
-        <strong>The document could not be read.</strong>
+        <strong>{m.readFailed('document')}</strong>
         <span>{parsed.error.message}</span>
       </div>
     );
@@ -417,6 +419,7 @@ function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument
 
   const needsMeasure = layout?.epoch !== fontEpoch;
   const [showComments, setShowComments] = useState(doc.comments.length > 0);
+  const { m } = useI18n();
   const comments = useMemo(() => new Map(doc.comments.map((c) => [c.id, c])), [doc]);
   const footnotes = useMemo(() => doc.notes.filter((n) => n.kind === 'footnote'), [doc]);
   const endnotes = useMemo(() => doc.notes.filter((n) => n.kind === 'endnote'), [doc]);
@@ -523,14 +526,14 @@ function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument
           </div>
         </DocxContext.Provider>
       )}
-      {doc.unsupported.length > 0 && <div className="dp-docx__notice">Not shown yet: {doc.unsupported.join(', ')}.</div>}
+      {doc.unsupported.length > 0 && <div className="dp-docx__notice">{m.notShownYet(doc.unsupported)}</div>}
       {doc.comments.length > 0 && (
         <div className="dp-subbar">
           <span>
-            {doc.comments.length} comment{doc.comments.length === 1 ? '' : 's'}
+            {m.commentCount(doc.comments.length)}
           </span>
           <label className="dp-check">
-            <input type="checkbox" checked={showComments} onChange={(e) => setShowComments(e.target.checked)} /> Show comments
+            <input type="checkbox" checked={showComments} onChange={(e) => setShowComments(e.target.checked)} /> {m.showComments}
           </label>
         </div>
       )}
@@ -544,8 +547,8 @@ function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument
           ))}
           {endnotes.length > 0 && (
             <DocxContext.Provider value={baseCtx}>
-              <section className="dp-docx__notes" style={{ width: doc.sections[doc.sections.length - 1]!.page.width }} aria-label="Endnotes">
-                <h2>Endnotes</h2>
+              <section className="dp-docx__notes" style={{ width: doc.sections[doc.sections.length - 1]!.page.width }} aria-label={m.endnotes}>
+                <h2>{m.endnotes}</h2>
                 {endnotes.map((n) => (
                   <div key={n.label} id={`dp-note-endnote-${n.label}`} className="dp-docx__note">
                     <Blocks blocks={n.blocks} />
@@ -559,7 +562,7 @@ function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument
       ) : (
         <div className="dp-message" role="status">
           <div className="dp-spinner" aria-hidden />
-          <span>Laying out pages…</span>
+          <span>{m.layingOut}</span>
         </div>
       )}
     </div>
@@ -569,6 +572,7 @@ function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument
 function Page({ doc, page, comments }: { doc: DocxDocument; page: PageModel; comments?: Map<string, DocxComment> }) {
   const pageRef = useRef<HTMLDivElement>(null);
   const { pageNumber, pageCount } = useContext(DocxContext);
+  const { m } = useI18n();
   const section = doc.sections[page.section]!;
   const { page: setup } = section;
   const useFirst = section.titlePage && page.indexInSection === 0;
@@ -583,7 +587,7 @@ function Page({ doc, page, comments }: { doc: DocxDocument; page: PageModel; com
   const notes = page.footnotes.map((l) => doc.notes.find((n) => n.kind === 'footnote' && n.label === l)).filter((n) => !!n);
   return (
     <div className="dp-docx__pagerow">
-    <div ref={pageRef} className="dp-docx__page" style={style} role="region" aria-label={`Page ${pageNumber} of ${pageCount}`}>
+    <div ref={pageRef} className="dp-docx__page" style={style} role="region" aria-label={m.pageLabel(pageNumber, pageCount)}>
       {header && (
         <div className="dp-docx__header" style={{ top: setup.headerDistance, left: setup.marginLeft, right: setup.marginRight }}>
           <Blocks blocks={header} />
@@ -644,6 +648,7 @@ function shownOnPage(el: HTMLElement): boolean {
  */
 function CommentsMargin({ pageRef, comments }: { pageRef: React.RefObject<HTMLDivElement | null>; comments: Map<string, DocxComment> }) {
   const [anchors, setAnchors] = useState<Array<{ id: string; y: number }>>([]);
+  const { m, locale } = useI18n();
   const [tops, setTops] = useState<number[]>([]);
   const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
 
@@ -686,21 +691,21 @@ function CommentsMargin({ pageRef, comments }: { pageRef: React.RefObject<HTMLDi
   const date = (iso?: string) => {
     if (!iso) return '';
     const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
   };
   const entry = (c: DocxComment) => (
     <div className="dp-docx__comment-entry" data-done={c.done || undefined}>
       <div className="dp-docx__comment-head">
-        <strong>{c.author ?? 'Unknown author'}</strong>
+        <strong>{c.author ?? m.unknownAuthor}</strong>
         {c.date && <span>{date(c.date)}</span>}
-        {c.done && <span className="dp-badge">Resolved</span>}
+        {c.done && <span className="dp-badge">{m.resolved}</span>}
       </div>
       <Blocks blocks={c.blocks} />
     </div>
   );
 
   return (
-    <aside className="dp-docx__comments" style={{ width: COMMENTS_WIDTH, marginLeft: COMMENTS_GAP }} aria-label="Comments">
+    <aside className="dp-docx__comments" style={{ width: COMMENTS_WIDTH, marginLeft: COMMENTS_GAP }} aria-label={m.comments}>
       {anchors.map((a, i) => {
         const c = comments.get(a.id);
         if (!c) return null;

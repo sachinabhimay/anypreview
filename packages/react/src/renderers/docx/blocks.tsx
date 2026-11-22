@@ -4,6 +4,7 @@ import { fontFamily, singleLineFactor } from '../../fonts';
 import { ChartView } from '../../chart/ChartView';
 import { ElementView, SlideContext } from '../pptx/slide';
 import { CopyTab } from '../../CopyTab';
+import { useI18n } from '../../messages';
 
 export interface DocxRenderContext {
   /** Package path → blob: URL. */
@@ -105,6 +106,7 @@ const floatCss = (wrap: 'inline' | 'left' | 'right' | 'block'): CSSProperties =>
 
 function InlineView({ inline }: { inline: Inline }): ReactNode {
   const ctx = useContext(DocxContext);
+  const { m } = useI18n();
   switch (inline.type) {
     case 'text':
       // Text covered by review comments is tinted; the comment cards sit in the margin.
@@ -120,7 +122,7 @@ function InlineView({ inline }: { inline: Inline }): ReactNode {
     case 'drawing':
       // Pre-drawn shapes (SmartArt), drawn with the PowerPoint shape renderer.
       return (
-        <span className="dp-docx__drawing" role="group" aria-label="Diagram" style={{ width: inline.width, height: inline.height, ...floatCss(inline.wrap), display: inline.wrap === 'block' ? 'block' : 'inline-block' }}>
+        <span className="dp-docx__drawing" role="group" aria-label={m.diagram} style={{ width: inline.width, height: inline.height, ...floatCss(inline.wrap), display: inline.wrap === 'block' ? 'block' : 'inline-block' }}>
           <SlideContext.Provider value={{ media: ctx.media, onSlideLink: () => {} }}>
             {inline.elements.map((el, i) => (
               <ElementView key={i} el={el} />

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { readZip, readZipEntry, type ZipArchive, type ZipEntry } from '@doc-preview/core';
 import type { RendererProps } from '../types';
 import { DocViewer } from '../DocViewer';
-import { formatBytes } from '../util';
+import { useI18n } from '../messages';
 
 interface Node {
   name: string;
@@ -55,14 +55,15 @@ function FileGlyph({ locked }: { locked?: boolean }) {
 }
 
 function Tree({ node, depth, open, toggle, selected, onSelect }: { node: Node; depth: number; open: Set<string>; toggle: (p: string) => void; selected?: string; onSelect: (e: ZipEntry) => void }) {
+  const { m, bytes } = useI18n();
   return (
-    <ul className="dp-zip__list" role={depth ? 'group' : 'tree'} aria-label={depth ? undefined : 'Archive contents'}>
+    <ul className="dp-zip__list" role={depth ? 'group' : 'tree'} aria-label={depth ? undefined : m.archiveContents}>
       {sortNodes(node).map((n) => {
         const isOpen = open.has(n.path);
         if (!n.entry) {
           return (
             <li key={n.path} role="treeitem" aria-expanded={isOpen}>
-              <button type="button" className="dp-zip__item" style={{ paddingLeft: 8 + depth * 14 }} onClick={() => toggle(n.path)}>
+              <button type="button" className="dp-zip__item" style={{ paddingInlineStart: 8 + depth * 14 }} onClick={() => toggle(n.path)}>
                 <FolderIcon open={isOpen} />
                 <span className="dp-zip__name">{n.name}</span>
               </button>
@@ -73,10 +74,10 @@ function Tree({ node, depth, open, toggle, selected, onSelect }: { node: Node; d
         const e = n.entry;
         return (
           <li key={n.path} role="treeitem" aria-selected={selected === e.path}>
-            <button type="button" className="dp-zip__item" style={{ paddingLeft: 8 + depth * 14 }} onClick={() => onSelect(e)} title={e.path}>
+            <button type="button" className="dp-zip__item" style={{ paddingInlineStart: 8 + depth * 14 }} onClick={() => onSelect(e)} title={e.path}>
               <FileGlyph locked={e.encrypted} />
               <span className="dp-zip__name">{n.name}</span>
-              <span className="dp-zip__size">{formatBytes(e.size)}</span>
+              <span className="dp-zip__size">{bytes(e.size)}</span>
             </button>
           </li>
         );
@@ -93,6 +94,7 @@ export default function ZipRenderer({ data, theme, options }: RendererProps) {
       return { error: err instanceof Error ? err : new Error(String(err)) };
     }
   }, [data]);
+  const { m, bytes } = useI18n();
   const files = useMemo(() => ('zip' in parsed ? parsed.zip.entries.filter((e) => !e.isDirectory && !HIDDEN.test(e.path)) : []), [parsed]);
   const tree = useMemo(() => buildTree('zip' in parsed ? parsed.zip.entries : []), [parsed]);
   // Small archives open fully; large ones show the top level.
@@ -116,7 +118,7 @@ export default function ZipRenderer({ data, theme, options }: RendererProps) {
   if ('error' in parsed) {
     return (
       <div className="dp-message dp-message--error" role="alert">
-        <strong>The archive could not be read.</strong>
+        <strong>{m.readFailed('archive')}</strong>
         <span>{parsed.error.message}</span>
       </div>
     );
@@ -137,7 +139,7 @@ export default function ZipRenderer({ data, theme, options }: RendererProps) {
     <div className="dp-zip">
       <div className="dp-subbar">
         <span>
-          {files.length} file{files.length === 1 ? '' : 's'} · {formatBytes(total)} uncompressed
+          {m.archiveInfo(files.length, bytes(total))}
         </span>
         {parsed.zip.comment && <span title={parsed.zip.comment}>{parsed.zip.comment.slice(0, 80)}</span>}
       </div>
@@ -157,8 +159,8 @@ export default function ZipRenderer({ data, theme, options }: RendererProps) {
             onSelect={setSelected}
           />
         </nav>
-        <section className="dp-zip__preview" aria-label="Preview">
-          {!selected && <div className="dp-message">Select a file to preview it.</div>}
+        <section className="dp-zip__preview" aria-label={m.preview}>
+          {!selected && <div className="dp-message">{m.selectFile}</div>}
           {selected && content && 'error' in content && (
             <div className="dp-message dp-message--error" role="alert">
               <strong>{name}</strong>
@@ -172,11 +174,11 @@ export default function ZipRenderer({ data, theme, options }: RendererProps) {
                   {selected.path}
                 </span>
                 <span className="dp-muted">
-                  {formatBytes(selected.size)}
+                  {bytes(selected.size)}
                   {selected.modified ? ` · ${selected.modified.replace('T', ' ').slice(0, 16)}` : ''}
                 </span>
                 <button type="button" className="dp-btn dp-btn--text" onClick={download}>
-                  Download
+                  {m.download}
                 </button>
               </div>
               {/* The file inside opens in a full viewer of its own (archives inside archives work too). */}

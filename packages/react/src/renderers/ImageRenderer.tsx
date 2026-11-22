@@ -4,6 +4,7 @@ import type { RendererProps } from '../types';
 import { useObjectUrl } from '../useObjectUrl';
 import { useFitScale } from '../fit';
 import { decodeHeic } from './heic';
+import { useI18n } from '../messages';
 
 /** Formats only some browsers decode natively. */
 const PARTIAL_SUPPORT: Record<string, string> = {
@@ -26,6 +27,7 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
   const containerRef = useRef<HTMLDivElement>(null);
   const [natural, setNatural] = useState<{ w: number; h: number }>();
   const [failed, setFailed] = useState(false);
+  const { m } = useI18n();
   // HEIC outside Safari: decoded through WebCodecs into a PNG when <img> can't show it.
   const isHeic = detection.mime === 'image/heic' || detection.mime === 'image/heif';
   const [heic, setHeic] = useState<{ url: string } | { error: string } | 'decoding'>();
@@ -59,7 +61,7 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
   if (converted && 'error' in converted) {
     return (
       <div className="dp-message dp-message--error" role="alert">
-        <strong>This {detection.ext.toUpperCase()} picture can't be shown.</strong>
+        <strong>{m.pictureCantShow(detection.ext.toUpperCase())}</strong>
         <span>{converted.error}</span>
       </div>
     );
@@ -68,8 +70,10 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
   if (heic && typeof heic === 'object' && 'error' in heic) {
     return (
       <div className="dp-message dp-message--error" role="alert">
-        <strong>This browser can't display HEIC images.</strong>
-        <span>{heic.error} Safari shows them natively, as do Chrome and Edge on systems with HEVC support. You can also download the file.</span>
+        <strong>{m.cantDisplay('HEIC')}</strong>
+        <span>
+          {heic.error} {m.heicUnavailable}
+        </span>
       </div>
     );
   }
@@ -78,12 +82,8 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
     const name = PARTIAL_SUPPORT[detection.mime];
     return (
       <div className="dp-message dp-message--error" role="alert">
-        <strong>{name ? `This browser can't display ${name} images.` : `This browser couldn't decode this ${detection.ext.toUpperCase()} image.`}</strong>
-        <span>
-          {name
-            ? 'Safari supports it natively; a built-in decoder for other browsers is planned.'
-            : 'It may use a variant of the format this browser does not support, or the file may be damaged. Try another browser or download it.'}
-        </span>
+        <strong>{name ? m.cantDisplay(name) : m.cantDecode(detection.ext.toUpperCase())}</strong>
+        <span>{name ? m.heicHelp : m.decodeHelp}</span>
       </div>
     );
   }
@@ -98,14 +98,14 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
       {heic === 'decoding' && (
         <div className="dp-message" role="status">
           <div className="dp-spinner" aria-hidden />
-          <span>Decoding HEIC…</span>
+          <span>{m.decodingHeic}</span>
         </div>
       )}
       {shownUrl && heic !== 'decoding' && (
         <div className="dp-image__box" style={{ width: boxW, height: boxH }}>
           <img
             src={shownUrl}
-            alt={fileName ?? 'Image'}
+            alt={fileName ?? m.image}
             draggable={false}
             onLoad={(e) => {
               const img = e.currentTarget;

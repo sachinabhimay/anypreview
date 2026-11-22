@@ -6,8 +6,10 @@ import { useBlobUrls } from '../../useObjectUrl';
 import { useFitScale, usePageTracking } from '../../fit';
 import { domThumbnails } from '../../outline';
 import { SlideCanvas, SlideContext, type SlideRenderContext } from './slide';
+import { useI18n } from '../../messages';
 
 export default function PptxRenderer({ data, detection, zoom, onInfo, registerNavigation }: RendererProps) {
+  const { m } = useI18n();
   const parsed = useMemo((): { pres: Presentation } | { error: Error } => {
     try {
       return { pres: detection.kind === 'odp' ? parseOdp(data) : parsePptx(data) };
@@ -19,7 +21,7 @@ export default function PptxRenderer({ data, detection, zoom, onInfo, registerNa
   if ('error' in parsed) {
     return (
       <div className="dp-message dp-message--error" role="alert">
-        <strong>The presentation could not be read.</strong>
+        <strong>{m.readFailed('presentation')}</strong>
         <span>{parsed.error.message}</span>
       </div>
     );
@@ -32,6 +34,7 @@ function PresentationView({ pres, zoom, onInfo, registerNavigation }: { pres: Pr
     [...pres.media].map(([path, m]) => [path, new Blob([m.bytes as BlobPart], { type: m.mime })] as [string, Blob]),
   );
   const rootRef = useRef<HTMLDivElement>(null);
+  const { m } = useI18n();
   const [showNotes, setShowNotes] = useState(false);
   const [presenting, setPresenting] = useState<number>();
   const hasNotes = pres.slides.some((s) => s.notes);
@@ -43,8 +46,8 @@ function PresentationView({ pres, zoom, onInfo, registerNavigation }: { pres: Pr
   // Slide titles make the outline; rendered slides make the thumbnails.
   useEffect(() => {
     const titled = pres.slides.some((sl) => sl.title);
-    onInfo?.({ outline: titled ? pres.slides.map((sl) => ({ title: sl.title ?? `Slide ${sl.number}`, page: sl.number })) : [] });
-  }, [pres, onInfo]);
+    onInfo?.({ outline: titled ? pres.slides.map((sl) => ({ title: sl.title ?? m.slideTitle(sl.number), page: sl.number })) : [] });
+  }, [pres, onInfo, m]);
   useEffect(() => {
     const root = rootRef.current?.querySelector<HTMLElement>('.dp-pptx__slides');
     if (root) onInfo?.({ thumbnails: domThumbnails(root, '[data-slide] .dp-pptx__frame > div > *', pres.slides.length) });
@@ -64,21 +67,21 @@ function PresentationView({ pres, zoom, onInfo, registerNavigation }: { pres: Pr
     <SlideContext.Provider value={ctx}>
       <div ref={rootRef} className="dp-pptx">
         <div className="dp-subbar">
-          <span>{pres.unsupported.length > 0 ? `Not shown yet: ${pres.unsupported.join(', ')}` : `${pres.slides.length} slides`}</span>
+          <span>{pres.unsupported.length > 0 ? m.notShownYet(pres.unsupported) : m.slideCount(pres.slides.length)}</span>
           <span className="dp-row">
             {hasNotes && (
               <label className="dp-check">
-                <input type="checkbox" checked={showNotes} onChange={(e) => setShowNotes(e.target.checked)} /> Speaker notes
+                <input type="checkbox" checked={showNotes} onChange={(e) => setShowNotes(e.target.checked)} /> {m.speakerNotes}
               </label>
             )}
             <button type="button" className="dp-btn dp-btn--primary" onClick={() => setPresenting(pres.slides.find((s) => !s.hidden)?.number ?? 1)}>
-              Present
+              {m.present}
             </button>
           </span>
         </div>
         <div className="dp-pptx__slides">
           {pres.slides.map((slide) => (
-            <figure key={slide.number} id={`dp-slide-${slide.number}`} data-slide={slide.number} className="dp-pptx__item" data-hidden={slide.hidden || undefined} aria-label={`Slide ${slide.number}`}>
+            <figure key={slide.number} id={`dp-slide-${slide.number}`} data-slide={slide.number} className="dp-pptx__item" data-hidden={slide.hidden || undefined} aria-label={m.slideTitle(slide.number)}>
               <div className="dp-pptx__frame" style={{ width: pres.width * scale, height: pres.height * scale }}>
                 <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left' }}>
                   <SlideCanvas slide={slide} width={pres.width} height={pres.height} />
@@ -86,7 +89,7 @@ function PresentationView({ pres, zoom, onInfo, registerNavigation }: { pres: Pr
               </div>
               <figcaption className="dp-pptx__caption">
                 {slide.number}
-                {slide.hidden && <span className="dp-badge">Hidden</span>}
+                {slide.hidden && <span className="dp-badge">{m.hidden}</span>}
               </figcaption>
               {showNotes && slide.notes && <div className="dp-pptx__notes" style={{ width: pres.width * scale }}>{slide.notes}</div>}
             </figure>
@@ -102,6 +105,7 @@ function PresentationView({ pres, zoom, onInfo, registerNavigation }: { pres: Pr
 function Presenter({ pres, index, onChange, onClose }: { pres: Presentation; index: number; onChange: (n: number) => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
+  const { m, num, dir } = useI18n();
   const shown = pres.slides.filter((s) => !s.hidden);
   const pos = Math.max(0, shown.findIndex((s) => s.number === index));
   const slide = shown[pos] ?? pres.slides[index - 1]!;
@@ -155,7 +159,8 @@ function Presenter({ pres, index, onChange, onClose }: { pres: Presentation; ind
       className="dp-presenter"
       tabIndex={-1}
       role="dialog"
-      aria-label={`Slideshow, slide ${pos + 1} of ${shown.length}`}
+      aria-label={m.slideshow(pos + 1, shown.length)}
+      dir={dir}
       onClick={() => step(1)}
       onKeyDown={(e) => {
         if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) step(1);
@@ -188,7 +193,7 @@ function Presenter({ pres, index, onChange, onClose }: { pres: Presentation; ind
         </div>
       </div>
       <div className="dp-presenter__count">
-        {pos + 1} / {shown.length}
+        {num(pos + 1)} / {num(shown.length)}
       </div>
     </div>,
     document.body,

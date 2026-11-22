@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { decodeText } from '@doc-preview/core';
 import type { HtmlOptions, RendererProps } from '../types';
 import { onTabListKeyDown } from '../a11y';
+import { useI18n } from '../messages';
 
 /**
  * Build the iframe document. Safety comes from three layers:
@@ -29,6 +30,7 @@ export default function HtmlRenderer({ data, detection, zoom: zoomRequest, optio
   const opts = options.html ?? {};
   const text = useMemo(() => decodeText(data, detection.encoding).text, [data, detection.encoding]);
   const [view, setView] = useState<'rendered' | 'source'>('rendered');
+  const { m } = useI18n();
   const srcDoc = useMemo(() => buildSrcDoc(text, opts, zoom), [text, opts.allowScripts, opts.allowExternalResources, zoom]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sandbox = ['allow-popups', 'allow-popups-to-escape-sandbox', opts.allowScripts && 'allow-scripts']
@@ -38,19 +40,19 @@ export default function HtmlRenderer({ data, detection, zoom: zoomRequest, optio
   return (
     <div className="dp-html">
       <div className="dp-subbar">
-        <div className="dp-segmented" role="tablist" onKeyDown={onTabListKeyDown} aria-label="View">
+        <div className="dp-segmented" role="tablist" onKeyDown={onTabListKeyDown} aria-label={m.view}>
           {(['rendered', 'source'] as const).map((v) => (
             <button key={v} type="button" role="tab" aria-selected={view === v} tabIndex={view === v ? 0 : -1} className="dp-segmented__item" onClick={() => setView(v)}>
-              {v === 'rendered' ? 'Preview' : 'Source'}
+              {v === 'rendered' ? m.preview : m.source}
             </button>
           ))}
         </div>
         <span>
-          {opts.allowScripts ? 'Scripts on' : 'Scripts off'} · {opts.allowExternalResources ? 'network on' : 'network off'}
+          {m.htmlStatus(!!opts.allowScripts, !!opts.allowExternalResources)}
         </span>
       </div>
       {view === 'rendered' ? (
-        <iframe className="dp-html__frame" title="HTML preview" sandbox={sandbox} srcDoc={srcDoc} referrerPolicy="no-referrer" />
+        <iframe className="dp-html__frame" title={m.htmlPreview} sandbox={sandbox} srcDoc={srcDoc} referrerPolicy="no-referrer" />
       ) : (
         <pre className="dp-markdown-source">{text}</pre>
       )}

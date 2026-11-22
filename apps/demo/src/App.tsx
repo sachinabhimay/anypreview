@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react';
-import { DocViewer, formatBytes, type DetectionResult, type DocKind, type DocSource, type ThemeMode } from '@doc-preview/react';
+import { DocViewer, formatBytes, type DetectionResult, type DocKind, type DocSource, type ThemeMode, pseudoMessages } from '@doc-preview/react';
 import { SAMPLE_GROUPS } from './samples';
 
 const SAMPLE_BASE = `${import.meta.env.BASE_URL}samples/`;
@@ -29,6 +29,8 @@ export function App() {
   const [allowScripts, setAllowScripts] = useState(false);
   const [allowNetwork, setAllowNetwork] = useState(false);
   const [remember, setRemember] = useState(true);
+  const [language, setLanguage] = useState<'en' | 'pseudo' | 'pseudo-rtl'>('en');
+  const messages = useMemo(() => (language === 'en' ? undefined : pseudoMessages({ rtl: language === 'pseudo-rtl' })), [language]);
   const [override, setOverride] = useState<DocKind | ''>('');
   const [url, setUrl] = useState('');
   const [dragging, setDragging] = useState(false);
@@ -154,6 +156,8 @@ export function App() {
             html={html}
             pdf={pdf}
             rememberPosition={remember}
+            messages={messages}
+            dir={language === 'pseudo-rtl' ? 'rtl' : undefined}
             onLoad={setInfo}
             onError={(e) => setError(e.message)}
             className="demo__viewer"
@@ -244,6 +248,14 @@ export function App() {
             <label className="demo__toggle">
               <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
               <span>Remember reading position</span>
+            </label>
+            <label className="demo__field">
+              <span>Viewer language</span>
+              <select value={language} onChange={(e) => setLanguage(e.target.value as typeof language)}>
+                <option value="en">English</option>
+                <option value="pseudo">Pseudo (accented, longer)</option>
+                <option value="pseudo-rtl">Pseudo right-to-left</option>
+              </select>
             </label>
           </section>
         </aside>

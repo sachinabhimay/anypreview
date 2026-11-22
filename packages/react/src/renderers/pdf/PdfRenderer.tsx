@@ -12,6 +12,7 @@ import {
 import type { NavigationHandle, OutlineItem, PdfOptions, RendererProps } from '../../types';
 import { useFitScale, usePageTracking } from '../../fit';
 import { PasswordForm } from '../../PasswordForm';
+import { useI18n } from '../../messages';
 
 /** Above this the canvas gets too large on phones; text stays sharp enough. */
 const MAX_DEVICE_PIXEL_RATIO = 2;
@@ -53,6 +54,7 @@ export default function PdfRenderer({ data, zoom, rotation, options, onInfo, reg
   const [doc, setDoc] = useState<PDFDocumentProxy>();
   const [error, setError] = useState<Error>();
   const [passwordRequest, setPasswordRequest] = useState<PasswordRequest>();
+  const { m } = useI18n();
   const assetsUrl = options.pdf?.assetsUrl;
 
   useEffect(() => {
@@ -83,11 +85,11 @@ export default function PdfRenderer({ data, zoom, rotation, options, onInfo, reg
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, assetsUrl]);
 
-  if (passwordRequest && !doc) return <PasswordForm title="This PDF is password-protected." incorrect={passwordRequest.incorrect} onSubmit={passwordRequest.submit} />;
+  if (passwordRequest && !doc) return <PasswordForm title={m.pdfProtected} incorrect={passwordRequest.incorrect} onSubmit={passwordRequest.submit} />;
   if (error) {
     return (
       <div className="dp-message dp-message--error" role="alert">
-        <strong>The PDF could not be opened.</strong>
+        <strong>{m.readFailed('pdf')}</strong>
         <span>{error.message}</span>
       </div>
     );
@@ -96,7 +98,7 @@ export default function PdfRenderer({ data, zoom, rotation, options, onInfo, reg
     return (
       <div className="dp-message" role="status">
         <div className="dp-spinner" aria-hidden />
-        <span>Opening PDF…</span>
+        <span>{m.openingPdf}</span>
       </div>
     );
   }
@@ -105,6 +107,7 @@ export default function PdfRenderer({ data, zoom, rotation, options, onInfo, reg
 
 function PdfDocumentView({ doc, zoom, rotation, onInfo, registerNavigation }: { doc: PDFDocumentProxy } & Pick<RendererProps, 'zoom' | 'rotation' | 'onInfo' | 'registerNavigation'>) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const { m } = useI18n();
   // Fit modes are computed from the first page's size at 100%.
   const [natural, setNatural] = useState<{ w: number; h: number }>();
   useEffect(() => {
@@ -132,13 +135,13 @@ function PdfDocumentView({ doc, zoom, rotation, onInfo, registerNavigation }: { 
   // Bookmarks, with the page each one points to.
   useEffect(() => {
     let alive = true;
-    void pdfOutline(doc)
+    void pdfOutline(doc, m.untitledEntry)
       .then((outline) => alive && onInfo?.({ outline }))
       .catch((err: unknown) => console.warn('[doc-preview] could not read the PDF outline', err));
     return () => {
       alive = false;
     };
-  }, [doc, onInfo]);
+  }, [doc, onInfo, m.untitledEntry]);
 
   useEffect(() => {
     if (!natural) return;
@@ -171,7 +174,7 @@ async function resolveDest(doc: PDFDocumentProxy, dest: PdfDest): Promise<{ page
   return { page: index + 1, explicit };
 }
 
-async function pdfOutline(doc: PDFDocumentProxy): Promise<OutlineItem[]> {
+async function pdfOutline(doc: PDFDocumentProxy, untitled: string): Promise<OutlineItem[]> {
   const raw = await doc.getOutline();
   if (!raw) return [];
   type Raw = (typeof raw)[number];
@@ -181,7 +184,7 @@ async function pdfOutline(doc: PDFDocumentProxy): Promise<OutlineItem[]> {
         let page: number | undefined;
         if (it.dest) page = (await resolveDest(doc, it.dest as PdfDest).catch(() => undefined))?.page;
         return {
-          title: it.title || 'Untitled',
+          title: it.title || untitled,
           page,
           dest: it.dest ? { pdf: it.dest } : undefined,
           items: it.items?.length ? await map(it.items) : undefined,
@@ -247,6 +250,7 @@ function PdfPage({ doc, pageNumber, scale, rotation }: { doc: PDFDocumentProxy; 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number; scale: number }>();
+  const { m } = useI18n();
 
   useEffect(() => {
     let cancelled = false;
@@ -293,7 +297,7 @@ function PdfPage({ doc, pageNumber, scale, rotation }: { doc: PDFDocumentProxy; 
     <div
       className="dp-pdf__page"
       data-page-number={pageNumber}
-      aria-label={`Page ${pageNumber}`}
+      aria-label={m.pageImage(pageNumber)}
       style={
         size
           ? ({

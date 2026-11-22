@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useI18n } from './messages';
 
 /** Password prompt shared by protected PDFs and Office files. */
 export function PasswordForm({
@@ -14,6 +15,7 @@ export function PasswordForm({
   error?: string;
   onSubmit: (password: string) => void;
 }) {
+  const { m } = useI18n();
   const [value, setValue] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   // After a wrong password, select it so the next attempt replaces it.
@@ -29,7 +31,7 @@ export function PasswordForm({
       <strong>{title}</strong>
       {incorrect && !busy && (
         <span className="dp-text-error" role="alert">
-          Incorrect password, try again.
+          {m.wrongPassword}
         </span>
       )}
       {error && (
@@ -46,15 +48,15 @@ export function PasswordForm({
           autoComplete="off"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          aria-label="Password"
-          placeholder="Password"
+          aria-label={m.password}
+          placeholder={m.password}
           disabled={busy}
         />
         <button className="dp-btn dp-btn--primary" type="submit" disabled={busy}>
-          {busy ? 'Opening…' : 'Open'}
+          {busy ? m.opening : m.open}
         </button>
       </div>
-      <span className="dp-muted">The file is decrypted on this device; the password is not sent anywhere.</span>
+      <span className="dp-muted">{m.decryptedLocally}</span>
     </form>
   );
 }

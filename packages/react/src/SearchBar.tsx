@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { clearHighlights, findMatches, paintHighlights, revealRange, type SearchOptions } from './search';
+import { useI18n } from './messages';
 
 export interface SearchState {
   query: string;
@@ -114,7 +115,8 @@ export function SearchBar({ state, onSearch, onNext, onPrev, onClose }: SearchBa
     timer.current = setTimeout(() => onSearch(value, options), 120);
   };
 
-  const status = !state.query ? '' : state.count ? `${state.current + 1} of ${state.count}` : 'No results';
+  const { m } = useI18n();
+  const status = !state.query ? '' : state.count ? m.searchStatus(state.current + 1, state.count) : m.noResults;
 
   return (
     <div className="dp-search" role="search">
@@ -122,8 +124,8 @@ export function SearchBar({ state, onSearch, onNext, onPrev, onClose }: SearchBa
         ref={inputRef}
         className="dp-input dp-search__input"
         type="search"
-        placeholder="Find in document"
-        aria-label="Find in document"
+        placeholder={m.searchPlaceholder}
+        aria-label={m.find}
         value={text}
         onChange={(e) => update(e.target.value)}
         onKeyDown={(e) => {
@@ -141,12 +143,12 @@ export function SearchBar({ state, onSearch, onNext, onPrev, onClose }: SearchBa
       <span className="dp-search__status" aria-live="polite">
         {status}
       </span>
-      <button type="button" className="dp-btn" onClick={onPrev} disabled={!state.count} aria-label="Previous match" title="Previous match (Shift+Enter)">
+      <button type="button" className="dp-btn" onClick={onPrev} disabled={!state.count} aria-label={m.previousMatch} title={`${m.previousMatch} (Shift+Enter)`}>
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
           <path d="M3.5 10 8 5.5l4.5 4.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
-      <button type="button" className="dp-btn" onClick={onNext} disabled={!state.count} aria-label="Next match" title="Next match (Enter)">
+      <button type="button" className="dp-btn" onClick={onNext} disabled={!state.count} aria-label={m.nextMatch} title={`${m.nextMatch} (Enter)`}>
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
           <path d="M3.5 6 8 10.5 12.5 6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -155,7 +157,8 @@ export function SearchBar({ state, onSearch, onNext, onPrev, onClose }: SearchBa
         type="button"
         className="dp-btn dp-btn--text dp-search__toggle"
         aria-pressed={!!state.options.matchCase}
-        title="Match case"
+        title={m.matchCase}
+        aria-label={m.matchCase}
         onClick={() => onSearch(text, { ...state.options, matchCase: !state.options.matchCase })}
       >
         Aa
@@ -164,12 +167,13 @@ export function SearchBar({ state, onSearch, onNext, onPrev, onClose }: SearchBa
         type="button"
         className="dp-btn dp-btn--text dp-search__toggle"
         aria-pressed={!!state.options.wholeWord}
-        title="Whole words only"
+        title={m.wholeWords}
+        aria-label={m.wholeWords}
         onClick={() => onSearch(text, { ...state.options, wholeWord: !state.options.wholeWord })}
       >
         <u>ab</u>
       </button>
-      <button type="button" className="dp-btn" onClick={onClose} aria-label="Close search" title="Close (Esc)">
+      <button type="button" className="dp-btn" onClick={onClose} aria-label={m.closeSearch} title={`${m.closeSearch} (Esc)`}>
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
           <path d="M4 4l8 8M12 4l-8 8" strokeLinecap="round" />
         </svg>

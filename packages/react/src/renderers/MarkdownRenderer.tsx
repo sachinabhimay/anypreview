@@ -5,11 +5,17 @@ import { domOutline } from '../outline';
 import { ensureLanguage, getHighlighter, highlightToHtml } from './highlighter';
 import { createMarkdown, fenceLanguages, md, purifier } from './markdown';
 import { onTabListKeyDown } from '../a11y';
+import { useI18n } from '../messages';
 
 export default function MarkdownRenderer({ data, detection, onInfo }: RendererProps) {
   const source = useMemo(() => decodeText(data, detection.encoding).text, [data, detection.encoding]);
   const [html, setHtml] = useState(() => purifier.sanitize(md.render(source)));
   const [view, setView] = useState<'rendered' | 'source'>('rendered');
+  const { m } = useI18n();
+  // Task checkboxes are labelled in the viewer's language.
+  useEffect(() => {
+    articleRef.current?.querySelectorAll<HTMLInputElement>('.task-list-item > input[type="checkbox"]').forEach((box) => box.setAttribute('aria-label', box.checked ? m.taskDone : m.taskNotDone));
+  }, [html, view, m]);
   const articleRef = useRef<HTMLElement>(null);
 
   // Headings make the outline.
@@ -43,10 +49,10 @@ export default function MarkdownRenderer({ data, detection, onInfo }: RendererPr
   return (
     <div className="dp-markdown-wrap">
       <div className="dp-subbar">
-        <div className="dp-segmented" role="tablist" onKeyDown={onTabListKeyDown} aria-label="View">
+        <div className="dp-segmented" role="tablist" onKeyDown={onTabListKeyDown} aria-label={m.view}>
           {(['rendered', 'source'] as const).map((v) => (
             <button key={v} type="button" role="tab" aria-selected={view === v} tabIndex={view === v ? 0 : -1} className="dp-segmented__item" onClick={() => setView(v)}>
-              {v === 'rendered' ? 'Preview' : 'Source'}
+              {v === 'rendered' ? m.preview : m.source}
             </button>
           ))}
         </div>

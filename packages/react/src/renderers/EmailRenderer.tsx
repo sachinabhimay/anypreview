@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { parseEmail, type EmailAttachment, type EmailMessage } from '@doc-preview/core';
 import type { RendererProps } from '../types';
 import { DocViewer } from '../DocViewer';
-import { formatBytes } from '../util';
 import { purifier } from './markdown';
+import { useI18n } from '../messages';
 
 const toBase64 = (b: Uint8Array) => {
   let s = '';
@@ -39,6 +39,7 @@ function buildSrcDoc(html: string, allowRemote: boolean): string {
 function HtmlBody({ html, allowRemote }: { html: string; allowRemote: boolean }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(240);
+  const { m } = useI18n();
   const srcDoc = useMemo(() => buildSrcDoc(html, allowRemote), [html, allowRemote]);
   // Scripts never run in the frame; same-origin access is only used to size it to its content.
   const fit = useCallback(() => {
@@ -64,13 +65,13 @@ function HtmlBody({ html, allowRemote }: { html: string; allowRemote: boolean })
       ro?.disconnect();
     };
   }, [fit]);
-  return <iframe ref={ref} className="dp-email__frame" title="Message body" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcDoc={srcDoc} style={{ height }} referrerPolicy="no-referrer" />;
+  return <iframe ref={ref} className="dp-email__frame" title={m.messageBody} sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcDoc={srcDoc} style={{ height }} referrerPolicy="no-referrer" />;
 }
 
-function when(iso?: string) {
+function when(iso: string | undefined, locale: string | undefined) {
   if (!iso) return undefined;
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' });
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(locale, { dateStyle: 'full', timeStyle: 'short' });
 }
 
 export default function EmailRenderer({ data, theme, options }: RendererProps) {
@@ -83,12 +84,13 @@ export default function EmailRenderer({ data, theme, options }: RendererProps) {
   }, [data]);
   const [allowRemote, setAllowRemote] = useState(false);
   const [preview, setPreview] = useState<EmailAttachment>();
+  const { m, bytes, locale } = useI18n();
   const html = useMemo(() => ('msg' in parsed && parsed.msg.html ? resolveCids(parsed.msg.html, parsed.msg.attachments) : undefined), [parsed]);
 
   if ('error' in parsed) {
     return (
       <div className="dp-message dp-message--error" role="alert">
-        <strong>The message could not be read.</strong>
+        <strong>{m.readFailed('message')}</strong>
         <span>{parsed.error.message}</span>
       </div>
     );
@@ -107,18 +109,18 @@ export default function EmailRenderer({ data, theme, options }: RendererProps) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const rows: Array<[string, string | undefined]> = [
-    ['From', msg.from],
-    ['To', msg.to],
-    ['Cc', msg.cc],
-    ['Bcc', msg.bcc],
-    ['Reply to', msg.replyTo],
-    ['Date', when(msg.date)],
+    [m.from, msg.from],
+    [m.to, msg.to],
+    [m.cc, msg.cc],
+    [m.bcc, msg.bcc],
+    [m.replyTo, msg.replyTo],
+    [m.date, when(msg.date, locale)],
   ];
 
   return (
     <article className="dp-email">
       <header className="dp-email__head">
-        <h1 className="dp-email__subject">{msg.subject || '(no subject)'}</h1>
+        <h1 className="dp-email__subject">{msg.subject || m.noSubject}</h1>
         <dl className="dp-email__fields">
           {rows
             .filter(([, v]) => v)
@@ -130,15 +132,15 @@ export default function EmailRenderer({ data, theme, options }: RendererProps) {
             ))}
         </dl>
         {files.length > 0 && (
-          <ul className="dp-email__attachments" aria-label="Attachments">
+          <ul className="dp-email__attachments" aria-label={m.attachments}>
             {files.map((a, i) => (
               <li key={i}>
-                <button type="button" className="dp-email__chip" aria-pressed={preview === a} onClick={() => setPreview(preview === a ? undefined : a)} title={`Preview ${a.name}`}>
+                <button type="button" className="dp-email__chip" aria-pressed={preview === a} onClick={() => setPreview(preview === a ? undefined : a)} title={m.previewAttachment(a.name)}>
                   <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden>
                     <path d="M10.5 4.5 5.2 9.8a1.5 1.5 0 0 0 2.1 2.1l5.6-5.6a3 3 0 0 0-4.2-4.2L3 7.8a4.5 4.5 0 0 0 6.4 6.4l4.1-4.1" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
                   </svg>
                   <span className="dp-email__chip-name">{a.name}</span>
-                  <span className="dp-muted">{formatBytes(a.data.length)}</span>
+                  <span className="dp-muted">{bytes(a.data.length)}</span>
                 </button>
               </li>
             ))}
@@ -147,14 +149,14 @@ export default function EmailRenderer({ data, theme, options }: RendererProps) {
       </header>
 
       {preview && (
-        <section className="dp-email__preview" aria-label={`Attachment ${preview.name}`}>
+        <section className="dp-email__preview" aria-label={m.attachment(preview.name)}>
           <div className="dp-zip__head">
             <span className="dp-zip__path">{preview.name}</span>
             <button type="button" className="dp-btn dp-btn--text" onClick={() => download(preview)}>
-              Download
+              {m.download}
             </button>
             <button type="button" className="dp-btn dp-btn--text" onClick={() => setPreview(undefined)}>
-              Close
+              {m.close}
             </button>
           </div>
           <DocViewer key={preview.name} source={preview.data} fileName={preview.name} mimeType={preview.mime} theme={theme} pdf={options.pdf} html={options.html} className="dp-email__viewer" />
@@ -163,9 +165,9 @@ export default function EmailRenderer({ data, theme, options }: RendererProps) {
 
       {hasRemote && !allowRemote && (
         <div className="dp-email__notice" role="note">
-          <span>Remote images are blocked to protect your privacy.</span>
+          <span>{m.remoteImagesBlocked}</span>
           <button type="button" className="dp-btn dp-btn--text" onClick={() => setAllowRemote(true)}>
-            Load images
+            {m.loadImages}
           </button>
         </div>
       )}
