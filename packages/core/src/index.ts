@@ -23,6 +23,8 @@ export { OpcPackage, resolvePartPath } from './ooxml/package';
 export type { Relationship } from './ooxml/package';
 export { decryptOffice, isEncryptedOffice, UnsupportedEncryptionError, WrongPasswordError } from './office/decrypt';
 export { readCfb } from './cfb/reader';
+export { metafileToSvg, metafileToSvgBytes, isMetafileMime } from './metafile';
+export type { MetafileSvg } from './metafile';
 export { parseNotebook, parseAnsi } from './notebook/parse';
 export type { Notebook, NotebookCell, NotebookOutput, MimeBundle, AnsiSpan } from './notebook/parse';
 export { readZip, readZipEntry } from './zip/archive';

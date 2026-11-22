@@ -6,6 +6,7 @@ import { DEFAULT_CLR_MAP, readColorScheme, type ColorContext as DrawingColorCont
 import { emuPx } from '../drawingml/fill';
 import { formatValue, isDateFormat, isoToSerial } from './numfmt';
 import { readFont, readStyles } from './styles';
+import { metafileToSvgBytes } from '../metafile';
 import { evaluateConditionalFormats, readConditionalFormats } from './conditional';
 import type { Cell, CellAnchor, ColInfo, DiffStyle, FontStyle, MergeRange, RowInfo, Sheet, SheetComment, SheetDrawing, TextRun, Workbook } from './types';
 
@@ -231,7 +232,15 @@ function readDrawings(drawingEl: XmlElement | undefined, sheetPath: string, c: D
           out.push({ ...base, kind: 'image', src: imgRel.target, name });
           continue;
         }
-        note(ext2 === 'emf' || ext2 === 'wmf' ? 'EMF/WMF images' : 'some images');
+        // EMF / WMF: converted to SVG.
+        const svg = (ext2 === 'emf' || ext2 === 'wmf') && bytes ? metafileToSvgBytes(bytes) : undefined;
+        if (svg) {
+          const svgPath = `${imgRel.target}#svg`;
+          c.media.set(svgPath, { bytes: svg, mime: 'image/svg+xml' });
+          out.push({ ...base, kind: 'image', src: svgPath, name });
+          continue;
+        }
+        note(ext2 === 'emf' || ext2 === 'wmf' ? 'some EMF/WMF images (EMF+ only)' : 'some images');
       }
       out.push({ ...base, kind: 'placeholder', name: name ?? 'Picture' });
     } else {

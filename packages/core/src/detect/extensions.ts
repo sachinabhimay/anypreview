@@ -28,6 +28,8 @@ export const EXTENSIONS: Record<string, ExtInfo> = {
   tiff: { kind: 'image', mime: 'image/tiff' },
   jxl: { kind: 'image', mime: 'image/jxl' },
   svg: { kind: 'svg', mime: 'image/svg+xml' },
+  emf: { kind: 'image', mime: 'image/emf' },
+  wmf: { kind: 'image', mime: 'image/wmf' },
 
   docx: { kind: 'docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
   docm: { kind: 'docx', mime: 'application/vnd.ms-word.document.macroEnabled.12' },

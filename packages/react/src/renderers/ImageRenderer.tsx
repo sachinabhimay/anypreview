@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { isMetafileMime, metafileToSvg } from '@doc-preview/core';
 import type { RendererProps } from '../types';
 import { useObjectUrl } from '../useObjectUrl';
 import { useFitScale } from '../fit';
@@ -12,9 +13,18 @@ const PARTIAL_SUPPORT: Record<string, string> = {
 };
 
 export default function ImageRenderer({ data, detection, fileName, zoom, rotation, onInfo }: RendererProps) {
-  const mime = detection.kind === 'svg' ? 'image/svg+xml' : detection.mime;
+  // EMF / WMF are converted to SVG with our own metafile interpreter.
+  const converted = useMemo((): { bytes: Uint8Array } | { error: string } | undefined => {
+    if (!isMetafileMime(detection.mime)) return undefined;
+    try {
+      return { bytes: new TextEncoder().encode(metafileToSvg(data).svg) };
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : String(err) };
+    }
+  }, [data, detection.mime]);
+  const mime = converted && 'bytes' in converted ? 'image/svg+xml' : detection.kind === 'svg' ? 'image/svg+xml' : detection.mime;
   // SVG goes through <img>, where scripts and external loads never run.
-  const url = useObjectUrl(data, mime);
+  const url = useObjectUrl(converted && 'bytes' in converted ? converted.bytes : data, mime);
   const containerRef = useRef<HTMLDivElement>(null);
   const [natural, setNatural] = useState<{ w: number; h: number }>();
   const [failed, setFailed] = useState(false);
@@ -27,6 +37,15 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
   const sideways = rotation % 180 !== 0;
   const rotated = natural ? (sideways ? { w: natural.h, h: natural.w } : natural) : undefined;
   const scale = useFitScale(containerRef, zoom, rotated, onInfo, { x: 32, y: 32 }, 'page');
+
+  if (converted && 'error' in converted) {
+    return (
+      <div className="dp-message dp-message--error" role="alert">
+        <strong>This {detection.ext.toUpperCase()} picture can't be shown.</strong>
+        <span>{converted.error}</span>
+      </div>
+    );
+  }
 
   if (failed) {
     const name = PARTIAL_SUPPORT[detection.mime];

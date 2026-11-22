@@ -1,4 +1,5 @@
 import { OpcPackage } from '../ooxml/package';
+import { isMetafileMime, metafileToSvgBytes } from '../metafile';
 import { attr, element, elements, localName, numAttr, relId, type XmlElement } from '../xml/parse';
 import { DEFAULT_CLR_MAP, readClrMap, readColorScheme, resolveColor, type ColorContext } from '../drawingml/color';
 import { emuPx, fillElement, readFill, readLine, readShadow } from '../drawingml/fill';
@@ -302,8 +303,19 @@ class PptxParser {
       this.media.set(rel.target, { bytes, mime: MIME_BY_EXT[ext] ?? 'application/octet-stream' });
     }
     const mime = this.media.get(rel.target)!.mime;
+    // EMF / WMF: drawn as SVG converted from the metafile.
+    if (isMetafileMime(mime)) {
+      const svgPath = `${rel.target}#svg`;
+      if (!this.media.has(svgPath)) {
+        const svg = metafileToSvgBytes(this.media.get(rel.target)!.bytes);
+        if (svg) this.media.set(svgPath, { bytes: svg, mime: 'image/svg+xml' });
+      }
+      if (this.media.has(svgPath)) return svgPath;
+      this.unsupported.add('some EMF/WMF images (EMF+ only)');
+      return undefined;
+    }
     if (!BROWSER_IMAGE.test(mime)) {
-      this.unsupported.add(mime === 'image/emf' || mime === 'image/wmf' ? 'EMF/WMF images' : `${mime} images`);
+      this.unsupported.add(`${mime} images`);
       return undefined;
     }
     return rel.target;

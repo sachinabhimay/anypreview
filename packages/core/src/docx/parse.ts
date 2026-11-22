@@ -4,6 +4,7 @@ import { Numbering, mapSymbolChar } from './numbering';
 import { parseChartPart } from '../chart/parse';
 import { DEFAULT_CLR_MAP } from '../drawingml/color';
 import { readShapeTree } from '../pptx/parse';
+import { isMetafileMime, metafileToSvgBytes } from '../metafile';
 import {
   colorFrom,
   emu,
@@ -724,13 +725,25 @@ class DocxParser {
   }
 
   private image(part: string, relId: string | undefined, width: number, height: number, alt: string | undefined, wrap: Floating, segments: Inline[][]) {
-    const src = this.loadMedia(part, relId);
-    const mime = src ? this.media.get(src)?.mime : undefined;
+    let src = this.loadMedia(part, relId);
+    let mime = src ? this.media.get(src)?.mime : undefined;
+    // EMF / WMF: drawn as SVG converted from the metafile.
+    if (src && isMetafileMime(mime)) {
+      const svgPath = `${src}#svg`;
+      if (!this.media.has(svgPath)) {
+        const svg = metafileToSvgBytes(this.media.get(src)!.bytes);
+        if (svg) this.media.set(svgPath, { bytes: svg, mime: 'image/svg+xml' });
+      }
+      if (this.media.has(svgPath)) {
+        src = svgPath;
+        mime = 'image/svg+xml';
+      }
+    }
     if (src && mime && BROWSER_IMAGE.test(mime)) {
       this.emit(segments, { type: 'image', src, width, height, alt, ...wrap });
     } else {
       const label = mime === 'image/emf' || mime === 'image/wmf' ? `${mime.slice(6).toUpperCase()} image` : 'Image';
-      if (mime === 'image/emf' || mime === 'image/wmf') this.unsupported.add('EMF/WMF images');
+      if (mime === 'image/emf' || mime === 'image/wmf') this.unsupported.add('some EMF/WMF images (EMF+ only)');
       this.emit(segments, { type: 'placeholder', label, width, height, ...wrap });
     }
   }

@@ -1436,6 +1436,189 @@
         "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
         "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/hsmf/cyrillic_message.msg"
       }
+    },
+    {
+      "file": "poi/metafile/60677.wmf",
+      "format": "wmf",
+      "tier": "feature",
+      "size": 39126,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/60677.wmf",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/60677.wmf"
+      }
+    },
+    {
+      "file": "poi/metafile/61338.wmf",
+      "format": "wmf",
+      "tier": "feature",
+      "size": 9090,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/61338.wmf",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/61338.wmf"
+      }
+    },
+    {
+      "file": "poi/metafile/64716_image3.wmf",
+      "format": "wmf",
+      "tier": "feature",
+      "size": 23302,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/64716_image3.wmf",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/64716_image3.wmf"
+      }
+    },
+    {
+      "file": "poi/metafile/empty-polygon-close.wmf",
+      "format": "wmf",
+      "tier": "feature",
+      "size": 20644,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/empty-polygon-close.wmf",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/empty-polygon-close.wmf"
+      }
+    },
+    {
+      "file": "poi/metafile/file-45.wmf",
+      "format": "wmf",
+      "tier": "feature",
+      "size": 24890,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/file-45.wmf",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/file-45.wmf"
+      }
+    },
+    {
+      "file": "poi/metafile/VHZ2NYFUYUUJNGLABL26ORTQZA76FJEW.emf",
+      "format": "emf",
+      "tier": "robustness",
+      "size": 135092,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/VHZ2NYFUYUUJNGLABL26ORTQZA76FJEW.emf",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/VHZ2NYFUYUUJNGLABL26ORTQZA76FJEW.emf"
+      },
+      "note": "Not a real EMF (EMF+ font data with an .emf name); must fail cleanly."
+    },
+    {
+      "file": "poi/metafile/nested_wmf.emf",
+      "format": "emf",
+      "tier": "feature",
+      "size": 40276,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/nested_wmf.emf",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/nested_wmf.emf"
+      }
+    },
+    {
+      "file": "poi/metafile/vector_image.emf",
+      "format": "emf",
+      "tier": "feature",
+      "size": 7348,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/vector_image.emf",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/vector_image.emf"
+      }
+    },
+    {
+      "file": "poi/metafile/61294.emf",
+      "format": "emf",
+      "tier": "feature",
+      "size": 5528,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/61294.emf",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/61294.emf"
+      }
+    },
+    {
+      "file": "poi/metafile/SimpleEMF_windows.emf",
+      "format": "emf",
+      "tier": "feature",
+      "size": 27864,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/SimpleEMF_windows.emf",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/SimpleEMF_windows.emf"
+      }
+    },
+    {
+      "file": "poi/metafile/SimpleEMF_mac.emf",
+      "format": "emf",
+      "tier": "feature",
+      "size": 133320,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/SimpleEMF_mac.emf",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/SimpleEMF_mac.emf"
+      }
+    },
+    {
+      "file": "poi/metafile/clusterfuzz-testcase-minimized-6701721724125184.wmf",
+      "format": "wmf",
+      "tier": "robustness",
+      "size": 87,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/clusterfuzz-testcase-minimized-6701721724125184.wmf",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/clusterfuzz-testcase-minimized-6701721724125184.wmf"
+      }
+    },
+    {
+      "file": "poi/metafile/clusterfuzz-testcase-minimized-POIFileHandlerFuzzer-6060921738035200.wmf",
+      "format": "wmf",
+      "tier": "robustness",
+      "size": 18,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/clusterfuzz-testcase-minimized-POIFileHandlerFuzzer-6060921738035200.wmf",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/clusterfuzz-testcase-minimized-POIFileHandlerFuzzer-6060921738035200.wmf"
+      }
+    },
+    {
+      "file": "poi/metafile/clusterfuzz-testcase-minimized-POIFileHandlerFuzzer-6466833057382400.emf",
+      "format": "emf",
+      "tier": "robustness",
+      "size": 41,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/clusterfuzz-testcase-minimized-POIFileHandlerFuzzer-6466833057382400.emf",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/clusterfuzz-testcase-minimized-POIFileHandlerFuzzer-6466833057382400.emf"
+      }
     }
   ]
 }

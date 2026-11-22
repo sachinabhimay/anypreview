@@ -37,8 +37,8 @@ Already have: download, full screen, zoom, rotate, light/dark theme, presenter (
 | Type | Pending |
 | --- | --- |
 | **XLSX** | ✅ Comments/notes, conditional formatting, `####` overflow, column/row resizing. Still to do: shapes and text boxes on sheets, shrink-to-fit, freeze-pane line polish, a "show all comments" panel |
-| **DOCX** | ✅ Comments margin, multi-column sections, SmartArt (from saved drawing). Still to do: tracked-changes view, EMF/WMF images, more field types |
-| **PPTX** | ~110 rarer preset shapes, video/audio playback, transitions and entrance animations, EMF/WMF images |
+| **DOCX** | ✅ Comments margin, multi-column sections, SmartArt (from saved drawing), EMF/WMF images. Still to do: tracked-changes view, more field types |
+| **PPTX** | ~110 rarer preset shapes, video/audio playback, transitions and entrance animations (✅ EMF/WMF images done) |
 | **PDF** | Outline panel, form filling, annotation display options (via pdf.js) |
 | **Images** | TIFF (own decoder), HEIC outside Safari, multi-page TIFF, EXIF orientation check |
 | **Charts** | Office 2016 types (waterfall, treemap, sunburst, histogram, box and whisker, funnel), trendlines, error bars |
@@ -72,7 +72,7 @@ Already have: download, full screen, zoom, rotate, light/dark theme, presenter (
 | 6 | ✅ DOCX comments, columns, SmartArt | B | M |
 | 7 | ✅ Password-protected Office files | C | M |
 | 8 | ✅ Jupyter notebooks, ZIP listing, email (EML/MSG) | C | M |
-| 9 | EMF/WMF images | B | L |
+| 9 | ✅ EMF/WMF images | B | L |
 | 10 | TIFF decoder, HEIC | B | M |
 | 11 | PPTX: remaining shapes, media playback, transitions; shapes and text boxes on XLSX sheets | B | M |
 | 12 | OpenDocument (ODT/ODS/ODP) | C | L |
@@ -122,10 +122,11 @@ Charts appear in all three Office formats and are the most visible gap.
 - Optional "show tracked changes" mode (insertions underlined, deletions struck through).
 - Remaining field types (DATE, REF with cached result), content controls (checkboxes).
 
-### 1.4 EMF / WMF images — L
+### 1.4 EMF / WMF images — L ✅
 Older Office files embed these vector formats; no browser draws them.
-- Our own record parser → SVG (lines, polygons, text, fills, bitmaps), covering the common record subset.
-- Used by DOCX, XLSX and PPTX.
+- ✅ Our own record interpreter → SVG: ~80 EMF and ~45 WMF record types (shapes, paths, arcs, pens incl. dashes and caps, solid / hatched / pattern brushes, text with per-character advances and update-current-position, Symbol-font maths, clipping, world transforms, gradient fills, DIB bitmaps as PNG, WMF embedded in EMF comments).
+- ✅ Used by DOCX, XLSX and PPTX, and for standalone .emf / .wmf files.
+- Still to do: EMF+ (GDI+) records for EMF+-only pictures; raster operations beyond copy (masks are skipped).
 
 ### 1.5 PowerPoint gaps — M
 - Remaining preset shapes: generate them from the ECMA-376 preset shape definitions with the guide-formula engine we already have in `drawingml/geometry.ts`.
@@ -251,6 +252,6 @@ const thumbs = useThumbnails(viewer, { width: 120 });
 | --- | --- |
 | PDF, images (except HEIC/TIFF outside Safari), CSV/TSV, JSON, Markdown, HTML, code/text, audio/video | ✅ |
 | XLSX | ✅ except shapes on sheets |
-| DOCX | ✅ except EMF/WMF, tracked-changes view |
+| DOCX | ✅ except tracked-changes view |
 | PPTX | ✅ except animations, transitions, media playback, ~110 rarer shapes |
 | DOC, XLS, PPT, ODT, ODS, ODP, RTF, EPUB, XLSB, encrypted Office | Detected only |
