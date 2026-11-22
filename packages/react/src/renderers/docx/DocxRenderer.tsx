@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { parseDocx, parseOdt, type Block, type DocxComment, type DocxDocument, type DocxSection, type Inline } from '@doc-preview/core';
 import type { RendererProps } from '../../types';
 import { BlockBox, Blocks, DocxContext, TableView, type DocxRenderContext } from './blocks';
@@ -568,6 +568,7 @@ function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument
 
 function Page({ doc, page, comments }: { doc: DocxDocument; page: PageModel; comments?: Map<string, DocxComment> }) {
   const pageRef = useRef<HTMLDivElement>(null);
+  const { pageNumber, pageCount } = useContext(DocxContext);
   const section = doc.sections[page.section]!;
   const { page: setup } = section;
   const useFirst = section.titlePage && page.indexInSection === 0;
@@ -582,7 +583,7 @@ function Page({ doc, page, comments }: { doc: DocxDocument; page: PageModel; com
   const notes = page.footnotes.map((l) => doc.notes.find((n) => n.kind === 'footnote' && n.label === l)).filter((n) => !!n);
   return (
     <div className="dp-docx__pagerow">
-    <div ref={pageRef} className="dp-docx__page" style={style} role="region" aria-label="Page">
+    <div ref={pageRef} className="dp-docx__page" style={style} role="region" aria-label={`Page ${pageNumber} of ${pageCount}`}>
       {header && (
         <div className="dp-docx__header" style={{ top: setup.headerDistance, left: setup.marginLeft, right: setup.marginRight }}>
           <Blocks blocks={header} />

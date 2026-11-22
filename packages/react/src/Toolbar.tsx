@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { DetectionResult } from '@doc-preview/core';
 import { DownloadIcon, FileIcon, FullscreenIcon, RotateIcon, ZoomInIcon, ZoomOutIcon } from './icons';
 import type { Zoom } from './types';
+import { onToolbarKeyDown } from './a11y';
 
 export interface ToolbarProps {
   fileName?: string;
@@ -87,7 +88,7 @@ export function Toolbar(p: ToolbarProps) {
   const zoomValue = typeof p.zoom === 'number' ? String(p.zoom) : p.canFit ? p.zoom : '1';
   const presetMatch = typeof p.zoom === 'number' && PRESETS.some((v) => Math.abs(v - (p.zoom as number)) < 1e-6);
   return (
-    <div className="dp-toolbar" role="toolbar" aria-label="Document controls">
+    <div className="dp-toolbar" role="toolbar" aria-label="Document controls" onKeyDown={onToolbarKeyDown}>
       <div className="dp-toolbar__title">
         {p.canSidebar ? (
           <button type="button" className="dp-btn" onClick={p.onToggleSidebar} aria-label="Toggle side panel" aria-pressed={p.sidebarOpen} title="Pages and outline">

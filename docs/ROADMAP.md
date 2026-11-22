@@ -27,7 +27,7 @@ online Office viewers, macOS Preview) put front and centre and bind to keyboard 
 | Print | None | All |
 | Copy: consistent text selection; copy cell ranges | ✅ Done | All; XLSX/ODS ranges |
 | Remember position (page, zoom) when reopening | ✅ Done (`rememberPosition`) | All |
-| Keyboard and screen-reader access throughout | Partial | All |
+| Keyboard and screen-reader access throughout | ✅ Done (axe-checked) | All |
 | UI text in other languages, right-to-left UI | English only | All |
 
 Already have: download, full screen, zoom, rotate, light/dark theme, presenter (PPTX), speaker notes.
@@ -85,7 +85,7 @@ New document types and the remaining per-format gaps are held for later (see "He
 | --- | --- | --- |
 | 2.1 | ✅ Copy and selection: text selects and copies cleanly in every renderer (no stray UI text, sensible line breaks); spreadsheet cell-range selection, copied as TSV and as an HTML table | M |
 | 2.2 | ✅ Remember position: page / slide / sheet, zoom and scroll restored when the same document is reopened (opt-in, stored locally) | S |
-| 2.3 | Accessibility: keyboard paths through every control, screen-reader labels and roles, focus order, axe checks in the visual test run | M |
+| 2.3 | ✅ Accessibility: keyboard paths through every control, screen-reader labels and roles, focus order, axe checks in the visual test run | M |
 | 2.4 | Translations and right-to-left UI: every UI string through a `messages` prop, RTL layout | S |
 | 2.5 | Print (paginated formats print their pages; spreadsheets print the current sheet) | M |
 

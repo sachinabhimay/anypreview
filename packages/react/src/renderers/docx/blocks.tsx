@@ -120,7 +120,7 @@ function InlineView({ inline }: { inline: Inline }): ReactNode {
     case 'drawing':
       // Pre-drawn shapes (SmartArt), drawn with the PowerPoint shape renderer.
       return (
-        <span className="dp-docx__drawing" role="img" style={{ width: inline.width, height: inline.height, ...floatCss(inline.wrap), display: inline.wrap === 'block' ? 'block' : 'inline-block' }}>
+        <span className="dp-docx__drawing" role="group" aria-label="Diagram" style={{ width: inline.width, height: inline.height, ...floatCss(inline.wrap), display: inline.wrap === 'block' ? 'block' : 'inline-block' }}>
           <SlideContext.Provider value={{ media: ctx.media, onSlideLink: () => {} }}>
             {inline.elements.map((el, i) => (
               <ElementView key={i} el={el} />

@@ -9,6 +9,9 @@
   --dp-muted: #5c6575;
   --dp-accent: #2f6fde;
   --dp-accent-text: #ffffff;
+  /* Accent for text on tinted accent backgrounds, and saved-output prompts (both WCAG AA). */
+  --dp-accent-strong: #1d4fae;
+  --dp-out: #bf360c;
   --dp-error: #c0392b;
   --dp-hover: rgba(15, 23, 42, 0.06);
   --dp-page-shadow: 0 1px 3px rgba(15, 23, 42, 0.16), 0 4px 14px rgba(15, 23, 42, 0.08);
@@ -38,6 +41,8 @@
   --dp-muted: #9aa3b2;
   --dp-accent: #6ea0ff;
   --dp-accent-text: #0b1020;
+  --dp-accent-strong: #a9c6ff;
+  --dp-out: #ff8a65;
   --dp-error: #ff7b6e;
   --dp-hover: rgba(255, 255, 255, 0.07);
   --dp-page-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 4px 14px rgba(0, 0, 0, 0.35);
@@ -1630,6 +1635,12 @@ img.dp-xl__drawing {
   min-height: 0;
 }
 
+/* The document area is a tab stop so keyboard users can scroll it; show where focus is. */
+.dp-body:focus-visible {
+  outline: 2px solid var(--dp-accent);
+  outline-offset: -2px;
+}
+
 .dp-main > .dp-body {
   min-width: 0;
 }
@@ -1959,7 +1970,7 @@ img.dp-xl__drawing {
 }
 
 .dp-nb__row--out .dp-nb__prompt {
-  color: #d84315;
+  color: var(--dp-out);
 }
 
 .dp-nb__input {
@@ -2115,7 +2126,11 @@ pre.dp-nb__input {
 
 [aria-selected='true'] > .dp-zip__item {
   background: color-mix(in srgb, var(--dp-accent) 16%, transparent);
-  color: var(--dp-accent);
+  color: var(--dp-accent-strong);
+}
+
+[aria-selected='true'] > .dp-zip__item .dp-zip__size {
+  color: var(--dp-text);
 }
 
 .dp-zip__item svg {
@@ -2411,11 +2426,11 @@ pre.dp-nb__input {
   -webkit-user-select: none;
 }
 
-.dp-xl__scroll:focus {
+.dp-xl__grid:focus {
   outline: none;
 }
 
-.dp-xl__scroll:focus-visible .dp-xl__grid td.dp-xl__sel {
+.dp-xl__grid:focus-visible td.dp-xl__sel {
   outline-width: 3px;
 }
 
@@ -2482,4 +2497,15 @@ pre.dp-nb__input {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: pre;
+}
+
+/* Text for screen readers only. */
+.dp-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

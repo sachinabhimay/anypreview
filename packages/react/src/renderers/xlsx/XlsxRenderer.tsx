@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import {
   columnLetters,
   copyRange,
@@ -25,6 +25,7 @@ import { useBlobUrls } from '../../useObjectUrl';
 import { CfIcon } from './CfIcon';
 import { ElementView, SlideContext } from '../pptx/slide';
 import { fitNumber, fontString, measureText, useFontsVersion } from './cellFit';
+import { onTabListKeyDown } from '../../a11y';
 
 /** Phase 1 renders plain DOM; beyond this many cells we truncate (virtualized grid comes later). */
 const MAX_CELLS = 60_000;
@@ -299,13 +300,14 @@ function WorkbookView({ wb, zoom, onInfo, registerNavigation }: { wb: Workbook; 
       />
       )}
       {visible.length > 0 && (
-        <div className="dp-xl__tabs" role="tablist" aria-label="Sheets">
+        <div className="dp-xl__tabs" role="tablist" aria-label="Sheets" onKeyDown={onTabListKeyDown}>
           {visible.map(({ s, i }) => (
             <button
               key={i}
               type="button"
               role="tab"
               aria-selected={i === active}
+              tabIndex={i === active ? 0 : -1}
               className="dp-xl__tab"
               style={s.tabColor ? ({ '--dp-tab-color': s.tabColor } as CSSProperties) : undefined}
               onClick={() => {
@@ -407,7 +409,12 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
   const firstCol = layout.cols[0] ?? 0;
   const lastCol = layout.cols[layout.cols.length - 1] ?? 0;
   const mergeAt = (r: number, c: number) => sheet.merges.find((m) => r >= m.r1 && r <= m.r2 && c >= m.c1 && c <= m.c2);
-  const focusGrid = () => scrollRef.current?.focus({ preventScroll: true });
+  const focusGrid = () => tableRef.current?.focus({ preventScroll: true });
+  // Cells get ids so the grid can point screen readers at the active one (aria-activedescendant).
+  const uid = useId();
+  const cellId = (r: number, c: number) => `${uid}-c${r}-${c}`;
+  const activeMerge = mergeAt(selection.row, selection.col);
+  const activeId = cellId(activeMerge ? activeMerge.r1 : selection.row, activeMerge ? activeMerge.c1 : selection.col);
   const reveal = (r: number, c: number) => {
     const m = mergeAt(r, c);
     scrollRef.current
@@ -484,7 +491,11 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
     } else {
       const next = step(selRef.current.row, selRef.current.col, dr, dc, mod);
       const m = mergeAt(next.row, next.col);
-      select(m ? { row: m.r1, col: m.c1 } : next);
+      const at = m ? { row: m.r1, col: m.c1 } : next;
+      select(at);
+      // Show the cell's comment, as a click does, so keyboard users can read it.
+      const k = `${at.row},${at.col}`;
+      setPinnedComment(comments.has(k) ? k : undefined);
       reveal(next.row, next.col);
     }
   };
@@ -643,18 +654,25 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
   };
 
   return (
-    <div
-      ref={scrollRef}
-      className="dp-xl__scroll"
-      dir={sheet.rightToLeft ? 'rtl' : undefined}
-      tabIndex={0}
-      role="grid"
-      aria-label={`${sheet.name}: cells`}
-      aria-multiselectable
-      onKeyDown={onGridKeyDown}
-    >
+    <div ref={scrollRef} className="dp-xl__scroll" dir={sheet.rightToLeft ? 'rtl' : undefined} onKeyDown={onGridKeyDown}>
       <div ref={canvasRef} className="dp-xl__canvas" style={{ zoom, width: totalWidth }}>
-      <table ref={tableRef} className="dp-xl__grid" style={{ width: totalWidth }}>
+      <table
+        ref={tableRef}
+        className="dp-xl__grid"
+        style={{ width: totalWidth }}
+        role="grid"
+        tabIndex={0}
+        aria-label={`Sheet ${sheet.name}`}
+        aria-multiselectable
+        aria-readonly
+        aria-activedescendant={activeId}
+        onFocus={(e) => {
+          // Arriving by keyboard on a cell with a comment shows it, as a click would.
+          if (e.target !== e.currentTarget || dragRef.current) return;
+          const k = `${activeMerge ? activeMerge.r1 : selection.row},${activeMerge ? activeMerge.c1 : selection.col}`;
+          if (comments.has(k)) setPinnedComment(k);
+        }}
+      >
         <colgroup>
           <col style={{ width: rowHeaderWidth }} />
           {layout.cols.map((c) => (
@@ -672,7 +690,9 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                 focusGrid();
                 onSelect({ row: firstRow, col: firstCol, end: { row: lastRow, col: lastCol } });
               }}
-            />
+            >
+              <span className="dp-sr">Select all</span>
+            </th>
             {layout.cols.map((c) => (
               <th
                 key={c}
@@ -860,6 +880,8 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                   return (
                     <td
                       key={c}
+                      id={cellId(r, c)}
+                      aria-selected={isSelected || inRange(r, c)}
                       data-cell={key}
                       rowSpan={span && span.rowSpan > 1 ? span.rowSpan : undefined}
                       colSpan={span && span.colSpan > 1 ? span.colSpan : undefined}

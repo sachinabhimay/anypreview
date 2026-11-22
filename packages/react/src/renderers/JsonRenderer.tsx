@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { decodeText } from '@doc-preview/core';
 import type { RendererProps } from '../types';
+import { onTabListKeyDown } from '../a11y';
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
@@ -40,9 +41,9 @@ export default function JsonRenderer({ data, detection }: RendererProps) {
   return (
     <div className="dp-json">
       <div className="dp-subbar">
-        <div className="dp-segmented" role="tablist">
+        <div className="dp-segmented" role="tablist" onKeyDown={onTabListKeyDown} aria-label="View">
           {(['tree', 'raw'] as const).map((v) => (
-            <button key={v} type="button" role="tab" aria-selected={view === v} className="dp-segmented__item" onClick={() => setView(v)}>
+            <button key={v} type="button" role="tab" aria-selected={view === v} tabIndex={view === v ? 0 : -1} className="dp-segmented__item" onClick={() => setView(v)}>
               {v === 'tree' ? 'Tree' : 'Raw'}
             </button>
           ))}

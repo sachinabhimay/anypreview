@@ -15,7 +15,8 @@ function taskLists(md: MarkdownItInstance) {
       if (!match || !first || first.type !== 'text') continue;
       first.content = first.content.slice(match[0].length);
       const box = new state.Token('html_inline', '', 0);
-      box.content = `<input type="checkbox" disabled${match[1] === ' ' ? '' : ' checked'}> `;
+      // Labelled so screen readers say what the box means, not just "checkbox".
+      box.content = match[1] === ' ' ? '<input type="checkbox" disabled aria-label="Task, not done"> ' : '<input type="checkbox" disabled checked aria-label="Task, done"> ';
       inline.children!.unshift(box);
       tokens[i - 2]!.attrJoin('class', 'task-list-item');
     }

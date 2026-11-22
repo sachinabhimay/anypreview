@@ -278,12 +278,17 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
 
   const pageCount = info.pageCount ?? 0;
   const page = info.currentPage ?? (pageCount ? 1 : undefined);
+  // Explicit jumps (keys, buttons, page box) are announced to screen readers; scrolling is not.
+  const [announcement, setAnnouncement] = useState('');
+  const pageWord = info.pageLabel === 'slide' ? 'Slide' : info.pageLabel === 'sheet' ? 'Sheet' : 'Page';
   const goTo = useCallback(
     (n: number) => {
       if (!pageCount) return;
-      navRef.current?.goTo(Math.min(Math.max(1, Math.round(n)), pageCount));
+      const to = Math.min(Math.max(1, Math.round(n)), pageCount);
+      navRef.current?.goTo(to);
+      setAnnouncement(`${pageWord} ${to} of ${pageCount}`);
     },
-    [pageCount],
+    [pageCount, pageWord],
   );
 
   usePositionMemory({
@@ -478,6 +483,8 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
       ref={rootRef}
       className={['dp-root', className].filter(Boolean).join(' ')}
       data-theme={resolvedTheme}
+      role="region"
+      aria-label={state.status === 'ready' && state.fileName ? `Document viewer: ${state.fileName}` : 'Document viewer'}
       style={style}
       onKeyDown={onKeyDown}
     >
@@ -530,8 +537,11 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
             }}
           />
         )}
-        <div ref={bodyRef} className="dp-body" tabIndex={-1}>
+        <div ref={bodyRef} className="dp-body" tabIndex={0} role="document" aria-label="Document content">
           {body}
+        </div>
+        <div className="dp-sr" role="status" aria-live="polite">
+          {announcement}
         </div>
       </div>
     </div>

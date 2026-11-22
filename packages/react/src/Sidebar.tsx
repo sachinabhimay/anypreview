@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { OutlineItem, ThumbnailProvider } from './types';
+import { onTabListKeyDown } from './a11y';
 
 export type SidebarTab = 'pages' | 'outline';
 
@@ -26,9 +27,9 @@ export function Sidebar({ tab, onTab, thumbnails, outline, currentPage, pageLabe
   return (
     <aside className="dp-sidebar" aria-label="Document navigation" data-search-skip>
       {tabs.length > 1 && (
-        <div className="dp-segmented dp-sidebar__tabs" role="tablist">
+        <div className="dp-segmented dp-sidebar__tabs" role="tablist" onKeyDown={onTabListKeyDown} aria-label="Side panel">
           {tabs.map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={shown === id} className="dp-segmented__item" onClick={() => onTab(id)}>
+            <button key={id} type="button" role="tab" aria-selected={shown === id} tabIndex={shown === id ? 0 : -1} className="dp-segmented__item" onClick={() => onTab(id)}>
               {label}
             </button>
           ))}

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { decodeText } from '@doc-preview/core';
 import type { HtmlOptions, RendererProps } from '../types';
+import { onTabListKeyDown } from '../a11y';
 
 /**
  * Build the iframe document. Safety comes from three layers:
@@ -37,9 +38,9 @@ export default function HtmlRenderer({ data, detection, zoom: zoomRequest, optio
   return (
     <div className="dp-html">
       <div className="dp-subbar">
-        <div className="dp-segmented" role="tablist">
+        <div className="dp-segmented" role="tablist" onKeyDown={onTabListKeyDown} aria-label="View">
           {(['rendered', 'source'] as const).map((v) => (
-            <button key={v} type="button" role="tab" aria-selected={view === v} className="dp-segmented__item" onClick={() => setView(v)}>
+            <button key={v} type="button" role="tab" aria-selected={view === v} tabIndex={view === v ? 0 : -1} className="dp-segmented__item" onClick={() => setView(v)}>
               {v === 'rendered' ? 'Preview' : 'Source'}
             </button>
           ))}

@@ -4,6 +4,7 @@ import type { RendererProps } from '../types';
 import { domOutline } from '../outline';
 import { ensureLanguage, getHighlighter, highlightToHtml } from './highlighter';
 import { createMarkdown, fenceLanguages, md, purifier } from './markdown';
+import { onTabListKeyDown } from '../a11y';
 
 export default function MarkdownRenderer({ data, detection, onInfo }: RendererProps) {
   const source = useMemo(() => decodeText(data, detection.encoding).text, [data, detection.encoding]);
@@ -42,9 +43,9 @@ export default function MarkdownRenderer({ data, detection, onInfo }: RendererPr
   return (
     <div className="dp-markdown-wrap">
       <div className="dp-subbar">
-        <div className="dp-segmented" role="tablist">
+        <div className="dp-segmented" role="tablist" onKeyDown={onTabListKeyDown} aria-label="View">
           {(['rendered', 'source'] as const).map((v) => (
-            <button key={v} type="button" role="tab" aria-selected={view === v} className="dp-segmented__item" onClick={() => setView(v)}>
+            <button key={v} type="button" role="tab" aria-selected={view === v} tabIndex={view === v ? 0 : -1} className="dp-segmented__item" onClick={() => setView(v)}>
               {v === 'rendered' ? 'Preview' : 'Source'}
             </button>
           ))}
