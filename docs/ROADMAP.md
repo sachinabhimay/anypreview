@@ -190,7 +190,7 @@ Goal: opening a 1,000-page PDF, a 500-page Word file, a 300-slide deck or a 1,00
 | XLSX / CSV | CSV ✅ windowed rows (blocks of 200, fixed column widths measured from a sample, search index over every row, up to 1M rows). XLSX ✅ row windowing (blocks of ~100 rows that never split merges, frozen rows always mounted, exact placeholder heights, scroll-to-row for keyboard / links / search, search index over cell text). ✅ Streaming sheetData reader: rows and cells are read straight from the XML text (no element tree) and cells carry no empty keys — a 100,000-row × 8-column workbook peaks at +163 MB while parsing instead of +736 MB, keeps 107 MB instead of 128 MB, parses in 0.7 s instead of 0.9 s, and the browser heap after opening is 188 MB instead of 521 MB. Still to do: parsing in a worker, lazy per sheet; a more compact cell store. Very wide sheets (columns are not windowed, capped at 200). |
 | Text / code | ✅ Plain view windowed by blocks of 500 lines (line numbers, search index, full-text print). Still to do: highlighting large files in a worker, block by block. |
 | JSON | Flattened, virtualized tree; parse in a worker. |
-| All | Move parsing into Web Workers (core is already DOM-free); transfer buffers instead of copying. |
+| All | ✅ Large Office / OpenDocument / CSV files (≥ 512 KB) parse in one shared module worker, with a main-thread fallback. 100,000-row workbook, production build: longest main-thread freeze 0.79 s → 0.23 s (Chromium), 1.3–1.6 s → 0.4–0.5 s (Firefox), 0.93 s → 0.09 s (WebKit); cost ≈ 0.2–0.3 s more to first grid (copying the model back). Still to do: a more compact model so the copy is cheaper; lazy per-sheet parsing. |
 
 ## Phase 4 — optimisation, benchmarks, and npm release
 

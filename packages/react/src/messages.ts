@@ -21,6 +21,7 @@ export interface Messages {
   loadingProgress: (percent: number) => string;
   loadingBytes: (size: string) => string;
   preparing: string;
+  reading: string;
   openFailed: string;
   displayFailed: string;
   unlocking: string;
@@ -213,6 +214,7 @@ export const en: Messages = {
   loadingProgress: (p) => `Loading ${p}%`,
   loadingBytes: (size) => `Loading ${size}`,
   preparing: 'Preparing viewer…',
+  reading: 'Reading the document…',
   openFailed: 'Could not open the file.',
   displayFailed: 'This document could not be displayed.',
   unlocking: 'Unlocking…',

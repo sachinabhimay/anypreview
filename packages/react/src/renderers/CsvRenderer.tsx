@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { decodeText, parseCsv } from '@doc-preview/core';
+import type { CsvParseResult } from '@doc-preview/core';
 import type { RendererProps } from '../types';
 import { useI18n } from '../messages';
 import { useBlockHeights, useNearBlocks } from '../virtual';
+import { useParsed } from '../parse';
 
 /** Rows shown at most (parsing more than a million rows needs the streaming parser still to come). */
 const MAX_ROWS = 1_000_000;
@@ -41,10 +42,13 @@ function columnWidths(header: string[] | undefined, rows: string[][], cols: numb
   return widths.map((w) => Math.min(Math.ceil(w), 420));
 }
 
-export default function CsvRenderer({ data, detection, onInfo }: RendererProps) {
-  const text = useMemo(() => decodeText(data, detection.encoding).text, [data, detection.encoding]);
+const EMPTY: CsvParseResult = { rows: [], columnCount: 0, delimiter: ',', truncated: false };
+
+export default function CsvRenderer({ data, detection, options, onInfo }: RendererProps) {
   const [delimiter, setDelimiter] = useState<string | undefined>(detection.kind === 'tsv' ? '\t' : undefined);
-  const parsed = useMemo(() => parseCsv(text, { delimiter, maxRows: MAX_ROWS + 1 }), [text, delimiter]);
+  // Decoded and parsed in the worker for large files.
+  const result = useParsed('csv', data, options, { encoding: detection.encoding, delimiter, maxRows: MAX_ROWS + 1 });
+  const parsed = result.status === 'ready' ? result.model : EMPTY;
   const [hasHeader, setHasHeader] = useState(true);
   const { m } = useI18n();
 
@@ -102,6 +106,23 @@ export default function CsvRenderer({ data, detection, onInfo }: RendererProps) 
       })}
     </tr>
   );
+
+  if (result.status === 'pending') {
+    return (
+      <div className="dp-message" role="status">
+        <div className="dp-spinner" aria-hidden />
+        <span>{m.reading}</span>
+      </div>
+    );
+  }
+  if (result.status === 'error') {
+    return (
+      <div className="dp-message dp-message--error" role="alert">
+        <strong>{m.openFailed}</strong>
+        <span>{result.error.message}</span>
+      </div>
+    );
+  }
 
   return (
     <div className="dp-table-wrap">

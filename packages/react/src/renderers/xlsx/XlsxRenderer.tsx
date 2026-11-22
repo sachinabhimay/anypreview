@@ -6,8 +6,6 @@ import {
   parseCellRef,
   rangeOf,
   type CellRange,
-  parseOds,
-  parseXlsx,
   type BorderEdge,
   type Cell,
   type CellStyle,
@@ -29,6 +27,7 @@ import { onTabListKeyDown } from '../../a11y';
 import { useI18n } from '../../messages';
 import { cloneForPrint, type PrintJob } from '../../print';
 import { useBlockHeights, useNearBlocks } from '../../virtual';
+import { useParsed } from '../../parse';
 
 /** Phase 1 renders plain DOM; beyond this many cells we truncate (virtualized grid comes later). */
 /** Cells laid out at most (rows × columns). Large sheets are windowed, so this is a safety net. */
@@ -215,18 +214,20 @@ function computeLayout(sheet: Sheet): Layout {
   };
 }
 
-export default function XlsxRenderer({ data, detection, zoom: zoomRequest, onInfo, registerNavigation }: RendererProps) {
+export default function XlsxRenderer({ data, detection, zoom: zoomRequest, options, onInfo, registerNavigation }: RendererProps) {
   // Spreadsheets have no page to fit: fit modes mean 100%.
   const zoom = typeof zoomRequest === 'number' ? zoomRequest : 1;
   const { m } = useI18n();
-  const parsed = useMemo((): { wb: Workbook } | { error: Error } => {
-    try {
-      return { wb: detection.kind === 'ods' ? parseOds(data) : parseXlsx(data) };
-    } catch (err) {
-      return { error: err instanceof Error ? err : new Error(String(err)) };
-    }
-  }, [data, detection.kind]);
-
+  const result = useParsed(detection.kind === 'ods' ? 'ods' : 'xlsx', data, options);
+  if (result.status === 'pending') {
+    return (
+      <div className="dp-message" role="status">
+        <div className="dp-spinner" aria-hidden />
+        <span>{m.reading}</span>
+      </div>
+    );
+  }
+  const parsed: { wb: Workbook } | { error: Error } = result.status === 'ready' ? { wb: result.model as Workbook } : { error: result.error };
   if ('error' in parsed) {
     return (
       <div className="dp-message dp-message--error" role="alert">

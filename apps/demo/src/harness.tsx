@@ -1,6 +1,6 @@
 // Bare viewer used by the visual regression tests: renders one file full-window and reports status.
 //   /harness.html?file=/corpus/poi/sample.docx&theme=light&toolbar=0[&password=...][&remember=1][&lang=pseudo|pseudo-rtl][&locale=ar]
-//   [&ui=custom][&slot=toolbar][&links=intercept]
+//   [&ui=custom][&slot=toolbar][&links=intercept][&workers=0|broken]
 import { createRoot } from 'react-dom/client';
 import '@doc-preview/react/styles.css';
 import '@doc-preview/react/office-fonts';
@@ -27,6 +27,13 @@ createRoot(document.getElementById('root')!).render(
     password={params.get('password') ?? undefined}
     toolbar={params.get('toolbar') === '1'}
     rememberPosition={params.get('remember') === '1'}
+    // Parse worker checks: off, or one that fails to load (the viewer must fall back).
+    workers={params.get('workers') !== '0'}
+    createParseWorker={
+      params.get('workers') === 'broken'
+        ? () => new Worker(URL.createObjectURL(new Blob(['throw new Error("worker failed to load")'], { type: 'text/javascript' })))
+        : undefined
+    }
     // Headless API checks: a replaced toolbar slot, and intercepted links.
     {...(params.get('slot') === 'toolbar'
       ? { slots: { toolbar: (v: DocViewerController) => <div className="test-slot">{`${v.fileName ?? ''} · ${v.pageCount} · ${v.status}`}</div> } }

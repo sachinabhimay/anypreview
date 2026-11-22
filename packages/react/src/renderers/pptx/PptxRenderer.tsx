@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { parseOdp, parsePptx, type Presentation } from '@doc-preview/core';
+import { type Presentation } from '@doc-preview/core';
 import type { RendererProps } from '../../types';
 import { useBlobUrls } from '../../useObjectUrl';
 import { useFitScale, usePageTracking } from '../../fit';
@@ -8,16 +8,20 @@ import { domThumbnails } from '../../outline';
 import { SlideCanvas, SlideContext, type SlideRenderContext } from './slide';
 import { useI18n } from '../../messages';
 import { cloneForPrint, type PrintJob } from '../../print';
+import { useParsed } from '../../parse';
 
-export default function PptxRenderer({ data, detection, zoom, onInfo, registerNavigation }: RendererProps) {
+export default function PptxRenderer({ data, detection, zoom, options, onInfo, registerNavigation }: RendererProps) {
   const { m } = useI18n();
-  const parsed = useMemo((): { pres: Presentation } | { error: Error } => {
-    try {
-      return { pres: detection.kind === 'odp' ? parseOdp(data) : parsePptx(data) };
-    } catch (err) {
-      return { error: err instanceof Error ? err : new Error(String(err)) };
-    }
-  }, [data, detection.kind]);
+  const result = useParsed(detection.kind === 'odp' ? 'odp' : 'pptx', data, options);
+  if (result.status === 'pending') {
+    return (
+      <div className="dp-message" role="status">
+        <div className="dp-spinner" aria-hidden />
+        <span>{m.reading}</span>
+      </div>
+    );
+  }
+  const parsed: { pres: Presentation } | { error: Error } = result.status === 'ready' ? { pres: result.model as Presentation } : { error: result.error };
 
   if ('error' in parsed) {
     return (

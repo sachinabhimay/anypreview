@@ -70,6 +70,8 @@ shell and (next) the Office renderers are our own code. Unmaintained or restrict
 | `type` | Force a document kind and skip detection. |
 | `theme` | `'auto'` (default), `'light'` or `'dark'`. Override any `--dp-*` CSS variable on `.dp-root`. |
 | `pdf.assetsUrl` | Where pdf.js `cmaps/`, `standard_fonts/`, `wasm/`, `iccs/` are served (copy them from `pdfjs-dist`). |
+| `workers` | Parse large Office, OpenDocument and CSV files (512 KB and up) in a Web Worker, so the page stays responsive while they load. Default `true`; falls back to the main thread by itself if the worker cannot start (e.g. a strict CSP). |
+| `createParseWorker` | Supply the parse worker yourself (custom bundlers, CSP setups), like `pdf.createWorker`. |
 | `pdf.createWorker` | Supply your own pdf.js worker. |
 | `html.allowScripts`, `html.allowExternalResources` | Loosen the HTML sandbox. Both off by default. |
 | `renderers` | Replace or extend the built-in renderers (`defaultRenderers` is exported). |

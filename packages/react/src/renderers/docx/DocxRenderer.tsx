@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { parseDocx, parseOdt, type Block, type DocxComment, type DocxDocument, type DocxSection, type Inline } from '@doc-preview/core';
+import { type Block, type DocxComment, type DocxDocument, type DocxSection, type Inline } from '@doc-preview/core';
 import type { RendererProps } from '../../types';
 import { BlockBox, Blocks, DocxContext, TableView, type DocxRenderContext } from './blocks';
 import { useBlobUrls } from '../../useObjectUrl';
@@ -7,6 +7,7 @@ import { useFitScale, usePageTracking } from '../../fit';
 import { domOutline, domThumbnails, pageIndexOf } from '../../outline';
 import { useI18n } from '../../messages';
 import { cloneForPrint, type PrintJob } from '../../print';
+import { useParsed } from '../../parse';
 
 /** A piece of a block placed on a page: a whole block, some table rows, or a vertical slice of a paragraph. */
 interface PageItem {
@@ -369,15 +370,18 @@ function lineCuts(block: HTMLElement): number[] {
   return cuts;
 }
 
-export default function DocxRenderer({ data, detection, zoom, onInfo, registerNavigation }: RendererProps) {
+export default function DocxRenderer({ data, detection, zoom, options, onInfo, registerNavigation }: RendererProps) {
   const { m } = useI18n();
-  const parsed = useMemo((): { doc: DocxDocument } | { error: Error } => {
-    try {
-      return { doc: detection.kind === 'odt' ? parseOdt(data) : parseDocx(data) };
-    } catch (err) {
-      return { error: err instanceof Error ? err : new Error(String(err)) };
-    }
-  }, [data, detection.kind]);
+  const result = useParsed(detection.kind === 'odt' ? 'odt' : 'docx', data, options);
+  if (result.status === 'pending') {
+    return (
+      <div className="dp-message" role="status">
+        <div className="dp-spinner" aria-hidden />
+        <span>{m.reading}</span>
+      </div>
+    );
+  }
+  const parsed: { doc: DocxDocument } | { error: Error } = result.status === 'ready' ? { doc: result.model as DocxDocument } : { error: result.error };
 
   if ('error' in parsed) {
     return (
