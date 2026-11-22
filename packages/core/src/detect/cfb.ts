@@ -37,7 +37,7 @@ export function inspectCfb(bytes: Uint8Array): ContainerHit & { encrypted?: bool
   if (names.has('Workbook') || names.has('Book')) return hit('xls', 'xls', 'application/vnd.ms-excel');
   if (names.has('PowerPoint Document')) return hit('ppt', 'ppt', 'application/vnd.ms-powerpoint');
   if ([...names].some((n) => n.startsWith('__substg1.0_'))) {
-    return { ...hit('unknown', 'msg', 'application/vnd.ms-outlook'), notes: ['Outlook message'] };
+    return { ...hit('email', 'msg', 'application/vnd.ms-outlook'), notes: ['Outlook message'] };
   }
   return { ...hit('unknown', 'cfb', 'application/x-cfb'), notes: [`Streams: ${[...names].slice(0, 12).join(', ')}`] };
 }

@@ -9,6 +9,8 @@ import { strToU8, zipSync } from 'fflate';
 import { buildSampleXlsx } from './xlsx-sample.mjs';
 import { buildReviewDocx, buildSampleDocx } from './docx-sample.mjs';
 import { buildSamplePptx } from './pptx-sample.mjs';
+import { buildArchive, buildEml, buildNotebook } from './misc-samples.mjs';
+import { readFileSync } from 'node:fs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const out = join(root, 'public', 'samples');
@@ -395,3 +397,19 @@ write('slides.pptx', buildSamplePptx({ photoPng: makePng(800, 500) }));
 
 console.log(`Samples written to ${out}`);
 console.log(existsSync(join(out, 'photo.jpg')) ? 'Image conversions: yes' : 'Image conversions skipped (no sips)');
+
+// ---------- notebook, archive, email ----------
+const chartPng = makeChartPng(640, 320);
+write('analysis.ipynb', buildNotebook({ png: chartPng }));
+const salesCsv = 'month,region,revenue,units\nJan,East,14000,100\nFeb,North,12500,90\nMar,West,9100,65\nApr,East,15000,110\nMay,North,13000,95\nJun,West,9000,70\n';
+write('message.eml', buildEml({ png: chartPng, csv: salesCsv }));
+write('archive.zip', buildArchive({
+  'README.md': readFileSync(join(out, 'README.md')),
+  'data/people.csv': readFileSync(join(out, 'people.csv')),
+  'data/sales.csv': salesCsv,
+  'images/landscape.png': readFileSync(join(out, 'landscape.png')),
+  'images/diagram.svg': readFileSync(join(out, 'diagram.svg')),
+  'reports/report.pdf': readFileSync(join(out, 'report.pdf')),
+  'reports/budget.xlsx': readFileSync(join(out, 'budget.xlsx')),
+  'src/app.ts': readFileSync(join(out, 'app.ts')),
+}));

@@ -25,6 +25,8 @@ export type DocKind =
   | 'video'
   | 'audio'
   | 'zip'
+  | 'notebook'
+  | 'email'
   | 'unknown';
 
 /** Which signal produced the final answer, strongest first. */

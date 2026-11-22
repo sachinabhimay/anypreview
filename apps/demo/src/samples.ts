@@ -65,6 +65,14 @@ export const SAMPLE_GROUPS: SampleGroup[] = [
     ],
   },
   {
+    title: 'Notebooks, archives & mail',
+    samples: [
+      { file: 'analysis.ipynb', label: 'Jupyter notebook', hint: 'outputs, plot' },
+      { file: 'archive.zip', label: 'ZIP archive', hint: 'preview inside' },
+      { file: 'message.eml', label: 'Email (EML)', hint: 'inline image, files' },
+    ],
+  },
+  {
     title: 'Web',
     samples: [{ file: 'page.html', label: 'HTML page', hint: 'sandboxed' }],
   },

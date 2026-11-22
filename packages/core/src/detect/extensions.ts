@@ -48,6 +48,9 @@ export const EXTENSIONS: Record<string, ExtInfo> = {
   rtf: { kind: 'rtf', mime: 'application/rtf' },
   epub: { kind: 'epub', mime: 'application/epub+zip' },
   zip: { kind: 'zip', mime: 'application/zip' },
+  ipynb: { kind: 'notebook', mime: 'application/x-ipynb+json' },
+  eml: { kind: 'email', mime: 'message/rfc822' },
+  msg: { kind: 'email', mime: 'application/vnd.ms-outlook' },
 
   csv: { kind: 'csv', mime: 'text/csv' },
   tsv: { kind: 'tsv', mime: 'text/tab-separated-values' },

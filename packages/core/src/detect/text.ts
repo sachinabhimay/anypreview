@@ -60,7 +60,17 @@ export function classifyText(text: string): TextClassification {
     if (/^<[A-Za-z_][\w:.-]*[\s>/]/.test(body)) return { kind: 'xml', confidence: 'low' };
   }
 
-  if (looksLikeJson(trimmed, text.trim())) return { kind: 'json', confidence: 'high' };
+  if (looksLikeJson(trimmed, text.trim())) {
+    // Jupyter notebooks are JSON with a format version and a list of cells.
+    if (/"nbformat"\s*:\s*\d/.test(text) && /"cells"\s*:\s*\[|"worksheets"\s*:\s*\[/.test(text)) return { kind: 'notebook', confidence: 'high' };
+    return { kind: 'json', confidence: 'high' };
+  }
+
+  // An email (RFC 5322): starts with header fields, including From and a Date / Subject / MIME-Version.
+  const headerBlock = /^((?:[!-9;-~]+:[^\r\n]*(?:\r?\n[ \t][^\r\n]*)*\r?\n)+)\r?\n/.exec(head)?.[1];
+  if (headerBlock && /^from:/im.test(headerBlock) && /^(?:date|subject|mime-version|message-id):/im.test(headerBlock)) {
+    return { kind: 'email', confidence: 'high' };
+  }
 
   const markdownHits = MARKDOWN_SIGNALS.filter((re) => re.test(head)).length;
 

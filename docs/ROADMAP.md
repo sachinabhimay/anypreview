@@ -53,9 +53,9 @@ Already have: download, full screen, zoom, rotate, light/dark theme, presenter (
 | EPUB | Detected | Chapters in the sandboxed HTML view + table of contents |
 | XLS, XLSB | Detected | Binary records → Excel model |
 | DOC, PPT | Detected | Binary formats → Word / PowerPoint models (largest effort) |
-| Email: EML, MSG | MSG detected | Headers, body (sandboxed HTML), attachments list opening in the viewer |
-| ZIP archives | Detected | File list; open contained files in the viewer |
-| Jupyter notebooks (.ipynb) | Shown as JSON | Cells: Markdown, highlighted code, outputs (images, tables) |
+| Email: EML, MSG | ✅ Done | Headers, sandboxed HTML body (remote images on request), inline images, attachments in a nested viewer. Still to do: RTF-only Outlook bodies, embedded .msg attachments |
+| ZIP archives | ✅ Done | Folder tree; files open in a nested viewer. Still to do: encrypted entries, 7z/RAR/TAR |
+| Jupyter notebooks (.ipynb) | ✅ Done | Cells, highlighted code, outputs (images, tables, tracebacks). Still to do: LaTeX math rendering, widget outputs |
 | Apple Pages / Numbers / Keynote | Not detected | Show the preview image the file embeds |
 | Fonts: TTF, OTF, WOFF, WOFF2 | Not detected | Glyph sheet and sample text |
 | Visio (VSDX), XPS / OXPS | Not detected | Later; lower demand |
@@ -71,7 +71,7 @@ Already have: download, full screen, zoom, rotate, light/dark theme, presenter (
 | 5 | Print | A | M |
 | 6 | ✅ DOCX comments, columns, SmartArt | B | M |
 | 7 | ✅ Password-protected Office files | C | M |
-| 8 | Jupyter notebooks, ZIP listing, email (EML/MSG) | C | M |
+| 8 | ✅ Jupyter notebooks, ZIP listing, email (EML/MSG) | C | M |
 | 9 | EMF/WMF images | B | L |
 | 10 | TIFF decoder, HEIC | B | M |
 | 11 | PPTX: remaining shapes, media playback, transitions; shapes and text boxes on XLSX sheets | B | M |

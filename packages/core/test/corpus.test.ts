@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { decryptOffice, detect, parseDocx, parsePptx, parseXlsx, WrongPasswordError } from '../src';
+import { decryptOffice, detect, parseDocx, parseEmail, parsePptx, parseXlsx, WrongPasswordError } from '../src';
 
 /**
  * Parses every downloaded corpus file (run `npm run corpus:fetch` first; skipped otherwise).
@@ -18,6 +18,7 @@ const PARSERS: Record<string, ((b: Uint8Array) => unknown) | undefined> = {
   docx: parseDocx,
   xlsx: parseXlsx,
   pptx: parsePptx,
+  email: parseEmail,
 };
 
 describe.skipIf(!files.length)('real-world corpus', () => {

@@ -37,6 +37,10 @@ export const defaultRenderers: RendererDefinition[] = [
     fit: true,
   },
   { id: 'media', kinds: ['video', 'audio'], load: () => import('./renderers/MediaRenderer'), zoom: 'none', search: false },
+  { id: 'notebook', kinds: ['notebook'], load: () => import('./renderers/NotebookRenderer'), zoom: 'css' },
+  // Archives and mail show the files inside in nested viewers of their own.
+  { id: 'zip', kinds: ['zip'], load: () => import('./renderers/ZipRenderer'), zoom: 'none' },
+  { id: 'email', kinds: ['email'], load: () => import('./renderers/EmailRenderer'), zoom: 'none' },
 ];
 
 export const fallbackRenderer: RendererDefinition = {

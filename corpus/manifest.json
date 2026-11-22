@@ -1371,6 +1371,71 @@
         "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/protected_passtika.xlsx"
       },
       "password": "tika"
+    },
+    {
+      "file": "poi/msg/quick.msg",
+      "format": "email",
+      "tier": "feature",
+      "size": 17920,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/hsmf/quick.msg",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/hsmf/quick.msg"
+      }
+    },
+    {
+      "file": "poi/msg/attachment_msg_inlineImg.msg",
+      "format": "email",
+      "tier": "feature",
+      "size": 147456,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/hsmf/attachment_msg_inlineImg.msg",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/hsmf/attachment_msg_inlineImg.msg"
+      }
+    },
+    {
+      "file": "poi/msg/attachment_msg_pdf.msg",
+      "format": "email",
+      "tier": "feature",
+      "size": 71680,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/hsmf/attachment_msg_pdf.msg",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/hsmf/attachment_msg_pdf.msg"
+      }
+    },
+    {
+      "file": "poi/msg/example_received_unicode.msg",
+      "format": "email",
+      "tier": "feature",
+      "size": 56832,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/hsmf/example_received_unicode.msg",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/hsmf/example_received_unicode.msg"
+      }
+    },
+    {
+      "file": "poi/msg/cyrillic_message.msg",
+      "format": "email",
+      "tier": "feature",
+      "size": 25600,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/hsmf/cyrillic_message.msg",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/hsmf/cyrillic_message.msg"
+      }
     }
   ]
 }

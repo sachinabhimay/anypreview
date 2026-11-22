@@ -357,6 +357,8 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
 
   // Keyboard shortcuts while focus is inside the viewer.
   const onKeyDown = (e: React.KeyboardEvent) => {
+    // A viewer nested inside this one (a file in a ZIP, an email attachment) already handled it.
+    if (e.defaultPrevented) return;
     const target = e.target as HTMLElement;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && canSearch) {

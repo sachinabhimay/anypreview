@@ -1,0 +1,177 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { parseEmail, type EmailAttachment, type EmailMessage } from '@doc-preview/core';
+import type { RendererProps } from '../types';
+import { DocViewer } from '../DocViewer';
+import { formatBytes } from '../util';
+import { purifier } from './markdown';
+
+const toBase64 = (b: Uint8Array) => {
+  let s = '';
+  for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192));
+  return btoa(s);
+};
+
+/** Inline images referenced as cid:… become data: URLs (the body frame can't reach our blob: URLs). */
+function resolveCids(html: string, attachments: EmailAttachment[]): string {
+  const byCid = new Map(attachments.filter((a) => a.contentId).map((a) => [a.contentId!.toLowerCase(), a]));
+  return html.replace(/cid:([^"'\s)>]+)/gi, (m, id: string) => {
+    const a = byCid.get(decodeURIComponent(id).toLowerCase());
+    return a ? `data:${a.mime};base64,${toBase64(a.data)}` : m;
+  });
+}
+
+/** References that would load something from the network when the body is shown. */
+const REMOTE = /(?:src|background)\s*=\s*["']?\s*https?:|url\(\s*["']?\s*https?:/i;
+
+function buildSrcDoc(html: string, allowRemote: boolean): string {
+  const clean = purifier.sanitize(html, {
+    WHOLE_DOCUMENT: true,
+    FORBID_TAGS: ['form', 'input', 'button', 'textarea', 'select', 'base', 'meta', 'link'],
+  });
+  // Remote images stay blocked until the reader asks for them (they can track when mail is opened).
+  const img = allowRemote ? 'data: https: http:' : 'data:';
+  const head =
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${img}; style-src 'unsafe-inline'; font-src data:">` +
+    '<base target="_blank"><style>html,body{margin:0;background:#fff;color:#1f1f1f}body{padding:16px;font:14px/1.5 -apple-system,Segoe UI,Arial,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}</style>';
+  return /<head[\s>]/i.test(clean) ? clean.replace(/<head(\s[^>]*)?>/i, (m) => m + head) : `<!doctype html><html><head>${head}</head><body>${clean}</body></html>`;
+}
+
+function HtmlBody({ html, allowRemote }: { html: string; allowRemote: boolean }) {
+  const ref = useRef<HTMLIFrameElement>(null);
+  const [height, setHeight] = useState(240);
+  const srcDoc = useMemo(() => buildSrcDoc(html, allowRemote), [html, allowRemote]);
+  // Scripts never run in the frame; same-origin access is only used to size it to its content.
+  const fit = useCallback(() => {
+    const doc = ref.current?.contentDocument;
+    if (doc?.documentElement) setHeight(Math.max(120, doc.documentElement.scrollHeight));
+  }, []);
+  useEffect(() => {
+    const frame = ref.current;
+    if (!frame) return;
+    let ro: ResizeObserver | undefined;
+    const onLoad = () => {
+      fit();
+      const body = frame.contentDocument?.body;
+      if (body) {
+        ro?.disconnect();
+        ro = new ResizeObserver(fit);
+        ro.observe(body);
+      }
+    };
+    frame.addEventListener('load', onLoad);
+    return () => {
+      frame.removeEventListener('load', onLoad);
+      ro?.disconnect();
+    };
+  }, [fit]);
+  return <iframe ref={ref} className="dp-email__frame" title="Message body" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcDoc={srcDoc} style={{ height }} referrerPolicy="no-referrer" />;
+}
+
+function when(iso?: string) {
+  if (!iso) return undefined;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' });
+}
+
+export default function EmailRenderer({ data, theme, options }: RendererProps) {
+  const parsed = useMemo((): { msg: EmailMessage } | { error: Error } => {
+    try {
+      return { msg: parseEmail(data) };
+    } catch (err) {
+      return { error: err instanceof Error ? err : new Error(String(err)) };
+    }
+  }, [data]);
+  const [allowRemote, setAllowRemote] = useState(false);
+  const [preview, setPreview] = useState<EmailAttachment>();
+  const html = useMemo(() => ('msg' in parsed && parsed.msg.html ? resolveCids(parsed.msg.html, parsed.msg.attachments) : undefined), [parsed]);
+
+  if ('error' in parsed) {
+    return (
+      <div className="dp-message dp-message--error" role="alert">
+        <strong>The message could not be read.</strong>
+        <span>{parsed.error.message}</span>
+      </div>
+    );
+  }
+  const { msg } = parsed;
+  // Inline images the body actually shows aren't listed again as attachments.
+  const body = msg.html?.toLowerCase() ?? '';
+  const files = msg.attachments.filter((a) => !(a.inline && a.contentId && body.includes(`cid:${a.contentId.toLowerCase()}`)));
+  const hasRemote = !!html && REMOTE.test(html);
+  const download = (a: EmailAttachment) => {
+    const url = URL.createObjectURL(new Blob([a.data as BlobPart], { type: a.mime }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = a.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const rows: Array<[string, string | undefined]> = [
+    ['From', msg.from],
+    ['To', msg.to],
+    ['Cc', msg.cc],
+    ['Bcc', msg.bcc],
+    ['Reply to', msg.replyTo],
+    ['Date', when(msg.date)],
+  ];
+
+  return (
+    <article className="dp-email">
+      <header className="dp-email__head">
+        <h1 className="dp-email__subject">{msg.subject || '(no subject)'}</h1>
+        <dl className="dp-email__fields">
+          {rows
+            .filter(([, v]) => v)
+            .map(([k, v]) => (
+              <div key={k} className="dp-email__field">
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+        </dl>
+        {files.length > 0 && (
+          <ul className="dp-email__attachments" aria-label="Attachments">
+            {files.map((a, i) => (
+              <li key={i}>
+                <button type="button" className="dp-email__chip" aria-pressed={preview === a} onClick={() => setPreview(preview === a ? undefined : a)} title={`Preview ${a.name}`}>
+                  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden>
+                    <path d="M10.5 4.5 5.2 9.8a1.5 1.5 0 0 0 2.1 2.1l5.6-5.6a3 3 0 0 0-4.2-4.2L3 7.8a4.5 4.5 0 0 0 6.4 6.4l4.1-4.1" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+                  </svg>
+                  <span className="dp-email__chip-name">{a.name}</span>
+                  <span className="dp-muted">{formatBytes(a.data.length)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </header>
+
+      {preview && (
+        <section className="dp-email__preview" aria-label={`Attachment ${preview.name}`}>
+          <div className="dp-zip__head">
+            <span className="dp-zip__path">{preview.name}</span>
+            <button type="button" className="dp-btn dp-btn--text" onClick={() => download(preview)}>
+              Download
+            </button>
+            <button type="button" className="dp-btn dp-btn--text" onClick={() => setPreview(undefined)}>
+              Close
+            </button>
+          </div>
+          <DocViewer key={preview.name} source={preview.data} fileName={preview.name} mimeType={preview.mime} theme={theme} pdf={options.pdf} html={options.html} className="dp-email__viewer" />
+        </section>
+      )}
+
+      {hasRemote && !allowRemote && (
+        <div className="dp-email__notice" role="note">
+          <span>Remote images are blocked to protect your privacy.</span>
+          <button type="button" className="dp-btn dp-btn--text" onClick={() => setAllowRemote(true)}>
+            Load images
+          </button>
+        </div>
+      )}
+      <div className="dp-email__body">
+        {html ? <HtmlBody html={html} allowRemote={allowRemote} /> : <pre className="dp-email__text">{msg.text ?? ''}</pre>}
+      </div>
+    </article>
+  );
+}
