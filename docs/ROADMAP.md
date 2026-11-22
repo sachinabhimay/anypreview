@@ -1,8 +1,8 @@
 # doc-preview roadmap
 
 Where the project stands and what comes next, in the order agreed:
-1. missing features (paused; the rest is held for later) → 2. common features ✅ → 3. virtualization → 4. optimisation, benchmarks and npm release →
-5. headless API (hooks) for custom UIs.
+1. missing features (paused; the rest is held for later) → 2. common features ✅ → 5. headless API (hooks) for custom UIs ✅
+(brought forward) → 3. virtualization (current) → 4. optimisation, benchmarks and npm release.
 
 Sizes are rough: **S** ≈ a day, **M** ≈ a few days, **L** ≈ a week or more.
 Every item ships with sample files in the demo, parser tests, and a browser check.
@@ -89,7 +89,7 @@ New document types and the remaining per-format gaps are held for later (see "He
 | 2.4 | ✅ Translations and right-to-left UI: every UI string through a `messages` prop, RTL layout | S |
 | 2.5 | ✅ Print (paginated formats print their pages; spreadsheets print the current sheet) | M |
 
-Then: Phase 3 (virtualization), Phase 4 (benchmarks, optimisation, release), Phase 5 (public hooks API).
+Then: Phase 5 (public hooks API, brought forward so virtualization builds on the final controller), Phase 3 (virtualization), Phase 4 (benchmarks, optimisation, release).
 
 ### Held for later
 
@@ -222,7 +222,16 @@ Goal: opening a 1,000-page PDF, a 500-page Word file, a 300-slide deck or a 1,00
   - semantic versioning from 1.0 onwards
 - **Repository hygiene**: CONTRIBUTING, code of conduct, issue templates, security policy, licence notices for bundled third-party code.
 
-## Phase 5 — headless API: hooks and custom UI
+## Phase 5 — headless API: hooks and custom UI ✅
+
+Done: `useDocViewer` controller (state, commands, keyboard), `DocumentSurface`, the stock toolbar / search
+bar / sidebar as separate parts, `useDocumentSearch`, `useOutline`, `useThumbnails` + `<Thumbnail>`,
+`useDocument`, `slots` on `<DocViewer>`, `onSearchResults` and `onLinkClick` events, imperative ref kept.
+`<DocViewer>` is now composed from these, and the demo has a complete custom viewer written only with the
+public hooks. Not done: per-format extras (`viewer.sheets`, `viewer.slides`, `viewer.notes`) and API stability
+guarantees (with the 1.0 release).
+
+The original proposal follows.
 
 Users should be able to build their own toolbar, sidebar or full UI and still use every feature.
 

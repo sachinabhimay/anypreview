@@ -1,5 +1,15 @@
-export { DocViewer } from './DocViewer';
-export type { DocViewerProps, DocViewerHandle } from './DocViewer';
+export { DocViewer, ZOOM_STEPS } from './DocViewer';
+export type { DocViewerProps, DocViewerHandle, DocViewerSlots } from './DocViewer';
+// Headless API: build your own UI around the viewer.
+export { useDocViewer } from './controller';
+export type { DocViewerController, DocViewerOptions, BodySlots } from './controller';
+export { useDocument } from './useDocument';
+export type { DocumentState, UseDocumentOptions, UseDocumentResult } from './useDocument';
+export { DocumentSurface, DocViewerSearchBar, DocViewerSidebar, DocViewerToolbar, Thumbnail, useDocumentSearch, useOutline, useThumbnails } from './parts';
+export type { SearchOptions } from './search';
+export type { SearchState } from './SearchBar';
+export { printJob } from './print';
+export type { PrintJob, PrintPage } from './print';
 export { resolveScale } from './fit';
 export { defaultRenderers, fallbackRenderer, pickRenderer } from './registry';
 export type {

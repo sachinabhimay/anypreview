@@ -1,0 +1,126 @@
+/**
+ * A viewer UI built only from the public headless API (`useDocViewer` and its building blocks),
+ * to show that apps can bring their own toolbar, search, outline and thumbnails.
+ */
+import { useState } from 'react';
+import './CustomViewer.css';
+import { DocumentSurface, Thumbnail, useDocViewer, useDocumentSearch, useOutline, useThumbnails, type DocViewerOptions, type OutlineItem } from '@doc-preview/react';
+
+export function CustomViewer(props: DocViewerOptions) {
+  const viewer = useDocViewer(props);
+  const [query, setQuery] = useState('');
+  const results = useDocumentSearch(viewer, query);
+  const outline = useOutline(viewer);
+  const thumbs = useThumbnails(viewer);
+  const [panel, setPanel] = useState<'thumbs' | 'outline'>('thumbs');
+
+  return (
+    <div className="custom" data-theme={viewer.theme}>
+      <header className="custom__bar" role="toolbar" aria-label="Custom controls">
+        <strong className="custom__name" title={viewer.fileName}>
+          {viewer.status === 'loading' ? `Loading ${Math.round(viewer.progress.loaded / 1024)} KB…` : (viewer.fileName ?? 'Document')}
+        </strong>
+        {viewer.pageCount > 1 && (
+          <span className="custom__group">
+            <button type="button" onClick={viewer.prev} disabled={(viewer.page ?? 1) <= 1}>
+              ◀
+            </button>
+            <span>
+              {viewer.pageKind} {viewer.page} / {viewer.pageCount}
+            </span>
+            <button type="button" onClick={viewer.next} disabled={(viewer.page ?? 1) >= viewer.pageCount}>
+              ▶
+            </button>
+          </span>
+        )}
+        {viewer.can.zoom && (
+          <span className="custom__group">
+            <button type="button" onClick={viewer.zoomOut} aria-label="Zoom out">
+              −
+            </button>
+            <span className="custom__zoom">{Math.round(viewer.scale * 100)}%</span>
+            <button type="button" onClick={viewer.zoomIn} aria-label="Zoom in">
+              +
+            </button>
+            {viewer.can.fit && (
+              <button type="button" onClick={() => viewer.setZoom('fit-width')}>
+                Fit width
+              </button>
+            )}
+          </span>
+        )}
+        {viewer.can.search && (
+          <span className="custom__group">
+            <input type="search" placeholder="Search…" aria-label="Search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.shiftKey ? results.prev() : results.next())} />
+            {query && <span className="custom__count">{results.count ? `${results.current + 1}/${results.count}` : '0'}</span>}
+          </span>
+        )}
+        <span className="custom__group custom__end">
+          {viewer.can.rotate && (
+            <button type="button" onClick={viewer.rotate}>
+              Rotate
+            </button>
+          )}
+          {viewer.can.print && (
+            <button type="button" onClick={() => void viewer.print()} disabled={viewer.printing}>
+              Print
+            </button>
+          )}
+          {viewer.can.download && (
+            <button type="button" onClick={viewer.download}>
+              Download
+            </button>
+          )}
+        </span>
+      </header>
+      <div className="custom__main">
+        {(thumbs || outline.length > 0) && (
+          <nav className="custom__side" aria-label="Pages and outline">
+            <div className="custom__tabs">
+              {thumbs && (
+                <button type="button" aria-pressed={panel === 'thumbs'} onClick={() => setPanel('thumbs')}>
+                  Pages
+                </button>
+              )}
+              {outline.length > 0 && (
+                <button type="button" aria-pressed={panel === 'outline' || !thumbs} onClick={() => setPanel('outline')}>
+                  Outline
+                </button>
+              )}
+            </div>
+            {panel === 'thumbs' && thumbs ? (
+              <ol className="custom__thumbs">
+                {Array.from({ length: thumbs.count }, (_, i) => (
+                  <li key={i}>
+                    <button type="button" aria-current={viewer.page === i + 1 || undefined} onClick={() => viewer.goTo(i + 1)}>
+                      <Thumbnail viewer={viewer} index={i} width={96} />
+                      <span>{i + 1}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <Outline items={outline} onPick={viewer.goToOutline} />
+            )}
+          </nav>
+        )}
+        <DocumentSurface viewer={viewer} className="custom__surface" />
+      </div>
+    </div>
+  );
+}
+
+function Outline({ items, onPick }: { items: OutlineItem[]; onPick: (i: OutlineItem) => void }) {
+  return (
+    <ul className="custom__outline">
+      {items.map((item, i) => (
+        <li key={i}>
+          <button type="button" onClick={() => onPick(item)}>
+            {item.title}
+          </button>
+          {item.items?.length ? <Outline items={item.items} onPick={onPick} /> : null}
+        </li>
+      ))}
+    </ul>
+  );
+}

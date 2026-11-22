@@ -1,9 +1,11 @@
 // Bare viewer used by the visual regression tests: renders one file full-window and reports status.
 //   /harness.html?file=/corpus/poi/sample.docx&theme=light&toolbar=0[&password=...][&remember=1][&lang=pseudo|pseudo-rtl][&locale=ar]
+//   [&ui=custom][&slot=toolbar][&links=intercept]
 import { createRoot } from 'react-dom/client';
 import '@doc-preview/react/styles.css';
 import '@doc-preview/react/office-fonts';
-import { DocViewer, pseudoMessages, type ThemeMode } from '@doc-preview/react';
+import { DocViewer, pseudoMessages, type DocViewerController, type ThemeMode } from '@doc-preview/react';
+import { CustomViewer } from './CustomViewer';
 
 declare global {
   interface Window {
@@ -16,13 +18,27 @@ const file = params.get('file') ?? '';
 const theme = (params.get('theme') ?? 'light') as ThemeMode;
 window.__dp = { status: 'loading' };
 
+const Viewer = params.get('ui') === 'custom' ? CustomViewer : DocViewer;
+
 createRoot(document.getElementById('root')!).render(
-  <DocViewer
+  <Viewer
     source={file}
     theme={theme}
     password={params.get('password') ?? undefined}
     toolbar={params.get('toolbar') === '1'}
     rememberPosition={params.get('remember') === '1'}
+    // Headless API checks: a replaced toolbar slot, and intercepted links.
+    {...(params.get('slot') === 'toolbar'
+      ? { slots: { toolbar: (v: DocViewerController) => <div className="test-slot">{`${v.fileName ?? ''} · ${v.pageCount} · ${v.status}`}</div> } }
+      : {})}
+    onLinkClick={
+      params.get('links') === 'intercept'
+        ? (href: string, e: MouseEvent) => {
+            e.preventDefault();
+            (window as unknown as { __link?: string }).__link = href;
+          }
+        : undefined
+    }
     messages={params.get('lang')?.startsWith('pseudo') ? pseudoMessages({ rtl: params.get('lang') === 'pseudo-rtl' }) : undefined}
     dir={params.get('lang') === 'pseudo-rtl' ? 'rtl' : undefined}
     locale={params.get('locale') ?? undefined}
