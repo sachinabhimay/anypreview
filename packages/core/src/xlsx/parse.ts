@@ -1,5 +1,6 @@
 import { OpcPackage } from '../ooxml/package';
-import { attr, boolAttr, element, elements, localName, numAttr, path, textContent, relId, type XmlElement } from '../xml/parse';
+import { attr, boolAttr, element, elements, localName, numAttr, parseXml, path, textContent, relId, type XmlElement } from '../xml/parse';
+import { scanSheetData, splitSheetData, type RawCell } from './sheetData';
 import { readIndexedPalette, readThemeColors, type ColorContext } from './colors';
 import { parseChartPart } from '../chart/parse';
 import { DEFAULT_CLR_MAP, readColorScheme, type ColorContext as DrawingColorContext } from '../drawingml/color';
@@ -133,9 +134,12 @@ export function parseXlsx(bytes: Uint8Array, options: ParseXlsxOptions = {}): Wo
       sheets.push(emptySheet(name, state, defaultFont, ['non-worksheet sheet']));
       continue;
     }
-    const doc = pkg.xml(rel.target);
-    if (!doc) continue;
-    const sheet = readSheet(doc, name, state, { pkg, sheetPath: rel.target, shared, styles, dxfs, persons, defaultFont, ctx, date1904, maxRows: options.maxRows ?? Infinity });
+    // Rows and cells are streamed from the text; only the rest of the sheet becomes an XML tree.
+    const text = pkg.text(rel.target);
+    if (text === undefined) continue;
+    const { rest, sheetData } = splitSheetData(text);
+    const doc = parseXml(rest);
+    const sheet = readSheet(doc, sheetData, name, state, { pkg, sheetPath: rel.target, shared, styles, dxfs, persons, defaultFont, ctx, date1904, maxRows: options.maxRows ?? Infinity });
     sheet.drawings = readDrawings(element(doc, 'drawing'), rel.target, drawingCtx, sheet.unsupported);
     sheets.push(sheet);
   }
@@ -295,7 +299,7 @@ interface SheetContext {
   maxRows: number;
 }
 
-function readSheet(doc: XmlElement, name: string, state: Sheet['state'], c: SheetContext): Sheet {
+function readSheet(doc: XmlElement, sheetData: string | undefined, name: string, state: Sheet['state'], c: SheetContext): Sheet {
   const sheet = emptySheet(name, state, c.defaultFont);
   const mdw = maxDigitWidth(c.defaultFont);
 
@@ -333,6 +337,34 @@ function readSheet(doc: XmlElement, name: string, state: Sheet['state'], c: Shee
   let rowCount = 0;
   let colCount = 0;
   let nextRow = 0;
+  const isTrue = (v: string | undefined) => v === '1' || v === 'true';
+  if (sheetData !== undefined) {
+    scanSheetData(sheetData, (ra, rawCells) => {
+      const r = (ra.r ? Number(ra.r) : nextRow + 1) - 1;
+      nextRow = r + 1;
+      if (r >= c.maxRows) return false;
+      const ht = ra.ht !== undefined ? Number(ra.ht) : undefined;
+      const info: RowInfo = {
+        height: ht !== undefined && (isTrue(ra.customHeight) || ht > 0) ? ptToPx(ht) : undefined,
+        hidden: isTrue(ra.hidden),
+        style: isTrue(ra.customFormat) && ra.s !== undefined ? Number(ra.s) : undefined,
+      };
+      if (info.height !== undefined || info.hidden || info.style !== undefined) sheet.rows.set(r, info);
+      let rowCells: Map<number, Cell> | undefined;
+      let nextCol = 0;
+      for (const raw of rawCells) {
+        const col = raw.attrs.r ? (parseCellRef(raw.attrs.r)?.col ?? nextCol) : nextCol;
+        nextCol = col + 1;
+        const cell = readRawCell(raw, c);
+        if (!cell) continue;
+        rowCells ??= new Map();
+        rowCells.set(col, cell);
+        if (col + 1 > colCount) colCount = col + 1;
+        if (r + 1 > rowCount) rowCount = r + 1;
+      }
+      if (rowCells) sheet.cells.set(r, rowCells);
+    });
+  }
   for (const rowEl of elements(element(doc, 'sheetData'), 'row')) {
     const r = (numAttr(rowEl, 'r') ?? nextRow + 1) - 1;
     nextRow = r + 1;
@@ -463,32 +495,45 @@ function resolveTab(el: XmlElement | undefined, ctx: ColorContext): string | und
 }
 
 function readCell(el: XmlElement, c: SheetContext): Cell | undefined {
-  const t = attr(el, 't') ?? 'n';
-  const style = numAttr(el, 's') ?? 0;
-  const fmt = c.styles[style]?.numFmt ?? 'General';
   const formulaEl = element(el, 'f');
-  const formula = formulaEl ? textContent(formulaEl) || undefined : undefined;
   const v = element(el, 'v');
-  const raw = v ? textContent(v) : undefined;
+  return cellFrom(attr(el, 't') ?? 'n', numAttr(el, 's') ?? 0, formulaEl ? textContent(formulaEl) || undefined : undefined, v ? textContent(v) : undefined, element(el, 'is'), c);
+}
 
-  const base = { style, formula };
+/** A streamed cell (see sheetData.ts): same rules as readCell. */
+function readRawCell(cell: RawCell, c: SheetContext): Cell | undefined {
+  const s = cell.attrs.s !== undefined ? Number(cell.attrs.s) : 0;
+  return cellFrom(cell.attrs.t ?? 'n', Number.isFinite(s) ? s : 0, cell.formula || undefined, cell.value, cell.inline, c);
+}
+
+/** Optional parts set only when present (no undefined-valued keys on every cell). */
+function extras(cell: Cell, color: string | undefined, runs?: TextRun[]): Cell {
+  if (color) cell.formatColor = color;
+  if (runs) cell.runs = runs;
+  return cell;
+}
+
+/** A cell's value and shown text from its type, style, formula, raw value and inline string. */
+function cellFrom(t: string, style: number, formula: string | undefined, raw: string | undefined, isEl: XmlElement | undefined, c: SheetContext): Cell | undefined {
+  const fmt = c.styles[style]?.numFmt ?? 'General';
+  // Only set keys that have values: a large sheet holds hundreds of thousands of these.
+  const base: { style: number; formula?: string } = formula ? { style, formula } : { style };
   switch (t) {
     case 's': {
       const s = c.shared[Number(raw)];
       if (!s) return undefined;
       const r = formatValue(s.text, fmt);
-      return { ...base, type: 'string', value: s.text, text: r.text, formatColor: r.color, runs: r.text === s.text ? s.runs : undefined };
+      return extras({ ...base, type: 'string', value: s.text, text: r.text }, r.color, r.text === s.text ? s.runs : undefined);
     }
     case 'inlineStr': {
-      const is = element(el, 'is');
-      const s = is ? readStringItem(is, c.ctx) : { text: '' };
+      const s = isEl ? readStringItem(isEl, c.ctx) : { text: '' };
       const r = formatValue(s.text, fmt);
-      return { ...base, type: 'string', value: s.text, text: r.text, formatColor: r.color, runs: r.text === s.text ? s.runs : undefined };
+      return extras({ ...base, type: 'string', value: s.text, text: r.text }, r.color, r.text === s.text ? s.runs : undefined);
     }
     case 'str': {
       const s = unescapeOoxml(raw ?? '');
       const r = formatValue(s, fmt);
-      return { ...base, type: 'string', value: s, text: r.text, formatColor: r.color };
+      return extras({ ...base, type: 'string', value: s, text: r.text }, r.color);
     }
     case 'b': {
       const b = raw === '1' || raw === 'true';
@@ -500,7 +545,7 @@ function readCell(el: XmlElement, c: SheetContext): Cell | undefined {
       const serial = raw ? isoToSerial(raw, c.date1904) : undefined;
       if (serial === undefined) return raw ? { ...base, type: 'string', value: raw, text: raw } : undefined;
       const r = formatValue(serial, isDateFormat(fmt) ? fmt : 'yyyy-mm-dd', { date1904: c.date1904 });
-      return { ...base, type: 'date', value: serial, text: r.text, formatColor: r.color };
+      return extras({ ...base, type: 'date', value: serial, text: r.text }, r.color);
     }
     default: {
       if (raw === undefined || raw === '') {
@@ -510,7 +555,7 @@ function readCell(el: XmlElement, c: SheetContext): Cell | undefined {
       const num = Number(raw);
       if (!Number.isFinite(num)) return { ...base, type: 'string', value: raw, text: raw };
       const r = formatValue(num, fmt, { date1904: c.date1904 });
-      return { ...base, type: isDateFormat(fmt) ? 'date' : 'number', value: num, text: r.text, formatColor: r.color };
+      return extras({ ...base, type: isDateFormat(fmt) ? 'date' : 'number', value: num, text: r.text }, r.color);
     }
   }
 }
