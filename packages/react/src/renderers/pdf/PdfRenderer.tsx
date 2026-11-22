@@ -146,21 +146,104 @@ function PdfDocumentView({ doc, zoom, rotation, onInfo, registerNavigation }: { 
     };
   }, [doc, onInfo, m.untitledEntry]);
 
+  // One background pass reads every page's size and text: placeholders get their real size, and
+  // search can count matches on pages that are not drawn.
+  const [pages, setPages] = useState<{ sizes: Array<{ w: number; h: number; rotate: number } | undefined>; texts: Array<string | undefined>; version: number }>({ sizes: [], texts: [], version: 0 });
+  useEffect(() => {
+    let alive = true;
+    const sizes: Array<{ w: number; h: number; rotate: number } | undefined> = [];
+    const texts: Array<string | undefined> = [];
+    (async () => {
+      for (let n = 1; n <= doc.numPages && alive; n++) {
+        const page = await doc.getPage(n);
+        const vp = page.getViewport({ scale: PixelsPerInch.PDF_TO_CSS_UNITS, rotation: page.rotate });
+        sizes[n - 1] = { w: vp.width, h: vp.height, rotate: page.rotate };
+        const content = await page.getTextContent();
+        // Same text, in the same order and line breaks, as pdf.js's text layer draws.
+        texts[n - 1] = content.items.map((it) => ('str' in it ? it.str + (it.hasEOL ? '\n' : '') : '')).join('');
+        if (n % 25 === 0 || n === doc.numPages) {
+          if (!alive) return;
+          setPages((p) => ({ sizes: [...sizes], texts: [...texts], version: p.version + 1 }));
+          await new Promise((r) => setTimeout(r, 0)); // let the page breathe on long documents
+        }
+      }
+    })().catch((err: unknown) => console.warn('[doc-preview] could not read PDF page text', err));
+    return () => {
+      alive = false;
+    };
+  }, [doc]);
+
+  // Only pages near the view are drawn; the rest keep their size but release canvas and text.
+  const [active, setActive] = useState<Set<number>>(() => new Set([1, 2]));
+  useEffect(() => {
+    const root = rootRef.current;
+    const scroller = root?.closest<HTMLElement>('.dp-body') ?? null;
+    if (!root) return;
+    const io = new IntersectionObserver(
+      (entries) =>
+        setActive((prev) => {
+          const next = new Set(prev);
+          for (const e of entries) {
+            const n = Number((e.target as HTMLElement).dataset.pageNumber);
+            if (e.isIntersecting) next.add(n);
+            else next.delete(n);
+          }
+          return next;
+        }),
+      { root: scroller, rootMargin: '150% 0px' },
+    );
+    root.querySelectorAll('.dp-pdf__page').forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [doc]);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const element = (u: number) => root.querySelector(`.dp-pdf__page[data-page-number="${u + 1}"]`);
+    onInfo?.({
+      searchIndex: {
+        units: doc.numPages,
+        text: (u) => pages.texts[u],
+        element,
+        reveal: (u) => {
+          const el = element(u);
+          const scroller = root.closest<HTMLElement>('.dp-body');
+          if (el && scroller) scroller.scrollTop += el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8;
+        },
+      },
+    });
+  }, [doc, pages.version, onInfo]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Thumbnails read sizes as they arrive without re-creating the provider (which would redraw them).
+  const sizesRef = useRef(pages.sizes);
+  sizesRef.current = pages.sizes;
   useEffect(() => {
     if (!natural) return;
     const fallback = natural.h / natural.w;
+    const aspect = (i: number) => {
+      const s = sizesRef.current[i];
+      if (!s) return fallback;
+      return rotation % 180 ? s.w / s.h : s.h / s.w;
+    };
     onInfo?.({
       thumbnails: {
         count: doc.numPages,
-        aspect: () => fallback,
+        aspect,
         render: (i, container, width) => renderPdfThumbnail(doc, i + 1, rotation, container, width),
       },
     });
   }, [doc, natural, rotation, onInfo]);
+
+  /** A page's size at 100% (CSS px, after rotation): known from the background pass, else page 1's. */
+  const estimate = (i: number) => {
+    const s = pages.sizes[i];
+    if (!s) return natural;
+    return rotation % 180 ? { w: s.h, h: s.w } : { w: s.w, h: s.h };
+  };
   return (
     <div ref={rootRef} className="dp-pdf">
       {Array.from({ length: doc.numPages }, (_, i) => (
-        <PdfPage key={i + 1} doc={doc} pageNumber={i + 1} scale={scale} rotation={rotation} />
+        <PdfPage key={i + 1} doc={doc} pageNumber={i + 1} scale={scale} rotation={rotation} active={active.has(i + 1)} estimate={estimate(i)} />
       ))}
     </div>
   );
@@ -281,7 +364,7 @@ function renderPdfThumbnail(doc: PDFDocumentProxy, pageNumber: number, rotation:
   };
 }
 
-function PdfPage({ doc, pageNumber, scale, rotation }: { doc: PDFDocumentProxy; pageNumber: number; scale: number; rotation: number }) {
+function PdfPage({ doc, pageNumber, scale, rotation, active, estimate }: { doc: PDFDocumentProxy; pageNumber: number; scale: number; rotation: number; active: boolean; estimate?: { w: number; h: number } }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number; scale: number }>();
@@ -291,6 +374,13 @@ function PdfPage({ doc, pageNumber, scale, rotation }: { doc: PDFDocumentProxy; 
     let cancelled = false;
     let renderTask: RenderTask | undefined;
     let textLayer: TextLayer | undefined;
+    if (!active) {
+      // Far from the view: free the bitmap and the text layer, keep the size.
+      const canvas = canvasRef.current;
+      if (canvas) canvas.width = canvas.height = 0;
+      textRef.current?.replaceChildren();
+      return;
+    }
 
     (async () => {
       const page = await doc.getPage(pageNumber);
@@ -326,26 +416,29 @@ function PdfPage({ doc, pageNumber, scale, rotation }: { doc: PDFDocumentProxy; 
       renderTask?.cancel();
       textLayer?.cancel();
     };
-  }, [doc, pageNumber, scale, rotation]);
+  }, [doc, pageNumber, scale, rotation, active]);
 
+  // Until drawn at this scale, the page takes its estimated size.
+  const shown = size && size.scale === scale * PixelsPerInch.PDF_TO_CSS_UNITS ? size : estimate ? { w: estimate.w * scale, h: estimate.h * scale, scale: scale * PixelsPerInch.PDF_TO_CSS_UNITS } : size;
   return (
     <div
       className="dp-pdf__page"
       data-page-number={pageNumber}
+      role="group"
       aria-label={m.pageImage(pageNumber)}
       style={
-        size
+        shown
           ? ({
-              width: size.w,
-              height: size.h,
-              '--total-scale-factor': size.scale,
+              width: shown.w,
+              height: shown.h,
+              '--total-scale-factor': shown.scale,
               '--scale-round-x': '1px',
               '--scale-round-y': '1px',
             } as React.CSSProperties)
           : undefined
       }
     >
-      <canvas ref={canvasRef} style={size ? { width: size.w, height: size.h } : undefined} />
+      <canvas ref={canvasRef} style={shown ? { width: shown.w, height: shown.h } : undefined} />
       <div ref={textRef} className="textLayer" />
     </div>
   );

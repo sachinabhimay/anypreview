@@ -178,13 +178,13 @@ These need one shared **viewer controller**: current page, zoom, search state, s
 | **Accessibility** | Keyboard paths through every control, screen-reader labels, focus order, axe audit in CI. | M |
 | **Internationalisation** | All UI strings through a `messages` prop; right-to-left layout support. | S |
 
-## Phase 3 — virtualization (large documents)
+## Phase 3 — virtualization (large documents) — in progress
 
 Goal: opening a 1,000-page PDF, a 500-page Word file, a 300-slide deck or a 1,000,000-row CSV feels the same as opening a small one, and memory use stays flat.
 
 | Format | Approach |
 | --- | --- |
-| PDF | Get every page size up front, render only visible pages (+1 either side), cache rendered pages and release distant ones, cancel off-screen renders; range requests and streaming for remote files. |
+| PDF | ✅ Pages drawn only within ~1.5 screens of the view, distant ones release canvas and text layer; real page sizes and text read in a background pass; search over a text index (works for undrawn pages). Still to do: range requests and streaming for remote files. |
 | DOCX | Paginate in a Web Worker (needs our own text measurement or a measured cache); render only visible pages. |
 | PPTX | Render visible slides only; thumbnails as cheap scaled-down renders. |
 | XLSX / CSV | Canvas-drawn grid, our own code, scrolling millions of cells; sheets parsed lazily on first open; streaming XML parse for huge sheets. |

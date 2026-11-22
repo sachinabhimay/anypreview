@@ -23,7 +23,7 @@ import '@doc-preview/react/styles.css';
 
 | Format | Status | Engine |
 | --- | --- | --- |
-| PDF | ✅ | `pdfjs-dist` in a Web Worker, text layer, password prompt |
+| PDF | ✅ | `pdfjs-dist` in a Web Worker, text layer, password prompt. Long files are virtualized: only pages within about a screen of the view are drawn and distant ones release their memory, while every page keeps its real size; search counts matches across all pages from a background text index and jumps to undrawn ones |
 | PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, SVG | ✅ | Browser decoders (SVG via `<img>`, so scripts never run) |
 | TIFF | ✅ | Own decoder in every browser: strips and tiles, none / LZW / Deflate / PackBits / CCITT G3 and G4 fax / JPEG, predictor, 1–16-bit, palette, CMYK, L\*a\*b\*, alpha, planar, BigTIFF, orientation; multi-page files show as pages with thumbnails |
 | HEIC, HEIF | ✅ where HEVC exists | Safari natively; elsewhere our own HEIF container reader (grids, rotation, mirroring) feeds the tiles to the browser's HEVC decoder (WebCodecs: Chrome and Edge on systems with HEVC support). Otherwise a clear message |

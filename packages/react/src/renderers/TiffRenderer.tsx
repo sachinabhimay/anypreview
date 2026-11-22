@@ -164,7 +164,7 @@ export default function TiffRenderer({ data, zoom, rotation, onInfo, registerNav
         const [bw, bh] = sideways ? [h * scale, w * scale] : [w * scale, h * scale];
         const state = states[i];
         return (
-          <div key={i} className="dp-tiff__page" data-page-number={i + 1} aria-label={m.pageImage(i + 1)} style={{ width: bw, height: bh }}>
+          <div key={i} className="dp-tiff__page" data-page-number={i + 1} role="group" aria-label={m.pageImage(i + 1)} style={{ width: bw, height: bh }}>
             {state && 'url' in state && (
               <img
                 src={state.url}

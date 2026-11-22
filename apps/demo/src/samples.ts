@@ -14,7 +14,10 @@ export interface SampleGroup {
 export const SAMPLE_GROUPS: SampleGroup[] = [
   {
     title: 'PDF',
-    samples: [{ file: 'report.pdf', label: 'Two-page report', hint: 'pdf.js' }],
+    samples: [
+      { file: 'report.pdf', label: 'Two-page report', hint: 'pdf.js' },
+      { file: 'long.pdf', label: 'Long PDF', hint: '500 pages' },
+    ],
   },
   {
     title: 'Images',

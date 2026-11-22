@@ -282,7 +282,7 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
   }, [saved]);
 
   const canSearch = doc.status === 'ready' && !locked && renderer?.search !== false;
-  const searchApi = useSearch(bodyRef, canSearch);
+  const searchApi = useSearch(bodyRef, canSearch, info.searchIndex);
   const clearSearch = useCallback(() => {
     setSearchOpenState(false);
     searchApi.clear();

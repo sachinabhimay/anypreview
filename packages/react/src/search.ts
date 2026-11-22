@@ -55,6 +55,22 @@ function isClipped(range: Range): boolean {
   return midY < s.top || midY > s.bottom;
 }
 
+/** The regular expression a search uses (shared by DOM search and text indexes). */
+export function buildMatcher(query: string, options: SearchOptions = {}): RegExp {
+  const pattern = options.wholeWord ? `(?<![\\p{L}\\p{N}_])${escapeRegExp(query)}(?![\\p{L}\\p{N}_])` : escapeRegExp(query);
+  return new RegExp(pattern, options.matchCase ? 'gu' : 'giu');
+}
+
+/**
+ * Matches in plain text the way DOM search counts them: line ends ("\n") separate blocks, so a
+ * match never spans one.
+ */
+export function countMatches(text: string, re: RegExp): number {
+  let n = 0;
+  for (const m of text.matchAll(re)) if (m[0].length && !m[0].includes('\n')) n++;
+  return n;
+}
+
 /** Find every match of `query` under `root`, in document order. */
 export function findMatches(root: Element, query: string, options: SearchOptions = {}): Range[] {
   if (!query) return [];
@@ -89,8 +105,7 @@ export function findMatches(root: Element, query: string, options: SearchOptions
   }
   if (!nodes.length) return [];
 
-  const pattern = options.wholeWord ? `(?<![\\p{L}\\p{N}_])${escapeRegExp(query)}(?![\\p{L}\\p{N}_])` : escapeRegExp(query);
-  const re = new RegExp(pattern, options.matchCase ? 'gu' : 'giu');
+  const re = buildMatcher(query, options);
 
   // Map a string offset back to (text node, offset).
   let cursor = 0;

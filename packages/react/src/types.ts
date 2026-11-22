@@ -39,6 +39,21 @@ export interface OutlineItem {
   items?: OutlineItem[];
 }
 
+/**
+ * Search text for a renderer that only keeps part of the document in the DOM. Units are pages
+ * (0-based). Each unit's text must match its rendered DOM text in order, with "\n" wherever the DOM
+ * has a block or line break, so matches line up once the unit is drawn.
+ */
+export interface SearchIndex {
+  units: number;
+  /** The unit's text, or undefined while it is still being read. */
+  text: (unit: number) => string | undefined;
+  /** The unit's element (always present, drawn or not). */
+  element: (unit: number) => Element | null;
+  /** Bring the unit into view so it gets drawn. */
+  reveal: (unit: number) => void;
+}
+
 /** Draws small previews of pages for the sidebar. */
 export interface ThumbnailProvider {
   count: number;
@@ -105,6 +120,11 @@ export interface RendererInfo {
   /** Bookmarks / headings / slide titles; an empty array means the document has none. */
   outline?: OutlineItem[];
   thumbnails?: ThumbnailProvider;
+  /**
+   * Text of every unit (PDF page) for search, when not all of them are in the DOM at once
+   * (virtualized renderers). Send a new object when more text becomes available.
+   */
+  searchIndex?: SearchIndex;
   /** What to print. Without it the viewer prints a copy of what is on screen. */
   print?: () => PrintJob | Promise<PrintJob>;
   [key: string]: unknown;

@@ -194,6 +194,51 @@ function makePdf() {
 }
 write('report.pdf', makePdf());
 
+// ---------- long PDF (virtualization): 500 pages, every 50th landscape, one rare word ----------
+function makeLongPdf(count = 500) {
+  const esc = (s) => s.replace(/[\\()]/g, (c) => '\\' + c);
+  const text = (x, y, size, font, s) => `BT /${font} ${size} Tf ${x} ${y} Td (${esc(s)}) Tj ET`;
+  const objs = [];
+  objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+  objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+  objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  const res = '<< /Font << /F1 3 0 R /F2 4 0 R >> >>';
+  const kids = [];
+  for (let n = 1; n <= count; n++) {
+    const landscape = n % 50 === 0;
+    const [w, h] = landscape ? [792, 612] : [612, 792];
+    const lines = [
+      `0.18 0.44 0.87 rg 0 ${h - 50} ${w} 50 re f`,
+      '1 1 1 rg', text(50, h - 32, 18, 'F2', `Long document, page ${n} of ${count}`),
+      '0.1 0.12 0.18 rg',
+    ];
+    for (let l = 0; l < 30; l++) {
+      lines.push(text(50, h - 90 - l * 20, 11, 'F1', `Section ${n}.${l + 1}: virtualized pages are drawn only near the view, so long files stay fast.`));
+    }
+    if (n === 437) lines.push(text(50, 80, 12, 'F2', 'The word zanzibarite appears only on this page.'));
+    lines.push(text(50, 40, 10, 'F1', `Page ${n} of ${count}${landscape ? ' (landscape)' : ''}`));
+    const stream = lines.join('\n');
+    const pageId = objs.length;
+    const contentId = pageId + 1;
+    objs[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources ${res} /Contents ${contentId} 0 R >>`;
+    objs[contentId] = `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`;
+    kids.push(`${pageId} 0 R`);
+  }
+  objs[2] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${count} >>`;
+  let pdf = '%PDF-1.7\n%\xE2\xE3\xCF\xD3\n';
+  const offsets = [];
+  for (let i = 1; i < objs.length; i++) {
+    offsets[i] = Buffer.byteLength(pdf, 'latin1');
+    pdf += `${i} 0 obj\n${objs[i]}\nendobj\n`;
+  }
+  const xref = Buffer.byteLength(pdf, 'latin1');
+  pdf += `xref\n0 ${objs.length}\n0000000000 65535 f \n`;
+  for (let i = 1; i < objs.length; i++) pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+  pdf += `trailer\n<< /Size ${objs.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf, 'latin1');
+}
+write('long.pdf', makeLongPdf());
+
 // ---------- text formats ----------
 write('README.md', `# doc-preview
 

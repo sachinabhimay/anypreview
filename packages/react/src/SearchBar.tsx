@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react';
-import { clearHighlights, findMatches, paintHighlights, revealRange, type SearchOptions } from './search';
+import { buildMatcher, clearHighlights, countMatches, findMatches, paintHighlights, revealRange, type SearchOptions } from './search';
+import type { SearchIndex } from './types';
 import { useI18n } from './messages';
 
 export interface SearchState {
@@ -13,38 +14,125 @@ export interface SearchState {
 /**
  * Search controller for one viewer: runs the search over the viewer body, keeps results current
  * when the document re-renders, and moves between matches.
+ *
+ * With a `SearchIndex` (renderers that keep only part of the document drawn, like long PDFs) the
+ * matches are counted from the index across the whole document; the drawn ones are highlighted,
+ * and stepping to a match elsewhere brings its page into view first.
  */
-export function useSearch(bodyRef: RefObject<HTMLElement | null>, enabled: boolean) {
+export function useSearch(bodyRef: RefObject<HTMLElement | null>, enabled: boolean, index?: SearchIndex) {
   const id = useId();
   const [state, setState] = useState<SearchState>({ query: '', options: {}, count: 0, current: -1 });
-  const ranges = useRef<Range[]>([]);
+  /** DOM mode: every match. Index mode: the drawn match for each entry of `virtual` (or a hole). */
+  const ranges = useRef<Array<Range | undefined>>([]);
+  /** Index mode: every match as (unit, k-th in unit). */
+  const virtual = useRef<Array<{ unit: number; k: number }>>([]);
+  const pendingReveal = useRef(false);
   const stateRef = useRef(state);
   stateRef.current = state;
+  const indexRef = useRef(index);
+  indexRef.current = index;
+  /** Per-unit counts for the last query, reused while the index and query are unchanged. */
+  const counts = useRef<{ key: string; index?: SearchIndex; perUnit: number[] }>({ key: '', perUnit: [] });
+
+  const paint = (current: number) => {
+    const drawn: Range[] = [];
+    let cur = -1;
+    ranges.current.forEach((r, i) => {
+      if (!r) return;
+      if (i === current) cur = drawn.length;
+      drawn.push(r);
+    });
+    paintHighlights(id, drawn, cur);
+  };
+
+  /** Index mode: count per unit, then line up the drawn units' DOM matches with the count. */
+  const runIndexed = (idx: SearchIndex, query: string, options: SearchOptions) => {
+    const key = `${options.matchCase ? 1 : 0}${options.wholeWord ? 1 : 0}${query}`;
+    if (counts.current.key !== key || counts.current.index !== idx) {
+      const re = buildMatcher(query, options);
+      const perUnit: number[] = [];
+      for (let u = 0; u < idx.units; u++) {
+        const t = idx.text(u);
+        perUnit.push(t ? countMatches(t, re) : 0);
+      }
+      counts.current = { key, index: idx, perUnit };
+    }
+    const list: Array<{ unit: number; k: number }> = [];
+    const drawn: Array<Range | undefined> = [];
+    counts.current.perUnit.forEach((n, unit) => {
+      if (!n) return;
+      const el = idx.element(unit);
+      const found = el ? findMatches(el, query, options) : [];
+      for (let k = 0; k < n; k++) {
+        list.push({ unit, k });
+        drawn.push(found[k]);
+      }
+    });
+    virtual.current = list;
+    ranges.current = drawn;
+    return list.length;
+  };
+
+  const reveal = (current: number) => {
+    const root = bodyRef.current;
+    const r = ranges.current[current];
+    if (r && root) {
+      revealRange(r, root);
+      pendingReveal.current = false;
+    } else if (indexRef.current && virtual.current[current]) {
+      // Not drawn yet: bring its page into view; the re-run after it draws reveals the match.
+      indexRef.current.reveal(virtual.current[current]!.unit);
+      pendingReveal.current = true;
+    }
+  };
 
   const run = useCallback(
-    (query: string, options: SearchOptions, keepIndex: boolean, reveal: boolean) => {
+    (query: string, options: SearchOptions, keepIndex: boolean, doReveal: boolean) => {
       const root = bodyRef.current;
+      const idx = indexRef.current;
       if (!root || !enabled || !query) {
         ranges.current = [];
+        virtual.current = [];
         clearHighlights(id);
         setState({ query, options, count: 0, current: -1 });
         return 0;
       }
-      const found = findMatches(root, query, options);
-      ranges.current = found;
-      let current = keepIndex ? Math.min(stateRef.current.current, found.length - 1) : 0;
-      if (!keepIndex && found.length) {
+      let count: number;
+      if (idx) count = runIndexed(idx, query, options);
+      else {
+        ranges.current = findMatches(root, query, options);
+        count = ranges.current.length;
+      }
+      // A re-run that finds the first matches (text still arriving) starts like a fresh search.
+      const fresh = !keepIndex || (stateRef.current.current < 0 && count > 0);
+      if (fresh && keepIndex) doReveal = true;
+      let current = fresh ? 0 : Math.min(stateRef.current.current, count - 1);
+      if (fresh && count) {
         // Start from the first match at or after the top of the view, like browser find.
         const top = root.getBoundingClientRect().top;
-        const idx = found.findIndex((r) => r.getBoundingClientRect().bottom >= top);
-        current = idx >= 0 ? idx : 0;
+        if (idx) {
+          let topUnit = 0;
+          for (let u = 0; u < idx.units; u++) {
+            const el = idx.element(u);
+            if (el && el.getBoundingClientRect().bottom >= top) {
+              topUnit = u;
+              break;
+            }
+          }
+          const i = virtual.current.findIndex((v) => v.unit >= topUnit);
+          current = i >= 0 ? i : 0;
+        } else {
+          const i = ranges.current.findIndex((r) => r!.getBoundingClientRect().bottom >= top);
+          current = i >= 0 ? i : 0;
+        }
       }
-      if (!found.length) current = -1;
-      paintHighlights(id, found, current);
-      if (reveal && current >= 0) revealRange(found[current]!, root);
-      setState({ query, options, count: found.length, current });
-      return found.length;
+      if (!count) current = -1;
+      paint(current);
+      if (current >= 0 && (doReveal || (pendingReveal.current && ranges.current[current]))) reveal(current);
+      setState({ query, options, count, current });
+      return count;
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [bodyRef, enabled, id],
   );
 
@@ -55,16 +143,18 @@ export function useSearch(bodyRef: RefObject<HTMLElement | null>, enabled: boole
       const { count, current } = stateRef.current;
       if (!count) return;
       const next = (current + dir + count) % count;
-      paintHighlights(id, ranges.current, next);
-      const root = bodyRef.current;
-      if (root && ranges.current[next]) revealRange(ranges.current[next]!, root);
+      paint(next);
+      reveal(next);
       setState((s) => ({ ...s, current: next }));
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [bodyRef, id],
   );
 
   const clear = useCallback(() => {
     ranges.current = [];
+    virtual.current = [];
+    pendingReveal.current = false;
     clearHighlights(id);
     setState({ query: '', options: stateRef.current.options, count: 0, current: -1 });
   }, [id]);
@@ -84,6 +174,11 @@ export function useSearch(bodyRef: RefObject<HTMLElement | null>, enabled: boole
       clearTimeout(timer);
     };
   }, [bodyRef, state.query, run]);
+
+  // More of the index became available (text still being read): count again.
+  useEffect(() => {
+    if (index && stateRef.current.query) run(stateRef.current.query, stateRef.current.options, true, false);
+  }, [index, run]);
 
   useEffect(() => () => clearHighlights(id), [id]);
 
