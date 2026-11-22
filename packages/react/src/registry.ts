@@ -4,6 +4,8 @@ import type { RendererDefinition } from './types';
 /** Built-in renderers. Each one is code-split and only downloaded when a matching file opens. */
 export const defaultRenderers: RendererDefinition[] = [
   { id: 'pdf', kinds: ['pdf'], load: () => import('./renderers/pdf/PdfRenderer'), zoom: 'native', rotate: true, fit: true },
+  // TIFF: our own decoder (all browsers, multi-page, fax), shown as pages.
+  { id: 'tiff', kinds: ['image'], test: (d) => d.mime === 'image/tiff', priority: 1, load: () => import('./renderers/TiffRenderer'), zoom: 'native', rotate: true, fit: true, search: false },
   { id: 'image', kinds: ['image', 'svg'], load: () => import('./renderers/ImageRenderer'), zoom: 'native', rotate: true, fit: true, search: false },
   { id: 'code', kinds: ['code', 'text', 'xml'], load: () => import('./renderers/CodeRenderer'), zoom: 'css' },
   { id: 'markdown', kinds: ['markdown'], load: () => import('./renderers/MarkdownRenderer'), zoom: 'css' },

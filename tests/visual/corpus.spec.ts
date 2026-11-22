@@ -40,7 +40,6 @@ const report: Array<Record<string, unknown>> = [];
  */
 const KNOWN_UNSUPPORTED: Record<string, { projects: string[]; message: RegExp }> = {
   'samples/iphone.heic': { projects: ['chromium', 'firefox'], message: /can't display HEIC/ }, // roadmap 1.6
-  'samples/scan.tiff': { projects: ['chromium', 'firefox'], message: /can't display TIFF/ }, // roadmap 1.6
   // macOS writes AVIF variants Firefox can't decode (Chromium and WebKit can); a browser limitation.
   'samples/modern.avif': { projects: ['firefox'], message: /couldn't decode this AVIF/ },
 };

@@ -25,8 +25,8 @@ export const SAMPLE_GROUPS: SampleGroup[] = [
       { file: 'diagram.svg', label: 'SVG', hint: 'script blocked' },
       { file: 'modern.avif', label: 'AVIF' },
       { file: 'bitmap.bmp', label: 'BMP' },
-      { file: 'iphone.heic', label: 'HEIC', hint: 'Safari only' },
-      { file: 'scan.tiff', label: 'TIFF', hint: 'Safari only' },
+      { file: 'iphone.heic', label: 'HEIC', hint: 'needs HEVC' },
+      { file: 'scan.tiff', label: 'TIFF', hint: 'own decoder' },
     ],
   },
   {

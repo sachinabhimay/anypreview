@@ -2307,3 +2307,33 @@ pre.dp-nb__input {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* ---------- TIFF pages ---------- */
+.dp-tiff__page {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: var(--dp-page-shadow);
+}
+
+.dp-tiff__page img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  max-width: none;
+  image-rendering: auto;
+}
+
+.dp-tiff__page > .dp-spinner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: -12px 0 0 -12px;
+}
+
+.dp-tiff__page > .dp-message {
+  position: absolute;
+  inset: 0;
+}

@@ -3,12 +3,10 @@ import { isMetafileMime, metafileToSvg } from '@doc-preview/core';
 import type { RendererProps } from '../types';
 import { useObjectUrl } from '../useObjectUrl';
 import { useFitScale } from '../fit';
+import { decodeHeic } from './heic';
 
 /** Formats only some browsers decode natively. */
 const PARTIAL_SUPPORT: Record<string, string> = {
-  'image/heic': 'HEIC',
-  'image/heif': 'HEIF',
-  'image/tiff': 'TIFF',
   'image/jxl': 'JPEG XL',
 };
 
@@ -28,11 +26,31 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
   const containerRef = useRef<HTMLDivElement>(null);
   const [natural, setNatural] = useState<{ w: number; h: number }>();
   const [failed, setFailed] = useState(false);
+  // HEIC outside Safari: decoded through WebCodecs into a PNG when <img> can't show it.
+  const isHeic = detection.mime === 'image/heic' || detection.mime === 'image/heif';
+  const [heic, setHeic] = useState<{ url: string } | { error: string } | 'decoding'>();
 
   useEffect(() => {
     setNatural(undefined);
     setFailed(false);
+    setHeic(undefined);
   }, [url]);
+  useEffect(() => () => {
+    if (heic && typeof heic === 'object' && 'url' in heic) URL.revokeObjectURL(heic.url);
+  }, [heic]);
+
+  const onImageError = () => {
+    if (!isHeic || heic) {
+      setFailed(true);
+      return;
+    }
+    setHeic('decoding');
+    decodeHeic(data).then(
+      (blob) => setHeic({ url: URL.createObjectURL(blob) }),
+      (err: unknown) => setHeic({ error: err instanceof Error ? err.message : String(err) }),
+    );
+  };
+  const shownUrl = heic && typeof heic === 'object' && 'url' in heic ? heic.url : url;
 
   const sideways = rotation % 180 !== 0;
   const rotated = natural ? (sideways ? { w: natural.h, h: natural.w } : natural) : undefined;
@@ -43,6 +61,15 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
       <div className="dp-message dp-message--error" role="alert">
         <strong>This {detection.ext.toUpperCase()} picture can't be shown.</strong>
         <span>{converted.error}</span>
+      </div>
+    );
+  }
+
+  if (heic && typeof heic === 'object' && 'error' in heic) {
+    return (
+      <div className="dp-message dp-message--error" role="alert">
+        <strong>This browser can't display HEIC images.</strong>
+        <span>{heic.error} Safari shows them natively, as do Chrome and Edge on systems with HEVC support. You can also download the file.</span>
       </div>
     );
   }
@@ -68,10 +95,16 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
 
   return (
     <div ref={containerRef} className="dp-image" data-checker={detection.mime === 'image/png' || detection.kind === 'svg' || undefined}>
-      {url && (
+      {heic === 'decoding' && (
+        <div className="dp-message" role="status">
+          <div className="dp-spinner" aria-hidden />
+          <span>Decoding HEIC…</span>
+        </div>
+      )}
+      {shownUrl && heic !== 'decoding' && (
         <div className="dp-image__box" style={{ width: boxW, height: boxH }}>
           <img
-            src={url}
+            src={shownUrl}
             alt={fileName ?? 'Image'}
             draggable={false}
             onLoad={(e) => {
@@ -79,7 +112,7 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
               // SVGs without intrinsic size report 0; give them a sensible default.
               setNatural({ w: img.naturalWidth || 800, h: img.naturalHeight || 600 });
             }}
-            onError={() => setFailed(true)}
+            onError={onImageError}
             style={{
               width: w,
               height: h,

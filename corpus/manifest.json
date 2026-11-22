@@ -1619,6 +1619,331 @@
         "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
         "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/clusterfuzz-testcase-minimized-POIFileHandlerFuzzer-6466833057382400.emf"
       }
+    },
+    {
+      "file": "pillow/hopper.tif",
+      "format": "tiff",
+      "tier": "feature",
+      "size": 49597,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/hopper.tif",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/hopper.tif"
+      }
+    },
+    {
+      "file": "pillow/hopper_lzw.tif",
+      "format": "tiff",
+      "tier": "feature",
+      "size": 38513,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/hopper_lzw.tif",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/hopper_lzw.tif"
+      }
+    },
+    {
+      "file": "pillow/hopper_g4.tif",
+      "format": "tiff",
+      "tier": "feature",
+      "size": 2190,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/hopper_g4.tif",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/hopper_g4.tif"
+      }
+    },
+    {
+      "file": "pillow/pport_g4.tif",
+      "format": "tiff",
+      "tier": "feature",
+      "size": 224492,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/pport_g4.tif",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/pport_g4.tif"
+      }
+    },
+    {
+      "file": "pillow/hopper_jpg.tif",
+      "format": "tiff",
+      "tier": "feature",
+      "size": 17149,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/hopper_jpg.tif",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/hopper_jpg.tif"
+      }
+    },
+    {
+      "file": "pillow/tiff_tiled_ycbcr_jpeg_2x2_sampling.tif",
+      "format": "tiff",
+      "tier": "feature",
+      "size": 29653,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/tiff_tiled_ycbcr_jpeg_2x2_sampling.tif",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/tiff_tiled_ycbcr_jpeg_2x2_sampling.tif"
+      }
+    },
+    {
+      "file": "pillow/tiff_strip_ycbcr_jpeg_1x1_sampling.tif",
+      "format": "tiff",
+      "tier": "feature",
+      "size": 71401,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/tiff_strip_ycbcr_jpeg_1x1_sampling.tif",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/tiff_strip_ycbcr_jpeg_1x1_sampling.tif"
+      }
+    },
+    {
+      "file": "pillow/tiff_strip_cmyk_jpeg.tif",
+      "format": "tiff",
+      "tier": "feature",
+      "size": 30274,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/tiff_strip_cmyk_jpeg.tif",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/tiff_strip_cmyk_jpeg.tif"
+      }
+    },
+    {
+      "file": "pillow/tiff_adobe_deflate.tif",
+      "format": "tiff",
+      "tier": "feature",
+      "size": 313740,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/tiff_adobe_deflate.tif",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/tiff_adobe_deflate.tif"
+      }
+    },
+    {
+      "file": "pillow/tiff_tiled_planar_lzw.tiff",
+      "format": "tiff",
+      "tier": "feature",
+      "size": 159997,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/tiff_tiled_planar_lzw.tiff",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/tiff_tiled_planar_lzw.tiff"
+      }
+    },
+    {
+      "file": "pillow/tiff_strip_planar_16bit_RGBa.tiff",
+      "format": "tiff",
+      "tier": "feature",
+      "size": 37295,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/tiff_strip_planar_16bit_RGBa.tiff",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/tiff_strip_planar_16bit_RGBa.tiff"
+      }
+    },
+    {
+      "file": "pillow/16bit.MM.deflate.tif",
+      "format": "tiff",
+      "tier": "feature",
+      "size": 5230,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/16bit.MM.deflate.tif",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/16bit.MM.deflate.tif"
+      }
+    },
+    {
+      "file": "pillow/hopper_gray_4bpp.tif",
+      "format": "tiff",
+      "tier": "feature",
+      "size": 8414,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/hopper_gray_4bpp.tif",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/hopper_gray_4bpp.tif"
+      }
+    },
+    {
+      "file": "pillow/multipage.tiff",
+      "format": "tiff",
+      "tier": "feature",
+      "size": 816,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/multipage.tiff",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/multipage.tiff"
+      }
+    },
+    {
+      "file": "pillow/g4-multi.tiff",
+      "format": "tiff",
+      "tier": "feature",
+      "size": 3275,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/g4-multi.tiff",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/g4-multi.tiff"
+      }
+    },
+    {
+      "file": "pillow/hopper_bigtiff.tif",
+      "format": "tiff",
+      "tier": "feature",
+      "size": 49665,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/hopper_bigtiff.tif",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/hopper_bigtiff.tif"
+      }
+    },
+    {
+      "file": "pillow/g4_orientation_6.tif",
+      "format": "tiff",
+      "tier": "feature",
+      "size": 1024,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/g4_orientation_6.tif",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/g4_orientation_6.tif"
+      }
+    },
+    {
+      "file": "pillow/tiff_16bit_RGB.tiff",
+      "format": "tiff",
+      "tier": "feature",
+      "size": 24245,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/tiff_16bit_RGB.tiff",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/tiff_16bit_RGB.tiff"
+      }
+    },
+    {
+      "file": "pillow/copyleft.tiff",
+      "format": "tiff",
+      "tier": "feature",
+      "size": 7926,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/copyleft.tiff",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/copyleft.tiff"
+      }
+    },
+    {
+      "file": "pillow/pil136.tiff",
+      "format": "tiff",
+      "tier": "feature",
+      "size": 9654,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/pil136.tiff",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/pil136.tiff"
+      }
+    },
+    {
+      "file": "pillow/crash-86214e58da443d2b80820cff9677a38a33dcbbca.tif",
+      "format": "tiff",
+      "tier": "robustness",
+      "size": 286,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/crash-86214e58da443d2b80820cff9677a38a33dcbbca.tif",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/crash-86214e58da443d2b80820cff9677a38a33dcbbca.tif"
+      }
+    },
+    {
+      "file": "pillow/crash-74d2a78403a5a59db1fb0a2b8735ac068a75f6e3.tif",
+      "format": "tiff",
+      "tier": "robustness",
+      "size": 1026,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/crash-74d2a78403a5a59db1fb0a2b8735ac068a75f6e3.tif",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/crash-74d2a78403a5a59db1fb0a2b8735ac068a75f6e3.tif"
+      }
+    },
+    {
+      "file": "pillow/oom-225817ca0f8c663be7ab4b9e717b02c661e66834.tif",
+      "format": "tiff",
+      "tier": "robustness",
+      "size": 88,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/oom-225817ca0f8c663be7ab4b9e717b02c661e66834.tif",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/oom-225817ca0f8c663be7ab4b9e717b02c661e66834.tif"
+      }
+    },
+    {
+      "file": "pillow/seek_too_large.tif",
+      "format": "tiff",
+      "tier": "robustness",
+      "size": 16,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/seek_too_large.tif",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/seek_too_large.tif"
+      }
+    },
+    {
+      "file": "pillow/libtiff_segfault.tif",
+      "format": "tiff",
+      "tier": "robustness",
+      "size": 262,
+      "license": "HPND",
+      "source": {
+        "repo": "python-pillow/Pillow",
+        "path": "Tests/images/libtiff_segfault.tif",
+        "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
+        "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/libtiff_segfault.tif"
+      }
     }
   ]
 }

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { decryptOffice, detect, metafileToSvg, parseDocx, parseEmail, parsePptx, parseXlsx, WrongPasswordError } from '../src';
+import { decodeTiffPage, decryptOffice, detect, metafileToSvg, readTiff, parseDocx, parseEmail, parsePptx, parseXlsx, WrongPasswordError } from '../src';
 
 /**
  * Parses every downloaded corpus file (run `npm run corpus:fetch` first; skipped otherwise).
@@ -21,10 +21,11 @@ const PARSERS: Record<string, ((b: Uint8Array) => unknown) | undefined> = {
   email: parseEmail,
   emf: metafileToSvg,
   wmf: metafileToSvg,
+  tiff: (b: Uint8Array) => readTiff(b).pages.map((p) => decodeTiffPage(b, p)),
 };
 
 /** Formats that detect as a broader kind. */
-const KIND: Record<string, string> = { emf: 'image', wmf: 'image' };
+const KIND: Record<string, string> = { emf: 'image', wmf: 'image', tiff: 'image' };
 
 describe.skipIf(!files.length)('real-world corpus', () => {
   it.each(files.map((f) => [f.file, f] as const))('%s', async (_name, f) => {

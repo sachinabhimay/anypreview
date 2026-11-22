@@ -25,7 +25,8 @@ import '@doc-preview/react/styles.css';
 | --- | --- | --- |
 | PDF | ✅ | `pdfjs-dist` in a Web Worker, text layer, password prompt |
 | PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, SVG | ✅ | Browser decoders (SVG via `<img>`, so scripts never run) |
-| HEIC, TIFF | ⚠️ Safari only | Own decoder planned |
+| TIFF | ✅ | Own decoder in every browser: strips and tiles, none / LZW / Deflate / PackBits / CCITT G3 and G4 fax / JPEG, predictor, 1–16-bit, palette, CMYK, L\*a\*b\*, alpha, planar, BigTIFF, orientation; multi-page files show as pages with thumbnails |
+| HEIC, HEIF | ✅ where HEVC exists | Safari natively; elsewhere our own HEIF container reader (grids, rotation, mirroring) feeds the tiles to the browser's HEVC decoder (WebCodecs: Chrome and Edge on systems with HEVC support). Otherwise a clear message |
 | EMF, WMF | ✅ | Own metafile interpreter → SVG (shapes, paths, pens and brushes incl. hatches and patterns, text with per-character spacing, Symbol-font maths, clipping, world transforms, gradients, bitmaps as PNG, WMF embedded in EMF). Also used for EMF/WMF pictures inside Word, Excel and PowerPoint. Not yet: EMF+-only (GDI+) pictures |
 | CSV, TSV | ✅ | Own RFC 4180 parser with delimiter detection |
 | JSON | ✅ | Own collapsible tree view |
@@ -137,6 +138,6 @@ to produce JPEG/GIF/TIFF/HEIC/AVIF/BMP and DOCX/DOC/ODT/RTF samples.
 ## Roadmap
 
 1. **Office, small documents:** XLSX shapes; XLS / ODS.
-2. **HEIC / TIFF decoders** for browsers without native support.
+2. **HEIC without an HEVC decoder** (would need an optional plugin; see the roadmap).
 3. **Large documents:** virtualized PDF pages, canvas grid for spreadsheets, virtualized code view, range requests.
 4. **Print** across formats (search, thumbnails and outline are done).
