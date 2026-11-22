@@ -2564,3 +2564,11 @@ pre.dp-nb__input {
   outline: 2px solid var(--dp-accent);
   outline-offset: -2px;
 }
+
+/* Windowed sheets: rows far from the view are one blank spacer per block. */
+.dp-xl__grid td.dp-xl__placeholder {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: default;
+}

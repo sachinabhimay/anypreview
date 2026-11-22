@@ -28,9 +28,14 @@ import { fitNumber, fontString, measureText, useFontsVersion } from './cellFit';
 import { onTabListKeyDown } from '../../a11y';
 import { useI18n } from '../../messages';
 import { cloneForPrint, type PrintJob } from '../../print';
+import { useBlockHeights, useNearBlocks } from '../../virtual';
 
 /** Phase 1 renders plain DOM; beyond this many cells we truncate (virtualized grid comes later). */
-const MAX_CELLS = 60_000;
+/** Cells laid out at most (rows × columns). Large sheets are windowed, so this is a safety net. */
+const MAX_CELLS = 30_000_000;
+/** Sheets with more visible rows than this mount groups of rows only near the view. */
+const VIRTUAL_MIN_ROWS = 2000;
+const BLOCK_ROWS = 100;
 const MAX_COLS = 200;
 const HEADER_HEIGHT = 20;
 const GRIDLINE = '1px solid #e1e1e1';
@@ -175,10 +180,26 @@ function computeLayout(sheet: Sheet): Layout {
 
   const spans: Layout['spans'] = new Map();
   const covered = new Set<string>();
+  // First index in a sorted list at or after `v` (layouts can have a million rows).
+  const lowerBound = (list: number[], v: number) => {
+    let lo = 0;
+    let hi = list.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (list[mid]! < v) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  const between = (list: number[], a: number, b: number) => {
+    const out: number[] = [];
+    for (let i = lowerBound(list, a); i < list.length && list[i]! <= b; i++) out.push(list[i]!);
+    return out;
+  };
   for (const m of sheet.merges) {
     // Span counts only visible rows/columns; anchor at the first visible cell of the range.
-    const vr = rows.filter((r) => r >= m.r1 && r <= m.r2);
-    const vc = allCols.filter((c) => c >= m.c1 && c <= m.c2);
+    const vr = between(rows, m.r1, m.r2);
+    const vc = between(allCols, m.c1, m.c2);
     if (!vr.length || !vc.length) continue;
     const anchor = `${vr[0]},${vc[0]}`;
     spans.set(anchor, { rowSpan: vr.length, colSpan: vc.length, r2: m.r2, c2: m.c2 });
@@ -306,6 +327,7 @@ function WorkbookView({ wb, zoom, onInfo, registerNavigation }: { wb: Workbook; 
         onLink={followLink}
         scrollTo={pendingScroll}
         onScrolled={() => setPendingScroll(undefined)}
+        onInfo={onInfo}
       />
       )}
       {visible.length > 0 && (
@@ -345,9 +367,10 @@ interface GridProps {
   onLink: (href: string) => void;
   scrollTo?: Selection;
   onScrolled: () => void;
+  onInfo?: RendererProps['onInfo'];
 }
 
-function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelect, onLink, scrollTo, onScrolled }: GridProps) {
+function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelect, onLink, scrollTo, onScrolled, onInfo }: GridProps) {
   const layout = useMemo(() => computeLayout(sheet), [sheet]);
   const { m } = useI18n();
   const styleCss = useMemo(() => wb.styles.map(baseCss), [wb]);
@@ -393,11 +416,13 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
   useEffect(() => {
     if (!scrollTo) return;
     const el = scrollRef.current?.querySelector<HTMLElement>(`[data-cell="${scrollTo.row},${scrollTo.col}"]`);
-    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (el) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    else scrollToRowRef.current(scrollTo.row);
     onScrolled();
   }, [scrollTo, onScrolled]);
 
   const cellAt = (r: number, c: number) => sheet.cells.get(r)?.get(c);
+  const scrollToRowRef = useRef<(r: number) => void>(() => {});
 
   // ---------- range selection ----------
   const range: CellRange = useMemo(
@@ -427,9 +452,9 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
   const activeId = cellId(activeMerge ? activeMerge.r1 : selection.row, activeMerge ? activeMerge.c1 : selection.col);
   const reveal = (r: number, c: number) => {
     const m = mergeAt(r, c);
-    scrollRef.current
-      ?.querySelector<HTMLElement>(`[data-cell="${m ? m.r1 : r},${m ? m.c1 : c}"]`)
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const td = scrollRef.current?.querySelector<HTMLElement>(`[data-cell="${m ? m.r1 : r},${m ? m.c1 : c}"]`);
+    if (td) td.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    else scrollToRowRef.current(m ? m.r1 : r);
   };
 
   useEffect(() => {
@@ -460,19 +485,34 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
   }, [sheet, wb.styles, range]);
 
   /** One step from (r, c) through visible rows / columns, leaving merged blocks by their far edge. */
+  /**
+   * Ctrl+Arrow, as in Excel: from a filled cell with a filled neighbour, go to the last filled cell
+   * of that run; otherwise go to the next filled cell (or the edge of the grid if there is none).
+   */
+  const edge = (list: number[], from: number, dir: number, filled: (k: number) => boolean) => {
+    let k = list.indexOf(from);
+    const inside = (i: number) => i >= 0 && i < list.length;
+    if (filled(k) && inside(k + dir) && filled(k + dir)) {
+      while (inside(k + dir) && filled(k + dir)) k += dir;
+    } else {
+      k += dir;
+      while (inside(k) && !filled(k)) k += dir;
+      if (!inside(k)) k = dir > 0 ? list.length - 1 : 0;
+    }
+    return list[Math.min(Math.max(k, 0), list.length - 1)]!;
+  };
   const step = (r: number, c: number, dr: number, dc: number, toEdge: boolean) => {
     const m = mergeAt(r, c);
+    const has = (row: number, col: number) => !!cellAt(row, col)?.text;
     if (dr) {
       const from = m ? (dr > 0 ? m.r2 : m.r1) : r;
       const i = layout.rows.indexOf(from);
-      const next = toEdge ? (dr > 0 ? lastRow : firstRow) : layout.rows[Math.min(Math.max(i + dr, 0), layout.rows.length - 1)];
-      r = next ?? r;
+      r = toEdge ? edge(layout.rows, from, dr, (k) => has(layout.rows[k]!, c)) : (layout.rows[Math.min(Math.max(i + dr, 0), layout.rows.length - 1)] ?? r);
     }
     if (dc) {
       const from = m ? (dc > 0 ? m.c2 : m.c1) : c;
       const i = layout.cols.indexOf(from);
-      const next = toEdge ? (dc > 0 ? lastCol : firstCol) : layout.cols[Math.min(Math.max(i + dc, 0), layout.cols.length - 1)];
-      c = next ?? c;
+      c = toEdge ? edge(layout.cols, from, dc, (k) => has(r, layout.cols[k]!)) : (layout.cols[Math.min(Math.max(i + dc, 0), layout.cols.length - 1)] ?? c);
     }
     return { row: r, col: c };
   };
@@ -663,6 +703,102 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
     else onResize('rows', index, max ? Math.ceil(max + 4) : sheet.defaultRowHeight);
   };
 
+  // ---------- windowing (large sheets) ----------
+  const virtual = layout.rows.length > VIRTUAL_MIN_ROWS;
+  // Blocks of ~100 rows (indexes into layout.rows); a block never splits a merge, and the first
+  // one also holds the frozen rows (always mounted, they stick to the top).
+  const blocks = useMemo(() => {
+    if (!virtual) return [];
+    const reach = layout.rows.map((_, i) => i);
+    const indexOf = new Map(layout.rows.map((r, i) => [r, i]));
+    for (const [key, span] of layout.spans) {
+      const i = indexOf.get(Number(key.split(',')[0]));
+      if (i !== undefined) reach[i] = Math.max(reach[i]!, i + span.rowSpan - 1);
+    }
+    const frozenEnd = layout.rows.findIndex((r) => r >= sheet.frozenRows);
+    const out: Array<[number, number]> = [];
+    for (let start = 0; start < layout.rows.length; ) {
+      let end = Math.min(layout.rows.length, start + BLOCK_ROWS);
+      if (start === 0 && frozenEnd > end) end = frozenEnd;
+      for (let i = start; i < end; i++) end = Math.max(end, reach[i]! + 1);
+      out.push([start, Math.min(end, layout.rows.length)]);
+      start = end;
+    }
+    return out;
+  }, [virtual, layout, sheet.frozenRows]);
+  // Row tops (sheet px from the top of the grid) for placeholders and scrolling to unmounted rows.
+  const rowTops = useMemo(() => {
+    const tops = new Float64Array(layout.rows.length + 1);
+    tops[0] = HEADER_HEIGHT;
+    layout.rows.forEach((r, i) => (tops[i + 1] = tops[i]! + rowHeight(r)));
+    return tops;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout, sizes, sheet]);
+  const nearBlocks = useNearBlocks(tableRef, blocks.length, '100%', 1);
+  const blockEstimate = useCallback((b: number) => rowTops[blocks[b]![1]]! - rowTops[blocks[b]![0]]!, [rowTops, blocks]);
+  const { height: blockHeight, measure: measureBlock } = useBlockHeights(blockEstimate);
+  const renderBody = (row: (r: number) => ReactNode) => {
+    if (!virtual) return <tbody>{layout.rows.map(row)}</tbody>;
+    return blocks.map(([a, b], i) =>
+      i === 0 || nearBlocks.has(i) ? (
+        <tbody key={i} data-block={i} ref={measureBlock(i)}>
+          {layout.rows.slice(a, b).map(row)}
+        </tbody>
+      ) : (
+        <tbody key={i} data-block={i} aria-hidden>
+          <tr style={{ height: blockHeight(i) }}>
+            <td colSpan={layout.cols.length + 1} className="dp-xl__placeholder" />
+          </tr>
+        </tbody>
+      ),
+    );
+  };
+  /** Scroll so sheet row `r` is in view even if its block is not mounted (it mounts on arrival). */
+  const scrollToRow = (r: number) => {
+    const scroller = scrollRef.current;
+    const i = layout.rows.indexOf(r);
+    if (!scroller || i < 0) return;
+    const scale = screenScale();
+    const top = rowTops[i]! * scale;
+    const bottom = rowTops[i + 1]! * scale;
+    const fi = layout.rows.findIndex((x) => x >= sheet.frozenRows);
+    const frozen = (rowTops[Math.max(0, fi)] ?? HEADER_HEIGHT) * scale;
+    if (top < scroller.scrollTop + frozen) scroller.scrollTop = top - frozen;
+    else if (bottom > scroller.scrollTop + scroller.clientHeight) scroller.scrollTop = bottom - scroller.clientHeight + 4;
+  };
+  scrollToRowRef.current = scrollToRow;
+
+  // Windowed sheets: search reads every cell's shown text from the sheet, block by block.
+  useEffect(() => {
+    if (!virtual) {
+      onInfo?.({ searchIndex: undefined });
+      return;
+    }
+    const element = (b: number) => tableRef.current?.querySelector(`tbody[data-block="${b}"]`) ?? null;
+    onInfo?.({
+      searchIndex: {
+        units: blocks.length,
+        text: (b) => {
+          let out = '';
+          const [a, e] = blocks[b]!;
+          for (let i = a; i < e; i++) {
+            const r = layout.rows[i]!;
+            for (const c of layout.cols) {
+              if (layout.covered.has(`${r},${c}`)) continue;
+              const t = sheet.conditional.get(r)?.get(c)?.text ?? sheet.cells.get(r)?.get(c)?.text;
+              if (t) out += `${t}\n`;
+            }
+          }
+          return out;
+        },
+        element,
+        reveal: (b) => scrollToRowRef.current(layout.rows[blocks[b]![0]]!),
+      },
+    });
+    return () => onInfo?.({ searchIndex: undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [virtual, blocks, layout, sheet, onInfo]);
+
   return (
     <div ref={scrollRef} className="dp-xl__scroll" dir={sheet.rightToLeft ? 'rtl' : undefined} onKeyDown={onGridKeyDown}>
       <div ref={canvasRef} className="dp-xl__canvas" style={{ zoom, width: totalWidth }}>
@@ -724,8 +860,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
             ))}
           </tr>
         </thead>
-        <tbody>
-          {layout.rows.map((r) => {
+        {renderBody((r) => {
             const top = stickyTop.get(r);
             return (
               <tr key={r} data-row={r} style={{ height: rowHeight(r) }}>
@@ -914,7 +1049,6 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
               </tr>
             );
           })}
-        </tbody>
       </table>
       <div ref={outlineRef} className="dp-xl__range" hidden aria-hidden />
       {sheet.drawings.map((d, i) => {

@@ -485,3 +485,64 @@ write('deck.odp', buildOdp());
   }
   write('large.csv', rows.join('\n') + '\n');
 }
+
+// ---------- large XLSX (virtualization): 100,000 rows × 8 columns, frozen header, merges ----------
+{
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const col = (c) => String.fromCharCode(65 + c);
+  const cities = ['London', 'Paris', 'Berlin', 'Madrid', 'Rome', 'Lisbon', 'Vienna', 'Prague'];
+  const header = ['Order', 'Customer', 'City', 'Units', 'Price', 'Total', 'Shipped', 'Note'];
+  const rows = [`<row r="1">${header.map((h, c) => `<c r="${col(c)}1" t="inlineStr" s="1"><is><t>${h}</t></is></c>`).join('')}</row>`];
+  const merges = [];
+  for (let i = 1; i <= 100_000; i++) {
+    const r = i + 1;
+    const units = (i * 13) % 97 + 1;
+    const price = ((i * 7919) % 10000) / 100;
+    const name = i === 87_654 ? 'Wilhelmina Wombat' : `Customer ${i}`;
+    let note = '';
+    if (i % 5000 === 0) {
+      note = `Checkpoint ${i / 5000}`;
+      merges.push(`<mergeCell ref="G${r}:H${r}"/>`);
+    }
+    rows.push(
+      `<row r="${r}">` +
+        `<c r="A${r}"><v>${i}</v></c>` +
+        `<c r="B${r}" t="inlineStr"><is><t>${esc(name)}</t></is></c>` +
+        `<c r="C${r}" t="inlineStr"><is><t>${cities[i % cities.length]}</t></is></c>` +
+        `<c r="D${r}"><v>${units}</v></c>` +
+        `<c r="E${r}" s="2"><v>${price}</v></c>` +
+        `<c r="F${r}" s="2"><f>D${r}*E${r}</f><v>${(units * price).toFixed(2)}</v></c>` +
+        (note
+          ? `<c r="G${r}" t="inlineStr" s="3"><is><t>${note}</t></is></c>`
+          : `<c r="G${r}" t="inlineStr"><is><t>${i % 3 ? 'yes' : 'no'}</t></is></c>`) +
+        `</row>`,
+    );
+  }
+  const sheet =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+    '<cols><col min="1" max="1" width="9" customWidth="1"/><col min="2" max="2" width="22" customWidth="1"/><col min="3" max="3" width="12" customWidth="1"/><col min="7" max="8" width="12" customWidth="1"/></cols>' +
+    `<sheetData>${rows.join('')}</sheetData>` +
+    `<mergeCells count="${merges.length}">${merges.join('')}</mergeCells>` +
+    '</worksheet>';
+  const styles =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts>' +
+    '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
+    '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDE7F7"/></patternFill></fill></fills>' +
+    '<borders count="1"><border/></borders>' +
+    '<cellStyleXfs count="1"><xf/></cellStyleXfs>' +
+    '<cellXfs count="4"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"><alignment horizontal="center"/></xf></cellXfs>' +
+    '</styleSheet>';
+  const files = {
+    '[Content_Types].xml': strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'),
+    '_rels/.rels': strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
+    'xl/workbook.xml': strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Orders" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+    'xl/_rels/workbook.xml.rels': strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'),
+    'xl/worksheets/sheet1.xml': strToU8(sheet),
+    'xl/styles.xml': strToU8(styles),
+  };
+  write('large.xlsx', zipSync(files, { level: 6 }));
+}
