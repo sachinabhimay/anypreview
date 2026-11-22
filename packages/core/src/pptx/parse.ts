@@ -97,6 +97,15 @@ export function parsePptx(bytes: Uint8Array): Presentation {
   return new PptxParser(bytes).parse();
 }
 
+/**
+ * Shapes from a DrawingML shape tree in another kind of package: the pre-drawn copy of a SmartArt
+ * diagram in Word (`word/diagrams/drawing1.xml`), shapes on an Excel sheet. Coordinates are relative
+ * to the tree's frame; images are returned in `media` by package path.
+ */
+export function readShapeTree(pkg: OpcPackage, spTree: XmlElement, part: string, themePath?: string) {
+  return new PptxParser(pkg).shapeTree(spTree, part, themePath);
+}
+
 class PptxParser {
   private readonly pkg: OpcPackage;
   private readonly presPath: string;
@@ -108,9 +117,19 @@ class PptxParser {
   private tableStyles?: Map<string, XmlElement>;
   private defaultTextStyle?: XmlElement;
 
-  constructor(bytes: Uint8Array) {
-    this.pkg = new OpcPackage(bytes);
+  constructor(source: Uint8Array | OpcPackage) {
+    this.pkg = source instanceof OpcPackage ? source : new OpcPackage(source);
     this.presPath = this.pkg.mainPart() ?? 'ppt/presentation.xml';
+  }
+
+  /** Walk a DrawingML shape tree that lives outside a presentation (see `readShapeTree`). */
+  shapeTree(spTree: XmlElement, part: string, themePath: string | undefined): { elements: SlideElement[]; media: Map<string, { bytes: Uint8Array; mime: string }>; unsupported: string[] } {
+    const empty: XmlElement = { name: 'empty', attrs: {}, children: [] };
+    const theme = this.theme(themePath);
+    const master: MasterPart = { path: part, doc: empty, theme, clrMap: DEFAULT_CLR_MAP, placeholders: [], txStyles: {} };
+    const layout: LayoutPart = { path: part, doc: empty, master, clrMap: DEFAULT_CLR_MAP, placeholders: [] };
+    const ctx: WalkContext = { part, slideNumber: 0, layout, master, color: { scheme: theme.scheme, clrMap: DEFAULT_CLR_MAP }, skipPlaceholders: false, slidePaths: [] };
+    return { elements: this.tree(spTree, ctx), media: this.media, unsupported: [...this.unsupported] };
   }
 
   parse(): Presentation {

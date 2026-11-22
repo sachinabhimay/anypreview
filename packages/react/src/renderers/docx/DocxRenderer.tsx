@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { parseDocx, type Block, type DocxDocument, type DocxSection, type Inline } from '@doc-preview/core';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { parseDocx, type Block, type DocxComment, type DocxDocument, type DocxSection, type Inline } from '@doc-preview/core';
 import type { RendererProps } from '../../types';
 import { BlockBox, Blocks, DocxContext, TableView, type DocxRenderContext } from './blocks';
 import { useBlobUrls } from '../../useObjectUrl';
@@ -16,11 +16,21 @@ interface PageItem {
   clip?: [number, number];
 }
 
+/** A band of the page laid out in one section's columns (a page holds several after continuous section breaks). */
+interface Region {
+  section: number;
+  columns: PageItem[][];
+  /** Height used in each column. */
+  heights: number[];
+  /** A column break was used: the author chose where columns end, so don't balance. */
+  forced?: boolean;
+}
+
 interface PageModel {
   section: number;
   /** Index of this page within its section (for "first page" headers). */
   indexInSection: number;
-  items: PageItem[];
+  regions: Region[];
   /** Footnote labels shown at the bottom of this page. */
   footnotes: string[];
 }
@@ -38,10 +48,27 @@ interface Measurements {
   refs: Map<string, Array<{ label: string; y: number }>>;
 }
 
+/** Width of the comment margin beside each page, and its gap. */
+const COMMENTS_WIDTH = 248;
+const COMMENTS_GAP = 16;
+
 /** Height of the separator line above a page's footnotes. */
 const NOTE_SEPARATOR = 18;
 const contentHeight = (s: DocxSection) => s.page.height - s.page.marginTop - s.page.marginBottom;
 const contentWidth = (s: DocxSection) => s.page.width - s.page.marginLeft - s.page.marginRight;
+
+/** Column widths and the gaps between them for a section (one column when they wouldn't fit). */
+function columnLayout(s: DocxSection): { widths: number[]; gaps: number[] } {
+  const total = contentWidth(s);
+  const p = s.page;
+  if (p.columnWidths?.length && p.columnWidths.every((w) => w > 20)) {
+    return { widths: p.columnWidths, gaps: p.columnWidths.slice(1).map((_, i) => p.columnGaps?.[i] ?? p.columnGap) };
+  }
+  const n = p.columns;
+  const w = (total - p.columnGap * (n - 1)) / n;
+  if (n <= 1 || w < 24) return { widths: [total], gaps: [] };
+  return { widths: Array.from({ length: n }, () => w), gaps: Array.from({ length: n - 1 }, () => p.columnGap) };
+}
 
 /** Footnote labels referenced anywhere inside a block. */
 function footnotesIn(block: Block): string[] {
@@ -67,52 +94,165 @@ function footnotesIn(block: Block): string[] {
 function paginate(doc: DocxDocument, m: Measurements): PageModel[] {
   const pages: PageModel[] = [];
   let page!: PageModel;
+  let region!: Region;
+  /** Current column in the region, height used in it, and where the region starts on the page. */
+  let col = 0;
   let used = 0;
+  let regionTop = 0;
   let pageInSection = 0;
+  const columnCount = (si: number) => columnLayout(doc.sections[si]!).widths.length;
 
   const notesHeight = (labels: string[]) => (labels.length ? NOTE_SEPARATOR + labels.reduce((a, l) => a + (m.notes.get(l) ?? 0), 0) : 0);
-  const newPage = (section: number) => {
-    page = { section, indexInSection: pageInSection++, items: [], footnotes: [] };
-    pages.push(page);
+  const startRegion = (section: number) => {
+    region = { section, columns: [[]], heights: [0] };
+    page.regions.push(region);
+    col = 0;
     used = 0;
   };
-  /** Room left on the page if these extra footnotes were added. */
-  const room = (limit: number, extraNotes: string[]) => limit - used - notesHeight([...page.footnotes, ...extraNotes]);
+  const newPage = (section: number) => {
+    page = { section, indexInSection: pageInSection++, regions: [], footnotes: [] };
+    pages.push(page);
+    regionTop = 0;
+    startRegion(section);
+  };
+  /** Continue in the next column, or on a new page after the last one. */
+  const advance = (section: number) => {
+    if (col + 1 < columnCount(region.section)) {
+      region.heights[col] = used;
+      col++;
+      region.columns.push([]);
+      region.heights.push(0);
+      used = 0;
+    } else newPage(section);
+  };
+  const column = () => region.columns[col]!;
+  /** Nothing placed yet at the top of the page: a block that doesn't fit here won't fit anywhere. */
+  const fresh = () => !column().length && regionTop === 0;
+  const place = (item: PageItem, h: number) => {
+    column().push(item);
+    used += h;
+  };
+  /** Room left in the current column if these extra footnotes were added. */
+  const room = (si: number, extraNotes: string[]) => contentHeight(doc.sections[si]!) - regionTop - used - notesHeight([...page.footnotes, ...extraNotes]);
 
   doc.sections.forEach((section, si) => {
     pageInSection = 0;
     if (section.startsNewPage || !pages.length) newPage(si);
-    const limit = contentHeight(section);
+    else {
+      // Continuous section break: the new section continues below on the same page. Columns of
+      // the section that ended are balanced first, as Word does.
+      region.heights[col] = used;
+      if (!region.forced && columnCount(region.section) > 1) balance(region);
+      regionTop += Math.max(0, ...region.heights);
+      startRegion(si);
+    }
 
     section.blocks.forEach((block, bi) => {
       if (block.type === 'pageBreak') {
-        newPage(si);
+        if (block.column) {
+          region.forced = true;
+          advance(si);
+        } else newPage(si);
         return;
       }
       const h = m.blocks[si]?.[bi] ?? 0;
       const notes = footnotesIn(block);
-      if (block.type === 'paragraph' && block.pageBreakBefore && page.items.length) newPage(si);
+      if (block.type === 'paragraph' && block.pageBreakBefore && page.regions.some((r) => r.columns.some((c) => c.length))) newPage(si);
 
       if (block.type === 'table') {
-        if (h > room(limit, notes)) return placeTable(si, bi, notes);
-        page.items.push({ section: si, block: bi });
+        if (h > room(si, notes)) return placeTable(si, bi, notes);
+        place({ section: si, block: bi }, h);
         page.footnotes.push(...notes);
-        used += h;
         return;
       }
 
-      // "Keep with next": this block must share the page with the start of the next one.
+      // "Keep with next": this block must share the column with the start of the next one.
       const need = h + (block.keepNext ? firstChunk(si, bi + 1) : 0);
-      if (block.keepNext && need > room(limit, notes) && page.items.length) newPage(si);
-      if (need <= room(limit, notes) || (block.keepNext && h <= room(limit, notes))) {
-        page.items.push({ section: si, block: bi });
+      if (block.keepNext && need > room(si, notes) && column().length) advance(si);
+      if (need <= room(si, notes) || (block.keepNext && h <= room(si, notes))) {
+        place({ section: si, block: bi }, h);
         page.footnotes.push(...notes);
-        used += h;
         return;
       }
       placeParagraph(si, bi, h, block.style.widowControl, !!block.style.keepLines || !!block.keepNext);
     });
   });
+
+  /**
+   * Even out a region's columns: split its content into lines (paragraphs) and rows (tables), then
+   * find the smallest column height that holds everything in the section's columns.
+   */
+  function balance(r: Region) {
+    const n = columnCount(r.section);
+    type Atom = { item: PageItem; from: number; to: number; h: number };
+    const atoms: Atom[] = [];
+    for (const item of r.columns.flat()) {
+      const block = doc.sections[item.section]!.blocks[item.block]!;
+      const key = `${item.section}:${item.block}`;
+      if (block.type === 'table') {
+        const rows = m.rows.get(key) ?? [];
+        const [a, b] = item.rows ?? [0, block.rows.length];
+        for (let i = a; i < b; i++) atoms.push({ item, from: i, to: i + 1, h: rows[i] ?? 0 });
+        continue;
+      }
+      const h = m.blocks[item.section]?.[item.block] ?? 0;
+      const [a, b] = item.clip ?? [0, h];
+      const cuts = block.type === 'paragraph' && !block.style.keepLines ? (m.cuts.get(key) ?? []).filter((c) => c > a && c < b) : [];
+      let from = a;
+      for (const c of [...cuts, b]) {
+        atoms.push({ item, from, to: c, h: c - from });
+        from = c;
+      }
+    }
+    if (!atoms.length) return;
+    const fill = (limit: number) => {
+      const cols: Atom[][] = [[]];
+      let h = 0;
+      for (const a of atoms) {
+        if (h + a.h > limit + 0.5 && cols[cols.length - 1]!.length) {
+          cols.push([]);
+          h = 0;
+        }
+        cols[cols.length - 1]!.push(a);
+        h += a.h;
+      }
+      return cols;
+    };
+    const total = atoms.reduce((s, a) => s + a.h, 0);
+    let lo = Math.max(...atoms.map((a) => a.h));
+    let hi = Math.max(lo, total);
+    for (let i = 0; i < 24 && hi - lo > 0.5; i++) {
+      const mid = (lo + hi) / 2;
+      if (fill(mid).length <= n) hi = mid;
+      else lo = mid;
+    }
+    const cols = fill(hi);
+    // Merge consecutive atoms of the same item back into one piece.
+    r.columns = cols.map((atomsIn) => {
+      const items: PageItem[] = [];
+      let last: { item: PageItem; piece: PageItem } | undefined;
+      for (const a of atomsIn) {
+        const block = doc.sections[a.item.section]!.blocks[a.item.block]!;
+        if (last && last.item === a.item) {
+          if (last.piece.rows) last.piece.rows = [last.piece.rows[0], a.to];
+          else if (last.piece.clip) last.piece.clip = [last.piece.clip[0], a.to];
+          continue;
+        }
+        let piece: PageItem;
+        if (block.type === 'table') piece = { section: a.item.section, block: a.item.block, rows: [a.from, a.to], repeatHeader: a.from > 0 && block.rows[0]?.header };
+        else piece = { section: a.item.section, block: a.item.block, clip: [a.from, a.to] };
+        items.push(piece);
+        last = { item: a.item, piece };
+      }
+      // Whole paragraphs don't need a clip.
+      for (const it of items) {
+        const h = m.blocks[it.section]?.[it.block] ?? 0;
+        if (it.clip && it.clip[0] <= 0 && it.clip[1] >= h - 0.5) delete it.clip;
+      }
+      return items;
+    });
+    r.heights = cols.map((c) => c.reduce((s, a) => s + a.h, 0));
+  }
 
   /** Smallest piece of a block that may start a page: two lines, or a table's header rows plus one row. */
   function firstChunk(si: number, bi: number): number {
@@ -135,7 +275,6 @@ function paginate(doc: DocxDocument, m: Measurements): PageModel[] {
 
   /** Cut a paragraph between lines across as many pages as it needs. */
   function placeParagraph(si: number, bi: number, h: number, widowControl: boolean, keepTogether: boolean) {
-    const limit = contentHeight(doc.sections[si]!);
     const key = `${si}:${bi}`;
     const cuts = keepTogether ? [] : (m.cuts.get(key) ?? []);
     const refs = m.refs.get(key) ?? [];
@@ -148,69 +287,64 @@ function paginate(doc: DocxDocument, m: Measurements): PageModel[] {
     for (;;) {
       const rest = h - from;
       const tailNotes = notesIn(from, Infinity);
-      if (rest <= room(limit, tailNotes)) {
-        page.items.push({ section: si, block: bi, clip: from ? [from, h] : undefined });
+      if (rest <= room(si, tailNotes)) {
+        place({ section: si, block: bi, clip: from ? [from, h] : undefined }, rest);
         page.footnotes.push(...tailNotes);
-        used += rest;
         return;
       }
       // Furthest line break that fits together with the footnotes referenced above it.
       let k = lineFrom;
-      while (k < cuts.length && cuts[k]! - from <= room(limit, notesIn(from, cuts[k]!))) k++;
+      while (k < cuts.length && cuts[k]! - from <= room(si, notesIn(from, cuts[k]!))) k++;
       if (widowControl && lines - k < minLines) k = lines - minLines;
       if (k - lineFrom < (lineFrom === 0 ? minLines : 1)) {
-        if (!page.items.length) {
-          // Nothing fits even on an empty page (e.g. a huge image): let it overflow.
-          page.items.push({ section: si, block: bi, clip: from ? [from, h] : undefined });
+        if (fresh()) {
+          // Nothing fits even at the top of an empty page (e.g. a huge image): let it overflow.
+          place({ section: si, block: bi, clip: from ? [from, h] : undefined }, rest);
           page.footnotes.push(...tailNotes);
-          used += rest;
           return;
         }
-        newPage(si);
+        advance(si);
         continue;
       }
       const cut = cuts[k - 1]!;
-      page.items.push({ section: si, block: bi, clip: [from, cut] });
+      place({ section: si, block: bi, clip: [from, cut] }, cut - from);
       page.footnotes.push(...notesIn(from, cut));
-      used += cut - from;
       from = cut;
       lineFrom = k;
-      newPage(si);
+      advance(si);
     }
   }
 
   function placeTable(si: number, bi: number, notes: string[]) {
-    const limit = contentHeight(doc.sections[si]!);
     const table = doc.sections[si]!.blocks[bi] as Extract<Block, { type: 'table' }>;
     const rows = m.rows.get(`${si}:${bi}`) ?? [];
     const headerHeight = table.rows.reduce((a, r, i) => a + (r.header ? (rows[i] ?? 0) : 0), 0);
     let start = 0;
     let first = true;
     while (start < table.rows.length) {
-      const avail = room(limit, first ? notes : []);
+      const avail = room(si, first ? notes : []);
       let end = start;
       let h = first ? 0 : headerHeight;
       while (end < table.rows.length && h + (rows[end] ?? 0) <= avail) h += rows[end++] ?? 0;
       // Don't strand header rows (or nothing at all) at the bottom of a page.
       const leadingHeaders = table.rows.findIndex((r) => !r.header);
       const onlyHeaders = first && end <= (leadingHeaders < 0 ? table.rows.length : leadingHeaders) && end < table.rows.length;
-      if (end === start || (onlyHeaders && page.items.length)) {
-        if (page.items.length) {
-          newPage(si);
+      if (end === start || (onlyHeaders && column().length)) {
+        if (!fresh()) {
+          advance(si);
           continue;
         }
         h += rows[end++] ?? 0; // a single row taller than a page
       }
-      page.items.push({ section: si, block: bi, rows: [start, end], repeatHeader: !first });
+      place({ section: si, block: bi, rows: [start, end], repeatHeader: !first }, h);
       if (first) page.footnotes.push(...notes);
-      used += h;
       start = end;
       first = false;
-      if (start < table.rows.length) newPage(si);
+      if (start < table.rows.length) advance(si);
     }
   }
 
-  return pages.length ? pages : [{ section: 0, indexInSection: 0, items: [], footnotes: [] }];
+  return pages.length ? pages : [{ section: 0, indexInSection: 0, regions: [], footnotes: [] }];
 }
 
 /** Positions between lines of a paragraph where it can be cut, relative to its block box. */
@@ -282,6 +416,8 @@ function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument
   }, []);
 
   const needsMeasure = layout?.epoch !== fontEpoch;
+  const [showComments, setShowComments] = useState(doc.comments.length > 0);
+  const comments = useMemo(() => new Map(doc.comments.map((c) => [c.id, c])), [doc]);
   const footnotes = useMemo(() => doc.notes.filter((n) => n.kind === 'footnote'), [doc]);
   const endnotes = useMemo(() => doc.notes.filter((n) => n.kind === 'endnote'), [doc]);
 
@@ -309,8 +445,9 @@ function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument
   // Fit modes use the widest page (plus the gutter around pages) and the first page's height.
   const natural = useMemo(() => {
     const first = doc.sections[0]!.page;
-    return { w: Math.max(...doc.sections.map((s) => s.page.width)) + 32, h: first.height + 40 };
-  }, [doc]);
+    const margin = showComments ? COMMENTS_WIDTH + COMMENTS_GAP : 0;
+    return { w: Math.max(...doc.sections.map((s) => s.page.width)) + margin + 32, h: first.height + 40 };
+  }, [doc, showComments]);
   // Scale with a transform, not CSS zoom: zoom can re-wrap text differently from the measured
   // layout, while a transform is purely visual. The outer box reserves the scaled size for scrolling.
   const scale = useFitScale(rootRef, zoom, natural, onInfo, { x: 8, y: 0 });
@@ -372,7 +509,7 @@ function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument
         <DocxContext.Provider value={baseCtx}>
           <div ref={measureRef} className="dp-docx__measure" aria-hidden>
             {doc.sections.map((s, si) => (
-              <div key={si} className="dp-docx__flow" style={{ width: contentWidth(s) }}>
+              <div key={si} className="dp-docx__flow" style={{ width: columnLayout(s).widths[0] }}>
                 {s.blocks.map((b, bi) => (b.type === 'pageBreak' ? null : <BlockBox key={bi} block={b} data-measure-block={`${si}:${bi}`} />))}
               </div>
             ))}
@@ -387,12 +524,22 @@ function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument
         </DocxContext.Provider>
       )}
       {doc.unsupported.length > 0 && <div className="dp-docx__notice">Not shown yet: {doc.unsupported.join(', ')}.</div>}
+      {doc.comments.length > 0 && (
+        <div className="dp-subbar">
+          <span>
+            {doc.comments.length} comment{doc.comments.length === 1 ? '' : 's'}
+          </span>
+          <label className="dp-check">
+            <input type="checkbox" checked={showComments} onChange={(e) => setShowComments(e.target.checked)} /> Show comments
+          </label>
+        </div>
+      )}
       {pages ? (
         <div className="dp-docx__scaler" style={pagesSize ? { width: pagesSize.w * scale, height: pagesSize.h * scale } : undefined}>
         <div ref={pagesRef} className="dp-docx__pages" style={{ transform: scale !== 1 ? `scale(${scale})` : undefined }}>
           {pages.map((page, pi) => (
             <DocxContext.Provider key={pi} value={{ ...baseCtx, pageNumber: pi + 1 }}>
-              <Page doc={doc} page={page} />
+              <Page doc={doc} page={page} comments={showComments ? comments : undefined} />
             </DocxContext.Provider>
           ))}
           {endnotes.length > 0 && (
@@ -419,7 +566,8 @@ function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument
   );
 }
 
-function Page({ doc, page }: { doc: DocxDocument; page: PageModel }) {
+function Page({ doc, page, comments }: { doc: DocxDocument; page: PageModel; comments?: Map<string, DocxComment> }) {
+  const pageRef = useRef<HTMLDivElement>(null);
   const section = doc.sections[page.section]!;
   const { page: setup } = section;
   const useFirst = section.titlePage && page.indexInSection === 0;
@@ -433,32 +581,31 @@ function Page({ doc, page }: { doc: DocxDocument; page: PageModel }) {
   };
   const notes = page.footnotes.map((l) => doc.notes.find((n) => n.kind === 'footnote' && n.label === l)).filter((n) => !!n);
   return (
-    <div className="dp-docx__page" style={style} role="region" aria-label="Page">
+    <div className="dp-docx__pagerow">
+    <div ref={pageRef} className="dp-docx__page" style={style} role="region" aria-label="Page">
       {header && (
         <div className="dp-docx__header" style={{ top: setup.headerDistance, left: setup.marginLeft, right: setup.marginRight }}>
           <Blocks blocks={header} />
         </div>
       )}
-      {page.items.map((item, i) => {
-        const block = doc.sections[item.section]!.blocks[item.block] as Block;
-        if (item.rows && block.type === 'table') {
-          return (
-            <BlockBox key={i} block={block}>
-              <TableView table={block} rowStart={item.rows[0]} rowEnd={item.rows[1]} repeatHeader={item.repeatHeader} />
-            </BlockBox>
-          );
-        }
-        if (item.clip) {
-          // A slice of a paragraph that continues on another page.
-          return (
-            <div key={i} className="dp-docx__slice" style={{ height: item.clip[1] - item.clip[0] }}>
-              <div style={{ marginTop: -item.clip[0] }}>
-                <BlockBox block={block} />
-              </div>
-            </div>
-          );
-        }
-        return <BlockBox key={i} block={block} />;
+      {page.regions.map((region, ri) => {
+        const { widths, gaps } = columnLayout(doc.sections[region.section]!);
+        if (widths.length === 1) return <Fragment key={ri}>{region.columns.flat().map((item, i) => <PageItemView key={i} doc={doc} item={item} />)}</Fragment>;
+        const sep = doc.sections[region.section]!.page.columnSeparator;
+        return (
+          <div key={ri} className="dp-docx__columns">
+            {widths.map((w, ci) => (
+              <Fragment key={ci}>
+                {ci > 0 && <div className="dp-docx__colgap" data-sep={sep || undefined} style={{ width: gaps[ci - 1] }} />}
+                <div className="dp-docx__column" style={{ width: w }}>
+                  {(region.columns[ci] ?? []).map((item, i) => (
+                    <PageItemView key={i} doc={doc} item={item} />
+                  ))}
+                </div>
+              </Fragment>
+            ))}
+          </div>
+        );
       })}
       {notes.length > 0 && (
         <div className="dp-docx__footnotes dp-docx__footnotes--page" style={{ left: setup.marginLeft, right: setup.marginRight, bottom: setup.marginBottom }}>
@@ -475,6 +622,128 @@ function Page({ doc, page }: { doc: DocxDocument; page: PageModel }) {
         </div>
       )}
     </div>
+    {comments && <CommentsMargin pageRef={pageRef} comments={comments} />}
+    </div>
   );
 }
 
+/** Is `el` actually visible on its page (not in the clipped-away part of a paragraph slice)? */
+function shownOnPage(el: HTMLElement): boolean {
+  const slice = el.closest('.dp-docx__slice');
+  if (!slice) return true;
+  const r = el.getBoundingClientRect();
+  const s = slice.getBoundingClientRect();
+  const y = (r.top + r.bottom) / 2;
+  return y >= s.top && y <= s.bottom;
+}
+
+/**
+ * Comment cards beside a page, each lined up with its comment mark in the text and pushed down
+ * so they never overlap. Replies are shown inside their parent's card.
+ */
+function CommentsMargin({ pageRef, comments }: { pageRef: React.RefObject<HTMLDivElement | null>; comments: Map<string, DocxComment> }) {
+  const [anchors, setAnchors] = useState<Array<{ id: string; y: number }>>([]);
+  const [tops, setTops] = useState<number[]>([]);
+  const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
+
+  // Find comment marks on the page after every render (layout and fonts can move them).
+  useLayoutEffect(() => {
+    const page = pageRef.current;
+    if (!page) return;
+    const box = page.getBoundingClientRect();
+    const scale = page.offsetHeight ? box.height / page.offsetHeight : 1;
+    const seen = new Set<string>();
+    const found: Array<{ id: string; y: number }> = [];
+    for (const el of page.querySelectorAll<HTMLElement>('[data-comment-ref]')) {
+      const id = el.dataset.commentRef!;
+      if (seen.has(id) || !shownOnPage(el)) continue;
+      seen.add(id);
+      found.push({ id, y: (el.getBoundingClientRect().top - box.top) / scale });
+    }
+    // Replies go inside their parent's card when the parent is on this page.
+    const roots = found.filter((a) => {
+      const parent = comments.get(a.id)?.parentId;
+      return !(parent && seen.has(parent));
+    });
+    roots.sort((a, b) => a.y - b.y);
+    setAnchors((prev) => (JSON.stringify(prev) === JSON.stringify(roots) ? prev : roots));
+  });
+
+  useLayoutEffect(() => {
+    let next = 0;
+    const out = anchors.map((a, i) => {
+      const top = Math.max(a.y - 4, next);
+      next = top + (cardRefs.current[i]?.offsetHeight ?? 60) + 8;
+      return top;
+    });
+    setTops((prev) => (prev.length === out.length && prev.every((v, i) => Math.abs(v - out[i]!) < 0.5) ? prev : out));
+  }, [anchors]);
+
+  const highlight = (id: string, on: boolean) => {
+    pageRef.current?.querySelectorAll(`[data-comments~="${CSS.escape(id)}"]`).forEach((el) => el.classList.toggle('dp-docx__commented--active', on));
+  };
+  const date = (iso?: string) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  };
+  const entry = (c: DocxComment) => (
+    <div className="dp-docx__comment-entry" data-done={c.done || undefined}>
+      <div className="dp-docx__comment-head">
+        <strong>{c.author ?? 'Unknown author'}</strong>
+        {c.date && <span>{date(c.date)}</span>}
+        {c.done && <span className="dp-badge">Resolved</span>}
+      </div>
+      <Blocks blocks={c.blocks} />
+    </div>
+  );
+
+  return (
+    <aside className="dp-docx__comments" style={{ width: COMMENTS_WIDTH, marginLeft: COMMENTS_GAP }} aria-label="Comments">
+      {anchors.map((a, i) => {
+        const c = comments.get(a.id);
+        if (!c) return null;
+        const replies = [...comments.values()].filter((r) => r.parentId === c.id);
+        return (
+          <div
+            key={a.id}
+            ref={(el) => {
+              cardRefs.current[i] = el;
+            }}
+            className="dp-docx__comment"
+            style={{ top: tops[i] ?? a.y }}
+            onMouseEnter={() => highlight(c.id, true)}
+            onMouseLeave={() => highlight(c.id, false)}
+          >
+            {entry(c)}
+            {replies.map((r) => (
+              <Fragment key={r.id}>{entry(r)}</Fragment>
+            ))}
+          </div>
+        );
+      })}
+    </aside>
+  );
+}
+
+/** One placed piece: a block, some table rows, or a slice of a paragraph that continues elsewhere. */
+function PageItemView({ doc, item }: { doc: DocxDocument; item: PageItem }) {
+  const block = doc.sections[item.section]!.blocks[item.block] as Block;
+  if (item.rows && block.type === 'table') {
+    return (
+      <BlockBox block={block}>
+        <TableView table={block} rowStart={item.rows[0]} rowEnd={item.rows[1]} repeatHeader={item.repeatHeader} />
+      </BlockBox>
+    );
+  }
+  if (item.clip) {
+    return (
+      <div className="dp-docx__slice" style={{ height: item.clip[1] - item.clip[0] }}>
+        <div style={{ marginTop: -item.clip[0] }}>
+          <BlockBox block={block} />
+        </div>
+      </div>
+    );
+  }
+  return <BlockBox block={block} />;
+}

@@ -1809,3 +1809,98 @@ img.dp-xl__drawing {
   color: var(--dp-accent);
   font-weight: 600;
 }
+
+/* DOCX multi-column sections */
+.dp-docx__columns {
+  display: flex;
+  align-items: stretch;
+}
+
+.dp-docx__column {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.dp-docx__colgap {
+  flex: 0 0 auto;
+}
+
+.dp-docx__colgap[data-sep] {
+  background: linear-gradient(#000000, #000000) center / 1px 100% no-repeat;
+}
+
+/* DOCX review comments: tinted ranges and cards in a margin beside each page. */
+.dp-docx__pagerow {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+}
+
+.dp-docx__commented {
+  background-color: rgb(255 214 102 / 0.45);
+}
+
+.dp-docx__commented--active {
+  background-color: rgb(255 184 0 / 0.75);
+}
+
+.dp-docx__commentref {
+  display: inline-block;
+  width: 0;
+}
+
+.dp-docx__comments {
+  position: relative;
+  flex: none;
+  color: #1f1f1f;
+}
+
+.dp-docx__comment {
+  position: absolute;
+  left: 0;
+  right: 0;
+  padding: 8px 10px;
+  border: 1px solid #d6d6d6;
+  border-left: 3px solid #e0a800;
+  border-radius: 4px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+  font: 12px/1.4 var(--dp-font);
+  transition: box-shadow 0.15s;
+}
+
+.dp-docx__comment:hover {
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.2);
+}
+
+.dp-docx__comment-entry + .dp-docx__comment-entry {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #ececec;
+}
+
+.dp-docx__comment-entry[data-done] {
+  opacity: 0.65;
+}
+
+.dp-docx__comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  align-items: baseline;
+  margin-bottom: 2px;
+}
+
+.dp-docx__comment-head span {
+  color: #6b6b6b;
+  font-size: 11px;
+}
+
+/* Comment bodies are short notes: drop the document's paragraph spacing and sizes. */
+.dp-docx__comment p {
+  margin: 0;
+}
+
+.dp-docx__drawing {
+  position: relative;
+}

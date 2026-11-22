@@ -2,6 +2,7 @@ import { createContext, useContext, useLayoutEffect, useRef, type CSSProperties,
 import type { Block, BorderLine, Inline, Paragraph, ParagraphStyle, RunStyle, Table } from '@doc-preview/core';
 import { fontFamily, singleLineFactor } from '../../fonts';
 import { ChartView } from '../../chart/ChartView';
+import { ElementView, SlideContext } from '../pptx/slide';
 
 export interface DocxRenderContext {
   /** Package path → blob: URL. */
@@ -105,7 +106,27 @@ function InlineView({ inline }: { inline: Inline }): ReactNode {
   const ctx = useContext(DocxContext);
   switch (inline.type) {
     case 'text':
-      return <span style={runCss(inline.style)}>{inline.text}</span>;
+      // Text covered by review comments is tinted; the comment cards sit in the margin.
+      return inline.comments ? (
+        <span className="dp-docx__commented" data-comments={inline.comments.join(' ')} style={runCss(inline.style)}>
+          {inline.text}
+        </span>
+      ) : (
+        <span style={runCss(inline.style)}>{inline.text}</span>
+      );
+    case 'commentRef':
+      return <span className="dp-docx__commentref" data-comment-ref={inline.id} aria-hidden />;
+    case 'drawing':
+      // Pre-drawn shapes (SmartArt), drawn with the PowerPoint shape renderer.
+      return (
+        <span className="dp-docx__drawing" role="img" style={{ width: inline.width, height: inline.height, ...floatCss(inline.wrap), display: inline.wrap === 'block' ? 'block' : 'inline-block' }}>
+          <SlideContext.Provider value={{ media: ctx.media, onSlideLink: () => {} }}>
+            {inline.elements.map((el, i) => (
+              <ElementView key={i} el={el} />
+            ))}
+          </SlideContext.Provider>
+        </span>
+      );
     case 'tab':
       // Width is set by layoutTabs once the line is laid out.
       return (

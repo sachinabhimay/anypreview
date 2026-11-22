@@ -33,6 +33,7 @@ export const SAMPLE_GROUPS: SampleGroup[] = [
     title: 'Word',
     samples: [
       { file: 'report.docx', label: 'Word (DOCX)', hint: 'styles, lists, tables' },
+      { file: 'review.docx', label: 'Word: columns & comments', hint: 'SmartArt too' },
       { file: 'textutil.docx', label: 'DOCX from macOS', hint: 'textutil' },
     ],
   },

@@ -37,7 +37,7 @@ Already have: download, full screen, zoom, rotate, light/dark theme, presenter (
 | Type | Pending |
 | --- | --- |
 | **XLSX** | ✅ Comments/notes, conditional formatting, `####` overflow, column/row resizing. Still to do: shapes and text boxes on sheets, shrink-to-fit, freeze-pane line polish, a "show all comments" panel |
-| **DOCX** | Comments margin, multi-column sections, SmartArt (from saved drawing), tracked-changes view, EMF/WMF images, more field types |
+| **DOCX** | ✅ Comments margin, multi-column sections, SmartArt (from saved drawing). Still to do: tracked-changes view, EMF/WMF images, more field types |
 | **PPTX** | ~110 rarer preset shapes, video/audio playback, transitions and entrance animations, EMF/WMF images |
 | **PDF** | Outline panel, form filling, annotation display options (via pdf.js) |
 | **Images** | TIFF (own decoder), HEIC outside Safari, multi-page TIFF, EXIF orientation check |
@@ -69,7 +69,7 @@ Already have: download, full screen, zoom, rotate, light/dark theme, presenter (
 | 3 | ✅ XLSX comments, conditional formatting, `####`, column/row resizing (shapes moved to 11 with PPTX shapes work) | B | M |
 | 4 | ✅ Thumbnails sidebar + outline panel | A | M |
 | 5 | Print | A | M |
-| 6 | DOCX comments, columns, SmartArt | B | M |
+| 6 | ✅ DOCX comments, columns, SmartArt | B | M |
 | 7 | Password-protected Office files | C | M |
 | 8 | Jupyter notebooks, ZIP listing, email (EML/MSG) | C | M |
 | 9 | EMF/WMF images | B | L |
@@ -116,8 +116,9 @@ Charts appear in all three Office formats and are the most visible gap.
 - ✅ Resize columns and rows by dragging header edges; double-click to fit content.
 
 ### 1.3 Word gaps — M
-- Multi-column sections (CSS columns inside the page body, measured for pagination).
-- Comments in a right-hand margin, anchored to their ranges.
+- ✅ Multi-column sections: equal or custom widths, separator line, column breaks, balanced columns before a continuous section break.
+- ✅ Comments in a right-hand margin, lined up with their marks; replies and resolved state from commentsExtended; hover a card to highlight its range.
+- ✅ SmartArt drawn from the diagram's stored drawing, with the PowerPoint shape renderer.
 - Optional "show tracked changes" mode (insertions underlined, deletions struck through).
 - Remaining field types (DATE, REF with cached result), content controls (checkboxes).
 
@@ -250,6 +251,6 @@ const thumbs = useThumbnails(viewer, { width: 120 });
 | --- | --- |
 | PDF, images (except HEIC/TIFF outside Safari), CSV/TSV, JSON, Markdown, HTML, code/text, audio/video | ✅ |
 | XLSX | ✅ except shapes on sheets |
-| DOCX | ✅ except columns, comments, SmartArt, EMF/WMF |
+| DOCX | ✅ except EMF/WMF, tracked-changes view |
 | PPTX | ✅ except animations, transitions, media playback, ~110 rarer shapes |
 | DOC, XLS, PPT, ODT, ODS, ODP, RTF, EPUB, XLSB, encrypted Office | Detected only |
