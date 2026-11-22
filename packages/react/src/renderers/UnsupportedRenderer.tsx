@@ -3,9 +3,6 @@ import { formatBytes } from '../util';
 
 const PLANNED: Partial<Record<string, string>> = {
   xlsx: 'Excel binary workbooks (XLSB)',
-  ods: 'OpenDocument spreadsheets',
-  odt: 'OpenDocument text',
-  odp: 'OpenDocument presentations',
   doc: 'legacy Word documents',
   xls: 'legacy Excel spreadsheets',
   ppt: 'legacy PowerPoint presentations',

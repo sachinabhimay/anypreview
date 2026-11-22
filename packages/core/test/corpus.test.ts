@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { decodeTiffPage, decryptOffice, detect, metafileToSvg, readTiff, parseDocx, parseEmail, parsePptx, parseXlsx, WrongPasswordError } from '../src';
+import { decodeTiffPage, decryptOffice, detect, metafileToSvg, parseOdp, parseOds, parseOdt, readTiff, parseDocx, parseEmail, parsePptx, parseXlsx, WrongPasswordError } from '../src';
 
 /**
  * Parses every downloaded corpus file (run `npm run corpus:fetch` first; skipped otherwise).
@@ -22,6 +22,9 @@ const PARSERS: Record<string, ((b: Uint8Array) => unknown) | undefined> = {
   emf: metafileToSvg,
   wmf: metafileToSvg,
   tiff: (b: Uint8Array) => readTiff(b).pages.map((p) => decodeTiffPage(b, p)),
+  odt: parseOdt,
+  ods: parseOds,
+  odp: parseOdp,
 };
 
 /** Formats that detect as a broader kind. */

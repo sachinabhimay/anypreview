@@ -3,6 +3,7 @@ import type { Block, BorderLine, Inline, Paragraph, ParagraphStyle, RunStyle, Ta
 import { fontFamily, singleLineFactor } from '../../fonts';
 import { ChartView } from '../../chart/ChartView';
 import { ElementView, SlideContext } from '../pptx/slide';
+import { CopyTab } from '../../CopyTab';
 
 export interface DocxRenderContext {
   /** Package path → blob: URL. */
@@ -291,7 +292,7 @@ export function ParagraphView({ p }: { p: Paragraph }) {
       }}
     >
       {p.marker.text}
-      {p.marker.suffix === 'space' ? ' ' : ''}
+      {p.marker.suffix === 'space' ? ' ' : p.marker.suffix === 'tab' ? <CopyTab /> : null}
     </span>
   );
   const heading = p.headingLevel ? { role: 'heading', 'aria-level': p.headingLevel } : {};

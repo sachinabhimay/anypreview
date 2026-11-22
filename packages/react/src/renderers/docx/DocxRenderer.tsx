@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { parseDocx, type Block, type DocxComment, type DocxDocument, type DocxSection, type Inline } from '@doc-preview/core';
+import { parseDocx, parseOdt, type Block, type DocxComment, type DocxDocument, type DocxSection, type Inline } from '@doc-preview/core';
 import type { RendererProps } from '../../types';
 import { BlockBox, Blocks, DocxContext, TableView, type DocxRenderContext } from './blocks';
 import { useBlobUrls } from '../../useObjectUrl';
@@ -367,14 +367,14 @@ function lineCuts(block: HTMLElement): number[] {
   return cuts;
 }
 
-export default function DocxRenderer({ data, zoom, onInfo, registerNavigation }: RendererProps) {
+export default function DocxRenderer({ data, detection, zoom, onInfo, registerNavigation }: RendererProps) {
   const parsed = useMemo((): { doc: DocxDocument } | { error: Error } => {
     try {
-      return { doc: parseDocx(data) };
+      return { doc: detection.kind === 'odt' ? parseOdt(data) : parseDocx(data) };
     } catch (err) {
       return { error: err instanceof Error ? err : new Error(String(err)) };
     }
-  }, [data]);
+  }, [data, detection.kind]);
 
   if ('error' in parsed) {
     return (

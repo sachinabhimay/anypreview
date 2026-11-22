@@ -84,11 +84,18 @@ export const SAMPLE_GROUPS: SampleGroup[] = [
     samples: [{ file: 'tone.wav', label: 'WAV audio' }],
   },
   {
+    title: 'OpenDocument',
+    samples: [
+      { file: 'open.odt', label: 'Text (ODT)' },
+      { file: 'budget.ods', label: 'Spreadsheet (ODS)' },
+      { file: 'deck.odp', label: 'Presentation (ODP)' },
+    ],
+  },
+  {
     title: 'Office',
     status: 'next',
     samples: [
       { file: 'legacy.doc', label: 'Word 97 (DOC)' },
-      { file: 'open.odt', label: 'OpenDocument (ODT)' },
       { file: 'rich.rtf', label: 'RTF' },
     ],
   },

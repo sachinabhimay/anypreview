@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { parsePptx, type Presentation } from '@doc-preview/core';
+import { parseOdp, parsePptx, type Presentation } from '@doc-preview/core';
 import type { RendererProps } from '../../types';
 import { useBlobUrls } from '../../useObjectUrl';
 import { useFitScale, usePageTracking } from '../../fit';
 import { domThumbnails } from '../../outline';
 import { SlideCanvas, SlideContext, type SlideRenderContext } from './slide';
 
-export default function PptxRenderer({ data, zoom, onInfo, registerNavigation }: RendererProps) {
+export default function PptxRenderer({ data, detection, zoom, onInfo, registerNavigation }: RendererProps) {
   const parsed = useMemo((): { pres: Presentation } | { error: Error } => {
     try {
-      return { pres: parsePptx(data) };
+      return { pres: detection.kind === 'odp' ? parseOdp(data) : parsePptx(data) };
     } catch (err) {
       return { error: err instanceof Error ? err : new Error(String(err)) };
     }
-  }, [data]);
+  }, [data, detection.kind]);
 
   if ('error' in parsed) {
     return (

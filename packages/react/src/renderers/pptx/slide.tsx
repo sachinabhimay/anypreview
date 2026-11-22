@@ -13,6 +13,7 @@ import type {
   TextParagraph,
 } from '@doc-preview/core';
 import { fontFamily } from '../../fonts';
+import { CopyTab } from '../../CopyTab';
 import { ChartView } from '../../chart/ChartView';
 
 export interface SlideRenderContext {
@@ -160,6 +161,7 @@ function Paragraph({ p, first }: { p: TextParagraph; first: boolean }) {
           }}
         >
           {p.bullet.text}
+          <CopyTab />
         </span>
       )}
       {p.runs.map((r, i) => (

@@ -2404,3 +2404,82 @@ pre.dp-nb__input {
   overflow: visible;
   pointer-events: none;
 }
+
+/* Spreadsheet range selection */
+.dp-xl__grid {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dp-xl__scroll:focus {
+  outline: none;
+}
+
+.dp-xl__scroll:focus-visible .dp-xl__grid td.dp-xl__sel {
+  outline-width: 3px;
+}
+
+.dp-xl__grid td.dp-xl__inrange:not([style*='sticky']) {
+  position: relative;
+}
+
+.dp-xl__grid td.dp-xl__inrange::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(16, 124, 65, 0.12);
+  pointer-events: none;
+}
+
+.dp-xl__range {
+  position: absolute;
+  border: 2px solid #107c41;
+  pointer-events: none;
+  z-index: 2;
+  box-sizing: border-box;
+}
+
+.dp-xl__colhead,
+.dp-xl__rowhead {
+  cursor: pointer;
+}
+
+/* Viewer chrome never ends up in copied text: only the document's own content is selectable. */
+.dp-root :is(
+    .dp-toolbar,
+    .dp-sidebar,
+    .dp-subbar,
+    .dp-segmented,
+    .dp-btn,
+    .dp-check,
+    .dp-badge,
+    .dp-table__rownum,
+    .dp-table__corner,
+    .dp-json__toggle,
+    .dp-pptx__caption,
+    .dp-presenter__count,
+    .dp-xl__formula .dp-xl__ref,
+    .dp-xl__fx,
+    .dp-xl__tabs,
+    .dp-xl__notice,
+    .dp-email__notice,
+    .dp-docx__comment-head,
+    .dp-image__info
+  ) {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dp-root :is(input, textarea) {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.dp-copytab {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: pre;
+}

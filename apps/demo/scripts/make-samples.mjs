@@ -10,6 +10,7 @@ import { buildSampleXlsx } from './xlsx-sample.mjs';
 import { buildReviewDocx, buildSampleDocx } from './docx-sample.mjs';
 import { buildMediaPptx, buildSamplePptx } from './pptx-sample.mjs';
 import { buildArchive, buildEml, buildNotebook } from './misc-samples.mjs';
+import { buildOdp, buildOds } from './odf-sample.mjs';
 import { readFileSync } from 'node:fs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -414,3 +415,7 @@ write('archive.zip', buildArchive({
   'reports/budget.xlsx': readFileSync(join(out, 'budget.xlsx')),
   'src/app.ts': readFileSync(join(out, 'app.ts')),
 }));
+
+// ---------- OpenDocument ----------
+write('budget.ods', buildOds());
+write('deck.odp', buildOdp());

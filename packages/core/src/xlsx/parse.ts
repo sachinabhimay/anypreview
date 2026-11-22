@@ -142,7 +142,7 @@ export function parseXlsx(bytes: Uint8Array, options: ParseXlsxOptions = {}): Wo
   return { sheets, styles, dxfs, date1904, defaultFont, media };
 }
 
-function emptySheet(name: string, state: Sheet['state'], font: FontStyle, unsupported: string[] = []): Sheet {
+export function emptySheet(name: string, state: Sheet['state'], font: FontStyle, unsupported: string[] = []): Sheet {
   const mdw = maxDigitWidth(font);
   return {
     name,

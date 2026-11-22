@@ -1944,6 +1944,201 @@
         "commit": "4728e8ab35421715499c829a46a0fea93ce33c5f",
         "url": "https://raw.githubusercontent.com/python-pillow/Pillow/4728e8ab35421715499c829a46a0fea93ce33c5f/Tests/images/libtiff_segfault.tif"
       }
+    },
+    {
+      "file": "libreoffice/listformat.odt",
+      "format": "odt",
+      "tier": "feature",
+      "size": 9221,
+      "license": "MPL-2.0",
+      "source": {
+        "repo": "LibreOffice/core",
+        "path": "sw/qa/extras/odfexport/data/listformat.odt",
+        "commit": "e2dc267756d88e979036b1a5715d8c585a9e85e6",
+        "url": "https://raw.githubusercontent.com/LibreOffice/core/e2dc267756d88e979036b1a5715d8c585a9e85e6/sw/qa/extras/odfexport/data/listformat.odt"
+      }
+    },
+    {
+      "file": "libreoffice/border_types.odt",
+      "format": "odt",
+      "tier": "feature",
+      "size": 10656,
+      "license": "MPL-2.0",
+      "source": {
+        "repo": "LibreOffice/core",
+        "path": "sw/qa/extras/odfexport/data/border_types.odt",
+        "commit": "e2dc267756d88e979036b1a5715d8c585a9e85e6",
+        "url": "https://raw.githubusercontent.com/LibreOffice/core/e2dc267756d88e979036b1a5715d8c585a9e85e6/sw/qa/extras/odfexport/data/border_types.odt"
+      }
+    },
+    {
+      "file": "libreoffice/nestedTableInFooter.odt",
+      "format": "odt",
+      "tier": "feature",
+      "size": 8611,
+      "license": "MPL-2.0",
+      "source": {
+        "repo": "LibreOffice/core",
+        "path": "sw/qa/extras/odfexport/data/nestedTableInFooter.odt",
+        "commit": "e2dc267756d88e979036b1a5715d8c585a9e85e6",
+        "url": "https://raw.githubusercontent.com/LibreOffice/core/e2dc267756d88e979036b1a5715d8c585a9e85e6/sw/qa/extras/odfexport/data/nestedTableInFooter.odt"
+      }
+    },
+    {
+      "file": "libreoffice/framebackgrounds.odt",
+      "format": "odt",
+      "tier": "feature",
+      "size": 14327,
+      "license": "MPL-2.0",
+      "source": {
+        "repo": "LibreOffice/core",
+        "path": "sw/qa/extras/odfexport/data/framebackgrounds.odt",
+        "commit": "e2dc267756d88e979036b1a5715d8c585a9e85e6",
+        "url": "https://raw.githubusercontent.com/LibreOffice/core/e2dc267756d88e979036b1a5715d8c585a9e85e6/sw/qa/extras/odfexport/data/framebackgrounds.odt"
+      }
+    },
+    {
+      "file": "libreoffice/ooo321_stylepagenumber.odt",
+      "format": "odt",
+      "tier": "feature",
+      "size": 8558,
+      "license": "MPL-2.0",
+      "source": {
+        "repo": "LibreOffice/core",
+        "path": "sw/qa/extras/odfexport/data/ooo321_stylepagenumber.odt",
+        "commit": "e2dc267756d88e979036b1a5715d8c585a9e85e6",
+        "url": "https://raw.githubusercontent.com/LibreOffice/core/e2dc267756d88e979036b1a5715d8c585a9e85e6/sw/qa/extras/odfexport/data/ooo321_stylepagenumber.odt"
+      }
+    },
+    {
+      "file": "libreoffice/basic-cell-content.ods",
+      "format": "ods",
+      "tier": "feature",
+      "size": 10552,
+      "license": "MPL-2.0",
+      "source": {
+        "repo": "LibreOffice/core",
+        "path": "sc/qa/unit/data/ods/basic-cell-content.ods",
+        "commit": "e2dc267756d88e979036b1a5715d8c585a9e85e6",
+        "url": "https://raw.githubusercontent.com/LibreOffice/core/e2dc267756d88e979036b1a5715d8c585a9e85e6/sc/qa/unit/data/ods/basic-cell-content.ods"
+      }
+    },
+    {
+      "file": "libreoffice/border.ods",
+      "format": "ods",
+      "tier": "feature",
+      "size": 7718,
+      "license": "MPL-2.0",
+      "source": {
+        "repo": "LibreOffice/core",
+        "path": "sc/qa/unit/data/ods/border.ods",
+        "commit": "e2dc267756d88e979036b1a5715d8c585a9e85e6",
+        "url": "https://raw.githubusercontent.com/LibreOffice/core/e2dc267756d88e979036b1a5715d8c585a9e85e6/sc/qa/unit/data/ods/border.ods"
+      }
+    },
+    {
+      "file": "libreoffice/merged.ods",
+      "format": "ods",
+      "tier": "feature",
+      "size": 7723,
+      "license": "MPL-2.0",
+      "source": {
+        "repo": "LibreOffice/core",
+        "path": "sc/qa/unit/data/ods/merged.ods",
+        "commit": "e2dc267756d88e979036b1a5715d8c585a9e85e6",
+        "url": "https://raw.githubusercontent.com/LibreOffice/core/e2dc267756d88e979036b1a5715d8c585a9e85e6/sc/qa/unit/data/ods/merged.ods"
+      }
+    },
+    {
+      "file": "libreoffice/custom_column_width.ods",
+      "format": "ods",
+      "tier": "feature",
+      "size": 8804,
+      "license": "MPL-2.0",
+      "source": {
+        "repo": "LibreOffice/core",
+        "path": "sc/qa/unit/data/ods/custom_column_width.ods",
+        "commit": "e2dc267756d88e979036b1a5715d8c585a9e85e6",
+        "url": "https://raw.githubusercontent.com/LibreOffice/core/e2dc267756d88e979036b1a5715d8c585a9e85e6/sc/qa/unit/data/ods/custom_column_width.ods"
+      }
+    },
+    {
+      "file": "libreoffice/date-time-functions.ods",
+      "format": "ods",
+      "tier": "feature",
+      "size": 12671,
+      "license": "MPL-2.0",
+      "source": {
+        "repo": "LibreOffice/core",
+        "path": "sc/qa/unit/data/ods/date-time-functions.ods",
+        "commit": "e2dc267756d88e979036b1a5715d8c585a9e85e6",
+        "url": "https://raw.githubusercontent.com/LibreOffice/core/e2dc267756d88e979036b1a5715d8c585a9e85e6/sc/qa/unit/data/ods/date-time-functions.ods"
+      }
+    },
+    {
+      "file": "libreoffice/Table_with_Cell_Fill.odp",
+      "format": "odp",
+      "tier": "feature",
+      "size": 28869,
+      "license": "MPL-2.0",
+      "source": {
+        "repo": "LibreOffice/core",
+        "path": "sd/qa/unit/data/odp/Table_with_Cell_Fill.odp",
+        "commit": "e2dc267756d88e979036b1a5715d8c585a9e85e6",
+        "url": "https://raw.githubusercontent.com/LibreOffice/core/e2dc267756d88e979036b1a5715d8c585a9e85e6/sd/qa/unit/data/odp/Table_with_Cell_Fill.odp"
+      }
+    },
+    {
+      "file": "libreoffice/closed-shapes.odp",
+      "format": "odp",
+      "tier": "feature",
+      "size": 16370,
+      "license": "MPL-2.0",
+      "source": {
+        "repo": "LibreOffice/core",
+        "path": "sd/qa/unit/data/odp/closed-shapes.odp",
+        "commit": "e2dc267756d88e979036b1a5715d8c585a9e85e6",
+        "url": "https://raw.githubusercontent.com/LibreOffice/core/e2dc267756d88e979036b1a5715d8c585a9e85e6/sd/qa/unit/data/odp/closed-shapes.odp"
+      }
+    },
+    {
+      "file": "libreoffice/preset-shapes-export.odp",
+      "format": "odp",
+      "tier": "feature",
+      "size": 21208,
+      "license": "MPL-2.0",
+      "source": {
+        "repo": "LibreOffice/core",
+        "path": "sd/qa/unit/data/odp/preset-shapes-export.odp",
+        "commit": "e2dc267756d88e979036b1a5715d8c585a9e85e6",
+        "url": "https://raw.githubusercontent.com/LibreOffice/core/e2dc267756d88e979036b1a5715d8c585a9e85e6/sd/qa/unit/data/odp/preset-shapes-export.odp"
+      }
+    },
+    {
+      "file": "libreoffice/BulletsAsImage.odp",
+      "format": "odp",
+      "tier": "feature",
+      "size": 10754,
+      "license": "MPL-2.0",
+      "source": {
+        "repo": "LibreOffice/core",
+        "path": "sd/qa/unit/data/odp/BulletsAsImage.odp",
+        "commit": "e2dc267756d88e979036b1a5715d8c585a9e85e6",
+        "url": "https://raw.githubusercontent.com/LibreOffice/core/e2dc267756d88e979036b1a5715d8c585a9e85e6/sd/qa/unit/data/odp/BulletsAsImage.odp"
+      }
+    },
+    {
+      "file": "libreoffice/masterpage_style_parent.odp",
+      "format": "odp",
+      "tier": "feature",
+      "size": 17790,
+      "license": "MPL-2.0",
+      "source": {
+        "repo": "LibreOffice/core",
+        "path": "sd/qa/unit/data/odp/masterpage_style_parent.odp",
+        "commit": "e2dc267756d88e979036b1a5715d8c585a9e85e6",
+        "url": "https://raw.githubusercontent.com/LibreOffice/core/e2dc267756d88e979036b1a5715d8c585a9e85e6/sd/qa/unit/data/odp/masterpage_style_parent.odp"
+      }
     }
   ]
 }

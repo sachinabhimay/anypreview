@@ -14,7 +14,7 @@ export const defaultRenderers: RendererDefinition[] = [
   { id: 'json', kinds: ['json'], load: () => import('./renderers/JsonRenderer'), zoom: 'css' },
   {
     id: 'xlsx',
-    kinds: ['xlsx'],
+    kinds: ['xlsx', 'ods'],
     // XLSB is a binary format; it falls through to the unsupported view for now.
     test: (d) => d.ext !== 'xlsb' && !d.encrypted,
     load: () => import('./renderers/xlsx/XlsxRenderer'),
@@ -23,7 +23,7 @@ export const defaultRenderers: RendererDefinition[] = [
   },
   {
     id: 'docx',
-    kinds: ['docx'],
+    kinds: ['docx', 'odt'],
     test: (d) => !d.encrypted,
     load: () => import('./renderers/docx/DocxRenderer'),
     // Zoom scales the pages; layout is measured at 100% so page breaks don't move.
@@ -32,7 +32,7 @@ export const defaultRenderers: RendererDefinition[] = [
   },
   {
     id: 'pptx',
-    kinds: ['pptx'],
+    kinds: ['pptx', 'odp'],
     test: (d) => !d.encrypted,
     load: () => import('./renderers/pptx/PptxRenderer'),
     zoom: 'native',

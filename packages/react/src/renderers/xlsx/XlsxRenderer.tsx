@@ -1,7 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import {
   columnLetters,
+  copyRange,
+  expandToMerges,
   parseCellRef,
+  rangeOf,
+  type CellRange,
+  parseOds,
   parseXlsx,
   type BorderEdge,
   type Cell,
@@ -138,8 +143,11 @@ function Runs({ runs }: { runs: TextRun[] }) {
 }
 
 interface Selection {
+  /** The active cell (shown in the formula bar). */
   row: number;
   col: number;
+  /** The range's other corner when more than one cell is selected. */
+  end?: { row: number; col: number };
 }
 
 interface Layout {
@@ -183,16 +191,16 @@ function computeLayout(sheet: Sheet): Layout {
   };
 }
 
-export default function XlsxRenderer({ data, zoom: zoomRequest, onInfo, registerNavigation }: RendererProps) {
+export default function XlsxRenderer({ data, detection, zoom: zoomRequest, onInfo, registerNavigation }: RendererProps) {
   // Spreadsheets have no page to fit: fit modes mean 100%.
   const zoom = typeof zoomRequest === 'number' ? zoomRequest : 1;
   const parsed = useMemo((): { wb: Workbook } | { error: Error } => {
     try {
-      return { wb: parseXlsx(data) };
+      return { wb: detection.kind === 'ods' ? parseOds(data) : parseXlsx(data) };
     } catch (err) {
       return { error: err instanceof Error ? err : new Error(String(err)) };
     }
-  }, [data]);
+  }, [data, detection.kind]);
 
   if ('error' in parsed) {
     return (
@@ -378,6 +386,169 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
   }, [scrollTo, onScrolled]);
 
   const cellAt = (r: number, c: number) => sheet.cells.get(r)?.get(c);
+
+  // ---------- range selection ----------
+  const range: CellRange = useMemo(
+    () => expandToMerges(rangeOf(selection, selection.end ?? selection), sheet.merges),
+    [selection, sheet.merges],
+  );
+  const multi = range.r1 !== range.r2 || range.c1 !== range.c2;
+  const inRange = (r: number, c: number) => multi && r >= range.r1 && r <= range.r2 && c >= range.c1 && c <= range.c2;
+  const dragRef = useRef<'cells' | 'cols' | 'rows' | undefined>(undefined);
+  // Latest selection, so fast key repeats and drags never act on a stale render.
+  const selRef = useRef(selection);
+  selRef.current = selection;
+  const select = (s: Selection) => {
+    selRef.current = s;
+    onSelect(s);
+  };
+  const firstRow = layout.rows[0] ?? 0;
+  const lastRow = layout.rows[layout.rows.length - 1] ?? 0;
+  const firstCol = layout.cols[0] ?? 0;
+  const lastCol = layout.cols[layout.cols.length - 1] ?? 0;
+  const mergeAt = (r: number, c: number) => sheet.merges.find((m) => r >= m.r1 && r <= m.r2 && c >= m.c1 && c <= m.c2);
+  const focusGrid = () => scrollRef.current?.focus({ preventScroll: true });
+  const reveal = (r: number, c: number) => {
+    const m = mergeAt(r, c);
+    scrollRef.current
+      ?.querySelector<HTMLElement>(`[data-cell="${m ? m.r1 : r},${m ? m.c1 : c}"]`)
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+
+  useEffect(() => {
+    const up = () => (dragRef.current = undefined);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    return () => {
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
+  }, []);
+
+  // Copy the selected range (Ctrl/Cmd+C or the browser's Copy) as TSV plus an HTML table.
+  useEffect(() => {
+    const onCopy = (e: ClipboardEvent) => {
+      const host = scrollRef.current;
+      if (!host || !host.contains(document.activeElement)) return;
+      // Text the user selected in the page (e.g. inside a comment card) copies as usual.
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed && sel.toString()) return;
+      const { text, html } = copyRange(sheet, wb.styles, range);
+      e.clipboardData?.setData('text/plain', text);
+      e.clipboardData?.setData('text/html', html);
+      e.preventDefault();
+    };
+    document.addEventListener('copy', onCopy);
+    return () => document.removeEventListener('copy', onCopy);
+  }, [sheet, wb.styles, range]);
+
+  /** One step from (r, c) through visible rows / columns, leaving merged blocks by their far edge. */
+  const step = (r: number, c: number, dr: number, dc: number, toEdge: boolean) => {
+    const m = mergeAt(r, c);
+    if (dr) {
+      const from = m ? (dr > 0 ? m.r2 : m.r1) : r;
+      const i = layout.rows.indexOf(from);
+      const next = toEdge ? (dr > 0 ? lastRow : firstRow) : layout.rows[Math.min(Math.max(i + dr, 0), layout.rows.length - 1)];
+      r = next ?? r;
+    }
+    if (dc) {
+      const from = m ? (dc > 0 ? m.c2 : m.c1) : c;
+      const i = layout.cols.indexOf(from);
+      const next = toEdge ? (dc > 0 ? lastCol : firstCol) : layout.cols[Math.min(Math.max(i + dc, 0), layout.cols.length - 1)];
+      c = next ?? c;
+    }
+    return { row: r, col: c };
+  };
+
+  const onGridKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.defaultPrevented || e.altKey) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      select({ row: firstRow, col: firstCol, end: { row: lastRow, col: lastCol } });
+      return;
+    }
+    const dirs: Record<string, [number, number]> = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowRight: [1, 0], ArrowLeft: [-1, 0] };
+    const d = dirs[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const horizontal = e.key === 'ArrowRight' || e.key === 'ArrowLeft';
+    const rtl = sheet.rightToLeft && horizontal ? -1 : 1;
+    const [dr, dc] = horizontal ? [0, d[0] * rtl] : [d[0], 0];
+    if (e.shiftKey) {
+      const cur = selRef.current;
+      const end = cur.end ?? cur;
+      const next = step(end.row, end.col, dr, dc, mod);
+      select({ row: cur.row, col: cur.col, end: next });
+      reveal(next.row, next.col);
+    } else {
+      const next = step(selRef.current.row, selRef.current.col, dr, dc, mod);
+      const m = mergeAt(next.row, next.col);
+      select(m ? { row: m.r1, col: m.c1 } : next);
+      reveal(next.row, next.col);
+    }
+  };
+
+  const cellPointerDown = (e: ReactPointerEvent<HTMLElement>, r: number, c: number) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest('a[href]')) return;
+    if (e.pointerType === 'mouse') e.preventDefault(); // no text selection while dragging a range
+    focusGrid();
+    if (e.shiftKey) select({ row: selRef.current.row, col: selRef.current.col, end: { row: r, col: c } });
+    else select({ row: r, col: c });
+    if (e.pointerType === 'mouse') dragRef.current = 'cells';
+  };
+  const cellPointerEnter = (r: number, c: number) => {
+    if (dragRef.current !== 'cells') return;
+    select({ row: selRef.current.row, col: selRef.current.col, end: { row: r, col: c } });
+  };
+  const headerPointerDown = (e: ReactPointerEvent<HTMLElement>, kind: 'cols' | 'rows', index: number) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    focusGrid();
+    const cols = kind === 'cols';
+    const end = cols ? { row: lastRow, col: index } : { row: index, col: lastCol };
+    if (e.shiftKey) {
+      const a = cols ? { row: firstRow, col: selRef.current.col } : { row: selRef.current.row, col: firstCol };
+      select({ ...a, end });
+    } else select({ ...(cols ? { row: firstRow, col: index } : { row: index, col: firstCol }), end });
+    if (e.pointerType === 'mouse') dragRef.current = kind;
+  };
+  const headerPointerEnter = (kind: 'cols' | 'rows', index: number) => {
+    if (dragRef.current !== kind) return;
+    select({ row: selRef.current.row, col: selRef.current.col, end: kind === 'cols' ? { row: lastRow, col: index } : { row: index, col: lastCol } });
+  };
+
+  // The range outline, measured from the corner cells after layout.
+  const outlineRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = outlineRef.current;
+    const canvas = canvasRef.current;
+    if (!box || !canvas) return;
+    const corner = (r: number, c: number) => {
+      const m = mergeAt(r, c);
+      return canvas.querySelector<HTMLElement>(`td[data-cell="${m ? m.r1 : r},${m ? m.c1 : c}"]`);
+    };
+    // Nearest visible rows / columns inside the range (hidden ones have no cells).
+    const vr = layout.rows.filter((x) => x >= range.r1 && x <= range.r2);
+    const vc = layout.cols.filter((x) => x >= range.c1 && x <= range.c2);
+    const a = multi && vr.length && vc.length ? corner(vr[0]!, vc[0]!) : null;
+    const b = multi && vr.length && vc.length ? corner(vr[vr.length - 1]!, vc[vc.length - 1]!) : null;
+    if (!a || !b) {
+      box.hidden = true;
+      return;
+    }
+    const scale = screenScale();
+    const host = canvas.getBoundingClientRect();
+    const ra = a.getBoundingClientRect();
+    const rb = b.getBoundingClientRect();
+    const left = Math.min(ra.left, rb.left);
+    const right = Math.max(ra.right, rb.right);
+    box.hidden = false;
+    box.style.left = `${(left - host.left) / scale}px`;
+    box.style.top = `${(ra.top - host.top) / scale}px`;
+    box.style.width = `${(right - left) / scale}px`;
+    box.style.height = `${(rb.bottom - ra.top) / scale}px`;
+  });
   const styleOf = (r: number, c: number, cell: Cell | undefined) =>
     cell?.style ?? sheet.rows.get(r)?.style ?? sheet.cols.get(c)?.style ?? 0;
 
@@ -472,7 +643,16 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
   };
 
   return (
-    <div ref={scrollRef} className="dp-xl__scroll" dir={sheet.rightToLeft ? 'rtl' : undefined}>
+    <div
+      ref={scrollRef}
+      className="dp-xl__scroll"
+      dir={sheet.rightToLeft ? 'rtl' : undefined}
+      tabIndex={0}
+      role="grid"
+      aria-label={`${sheet.name}: cells`}
+      aria-multiselectable
+      onKeyDown={onGridKeyDown}
+    >
       <div ref={canvasRef} className="dp-xl__canvas" style={{ zoom, width: totalWidth }}>
       <table ref={tableRef} className="dp-xl__grid" style={{ width: totalWidth }}>
         <colgroup>
@@ -483,12 +663,23 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
         </colgroup>
         <thead>
           <tr style={{ height: HEADER_HEIGHT }}>
-            <th className="dp-xl__corner" />
+            <th
+              className="dp-xl__corner"
+              title="Select all"
+              onPointerDown={(e) => {
+                if (e.button !== 0) return;
+                e.preventDefault();
+                focusGrid();
+                onSelect({ row: firstRow, col: firstCol, end: { row: lastRow, col: lastCol } });
+              }}
+            />
             {layout.cols.map((c) => (
               <th
                 key={c}
                 className="dp-xl__colhead"
-                data-active={c === selection.col || undefined}
+                data-active={(c >= range.c1 && c <= range.c2) || undefined}
+                onPointerDown={(e) => headerPointerDown(e, 'cols', c)}
+                onPointerEnter={() => headerPointerEnter('cols', c)}
                 style={stickyLeft.has(c) ? { left: stickyLeft.get(c), zIndex: 5 } : undefined}
               >
                 {columnLetters(c)}
@@ -510,7 +701,9 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
               <tr key={r} data-row={r} style={{ height: rowHeight(r) }}>
                 <th
                   className="dp-xl__rowhead"
-                  data-active={r === selection.row || undefined}
+                  data-active={(r >= range.r1 && r <= range.r2) || undefined}
+                  onPointerDown={(e) => headerPointerDown(e, 'rows', r)}
+                  onPointerEnter={() => headerPointerEnter('rows', r)}
                   style={top !== undefined ? { top, zIndex: 5 } : undefined}
                 >
                   {r + 1}
@@ -546,10 +739,10 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                   if (cf?.textColor) css.color = cf.textColor;
 
                   // Each grid line is drawn once, by the cell on its left / above.
-                  const lastRow = span ? span.r2 : r;
+                  const spanEnd = span ? span.r2 : r;
                   const rightNeighbor = layout.cols[ci + (span?.colSpan ?? 1)];
                   const rightNStyle = rightNeighbor !== undefined ? wb.styles[styleOf(r, rightNeighbor, cellAt(r, rightNeighbor))] : undefined;
-                  const belowStyle = wb.styles[styleOf(lastRow + 1, c, cellAt(lastRow + 1, c))];
+                  const belowStyle = wb.styles[styleOf(spanEnd + 1, c, cellAt(spanEnd + 1, c))];
                   const right = heavier(style.border.right, rightNStyle?.border.left);
                   const bottom = heavier(style.border.bottom, belowStyle?.border.top);
                   const filled = !!(style.fill?.color || style.fill?.gradient);
@@ -658,6 +851,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                   }
                   const classes = [
                     isSelected && 'dp-xl__sel',
+                    inRange(r, c) && !isSelected && 'dp-xl__inrange',
                     spills && 'dp-xl__spill',
                     (cf?.dataBar || cf?.icon) && 'dp-xl__cfcell',
                     comment && (comment.threaded ? 'dp-xl__hasthread' : 'dp-xl__hasnote'),
@@ -675,10 +869,11 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                       style={css}
                       title={full}
                       data-full={full}
-                      onClick={() => {
-                        onSelect({ row: r, col: c });
-                        setPinnedComment(comment ? key : undefined);
+                      onPointerDown={(e) => {
+                        cellPointerDown(e, r, c);
+                        if (!e.shiftKey) setPinnedComment(comment ? key : undefined);
                       }}
+                      onPointerEnter={() => cellPointerEnter(r, c)}
                     >
                       {spills ? <span className="dp-xl__spilltext">{content}</span> : content}
                     </td>
@@ -689,6 +884,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
           })}
         </tbody>
       </table>
+      <div ref={outlineRef} className="dp-xl__range" hidden aria-hidden />
       {sheet.drawings.map((d, i) => {
         const box = drawingBox(d, sheet, layout, rowHeaderWidth, colWidth, rowHeight);
         return box ? <DrawingView key={i} d={d} box={box} media={media} /> : null;

@@ -1,7 +1,7 @@
 # doc-preview roadmap
 
 Where the project stands and what comes next, in the order agreed:
-1. missing features → 2. common features → 3. virtualization → 4. optimisation, benchmarks and npm release →
+1. missing features (paused; the rest is held for later) → 2. common features (current) → 3. virtualization → 4. optimisation, benchmarks and npm release →
 5. headless API (hooks) for custom UIs.
 
 Sizes are rough: **S** ≈ a day, **M** ≈ a few days, **L** ≈ a week or more.
@@ -25,7 +25,7 @@ online Office viewers, macOS Preview) put front and centre and bind to keyboard 
 | Thumbnails sidebar | ✅ Done | PDF, DOCX, PPTX |
 | Outline / table of contents panel | ✅ Done | PDF bookmarks, DOCX headings, PPTX titles, Markdown |
 | Print | None | All |
-| Copy: consistent text selection; copy cell ranges | Partial | All; XLSX ranges |
+| Copy: consistent text selection; copy cell ranges | ✅ Done | All; XLSX/ODS ranges |
 | Remember position (page, zoom) when reopening | None | All |
 | Keyboard and screen-reader access throughout | Partial | All |
 | UI text in other languages, right-to-left UI | English only | All |
@@ -48,7 +48,7 @@ Already have: download, full screen, zoom, rotate, light/dark theme, presenter (
 | Type | Today | Plan |
 | --- | --- | --- |
 | Password-protected DOCX/XLSX/PPTX | ✅ Done | Agile and Standard encryption; RC4 / extensible encryption and legacy .doc/.xls/.ppt passwords still to do |
-| ODT / ODS / ODP | Detected | Map OpenDocument XML onto our Word / Excel / PowerPoint models |
+| ODT / ODS / ODP | ✅ | Mapped OpenDocument XML onto our Word / Excel / PowerPoint models |
 | RTF | Detected | Own tokenizer → Word model |
 | EPUB | Detected | Chapters in the sandboxed HTML view + table of contents |
 | XLS, XLSB | Detected | Binary records → Excel model |
@@ -62,27 +62,41 @@ Already have: download, full screen, zoom, rotate, light/dark theme, presenter (
 
 ### Order
 
+**Phase 1 (formats and per-format features) is paused here.** What it delivered: items 1–12 below.
+New document types and the remaining per-format gaps are held for later (see "Held for later").
+
 | # | Item | From | Size |
 | --- | --- | --- | --- |
 | 1 | ✅ Viewer controller + page/slide/sheet navigation + fit width/page/actual (foundation for 2, 4, 5 and the hooks API) | A | M |
 | 2 | ✅ Search with highlights across all formats | A | L |
-| 3 | ✅ XLSX comments, conditional formatting, `####`, column/row resizing (shapes moved to 11 with PPTX shapes work) | B | M |
+| 3 | ✅ XLSX comments, conditional formatting, `####`, column/row resizing | B | M |
 | 4 | ✅ Thumbnails sidebar + outline panel | A | M |
-| 5 | Print | A | M |
 | 6 | ✅ DOCX comments, columns, SmartArt | B | M |
 | 7 | ✅ Password-protected Office files | C | M |
 | 8 | ✅ Jupyter notebooks, ZIP listing, email (EML/MSG) | C | M |
 | 9 | ✅ EMF/WMF images | B | L |
 | 10 | ✅ TIFF decoder, HEIC | B | M |
-| 11 | ✅ PPTX: all preset shapes, media playback, transitions; shapes and text boxes on XLSX sheets (entrance animations still to do) | B | M |
-| 12 | OpenDocument (ODT/ODS/ODP) | C | L |
-| 13 | RTF, EPUB, Apple iWork previews, fonts | C | M each |
-| 14 | XLS, XLSB | C | L |
-| 15 | Copy/selection polish, remember position, accessibility audit, translations | A | M |
-| 16 | Office 2016 chart types, trendlines | B | M |
-| 17 | DOC, PPT | C | L |
+| 11 | ✅ PPTX: all preset shapes, media playback, transitions; shapes and text boxes on XLSX sheets | B | M |
+| 12 | ✅ OpenDocument (ODT/ODS/ODP) | C | L |
+
+### Now: Phase 2 on the document types we already open
+
+| # | Item | Size |
+| --- | --- | --- |
+| 2.1 | ✅ Copy and selection: text selects and copies cleanly in every renderer (no stray UI text, sensible line breaks); spreadsheet cell-range selection, copied as TSV and as an HTML table | M |
+| 2.2 | Remember position: page / slide / sheet, zoom and scroll restored when the same document is reopened (opt-in, stored locally) | S |
+| 2.3 | Accessibility: keyboard paths through every control, screen-reader labels and roles, focus order, axe checks in the visual test run | M |
+| 2.4 | Translations and right-to-left UI: every UI string through a `messages` prop, RTL layout | S |
+| 2.5 | Print (paginated formats print their pages; spreadsheets print the current sheet) | M |
 
 Then: Phase 3 (virtualization), Phase 4 (benchmarks, optimisation, release), Phase 5 (public hooks API).
+
+### Held for later
+
+| Group | Items |
+| --- | --- |
+| New document types | RTF, EPUB, Apple iWork previews, fonts; XLS, XLSB; DOC, PPT; Visio, XPS |
+| Per-format gaps | Office 2016 chart types, trendlines, error bars; PPTX entrance animations; DOCX tracked changes and more field types; PDF form filling; ODS charts and images; HEIC without an HEVC decoder; legacy Office passwords (RC4) |
 
 ## Phase 0 — groundwork ✅ (done, except Linux baselines and CI's first run, which need a GitHub remote)
 
@@ -254,4 +268,5 @@ const thumbs = useThumbnails(viewer, { width: 120 });
 | XLSX | ✅ except shapes on sheets |
 | DOCX | ✅ except tracked-changes view |
 | PPTX | ✅ except animations, transitions, media playback, ~110 rarer shapes |
-| DOC, XLS, PPT, ODT, ODS, ODP, RTF, EPUB, XLSB, encrypted Office | Detected only |
+| ODT, ODS, ODP | ✅ (no ODS charts/images, no ODT tracked changes) |
+| DOC, XLS, PPT, RTF, EPUB, XLSB | Detected only |

@@ -34,13 +34,14 @@ import '@doc-preview/react/styles.css';
 | Code, text, XML | ✅ | Shiki with the JavaScript regex engine, grammars loaded on demand |
 | HTML | ✅ | Sandboxed `<iframe srcdoc>` (opaque origin), CSP blocks network; scripts opt-in |
 | Audio, video | ✅ | Native `<audio>` / `<video>` |
-| XLSX, XLSM, XLTX | ✅ | Own parser (XML, styles, theme colours, number formats) and grid: sheet tabs, formula bar, merges, frozen panes, borders, fills, rich text, links. Charts and images on sheets, chart sheets. Notes and threaded comments (corner marker, card on hover or click). Conditional formatting: highlight rules (cell value, text, blanks, errors, duplicates, top/bottom, above average, dates, formulas through a small built-in evaluator), colour scales, data bars (including negatives and the Excel 2010 style) and all icon sets. Numbers too wide for their column shorten or show `####`, as in Excel. Drag a column or row edge to resize it, double-click to fit its content. Shapes and text boxes on sheets |
+| XLSX, XLSM, XLTX | ✅ | Own parser (XML, styles, theme colours, number formats) and grid: sheet tabs, formula bar, merges, frozen panes, borders, fills, rich text, links. Charts and images on sheets, chart sheets. Notes and threaded comments (corner marker, card on hover or click). Conditional formatting: highlight rules (cell value, text, blanks, errors, duplicates, top/bottom, above average, dates, formulas through a small built-in evaluator), colour scales, data bars (including negatives and the Excel 2010 style) and all icon sets. Numbers too wide for their column shorten or show `####`, as in Excel. Drag a column or row edge to resize it, double-click to fit its content. Shapes and text boxes on sheets. Select ranges by dragging, Shift+click, row / column headers or the keyboard (arrows, Shift+arrows, Ctrl/Cmd+A); copy pastes into Excel and Google Sheets as cells (TSV plus an HTML table with basic formatting) |
 | DOCX, DOCM, DOTX | ✅ | Own parser and page layout: styles, theme fonts and colours, lists, tables (style bands, merges, borders, repeated header rows), images and text wrap, text boxes, links, bookmarks, custom tab stops with leaders, headers and footers with page numbers, footnotes at the bottom of their page, paragraphs split across pages with widow/orphan control and keep-with-next, sections with their own page size, multi-column sections (column breaks, balanced columns), charts, SmartArt (from the stored drawing), review comments in a margin beside each page with replies and resolved state, EMF/WMF pictures. Not yet: tracked-changes view |
 | PPTX, PPTM, PPSX, POTX | ✅ | Own parser and renderer: master → layout → slide inheritance, theme colours / fonts / style references, ~70 preset shapes and custom geometry, gradients, shadows, arrowheads, pictures with crop, tables with table styles, groups, SmartArt (from its saved drawing), bullets and numbering, links, speaker notes, hidden slides, full-screen presenter with slide transitions, embedded audio/video playback, all 187 preset shapes, charts, EMF/WMF pictures. Not yet: entrance animations |
 | Jupyter notebooks (.ipynb) | ✅ | Own nbformat 3/4 reader: Markdown cells (with attachments), highlighted code with In/Out prompts, saved outputs (sanitised HTML tables, PNG/JPEG/SVG plots, text, ANSI-coloured tracebacks), outline from headings. Nothing is executed |
 | ZIP | ✅ | Own central-directory reader (ZIP64, UTF-8 names): folder tree, and any file inside opens in a nested viewer with all its features. Entries are inflated on demand, never past their declared size |
 | Email: EML, MSG | ✅ | Own MIME parser (multipart, base64, quoted-printable, RFC 2047 / 2231 headers and names, charsets) and Outlook reader (MS-OXMSG over our CFB reader, code pages, internet headers). HTML body in a sandboxed, sanitised frame with remote images blocked until asked; inline `cid:` images; attachments preview in a nested viewer |
-| DOC, XLS, PPT, ODT, ODS, ODP, RTF, EPUB | 🔜 detected | Later phases |
+| OpenDocument: ODT, ODS, ODP | ✅ | Own parsers map ODF onto the Word / Excel / PowerPoint models, so the same renderers draw them. ODT: page styles, headers and footers, paragraph and text styles, lists with ODF numbering, tables, images, text boxes, links, notes, page fields, annotations as comments. ODS: sheets, column widths, styles, merges, typed values with LibreOffice's formatted text, huge repeated rows trimmed. ODP: master pages, backgrounds, text boxes, lists, images, tables, LibreOffice custom shapes (enhanced geometry formulas), lines and connectors, groups, notes, transitions. Not yet: ODS charts and images, ODT tracked changes |
+| DOC, XLS, PPT, RTF, EPUB | 🔜 detected | Later phases |
 
 ## Detection
 
@@ -137,7 +138,9 @@ to produce JPEG/GIF/TIFF/HEIC/AVIF/BMP and DOCX/DOC/ODT/RTF samples.
 
 ## Roadmap
 
-1. **Office, small documents:** XLSX shapes; XLS / ODS.
-2. **HEIC without an HEVC decoder** (would need an optional plugin; see the roadmap).
-3. **Large documents:** virtualized PDF pages, canvas grid for spreadsheets, virtualized code view, range requests.
-4. **Print** across formats (search, thumbnails and outline are done).
+1. **Common features on the formats we open (now):** ✅ copy and selection; next remember position, accessibility, translations and right-to-left UI, print.
+2. **Large documents:** virtualized PDF pages, canvas grid for spreadsheets, virtualized code view, range requests.
+3. **Benchmarks, optimisation and the npm release**, then a public hooks API for custom UIs.
+4. **Held for later:** more document types (RTF, EPUB, XLS / XLSB, DOC / PPT, iWork, fonts) and remaining per-format gaps.
+
+See [docs/ROADMAP.md](docs/ROADMAP.md) for detail.
