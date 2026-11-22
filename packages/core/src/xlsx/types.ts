@@ -146,7 +146,10 @@ export interface SheetDrawing {
   to?: CellAnchor;
   size?: { w: number; h: number };
   pos?: { x: number; y: number };
-  kind: 'chart' | 'image' | 'placeholder';
+  kind: 'chart' | 'image' | 'placeholder' | 'shapes';
+  /** Shapes / text boxes / groups, positioned inside `frame` (their own coordinates, px). */
+  elements?: import('../pptx/types').SlideElement[];
+  frame?: { x: number; y: number; w: number; h: number };
   chart?: import('../chart/types').ChartModel;
   /** Package path of the image; look it up in Workbook.media. */
   src?: string;

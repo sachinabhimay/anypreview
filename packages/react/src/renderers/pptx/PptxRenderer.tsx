@@ -105,6 +105,21 @@ function Presenter({ pres, index, onChange, onClose }: { pres: Presentation; ind
   const shown = pres.slides.filter((s) => !s.hidden);
   const pos = Math.max(0, shown.findIndex((s) => s.number === index));
   const slide = shown[pos] ?? pres.slides[index - 1]!;
+  // The slide we came from stays underneath while the new one plays its transition.
+  const [previous, setPrevious] = useState<number>();
+  const shownRef = useRef(slide.number);
+  useEffect(() => {
+    if (shownRef.current === slide.number) return;
+    const forward = slide.number > shownRef.current;
+    const animate = forward && slide.transition && slide.transition.type !== 'cut';
+    setPrevious(animate ? shownRef.current : undefined);
+    shownRef.current = slide.number;
+    if (!animate) return;
+    // animationend doesn't fire in hidden tabs or with reduced motion; drop the old slide anyway.
+    const timer = setTimeout(() => setPrevious(undefined), (slide.transition?.durationMs ?? 0) + 100);
+    return () => clearTimeout(timer);
+  }, [slide.number, slide.transition]);
+  const prevSlide = previous !== undefined ? pres.slides[previous - 1] : undefined;
 
   // Keep the latest onClose without re-running the full-screen effect on every render.
   const closeRef = useRef(onClose);
@@ -152,9 +167,24 @@ function Presenter({ pres, index, onChange, onClose }: { pres: Presentation; ind
         e.preventDefault();
       }}
     >
-      <div style={{ width: pres.width * scale, height: pres.height * scale }}>
-        <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-          <SlideCanvas slide={slide} width={pres.width} height={pres.height} />
+      <div className="dp-presenter__stage" style={{ width: pres.width * scale, height: pres.height * scale }}>
+        {prevSlide && (
+          <div className="dp-presenter__layer" aria-hidden>
+            <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+              <SlideCanvas slide={prevSlide} width={pres.width} height={pres.height} />
+            </div>
+          </div>
+        )}
+        <div
+          key={slide.number}
+          className={`dp-presenter__layer${prevSlide && slide.transition ? ` dp-trans dp-trans--${transitionClass(slide.transition.type)}` : ''}`}
+          data-dir={slide.transition?.dir}
+          style={prevSlide && slide.transition ? { animationDuration: `${slide.transition.durationMs}ms` } : undefined}
+          onAnimationEnd={() => setPrevious(undefined)}
+        >
+          <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+            <SlideCanvas slide={slide} width={pres.width} height={pres.height} />
+          </div>
         </div>
       </div>
       <div className="dp-presenter__count">
@@ -163,4 +193,11 @@ function Presenter({ pres, index, onChange, onClose }: { pres: Presentation; ind
     </div>,
     document.body,
   );
+}
+
+/** Transitions we animate directly; the rest play as a fade. */
+function transitionClass(type: string): string {
+  if (['push', 'cover', 'pull'].includes(type)) return 'push';
+  if (['wipe', 'split', 'zoom'].includes(type)) return type;
+  return 'fade';
 }

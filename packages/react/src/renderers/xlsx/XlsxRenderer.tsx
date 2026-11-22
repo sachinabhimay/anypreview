@@ -18,6 +18,7 @@ import { fontFamily } from '../../fonts';
 import { ChartView } from '../../chart/ChartView';
 import { useBlobUrls } from '../../useObjectUrl';
 import { CfIcon } from './CfIcon';
+import { ElementView, SlideContext } from '../pptx/slide';
 import { fitNumber, fontString, measureText, useFontsVersion } from './cellFit';
 
 /** Phase 1 renders plain DOM; beyond this many cells we truncate (virtualized grid comes later). */
@@ -795,6 +796,24 @@ function DrawingView({ d, box, media }: { d: SheetDrawing; box: { x: number; y: 
     return (
       <div className="dp-xl__drawing" style={style}>
         <ChartView chart={d.chart} width={box.w} height={box.h} label={d.name} />
+      </div>
+    );
+  }
+  if (d.kind === 'shapes' && d.elements && d.frame) {
+    // The shapes keep their own coordinates; map their bounding frame onto the anchor box.
+    const sx = d.frame.w ? box.w / d.frame.w : 1;
+    const sy = d.frame.h ? box.h / d.frame.h : 1;
+    return (
+      <div className="dp-xl__drawing dp-xl__shapes" style={style}>
+        <div style={{ position: 'absolute', left: 0, top: 0, width: d.frame.w, height: d.frame.h, transform: `scale(${sx}, ${sy})`, transformOrigin: 'top left' }}>
+          <div style={{ position: 'absolute', left: -d.frame.x, top: -d.frame.y }}>
+            <SlideContext.Provider value={{ media, onSlideLink: () => {} }}>
+              {d.elements.map((el, i) => (
+                <ElementView key={i} el={el} />
+              ))}
+            </SlideContext.Provider>
+          </div>
+        </div>
       </div>
     );
   }

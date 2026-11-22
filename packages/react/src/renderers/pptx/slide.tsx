@@ -287,8 +287,27 @@ function PictureView({ pic }: { pic: PictureElement }) {
           <path d={pic.path?.map((p) => p.d).join(' ') ?? `M0 0 H${pic.w} V${pic.h} H0 Z`} fill="none" stroke={pic.line.color} strokeWidth={pic.line.width} />
         </svg>
       )}
+      {pic.media && <MediaView media={pic.media} poster={url} label={pic.alt} />}
     </div>
   );
+}
+
+/**
+ * Embedded video or sound. Video plays in the picture's box (the picture is its poster); sound
+ * gets a compact player on top of its icon. Nothing autoplays.
+ */
+function MediaView({ media, poster, label }: { media: NonNullable<PictureElement['media']>; poster?: string; label?: string }) {
+  const ctx = useContext(SlideContext);
+  const src = media.src ? ctx.media.get(media.src) : media.url;
+  if (!src) return null;
+  // Clicks on the controls must not advance the slideshow.
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  if (media.kind === 'video') {
+    return (
+      <video className="dp-slide__video" src={src} poster={poster} controls preload="metadata" playsInline aria-label={label || 'Video'} onClick={stop} onKeyDown={stop} />
+    );
+  }
+  return <audio className="dp-slide__audio" src={src} controls preload="metadata" aria-label={label || 'Audio'} onClick={stop} onKeyDown={stop} />;
 }
 
 function TableView({ table }: { table: TableElement }) {

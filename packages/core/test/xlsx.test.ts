@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
 import { columnIndex, columnLetters, detect, parseCellRef, parseXlsx } from '../src';
@@ -162,5 +164,17 @@ describe('parseXlsx: robustness', () => {
 
   it('explains a non-workbook ZIP', () => {
     expect(() => parseXlsx(zipSync({ 'a.txt': strToU8('x') }))).toThrow(/workbook/);
+  });
+});
+
+describe.skipIf(!existsSync(join(import.meta.dirname, '../../../corpus/files/poi/picture-and-shape-same-size.xlsx')))('sheet shapes', () => {
+  it('reads shapes and text boxes from the drawing with the shape reader', () => {
+    const bytes = new Uint8Array(readFileSync(join(import.meta.dirname, '../../../corpus/files/poi/picture-and-shape-same-size.xlsx')));
+    const sheet = parseXlsx(bytes).sheets[0]!;
+    const shapes = sheet.drawings.filter((d) => d.kind === 'shapes');
+    expect(shapes).toHaveLength(1);
+    expect(shapes[0]!.elements!.length).toBeGreaterThan(0);
+    expect(shapes[0]!.frame!.w).toBeGreaterThan(0);
+    expect(sheet.unsupported).not.toContain('shapes and text boxes');
   });
 });

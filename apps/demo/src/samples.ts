@@ -39,7 +39,10 @@ export const SAMPLE_GROUPS: SampleGroup[] = [
   },
   {
     title: 'Presentations',
-    samples: [{ file: 'slides.pptx', label: 'PowerPoint (PPTX)', hint: 'shapes, tables, notes' }],
+    samples: [
+      { file: 'slides.pptx', label: 'PowerPoint (PPTX)', hint: 'shapes, tables, notes' },
+      { file: 'media.pptx', label: 'PPTX: media & transitions', hint: 'sound, shapes' },
+    ],
   },
   {
     title: 'Spreadsheets',

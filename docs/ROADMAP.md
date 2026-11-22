@@ -74,7 +74,7 @@ Already have: download, full screen, zoom, rotate, light/dark theme, presenter (
 | 8 | ✅ Jupyter notebooks, ZIP listing, email (EML/MSG) | C | M |
 | 9 | ✅ EMF/WMF images | B | L |
 | 10 | ✅ TIFF decoder, HEIC | B | M |
-| 11 | PPTX: remaining shapes, media playback, transitions; shapes and text boxes on XLSX sheets | B | M |
+| 11 | ✅ PPTX: all preset shapes, media playback, transitions; shapes and text boxes on XLSX sheets (entrance animations still to do) | B | M |
 | 12 | OpenDocument (ODT/ODS/ODP) | C | L |
 | 13 | RTF, EPUB, Apple iWork previews, fonts | C | M each |
 | 14 | XLS, XLSB | C | L |

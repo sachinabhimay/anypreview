@@ -8,7 +8,7 @@ import { deflateSync } from 'node:zlib';
 import { strToU8, zipSync } from 'fflate';
 import { buildSampleXlsx } from './xlsx-sample.mjs';
 import { buildReviewDocx, buildSampleDocx } from './docx-sample.mjs';
-import { buildSamplePptx } from './pptx-sample.mjs';
+import { buildMediaPptx, buildSamplePptx } from './pptx-sample.mjs';
 import { buildArchive, buildEml, buildNotebook } from './misc-samples.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -394,6 +394,7 @@ write('budget.xlsx', buildSampleXlsx());
 
 // Feature-rich PPTX built from the PresentationML spec (see pptx-sample.mjs).
 write('slides.pptx', buildSamplePptx({ photoPng: makePng(800, 500) }));
+write('media.pptx', buildMediaPptx({ posterPng: makePng(240, 150), wav: makeWav() }));
 
 console.log(`Samples written to ${out}`);
 console.log(existsSync(join(out, 'photo.jpg')) ? 'Image conversions: yes' : 'Image conversions skipped (no sips)');

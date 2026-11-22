@@ -18,12 +18,20 @@ import type {
   TableCellBorder,
   TableElement,
   TextBody,
+  PictureElement,
 } from './types';
 
 const MIME_BY_EXT: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp',
   svg: 'image/svg+xml', tif: 'image/tiff', tiff: 'image/tiff', emf: 'image/emf', wmf: 'image/wmf',
 };
+/** Media formats browsers can play (WMV / WMA / AVI are listed so they can be reported). */
+const MEDIA_BY_EXT: Record<string, string> = {
+  mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', ogv: 'video/ogg',
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', aac: 'audio/aac', flac: 'audio/flac',
+  wmv: 'video/x-ms-wmv', avi: 'video/x-msvideo', wma: 'audio/x-ms-wma', mpg: 'video/mpeg', mpeg: 'video/mpeg',
+};
+const PLAYABLE = /^(video\/(mp4|quicktime|webm|ogg)|audio\/(mpeg|mp4|wav|ogg|aac|flac))$/;
 const BROWSER_IMAGE = /^image\/(png|jpeg|gif|bmp|webp|svg\+xml)$/;
 
 interface Theme {
@@ -92,6 +100,28 @@ function collectPlaceholders(doc: XmlElement | undefined): Placeholder[] {
     if (ph) out.push({ ...ph, sp });
   }
   return out;
+}
+
+/** Transitions we can play; PowerPoint 2010+ effects fall back to the classic one stored beside them. */
+const KNOWN_TRANSITIONS = new Set(['fade', 'push', 'wipe', 'cover', 'pull', 'split', 'zoom', 'cut', 'dissolve', 'randomBar', 'blinds', 'checker', 'circle', 'diamond', 'plus', 'wedge', 'wheel', 'strips', 'newsflash', 'random']);
+
+function readTransition(doc: XmlElement): Slide['transition'] {
+  let el = element(doc, 'transition');
+  const alt = element(doc, 'AlternateContent');
+  if (!el && alt) {
+    // Prefer the Choice if it is a transition we know, else the Fallback.
+    const choice = element(element(alt, 'Choice'), 'transition');
+    const fallback = element(element(alt, 'Fallback'), 'transition');
+    const known = (t?: XmlElement) => t && elements(t).some((c) => KNOWN_TRANSITIONS.has(localName(c.name)));
+    el = known(choice) ? choice : (fallback ?? choice);
+  }
+  if (!el) return undefined;
+  const effect = elements(el).find((c) => !['sndAc', 'extLst'].includes(localName(c.name)));
+  const spd = attr(el, 'spd');
+  const dur = Number(attr(el, 'dur'));
+  const durationMs = Number.isFinite(dur) && dur > 0 ? dur : spd === 'slow' ? 1000 : spd === 'fast' ? 500 : 750;
+  if (!effect) return { type: 'fade', durationMs };
+  return { type: localName(effect.name), dir: attr(effect, 'dir') ?? attr(effect, 'orient'), durationMs };
 }
 
 export function parsePptx(bytes: Uint8Array): Presentation {
@@ -261,7 +291,7 @@ class PptxParser {
     // The title placeholder's text names the slide (outline, thumbnails, slideshow).
     const titlePh = collectPlaceholders(doc).find((p) => p.type === 'title' || p.type === 'ctrTitle');
     const title = plainText(element(titlePh?.sp, 'txBody')).replace(/\s+/g, ' ').trim() || undefined;
-    return { number, hidden: attr(doc, 'show') === '0', background, elements: elementsOut, notes, title };
+    return { number, hidden: attr(doc, 'show') === '0', background, elements: elementsOut, notes, title, transition: readTransition(doc) };
   }
 
   private background(doc: XmlElement, part: string, color: ColorContext): ShapeFill | undefined {
@@ -490,16 +520,49 @@ class PptxParser {
     const rect = element(blipFill, 'srcRect');
     const pct = (n: string) => (numAttr(rect, n) ?? 0) / 100000;
     const prst = attr(element(spPr, 'prstGeom'), 'prst');
-    if (element(element(nv, 'nvPr'), 'videoFile') || element(element(nv, 'nvPr'), 'audioFile')) this.unsupported.add('video and audio (poster frame shown)');
     return {
       type: 'picture',
       ...box,
       src,
       alt,
+      media: this.pictureMedia(element(nv, 'nvPr'), ctx.part),
       crop: { l: pct('l'), t: pct('t'), r: pct('r'), b: pct('b') },
       line: readLine(element(spPr, 'ln'), ctx.color),
       path: prst && prst !== 'rect' ? this.geometry([spPr], box.w, box.h) : undefined,
     };
+  }
+
+  /**
+   * Video / audio behind a picture: the embedded copy (p14:media r:embed) is preferred over the
+   * a:videoFile / a:audioFile link, which may point outside the file.
+   */
+  private pictureMedia(nvPr: XmlElement | undefined, part: string): PictureElement['media'] {
+    const video = element(nvPr, 'videoFile');
+    const audio = element(nvPr, 'audioFile');
+    if (!video && !audio) return undefined;
+    const kind = video ? 'video' : 'audio';
+    let p14: XmlElement | undefined;
+    for (const ext of elements(element(nvPr, 'extLst'), 'ext')) p14 ??= element(ext, 'media');
+    const rels = this.pkg.rels(part);
+    const rel = rels.get(attr(p14, 'embed') ?? '') ?? rels.get(attr(video ?? audio, 'link') ?? '');
+    if (!rel) return undefined;
+    if (rel.external) {
+      const url = /^https?:\/\//i.test(rel.target) ? rel.target : undefined;
+      if (!url) this.unsupported.add('linked media files outside the presentation');
+      return url ? { kind, url } : undefined;
+    }
+    const ext = rel.target.split('.').pop()?.toLowerCase() ?? '';
+    const mime = MEDIA_BY_EXT[ext] ?? 'application/octet-stream';
+    if (!PLAYABLE.test(mime)) {
+      this.unsupported.add(`${ext.toUpperCase() || 'some'} media (browsers can't play it; poster frame shown)`);
+      return undefined;
+    }
+    if (!this.media.has(rel.target)) {
+      const bytes = this.pkg.bytes(rel.target);
+      if (!bytes) return undefined;
+      this.media.set(rel.target, { bytes, mime });
+    }
+    return { kind, src: rel.target, mime };
   }
 
   private group(grp: XmlElement, ctx: WalkContext): SlideElement | undefined {

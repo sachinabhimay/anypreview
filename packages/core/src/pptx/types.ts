@@ -22,6 +22,16 @@ export interface Slide {
   notes?: string;
   /** Text of the slide's title placeholder, if it has one. */
   title?: string;
+  /** How the slide enters in a slideshow. */
+  transition?: SlideTransition;
+}
+
+export interface SlideTransition {
+  /** fade, push, wipe, cover, pull, split, zoom, cut, … (the transition element's name). */
+  type: string;
+  /** l / r / u / d (and lu, rd, … for some types), or in / out for split and zoom. */
+  dir?: string;
+  durationMs: number;
 }
 
 export interface Box {
@@ -104,6 +114,8 @@ export interface PictureElement extends Box {
   line?: Line;
   /** Clip outline for non-rectangular picture frames. */
   path?: GeometryPath[];
+  /** A video or sound played from this picture (the picture is its poster / icon). */
+  media?: { kind: 'video' | 'audio'; src?: string; url?: string; mime?: string };
 }
 
 export interface TableCellBorder {

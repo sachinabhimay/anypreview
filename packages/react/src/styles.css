@@ -2337,3 +2337,70 @@ pre.dp-nb__input {
   position: absolute;
   inset: 0;
 }
+
+/* PPTX media */
+.dp-slide__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000000;
+}
+
+.dp-slide__audio {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: max(100%, 260px);
+  transform: translate(-50%, calc(100% + 4px));
+}
+
+/* Slideshow transitions: the new slide animates in over the previous one. */
+.dp-presenter__stage {
+  position: relative;
+  overflow: hidden;
+}
+
+.dp-presenter__layer {
+  position: absolute;
+  inset: 0;
+}
+
+.dp-trans {
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+
+.dp-trans--fade { animation-name: dp-trans-fade; }
+.dp-trans--zoom { animation-name: dp-trans-zoom; }
+.dp-trans--push { animation-name: dp-trans-from-right; }
+.dp-trans--push[data-dir='r'] { animation-name: dp-trans-from-left; }
+.dp-trans--push[data-dir='u'] { animation-name: dp-trans-from-bottom; }
+.dp-trans--push[data-dir='d'] { animation-name: dp-trans-from-top; }
+.dp-trans--wipe { animation-name: dp-trans-wipe-left; }
+.dp-trans--wipe[data-dir='r'] { animation-name: dp-trans-wipe-right; }
+.dp-trans--wipe[data-dir='u'] { animation-name: dp-trans-wipe-up; }
+.dp-trans--wipe[data-dir='d'] { animation-name: dp-trans-wipe-down; }
+.dp-trans--split { animation-name: dp-trans-split; }
+
+@keyframes dp-trans-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dp-trans-zoom { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+@keyframes dp-trans-from-right { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes dp-trans-from-left { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes dp-trans-from-bottom { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes dp-trans-from-top { from { transform: translateY(-100%); } to { transform: none; } }
+@keyframes dp-trans-wipe-left { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+@keyframes dp-trans-wipe-right { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes dp-trans-wipe-up { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+@keyframes dp-trans-wipe-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes dp-trans-split { from { clip-path: inset(0 50%); } to { clip-path: inset(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-trans { animation-duration: 1ms !important; }
+}
+
+.dp-xl__shapes {
+  overflow: visible;
+  pointer-events: none;
+}

@@ -7,6 +7,7 @@ import { emuPx } from '../drawingml/fill';
 import { formatValue, isDateFormat, isoToSerial } from './numfmt';
 import { readFont, readStyles } from './styles';
 import { metafileToSvgBytes } from '../metafile';
+import { readShapeTree } from '../pptx/parse';
 import { evaluateConditionalFormats, readConditionalFormats } from './conditional';
 import type { Cell, CellAnchor, ColInfo, DiffStyle, FontStyle, MergeRange, RowInfo, Sheet, SheetComment, SheetDrawing, TextRun, Workbook } from './types';
 
@@ -113,6 +114,7 @@ export function parseXlsx(bytes: Uint8Array, options: ParseXlsxOptions = {}): Wo
     pkg,
     media,
     color: { scheme: readColorScheme(themeRel ? pkg.xml(themeRel.target) : undefined), clrMap: DEFAULT_CLR_MAP },
+    themePath: themeRel?.target,
   };
   for (const s of elements(element(workbook, 'sheets'), 'sheet')) {
     const rel = rels.get(relId(s) ?? '');
@@ -170,6 +172,7 @@ interface DrawingContext {
   pkg: OpcPackage;
   media: Map<string, { bytes: Uint8Array; mime: string }>;
   color: DrawingColorContext;
+  themePath?: string;
 }
 
 const IMAGE_MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml' };
@@ -180,7 +183,7 @@ function readAnchor(el: XmlElement | undefined): CellAnchor | undefined {
   return { col: n('col'), row: n('row'), colOff: emuPx(n('colOff')), rowOff: emuPx(n('rowOff')) };
 }
 
-/** Charts and pictures in a sheet's drawing part (xdr:wsDr). Shapes are reported as unsupported. */
+/** Charts, pictures, shapes and text boxes in a sheet's drawing part (xdr:wsDr). */
 function readDrawings(drawingEl: XmlElement | undefined, sheetPath: string, c: DrawingContext, unsupported: string[]): SheetDrawing[] {
   const rel = drawingEl ? c.pkg.rels(sheetPath).get(relId(drawingEl) ?? '') : undefined;
   const doc = rel ? c.pkg.xml(rel.target) : undefined;
@@ -201,7 +204,9 @@ function readDrawings(drawingEl: XmlElement | undefined, sheetPath: string, c: D
       size: ext ? { w: emuPx(numAttr(ext, 'cx')), h: emuPx(numAttr(ext, 'cy')) } : undefined,
       pos: pos ? { x: emuPx(numAttr(pos, 'x')), y: emuPx(numAttr(pos, 'y')) } : undefined,
     };
-    const content = elements(anchor).find((e) => ['graphicFrame', 'pic', 'sp', 'grpSp', 'cxnSp', 'AlternateContent'].includes(localName(e.name)));
+    let content = elements(anchor).find((e) => ['graphicFrame', 'pic', 'sp', 'grpSp', 'cxnSp', 'AlternateContent'].includes(localName(e.name)));
+    // Newer shape features come wrapped with a fallback for older readers; take the fallback.
+    if (content && localName(content.name) === 'AlternateContent') content = elements(element(content, 'Fallback') ?? element(content, 'Choice'))[0];
     if (!content) continue;
     const kind = localName(content.name);
     const name = attr(findDescendant(content, 'cNvPr'), 'name');
@@ -244,7 +249,23 @@ function readDrawings(drawingEl: XmlElement | undefined, sheetPath: string, c: D
       }
       out.push({ ...base, kind: 'placeholder', name: name ?? 'Picture' });
     } else {
-      note('shapes and text boxes');
+      // Shapes, text boxes and groups: the PowerPoint shape reader, on a one-shape tree.
+      try {
+        const tree: XmlElement = { name: 'spTree', attrs: {}, children: [content] };
+        const shapes = readShapeTree(c.pkg, tree, rel.target, c.themePath);
+        for (const [p, m] of shapes.media) c.media.set(p, m);
+        for (const u of shapes.unsupported) note(u);
+        if (shapes.elements.length) {
+          const xs = shapes.elements.flatMap((e) => [e.x, e.x + e.w]);
+          const ys = shapes.elements.flatMap((e) => [e.y, e.y + e.h]);
+          const frame = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+          out.push({ ...base, kind: 'shapes', elements: shapes.elements, frame, name });
+          continue;
+        }
+      } catch {
+        // fall through to the note
+      }
+      note('some shapes');
     }
   }
   return out;
