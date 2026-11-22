@@ -50,6 +50,10 @@ export interface Messages {
   zoomActual: string;
   rotate: string;
   download: string;
+  print: string;
+  printShortcut: string;
+  preparingPrint: string;
+  printFailed: string;
   fullScreen: string;
 
   // ---- search ----
@@ -236,6 +240,10 @@ export const en: Messages = {
   zoomActual: 'Actual size',
   rotate: 'Rotate',
   download: 'Download',
+  print: 'Print',
+  printShortcut: 'Print (Ctrl P)',
+  preparingPrint: 'Preparing to print…',
+  printFailed: 'Printing failed.',
   fullScreen: 'Full screen',
 
   searchPlaceholder: 'Find in document',

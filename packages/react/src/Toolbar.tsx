@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { DetectionResult } from '@doc-preview/core';
-import { DownloadIcon, FileIcon, FullscreenIcon, RotateIcon, ZoomInIcon, ZoomOutIcon } from './icons';
+import { DownloadIcon, FileIcon, FullscreenIcon, PrintIcon, RotateIcon, ZoomInIcon, ZoomOutIcon } from './icons';
 import type { Zoom } from './types';
 import { onToolbarKeyDown } from './a11y';
 import { useI18n, type Messages } from './messages';
@@ -31,6 +31,9 @@ export interface ToolbarProps {
   onZoom: (zoom: Zoom) => void;
   onRotate: () => void;
   onDownload?: () => void;
+  onPrint?: () => void;
+  /** A print job is being prepared. */
+  printing?: boolean;
   onFullscreen: () => void;
 }
 
@@ -171,6 +174,11 @@ export function Toolbar(p: ToolbarProps) {
         {p.onDownload && (
           <button type="button" className="dp-btn" onClick={p.onDownload} aria-label={m.download} title={m.download}>
             <DownloadIcon />
+          </button>
+        )}
+        {p.onPrint && (
+          <button type="button" className="dp-btn" onClick={p.onPrint} disabled={p.printing} aria-busy={p.printing || undefined} aria-label={m.print} title={m.printShortcut}>
+            <PrintIcon />
           </button>
         )}
         <button type="button" className="dp-btn" onClick={p.onFullscreen} aria-label={m.fullScreen} title={m.fullScreen}>

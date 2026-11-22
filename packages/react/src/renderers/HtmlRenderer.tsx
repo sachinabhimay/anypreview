@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { decodeText } from '@doc-preview/core';
 import type { HtmlOptions, RendererProps } from '../types';
 import { onTabListKeyDown } from '../a11y';
@@ -25,13 +25,18 @@ function buildSrcDoc(html: string, opts: HtmlOptions, zoom: number): string {
   return `<!doctype html><html><head><meta charset="utf-8">${head}</head><body>${html}</body></html>`;
 }
 
-export default function HtmlRenderer({ data, detection, zoom: zoomRequest, options }: RendererProps) {
+export default function HtmlRenderer({ data, detection, zoom: zoomRequest, options, onInfo }: RendererProps) {
   const zoom = typeof zoomRequest === 'number' ? zoomRequest : 1;
   const opts = options.html ?? {};
   const text = useMemo(() => decodeText(data, detection.encoding).text, [data, detection.encoding]);
   const [view, setView] = useState<'rendered' | 'source'>('rendered');
   const { m } = useI18n();
   const srcDoc = useMemo(() => buildSrcDoc(text, opts, zoom), [text, opts.allowScripts, opts.allowExternalResources, zoom]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Prints the page itself at 100%, never with scripts (the print frame has no allow-scripts).
+  useEffect(() => {
+    onInfo?.({ print: () => ({ html: buildSrcDoc(text, { ...opts, allowScripts: false }, 1) }) });
+  }, [text, opts.allowExternalResources, onInfo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sandbox = ['allow-popups', 'allow-popups-to-escape-sandbox', opts.allowScripts && 'allow-scripts']
     .filter(Boolean)

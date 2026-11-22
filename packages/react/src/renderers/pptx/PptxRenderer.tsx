@@ -7,6 +7,7 @@ import { useFitScale, usePageTracking } from '../../fit';
 import { domThumbnails } from '../../outline';
 import { SlideCanvas, SlideContext, type SlideRenderContext } from './slide';
 import { useI18n } from '../../messages';
+import { cloneForPrint, type PrintJob } from '../../print';
 
 export default function PptxRenderer({ data, detection, zoom, onInfo, registerNavigation }: RendererProps) {
   const { m } = useI18n();
@@ -50,7 +51,7 @@ function PresentationView({ pres, zoom, onInfo, registerNavigation }: { pres: Pr
   }, [pres, onInfo, m]);
   useEffect(() => {
     const root = rootRef.current?.querySelector<HTMLElement>('.dp-pptx__slides');
-    if (root) onInfo?.({ thumbnails: domThumbnails(root, '[data-slide] .dp-pptx__frame > div > *', pres.slides.length) });
+    if (root) onInfo?.({ thumbnails: domThumbnails(root, '[data-slide] .dp-pptx__frame > div > *', pres.slides.length), print: () => slidesPrintJob(root, pres) });
   }, [pres, media, onInfo]);
 
   const goTo = useCallback(
@@ -102,6 +103,20 @@ function PresentationView({ pres, zoom, onInfo, registerNavigation }: { pres: Pr
 }
 
 /** Full-screen slideshow: arrow keys / click to advance, Esc to leave. Hidden slides are skipped. */
+/** One sheet per visible slide at the slide's own size (hidden slides are skipped, as in PowerPoint). */
+function slidesPrintJob(root: HTMLElement, pres: Presentation): PrintJob {
+  const pages: NonNullable<PrintJob['pages']> = [];
+  for (const fig of root.querySelectorAll<HTMLElement>('[data-slide]')) {
+    if (fig.dataset.hidden) continue;
+    const inner = fig.querySelector<HTMLElement>('.dp-pptx__frame > div');
+    if (!inner) continue;
+    const copy = cloneForPrint(inner);
+    copy.style.transform = 'none';
+    pages.push({ node: copy, width: pres.width, height: pres.height });
+  }
+  return { pages };
+}
+
 function Presenter({ pres, index, onChange, onClose }: { pres: Presentation; index: number; onChange: (n: number) => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });

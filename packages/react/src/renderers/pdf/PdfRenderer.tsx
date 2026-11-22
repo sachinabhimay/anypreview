@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AnnotationMode,
   getDocument,
   PasswordResponses,
   PDFWorker,
@@ -13,6 +14,7 @@ import type { NavigationHandle, OutlineItem, PdfOptions, RendererProps } from '.
 import { useFitScale, usePageTracking } from '../../fit';
 import { PasswordForm } from '../../PasswordForm';
 import { useI18n } from '../../messages';
+import type { PrintJob } from '../../print';
 
 /** Above this the canvas gets too large on phones; text stays sharp enough. */
 const MAX_DEVICE_PIXEL_RATIO = 2;
@@ -135,6 +137,7 @@ function PdfDocumentView({ doc, zoom, rotation, onInfo, registerNavigation }: { 
   // Bookmarks, with the page each one points to.
   useEffect(() => {
     let alive = true;
+    onInfo?.({ print: () => pdfPrintJob(doc) });
     void pdfOutline(doc, m.untitledEntry)
       .then((outline) => alive && onInfo?.({ outline }))
       .catch((err: unknown) => console.warn('[doc-preview] could not read the PDF outline', err));
@@ -213,6 +216,38 @@ async function goToPdfDestination(doc: PDFDocumentProxy, dest: unknown, root: HT
     y = Math.max(0, vp.convertToViewportPoint(left, top)[1]!);
   }
   scroller.scrollTop += el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + y - 8;
+}
+
+/** Print resolution: about 2× CSS pixels (~190 dpi), capped so huge pages stay within canvas limits. */
+const PRINT_SCALE = 2;
+const MAX_PRINT_EDGE = 6000;
+
+/** Every page rendered at print resolution with pdf.js's print intent (form fields included). */
+async function pdfPrintJob(doc: PDFDocumentProxy): Promise<PrintJob> {
+  const urls: string[] = [];
+  const pages: PrintJob['pages'] = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const page = await doc.getPage(n);
+    const css = page.getViewport({ scale: PixelsPerInch.PDF_TO_CSS_UNITS, rotation: page.rotate });
+    const k = Math.min(PRINT_SCALE, MAX_PRINT_EDGE / Math.max(css.width, css.height));
+    const viewport = page.getViewport({ scale: PixelsPerInch.PDF_TO_CSS_UNITS * k, rotation: page.rotate });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.floor(viewport.width);
+    canvas.height = Math.floor(viewport.height);
+    await page.render({ canvas, viewport, intent: 'print', annotationMode: AnnotationMode.ENABLE_STORAGE }).promise;
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+    canvas.width = canvas.height = 0;
+    page.cleanup();
+    if (!blob) continue;
+    const url = URL.createObjectURL(blob);
+    urls.push(url);
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = '';
+    img.style.cssText = 'display:block;width:100%;height:100%';
+    pages.push({ node: img, width: css.width, height: css.height });
+  }
+  return { pages, cleanup: () => urls.forEach((u) => URL.revokeObjectURL(u)) };
 }
 
 function renderPdfThumbnail(doc: PDFDocumentProxy, pageNumber: number, rotation: number, container: HTMLElement, width: number) {

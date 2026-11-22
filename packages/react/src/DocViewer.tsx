@@ -25,6 +25,7 @@ import type { SearchOptions } from './search';
 import { useResolvedTheme } from './useResolvedTheme';
 import { loadPosition, usePositionMemory, type RememberPositionOptions } from './position';
 import { createI18n, I18nContext, useI18n, type Messages } from './messages';
+import { cloneForPrint, printJob, type PrintJob } from './print';
 import type { NavigationHandle, OutlineItem, RendererDefinition, RendererInfo, RendererProps, ThemeMode, ViewerOptions, Zoom } from './types';
 
 export interface DocViewerProps extends ViewerOptions {
@@ -90,6 +91,8 @@ export interface DocViewerHandle {
   zoomOut: () => void;
   rotate: () => void;
   download: () => void;
+  /** Print the document (opens the browser's print dialog). */
+  print: () => Promise<void>;
   /** Find text; returns the number of matches and highlights them. */
   search: (query: string, options?: SearchOptions) => number;
   findNext: () => void;
@@ -115,6 +118,19 @@ type State =
   | { status: 'loading'; loaded: number; total?: number }
   | { status: 'ready'; data: Uint8Array; detection: DetectionResult; fileName?: string; /** The encrypted original, kept for download. */ original?: Uint8Array }
   | { status: 'error'; error: Error };
+
+/** Layout for printing a copy of the document area: scroll boxes open up, sticky bits stay put. */
+const FLOW_PRINT_CSS = `
+.dp-print :is(.dp-body, .dp-table-wrap, .dp-table-scroll, .dp-code, .dp-markdown-wrap, .dp-markdown, .dp-json, .dp-nb, .dp-zip, .dp-zip__main, .dp-zip__preview, .dp-email, .dp-media, .dp-html, .dp-message) {
+  overflow: visible !important; height: auto !important; max-height: none !important; min-height: 0 !important;
+}
+.dp-print :is(th, .dp-subbar) { position: static !important; }
+.dp-print .dp-table thead { display: table-header-group; }
+.dp-print .dp-table tr { break-inside: avoid; }
+.dp-print .dp-code pre, .dp-print .dp-code code, .dp-print .dp-markdown-source { white-space: pre-wrap !important; overflow-wrap: anywhere; }
+.dp-print :is(pre, figure, img, .dp-nb__cell) { break-inside: avoid; }
+.dp-print img { max-width: 100%; }
+`;
 
 export const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
 
@@ -362,6 +378,32 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
     if ((rootRef.current?.offsetWidth ?? Infinity) <= 560) setSidebarOpen(false);
   };
 
+  // Printing: the renderer says what to print; otherwise a copy of the document area flows onto paper.
+  const [printing, setPrinting] = useState(false);
+  const print = useCallback(async () => {
+    if (state.status !== 'ready' || printing) return;
+    setPrinting(true);
+    setAnnouncement(m.preparingPrint);
+    try {
+      let job: PrintJob;
+      if (info.print) job = await info.print();
+      else {
+        const body = bodyRef.current;
+        if (!body) return;
+        const flow = cloneForPrint(body);
+        flow.querySelectorAll('.dp-toolbar, .dp-search, .dp-sidebar, .dp-zip__tree, [role="status"]').forEach((n) => n.remove());
+        job = { flow, css: FLOW_PRINT_CSS };
+      }
+      await printJob(job, { title: state.fileName, lang: i18n.locale, dir: i18n.dir });
+      setAnnouncement('');
+    } catch (err) {
+      console.error('[doc-preview] printing failed', err);
+      setAnnouncement(m.printFailed);
+    } finally {
+      setPrinting(false);
+    }
+  }, [state, printing, info, m, i18n.locale, i18n.dir]);
+
   const download = useCallback(() => {
     if (state.status !== 'ready') return;
     // A file that was unlocked downloads as the protected original, never decrypted.
@@ -392,6 +434,7 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
       zoomOut: () => stepZoom(-1),
       rotate: () => setRotation((r) => (r + 90) % 360),
       download,
+      print,
       search: (query, opts) => {
         if (!canSearch) return 0;
         setSearchOpen(!!query);
@@ -413,7 +456,7 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
         outline: info.outline ?? [],
       }),
     }),
-    [goTo, page, pageCount, stepZoom, download, zoom, info.scale, info.outline, rotation, canSearch, search, closeSearch, toggleSidebar, goToOutline, sidebarOpen, sidebarTab],
+    [goTo, page, pageCount, stepZoom, download, print, zoom, info.scale, info.outline, rotation, canSearch, search, closeSearch, toggleSidebar, goToOutline, sidebarOpen, sidebarTab],
   );
 
   // Keyboard shortcuts while focus is inside the viewer.
@@ -422,6 +465,12 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
     if (e.defaultPrevented) return;
     const target = e.target as HTMLElement;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable;
+    // Ctrl/Cmd+P inside the viewer prints the document, not the whole page.
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p' && state.status === 'ready') {
+      e.preventDefault();
+      void print();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && canSearch) {
       e.preventDefault();
       if (searchOpen) (rootRef.current?.querySelector('.dp-search__input') as HTMLInputElement | null)?.select();
@@ -540,6 +589,8 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
           onZoom={setZoom}
           onRotate={() => setRotation((r) => (r + 90) % 360)}
           onDownload={state.status === 'ready' ? download : undefined}
+          onPrint={state.status === 'ready' && !locked ? () => void print() : undefined}
+          printing={printing}
           onFullscreen={fullscreen}
         />
       )}

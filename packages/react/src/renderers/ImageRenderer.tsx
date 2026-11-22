@@ -5,6 +5,7 @@ import { useObjectUrl } from '../useObjectUrl';
 import { useFitScale } from '../fit';
 import { decodeHeic } from './heic';
 import { useI18n } from '../messages';
+import type { PrintJob } from '../print';
 
 /** Formats only some browsers decode natively. */
 const PARTIAL_SUPPORT: Record<string, string> = {
@@ -57,6 +58,20 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
   const sideways = rotation % 180 !== 0;
   const rotated = natural ? (sideways ? { w: natural.h, h: natural.w } : natural) : undefined;
   const scale = useFitScale(containerRef, zoom, rotated, onInfo, { x: 32, y: 32 }, 'page');
+
+  // Prints as one picture fitted to the paper (landscape for wide pictures), never larger than life.
+  useEffect(() => {
+    if (!shownUrl || !natural) return;
+    onInfo?.({
+      print: (): PrintJob => {
+        const img = document.createElement('img');
+        img.src = shownUrl;
+        img.alt = fileName ?? '';
+        img.style.cssText = `display:block;margin:0 auto;max-width:min(100%, ${natural.w}px);max-height:calc(100vh - 2px);object-fit:contain`;
+        return { flow: img, landscape: natural.w > natural.h };
+      },
+    });
+  }, [shownUrl, natural, fileName, onInfo]);
 
   if (converted && 'error' in converted) {
     return (

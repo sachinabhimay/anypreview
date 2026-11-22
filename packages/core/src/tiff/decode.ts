@@ -22,6 +22,8 @@ export interface TiffPageInfo {
   /** EXIF-style orientation 1–8. */
   orientation: number;
   compression: number;
+  /** Pixels per inch (XResolution / YResolution with ResolutionUnit), when the file states it. */
+  dpi?: { x: number; y: number };
 }
 
 export interface TiffJpegTile {
@@ -154,7 +156,13 @@ export function readTiff(bytes: Uint8Array): { pages: TiffPageInfo[] } {
     const width = num(tags, 256);
     const height = num(tags, 257);
     if (!width || !height) return;
-    pages.push({ index, width, height, orientation: num(tags, 274, 1), compression: num(tags, 259, 1) });
+    // Resolution is only meaningful with a unit (2 = inch, 3 = cm); 1 means "aspect ratio only".
+    const unit = num(tags, 296, 2);
+    const perInch = unit === 3 ? 2.54 : unit === 2 ? 1 : 0;
+    const dx = num(tags, 282) * perInch;
+    const dy = num(tags, 283, num(tags, 282)) * perInch;
+    const dpi = dx >= 20 && dx <= 4800 && dy >= 20 && dy <= 4800 ? { x: dx, y: dy } : undefined;
+    pages.push({ index, width, height, orientation: num(tags, 274, 1), compression: num(tags, 259, 1), dpi });
   });
   if (!pages.length) throw new Error('This TIFF file has no readable pages.');
   return { pages };

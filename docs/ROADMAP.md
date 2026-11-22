@@ -1,7 +1,7 @@
 # doc-preview roadmap
 
 Where the project stands and what comes next, in the order agreed:
-1. missing features (paused; the rest is held for later) → 2. common features (current) → 3. virtualization → 4. optimisation, benchmarks and npm release →
+1. missing features (paused; the rest is held for later) → 2. common features ✅ → 3. virtualization → 4. optimisation, benchmarks and npm release →
 5. headless API (hooks) for custom UIs.
 
 Sizes are rough: **S** ≈ a day, **M** ≈ a few days, **L** ≈ a week or more.
@@ -24,7 +24,7 @@ online Office viewers, macOS Preview) put front and centre and bind to keyboard 
 | Search (Ctrl+F) with highlights, match count, next/previous | ✅ Done | All text formats |
 | Thumbnails sidebar | ✅ Done | PDF, DOCX, PPTX |
 | Outline / table of contents panel | ✅ Done | PDF bookmarks, DOCX headings, PPTX titles, Markdown |
-| Print | None | All |
+| Print | ✅ Done | All |
 | Copy: consistent text selection; copy cell ranges | ✅ Done | All; XLSX/ODS ranges |
 | Remember position (page, zoom) when reopening | ✅ Done (`rememberPosition`) | All |
 | Keyboard and screen-reader access throughout | ✅ Done (axe-checked) | All |
@@ -79,7 +79,7 @@ New document types and the remaining per-format gaps are held for later (see "He
 | 11 | ✅ PPTX: all preset shapes, media playback, transitions; shapes and text boxes on XLSX sheets | B | M |
 | 12 | ✅ OpenDocument (ODT/ODS/ODP) | C | L |
 
-### Now: Phase 2 on the document types we already open
+### Phase 2 on the document types we already open ✅
 
 | # | Item | Size |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ New document types and the remaining per-format gaps are held for later (see "He
 | 2.2 | ✅ Remember position: page / slide / sheet, zoom and scroll restored when the same document is reopened (opt-in, stored locally) | S |
 | 2.3 | ✅ Accessibility: keyboard paths through every control, screen-reader labels and roles, focus order, axe checks in the visual test run | M |
 | 2.4 | ✅ Translations and right-to-left UI: every UI string through a `messages` prop, RTL layout | S |
-| 2.5 | Print (paginated formats print their pages; spreadsheets print the current sheet) | M |
+| 2.5 | ✅ Print (paginated formats print their pages; spreadsheets print the current sheet) | M |
 
 Then: Phase 3 (virtualization), Phase 4 (benchmarks, optimisation, release), Phase 5 (public hooks API).
 

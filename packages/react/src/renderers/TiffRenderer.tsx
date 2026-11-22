@@ -4,6 +4,7 @@ import type { RendererProps } from '../types';
 import { useFitScale, usePageTracking } from '../fit';
 import { domThumbnails } from '../outline';
 import { useI18n } from '../messages';
+import type { PrintJob } from '../print';
 
 /** Upright size of a page after its EXIF-style orientation (5–8 swap width and height). */
 const upright = (p: { width: number; height: number; orientation: number }) => (p.orientation >= 5 ? { w: p.height, h: p.width } : { w: p.width, h: p.height });
@@ -59,6 +60,13 @@ async function pageToUrl(page: DecodedTiffPage): Promise<string> {
   const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('Could not draw this page.');
   return URL.createObjectURL(blob);
+}
+
+/** Paper size in CSS px: from the resolution, else scaled to fit a letter / A4 sheet. */
+function printSize(w: number, h: number, dpi: { x: number; y: number } | undefined) {
+  if (dpi) return { w: (w * 96) / dpi.x, h: (h * 96) / dpi.y };
+  const k = Math.min(1, (w > h ? 1056 : 816) / w, (w > h ? 816 : 1056) / h);
+  return { w: w * k, h: h * k };
 }
 
 type PageState = { url: string } | { error: string } | undefined;
@@ -119,6 +127,26 @@ export default function TiffRenderer({ data, zoom, rotation, onInfo, registerNav
     const root = rootRef.current;
     if (root && pages.length > 1 && decodedCount === pages.length) onInfo?.({ thumbnails: domThumbnails(root, '.dp-tiff__page', pages.length) });
   }, [decodedCount, pages.length, onInfo]);
+  // Each page prints at its physical size where the file states a resolution (faxes, scans).
+  useEffect(() => {
+    if (!pages.length || decodedCount !== pages.length) return;
+    onInfo?.({
+      print: (): PrintJob => ({
+        pages: pages.flatMap((p, i) => {
+          const state = states[i];
+          if (!state || !('url' in state)) return [];
+          const { w, h } = upright(p);
+          const turned = p.orientation >= 5;
+          const size = printSize(w, h, p.dpi && (turned ? { x: p.dpi.y, y: p.dpi.x } : p.dpi));
+          const img = document.createElement('img');
+          img.src = state.url;
+          img.alt = '';
+          img.style.cssText = 'display:block;width:100%;height:100%';
+          return [{ node: img, width: size.w, height: size.h }];
+        }),
+      }),
+    });
+  }, [decodedCount, pages, states, onInfo]);
 
   if ('error' in parsed) {
     return (

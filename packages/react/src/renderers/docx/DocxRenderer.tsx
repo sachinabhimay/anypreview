@@ -6,6 +6,7 @@ import { useBlobUrls } from '../../useObjectUrl';
 import { useFitScale, usePageTracking } from '../../fit';
 import { domOutline, domThumbnails, pageIndexOf } from '../../outline';
 import { useI18n } from '../../messages';
+import { cloneForPrint, type PrintJob } from '../../print';
 
 /** A piece of a block placed on a page: a whole block, some table rows, or a vertical slice of a paragraph. */
 interface PageItem {
@@ -485,6 +486,7 @@ function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument
     onInfo?.({
       outline: domOutline(heads, (el) => Number(el.getAttribute('aria-level')) || 1, (el) => pageIndexOf(el, root, '.dp-docx__page')),
       thumbnails: domThumbnails(root, '.dp-docx__page', pages.length),
+      print: () => docxPrintJob(root),
     });
   }, [pages, onInfo]);
 
@@ -567,6 +569,32 @@ function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument
       )}
     </div>
   );
+}
+
+/** Each laid-out page at its section's paper size; endnotes follow on a page of their own. */
+function docxPrintJob(root: HTMLElement): PrintJob {
+  const pages: NonNullable<PrintJob['pages']> = [];
+  let last = { w: 816, h: 1056 };
+  for (const el of root.querySelectorAll<HTMLElement>('.dp-docx__page')) {
+    const w = parseFloat(el.style.width) || el.offsetWidth;
+    const h = parseFloat(el.style.minHeight) || el.offsetHeight;
+    last = { w, h };
+    const copy = cloneForPrint(el);
+    // Review highlights are for the screen; the printout shows the document.
+    copy.querySelectorAll('.dp-docx__commented').forEach((s) => s.classList.remove('dp-docx__commented', 'dp-docx__commented--active'));
+    copy.style.boxShadow = 'none';
+    copy.style.margin = '0';
+    pages.push({ node: copy, width: w, height: h });
+  }
+  const notes = root.querySelector<HTMLElement>('.dp-docx__notes');
+  if (notes) {
+    const copy = cloneForPrint(notes);
+    copy.style.padding = '72px';
+    copy.style.width = `${last.w}px`;
+    copy.style.boxSizing = 'border-box';
+    pages.push({ node: copy, width: last.w, height: last.h });
+  }
+  return { pages };
 }
 
 function Page({ doc, page, comments }: { doc: DocxDocument; page: PageModel; comments?: Map<string, DocxComment> }) {

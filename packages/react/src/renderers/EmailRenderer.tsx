@@ -36,6 +36,25 @@ function buildSrcDoc(html: string, allowRemote: boolean): string {
   return /<head[\s>]/i.test(clean) ? clean.replace(/<head(\s[^>]*)?>/i, (m) => m + head) : `<!doctype html><html><head>${head}</head><body>${clean}</body></html>`;
 }
 
+const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/**
+ * The message as one printable page: subject and header fields, then the body (sanitised, with the
+ * same image policy as on screen) or the plain text.
+ */
+function emailPrintHtml(subject: string, fields: Array<[string, string]>, attachments: string[], attachmentsLabel: string, html: string | undefined, text: string, allowRemote: boolean): string {
+  const page = buildSrcDoc(html ?? `<pre style="white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace">${escapeHtml(text)}</pre>`, allowRemote);
+  const doc = new DOMParser().parseFromString(page, 'text/html');
+  const head = doc.createElement('header');
+  head.setAttribute('style', 'margin:0 0 16px;padding-bottom:12px;border-bottom:1px solid #ccc;font:13px/1.5 -apple-system,Segoe UI,Arial,sans-serif;color:#1f1f1f');
+  head.innerHTML =
+    `<h1 style="font-size:18px;margin:0 0 8px">${escapeHtml(subject)}</h1>` +
+    fields.map(([k, v]) => `<div><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</div>`).join('') +
+    (attachments.length ? `<div><strong>${escapeHtml(attachmentsLabel)}:</strong> ${attachments.map(escapeHtml).join(', ')}</div>` : '');
+  doc.body.prepend(head);
+  return `<!doctype html>${doc.documentElement.outerHTML}`;
+}
+
 function HtmlBody({ html, allowRemote }: { html: string; allowRemote: boolean }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(240);
@@ -74,7 +93,7 @@ function when(iso: string | undefined, locale: string | undefined) {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(locale, { dateStyle: 'full', timeStyle: 'short' });
 }
 
-export default function EmailRenderer({ data, theme, options }: RendererProps) {
+export default function EmailRenderer({ data, theme, options, onInfo }: RendererProps) {
   const parsed = useMemo((): { msg: EmailMessage } | { error: Error } => {
     try {
       return { msg: parseEmail(data) };
@@ -86,6 +105,26 @@ export default function EmailRenderer({ data, theme, options }: RendererProps) {
   const [preview, setPreview] = useState<EmailAttachment>();
   const { m, bytes, locale } = useI18n();
   const html = useMemo(() => ('msg' in parsed && parsed.msg.html ? resolveCids(parsed.msg.html, parsed.msg.attachments) : undefined), [parsed]);
+  // Prints as one page: header fields, then the body under the same image policy as on screen.
+  useEffect(() => {
+    if (!('msg' in parsed)) return;
+    const msg = parsed.msg;
+    onInfo?.({
+      print: () => {
+        const lower = msg.html?.toLowerCase() ?? '';
+        const files = msg.attachments.filter((a) => !(a.inline && a.contentId && lower.includes(`cid:${a.contentId.toLowerCase()}`))).map((a) => a.name);
+        const fields = (
+          [
+            [m.from, msg.from],
+            [m.to, msg.to],
+            [m.cc, msg.cc],
+            [m.date, when(msg.date, locale)],
+          ] as Array<[string, string | undefined]>
+        ).filter((f): f is [string, string] => !!f[1]);
+        return { html: emailPrintHtml(msg.subject || m.noSubject, fields, files, m.attachments, html, msg.text ?? '', allowRemote) };
+      },
+    });
+  }, [parsed, html, allowRemote, m, locale, onInfo]);
 
   if ('error' in parsed) {
     return (

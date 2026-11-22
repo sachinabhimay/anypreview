@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import type { DetectionResult, DocKind } from '@doc-preview/core';
+import type { PrintJob } from './print';
 
 export type ThemeMode = 'light' | 'dark' | 'auto';
 
@@ -104,6 +105,8 @@ export interface RendererInfo {
   /** Bookmarks / headings / slide titles; an empty array means the document has none. */
   outline?: OutlineItem[];
   thumbnails?: ThumbnailProvider;
+  /** What to print. Without it the viewer prints a copy of what is on screen. */
+  print?: () => PrintJob | Promise<PrintJob>;
   [key: string]: unknown;
 }
 
