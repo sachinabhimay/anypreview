@@ -44,6 +44,8 @@ structure → specific MIME type → extension → content heuristics.
 
 - **ZIP** files: reads only `[Content_Types].xml` / `mimetype` to tell DOCX, XLSX, PPTX (and macro variants), ODF and EPUB apart.
 - **CFB** files: reads the compound-file directory to tell DOC, XLS and PPT apart, and to spot password-protected Office files.
+
+**Password-protected Word, Excel and PowerPoint files** open in the browser: the viewer asks for the password (or uses the `password` prop), decrypts with our own MS-OFFCRYPTO code (Agile encryption from Office 2010 on, Standard encryption from Office 2007; AES through Web Crypto, which needs HTTPS or localhost) and then shows the file as usual. Files Excel "encrypted" without a user password open straight away. The download button always returns the original protected file.
 - **Text**: WHATWG binary sniffing, BOM / UTF-16 / UTF-8 detection, then HTML, XML, SVG, JSON, CSV/TSV, Markdown and shebang checks.
 
 ## Dependency policy
@@ -68,6 +70,7 @@ shell and (next) the Office renderers are our own code. Unmaintained or restrict
 | `maxBytes` | Refuse larger files. |
 | `defaultZoom` | `'auto'` (default), `'fit-width'`, `'fit-page'`, `'actual'`, or a number (1 = 100%). |
 | `defaultSidebar` | Open the side panel on load: `true` / `'pages'` for thumbnails, `'outline'` for the outline. Closed by default; the toolbar button toggles it. |
+| `password` | Password for protected PDFs and Office files, tried before asking. |
 | `onLoad`, `onError` | Callbacks with the detection result or the error. |
 | `onPageChange`, `onZoomChange` | Page / slide / sheet in view, and zoom changes. |
 | `ref` | `DocViewerHandle`: `goTo`, `next`, `prev`, `setZoom`, `zoomIn`, `zoomOut`, `rotate`, `download`, `search(query, { matchCase, wholeWord })` (returns the match count), `findNext`, `findPrev`, `clearSearch`, `toggleSidebar(open?, tab?)`, `goToOutline(item)`, `getState` (includes `outline`). |

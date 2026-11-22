@@ -64,6 +64,8 @@ export interface HtmlOptions {
 export interface ViewerOptions {
   pdf?: PdfOptions;
   html?: HtmlOptions;
+  /** Password for protected PDFs and Office files, tried before asking the user. */
+  password?: string;
 }
 
 /** Everything a renderer receives from the viewer shell. */

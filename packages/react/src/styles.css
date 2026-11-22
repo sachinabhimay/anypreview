@@ -1904,3 +1904,8 @@ img.dp-xl__drawing {
 .dp-docx__drawing {
   position: relative;
 }
+
+.dp-muted {
+  color: var(--dp-muted);
+  font-size: 12px;
+}

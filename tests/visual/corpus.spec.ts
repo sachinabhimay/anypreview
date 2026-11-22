@@ -13,12 +13,14 @@ import { expect, test, type Page } from '@playwright/test';
 interface Entry {
   file: string;
   format: string;
+  /** For password-protected files: opened with this password. */
+  password?: string;
   tier: 'feature' | 'realworld' | 'robustness' | 'sample';
   url: string;
 }
 
 const root = join(import.meta.dirname, '../..');
-const manifest = JSON.parse(readFileSync(join(root, 'corpus/manifest.json'), 'utf8')) as { files: Array<{ file: string; format: string; tier: Entry['tier'] }> };
+const manifest = JSON.parse(readFileSync(join(root, 'corpus/manifest.json'), 'utf8')) as { files: Array<{ file: string; format: string; tier: Entry['tier']; password?: string }> };
 const corpus: Entry[] = manifest.files
   .filter((f) => existsSync(join(root, 'corpus/files', f.file)))
   .map((f) => ({ ...f, url: `/corpus/${f.file}` }));
@@ -80,7 +82,8 @@ for (const entry of [...corpus, ...samples]) {
     page.on('pageerror', (e) => errors.push(e.message));
     const started = Date.now();
 
-    await page.goto(`/harness.html?file=${encodeURIComponent(entry.url)}&theme=light`);
+    const pw = entry.password ? `&password=${encodeURIComponent(entry.password)}` : '';
+    await page.goto(`/harness.html?file=${encodeURIComponent(entry.url)}&theme=light${pw}`);
     await waitForStable(page);
 
     const state = await page.evaluate(() => ({

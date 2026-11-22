@@ -47,7 +47,7 @@ Already have: download, full screen, zoom, rotate, light/dark theme, presenter (
 
 | Type | Today | Plan |
 | --- | --- | --- |
-| Password-protected DOCX/XLSX/PPTX | Detected | Ask for password, decrypt with WebCrypto |
+| Password-protected DOCX/XLSX/PPTX | ✅ Done | Agile and Standard encryption; RC4 / extensible encryption and legacy .doc/.xls/.ppt passwords still to do |
 | ODT / ODS / ODP | Detected | Map OpenDocument XML onto our Word / Excel / PowerPoint models |
 | RTF | Detected | Own tokenizer → Word model |
 | EPUB | Detected | Chapters in the sandboxed HTML view + table of contents |
@@ -70,7 +70,7 @@ Already have: download, full screen, zoom, rotate, light/dark theme, presenter (
 | 4 | ✅ Thumbnails sidebar + outline panel | A | M |
 | 5 | Print | A | M |
 | 6 | ✅ DOCX comments, columns, SmartArt | B | M |
-| 7 | Password-protected Office files | C | M |
+| 7 | ✅ Password-protected Office files | C | M |
 | 8 | Jupyter notebooks, ZIP listing, email (EML/MSG) | C | M |
 | 9 | EMF/WMF images | B | L |
 | 10 | TIFF decoder, HEIC | B | M |

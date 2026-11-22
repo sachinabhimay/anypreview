@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { detect, parseDocx, parsePptx, parseXlsx } from '../src';
+import { decryptOffice, detect, parseDocx, parsePptx, parseXlsx, WrongPasswordError } from '../src';
 
 /**
  * Parses every downloaded corpus file (run `npm run corpus:fetch` first; skipped otherwise).
@@ -10,7 +10,7 @@ import { detect, parseDocx, parsePptx, parseXlsx } from '../src';
  */
 const root = join(import.meta.dirname, '../../..');
 const manifest = JSON.parse(readFileSync(join(root, 'corpus/manifest.json'), 'utf8')) as {
-  files: Array<{ file: string; format: string; tier: string }>;
+  files: Array<{ file: string; format: string; tier: string; password?: string }>;
 };
 const files = manifest.files.filter((f) => existsSync(join(root, 'corpus/files', f.file)));
 
@@ -21,8 +21,14 @@ const PARSERS: Record<string, ((b: Uint8Array) => unknown) | undefined> = {
 };
 
 describe.skipIf(!files.length)('real-world corpus', () => {
-  it.each(files.map((f) => [f.file, f] as const))('%s', (_name, f) => {
-    const bytes = new Uint8Array(readFileSync(join(root, 'corpus/files', f.file)));
+  it.each(files.map((f) => [f.file, f] as const))('%s', async (_name, f) => {
+    let bytes: Uint8Array = new Uint8Array(readFileSync(join(root, 'corpus/files', f.file)));
+    if (f.password) {
+      // Password-protected: detected as encrypted, refused with a wrong password, readable with the right one.
+      expect(detect({ bytes, fileName: f.file }).encrypted).toBe(true);
+      await expect(decryptOffice(bytes, 'not the password')).rejects.toBeInstanceOf(WrongPasswordError);
+      bytes = await decryptOffice(bytes, f.password);
+    }
     const detection = detect({ bytes, fileName: f.file });
     const parse = PARSERS[f.format];
 

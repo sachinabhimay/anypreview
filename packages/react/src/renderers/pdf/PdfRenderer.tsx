@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   getDocument,
   PasswordResponses,
@@ -11,6 +11,7 @@ import {
 } from 'pdfjs-dist';
 import type { NavigationHandle, OutlineItem, PdfOptions, RendererProps } from '../../types';
 import { useFitScale, usePageTracking } from '../../fit';
+import { PasswordForm } from '../../PasswordForm';
 
 /** Above this the canvas gets too large on phones; text stays sharp enough. */
 const MAX_DEVICE_PIXEL_RATIO = 2;
@@ -58,7 +59,7 @@ export default function PdfRenderer({ data, zoom, rotation, options, onInfo, reg
     setDoc(undefined);
     setError(undefined);
     // pdf.js transfers the buffer to its worker; copy so the caller's bytes stay usable (e.g. for download).
-    const task = getDocument({ data: data.slice(), worker: getWorker(options.pdf), ...assetUrls(assetsUrl) });
+    const task = getDocument({ data: data.slice(), worker: getWorker(options.pdf), password: options.password, ...assetUrls(assetsUrl) });
     let active = true;
     task.onPassword = (submit: (pw: string) => void, reason: number) => {
       if (active) setPasswordRequest({ submit, incorrect: reason === PasswordResponses.INCORRECT_PASSWORD });
@@ -82,7 +83,7 @@ export default function PdfRenderer({ data, zoom, rotation, options, onInfo, reg
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, assetsUrl]);
 
-  if (passwordRequest && !doc) return <PasswordForm request={passwordRequest} />;
+  if (passwordRequest && !doc) return <PasswordForm title="This PDF is password-protected." incorrect={passwordRequest.incorrect} onSubmit={passwordRequest.submit} />;
   if (error) {
     return (
       <div className="dp-message dp-message--error" role="alert">
@@ -308,33 +309,5 @@ function PdfPage({ doc, pageNumber, scale, rotation }: { doc: PDFDocumentProxy; 
       <canvas ref={canvasRef} style={size ? { width: size.w, height: size.h } : undefined} />
       <div ref={textRef} className="textLayer" />
     </div>
-  );
-}
-
-function PasswordForm({ request }: { request: PasswordRequest }) {
-  const [value, setValue] = useState('');
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    request.submit(value);
-  };
-  return (
-    <form className="dp-message" onSubmit={onSubmit}>
-      <strong>This PDF is password-protected.</strong>
-      {request.incorrect && <span className="dp-text-error">Incorrect password, try again.</span>}
-      <div className="dp-row">
-        <input
-          className="dp-input"
-          type="password"
-          autoFocus
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          aria-label="PDF password"
-          placeholder="Password"
-        />
-        <button className="dp-btn dp-btn--primary" type="submit">
-          Open
-        </button>
-      </div>
-    </form>
   );
 }

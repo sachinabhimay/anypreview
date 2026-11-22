@@ -1,5 +1,5 @@
 // Bare viewer used by the visual regression tests: renders one file full-window and reports status.
-//   /harness.html?file=/corpus/poi/sample.docx&theme=light&toolbar=0
+//   /harness.html?file=/corpus/poi/sample.docx&theme=light&toolbar=0[&password=...]
 import { createRoot } from 'react-dom/client';
 import '@doc-preview/react/styles.css';
 import '@doc-preview/react/office-fonts';
@@ -20,6 +20,7 @@ createRoot(document.getElementById('root')!).render(
   <DocViewer
     source={file}
     theme={theme}
+    password={params.get('password') ?? undefined}
     toolbar={params.get('toolbar') === '1'}
     pdf={{ assetsUrl: `${import.meta.env.BASE_URL}pdfjs/` }}
     style={{ height: '100%', borderRadius: 0, border: 0 }}

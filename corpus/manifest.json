@@ -1287,6 +1287,90 @@
         "commit": "7f5c7a3130e1f888edefe04c7f4ddffb033f75ee",
         "url": "https://raw.githubusercontent.com/mozilla/pdf.js/7f5c7a3130e1f888edefe04c7f4ddffb033f75ee/web/compressed.tracemonkey-pldi-09.pdf"
       }
+    },
+    {
+      "file": "poi/encrypted/protect.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 12968,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/poifs/protect.xlsx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/poifs/protect.xlsx"
+      },
+      "password": "VelvetSweatshop"
+    },
+    {
+      "file": "poi/encrypted/protected_agile.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 19456,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/poifs/protected_agile.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/poifs/protected_agile.docx"
+      },
+      "password": "VelvetSweatshop"
+    },
+    {
+      "file": "poi/encrypted/protected_sha512.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 14336,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/poifs/protected_sha512.xlsx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/poifs/protected_sha512.xlsx"
+      },
+      "password": "this is a test"
+    },
+    {
+      "file": "poi/encrypted/60320-protected.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 15872,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/poifs/60320-protected.xlsx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/poifs/60320-protected.xlsx"
+      },
+      "password": "Test001!!"
+    },
+    {
+      "file": "poi/encrypted/bug53475-password-is-pass.docx",
+      "format": "docx",
+      "tier": "feature",
+      "size": 29696,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/bug53475-password-is-pass.docx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/bug53475-password-is-pass.docx"
+      },
+      "password": "pass"
+    },
+    {
+      "file": "poi/encrypted/protected_passtika.xlsx",
+      "format": "xlsx",
+      "tier": "feature",
+      "size": 12800,
+      "license": "Apache-2.0",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/protected_passtika.xlsx",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/protected_passtika.xlsx"
+      },
+      "password": "tika"
     }
   ]
 }

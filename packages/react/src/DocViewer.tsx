@@ -14,7 +14,8 @@ import {
   type LazyExoticComponent,
   type ReactNode,
 } from 'react';
-import { detect, loadSource, type DetectionResult, type DocKind, type DocSource } from '@doc-preview/core';
+import { decryptOffice, detect, isEncryptedOffice, loadSource, WrongPasswordError, type DetectionResult, type DocKind, type DocSource } from '@doc-preview/core';
+import { PasswordForm } from './PasswordForm';
 import { defaultRenderers, pickRenderer } from './registry';
 import { Toolbar } from './Toolbar';
 import { SearchBar, useSearch } from './SearchBar';
@@ -40,6 +41,11 @@ export interface DocViewerProps extends ViewerOptions {
   maxBytes?: number;
   className?: string;
   style?: CSSProperties;
+  /**
+   * Password for protected PDFs and Word / Excel / PowerPoint files. Tried first; if it is missing
+   * or wrong, the viewer asks. Decryption happens in the browser.
+   */
+  password?: string;
   /** Initial zoom: a fit mode or an exact scale (1 = 100%). Defaults to `auto`. */
   defaultZoom?: Zoom;
   /**
@@ -88,7 +94,7 @@ export interface DocViewerHandle {
 
 type State =
   | { status: 'loading'; loaded: number; total?: number }
-  | { status: 'ready'; data: Uint8Array; detection: DetectionResult; fileName?: string }
+  | { status: 'ready'; data: Uint8Array; detection: DetectionResult; fileName?: string; /** The encrypted original, kept for download. */ original?: Uint8Array }
   | { status: 'error'; error: Error };
 
 export const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
@@ -151,6 +157,7 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
     defaultSidebar = false,
     pdf,
     html,
+    password,
   } = props;
 
   const [state, setState] = useState<State>({ status: 'loading', loaded: 0 });
@@ -207,10 +214,24 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, fileName, mimeType, type, maxBytes]);
 
-  const renderer = state.status === 'ready' ? pickRenderer(renderers, state.detection) : undefined;
+  // A protected Word / Excel / PowerPoint file is unlocked first, then shown like any other.
+  const locked = useMemo(
+    () => state.status === 'ready' && !!state.detection.encrypted && state.detection.kind !== 'pdf' && !state.original && isEncryptedOffice(state.data),
+    [state],
+  );
+  const renderer = state.status === 'ready' && !locked ? pickRenderer(renderers, state.detection) : undefined;
   const Renderer = renderer ? lazyFor(renderer) : undefined;
   const zoomMode = renderer?.zoom ?? 'none';
-  const options = useMemo<ViewerOptions>(() => ({ pdf, html }), [pdf, html]);
+  const options = useMemo<ViewerOptions>(() => ({ pdf, html, password }), [pdf, html, password]);
+  const onUnlocked = useCallback(
+    (plain: Uint8Array) =>
+      setState((s) => {
+        if (s.status !== 'ready') return s;
+        const detection = detect({ bytes: plain, fileName: s.fileName });
+        return { status: 'ready', data: plain, detection, fileName: s.fileName, original: s.data };
+      }),
+    [],
+  );
   const canSearch = state.status === 'ready' && renderer?.search !== false;
   const search = useSearch(bodyRef, canSearch);
   const closeSearch = useCallback(() => {
@@ -282,7 +303,8 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
 
   const download = useCallback(() => {
     if (state.status !== 'ready') return;
-    const blob = new Blob([state.data as BlobPart], { type: state.detection.mime });
+    // A file that was unlocked downloads as the protected original, never decrypted.
+    const blob = new Blob([(state.original ?? state.data) as BlobPart], { type: state.original ? 'application/octet-stream' : state.detection.mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -386,6 +408,8 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
         <span>{state.error.message}</span>
       </div>
     );
+  } else if (locked) {
+    body = <OfficeUnlock data={state.data} password={password} onUnlocked={onUnlocked} />;
   } else if (Renderer) {
     const content = (
       <Renderer
@@ -480,3 +504,72 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
     </div>
   );
 });
+
+/** Excel's default password: files saved "encrypted" without a user password open with it. */
+const DEFAULT_PASSWORD = 'VelvetSweatshop';
+
+/** Unlocks a protected Office file: tries the host's password and Excel's default, then asks. */
+function OfficeUnlock({ data, password, onUnlocked }: { data: Uint8Array; password?: string; onUnlocked: (plain: Uint8Array) => void }) {
+  const [phase, setPhase] = useState<'auto' | 'ask' | 'busy'>('auto');
+  const [incorrect, setIncorrect] = useState(false);
+  const [error, setError] = useState<string>();
+
+  const attempt = useCallback(
+    async (pw: string): Promise<'ok' | 'wrong' | 'failed'> => {
+      try {
+        onUnlocked(await decryptOffice(data, pw));
+        return 'ok';
+      } catch (err) {
+        if (err instanceof WrongPasswordError) return 'wrong';
+        setError(err instanceof Error ? err.message : String(err));
+        return 'failed';
+      }
+    },
+    [data, onUnlocked],
+  );
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      for (const pw of [password, DEFAULT_PASSWORD]) {
+        if (pw === undefined || !alive) continue;
+        const result = await attempt(pw);
+        if (result === 'ok') return;
+        if (result === 'failed') break;
+      }
+      if (alive) {
+        setIncorrect(password !== undefined);
+        setPhase('ask');
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [attempt, password]);
+
+  if (phase === 'auto') {
+    return (
+      <div className="dp-message" role="status">
+        <div className="dp-spinner" aria-hidden />
+        <span>Unlocking…</span>
+      </div>
+    );
+  }
+  return (
+    <PasswordForm
+      title="This file is password-protected."
+      incorrect={incorrect}
+      busy={phase === 'busy'}
+      error={error}
+      onSubmit={async (pw) => {
+        setPhase('busy');
+        setError(undefined);
+        const result = await attempt(pw);
+        if (result !== 'ok') {
+          setIncorrect(result === 'wrong');
+          setPhase('ask');
+        }
+      }}
+    />
+  );
+}

@@ -21,6 +21,9 @@ export { parseXml, element, elements, attr, numAttr, boolAttr, textContent, loca
 export type { XmlElement, XmlNode } from './xml/parse';
 export { OpcPackage, resolvePartPath } from './ooxml/package';
 export type { Relationship } from './ooxml/package';
+export { decryptOffice, isEncryptedOffice, UnsupportedEncryptionError, WrongPasswordError } from './office/decrypt';
+export { readCfb } from './cfb/reader';
+export type { Cfb } from './cfb/reader';
 export { parseXlsx, columnIndex, columnLetters, parseCellRef, parseRange } from './xlsx/parse';
 export type { ParseXlsxOptions } from './xlsx/parse';
 export { formatValue, formatGeneral, isDateFormat, serialToDate, isoToSerial, builtinFormat, BUILTIN_FORMATS } from './xlsx/numfmt';

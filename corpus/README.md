@@ -23,6 +23,8 @@ npm run corpus:verify   # re-check downloaded files against lock.json
   - `feature`: exercises a specific capability
   - `realworld`: a typical document from the wild
   - `robustness`: malformed or fuzzed input that must not crash the viewer
+- Password-protected files carry their (public, test-only) `password`; the tests check that a wrong
+  password is refused and that the file opens with the right one.
 - `lock.json` records the SHA-256 of each file the first time it is downloaded. Commit it, so later
   downloads are checked against exactly the same bytes.
 - To add a file, append an entry to `manifest.json` with a commit-pinned
