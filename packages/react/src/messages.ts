@@ -138,6 +138,7 @@ export interface Messages {
   rowsAndColumns: (rows: number, more: boolean, cols: number) => string;
   showingFirst: (rows: number) => string;
   delimiter: string;
+  tableArea: string;
   delimiterName: (d: ',' | '\t' | ';' | '|') => string;
   firstRowHeader: string;
 
@@ -330,6 +331,7 @@ export const en: Messages = {
   rowsAndColumns: (r, more, c) => `${r.toLocaleString('en')}${more ? '+' : ''} rows · ${plural(c, 'column', 'columns')}`,
   showingFirst: (n) => `showing first ${n.toLocaleString('en')}`,
   delimiter: 'Delimiter',
+  tableArea: 'Table',
   delimiterName: (d) => ({ ',': 'Comma', '\t': 'Tab', ';': 'Semicolon', '|': 'Pipe' })[d],
   firstRowHeader: 'First row is header',
 

@@ -57,6 +57,7 @@ export const SAMPLE_GROUPS: SampleGroup[] = [
       { file: 'people.csv', label: 'CSV', hint: 'quotes, newlines' },
       { file: 'prices-semicolon.csv', label: 'CSV (semicolon)', hint: 'auto-detected' },
       { file: 'inventory.tsv', label: 'TSV' },
+      { file: 'large.csv', label: 'Large CSV', hint: '100,000 rows' },
       { file: 'data.json', label: 'JSON', hint: 'tree view' },
       { file: 'feed.xml', label: 'XML' },
     ],
@@ -68,6 +69,7 @@ export const SAMPLE_GROUPS: SampleGroup[] = [
       { file: 'app.ts', label: 'TypeScript' },
       { file: 'script.py', label: 'Python' },
       { file: 'notes.txt', label: 'Plain text', hint: 'Unicode' },
+      { file: 'large.log', label: 'Large log', hint: '100,000 lines' },
     ],
   },
   {

@@ -185,10 +185,10 @@ Goal: opening a 1,000-page PDF, a 500-page Word file, a 300-slide deck or a 1,00
 | Format | Approach |
 | --- | --- |
 | PDF | ✅ Pages drawn only within ~1.5 screens of the view, distant ones release canvas and text layer; real page sizes and text read in a background pass; search over a text index (works for undrawn pages). Still to do: range requests and streaming for remote files. |
-| DOCX | Paginate in a Web Worker (needs our own text measurement or a measured cache); render only visible pages. |
-| PPTX | Render visible slides only; thumbnails as cheap scaled-down renders. |
-| XLSX / CSV | Canvas-drawn grid, our own code, scrolling millions of cells; sheets parsed lazily on first open; streaming XML parse for huge sheets. |
-| Text / code | Virtualized line list (or CodeMirror 6 read-only); highlighting in a worker. |
+| DOCX | ✅ (first step) Off-screen pages skip layout and paint (`content-visibility`) while staying searchable. Still to do: paginate in a Web Worker; unmount far pages for very long documents. |
+| PPTX | ✅ (first step) Off-screen slides skip layout and paint. Still to do: unmount far slides in very long decks. |
+| XLSX / CSV | CSV ✅ windowed rows (blocks of 200, fixed column widths measured from a sample, search index over every row, up to 1M rows). Still to do: XLSX large sheets (row windowing or a canvas grid), lazy sheet parsing, streaming parse, parsing in a worker. |
+| Text / code | ✅ Plain view windowed by blocks of 500 lines (line numbers, search index, full-text print). Still to do: highlighting large files in a worker, block by block. |
 | JSON | Flattened, virtualized tree; parse in a worker. |
 | All | Move parsing into Web Workers (core is already DOM-free); transfer buffers instead of copying. |
 

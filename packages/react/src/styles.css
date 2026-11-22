@@ -687,6 +687,8 @@
 
 .dp-table-scroll {
   flex: 1 1 auto;
+  /* Without this the box grows to its content and never scrolls (so the header can't stick). */
+  min-height: 0;
   overflow: auto;
 }
 
@@ -2544,4 +2546,21 @@ pre.dp-nb__input {
 
 .dp-root[dir='rtl'] .dp-outline__toggle[aria-expanded='false'] svg {
   transform: scaleX(-1);
+}
+
+/* Windowed code / text: blocks of lines, placeholders hold their height. */
+.dp-code__block {
+  display: block;
+}
+
+/* Windowed CSV: fixed column widths; long cells clip instead of widening the column. */
+.dp-table[data-virtual] td,
+.dp-table[data-virtual] th {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dp-table-scroll:focus-visible {
+  outline: 2px solid var(--dp-accent);
+  outline-offset: -2px;
 }

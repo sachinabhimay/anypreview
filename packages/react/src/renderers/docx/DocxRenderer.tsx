@@ -614,7 +614,8 @@ function Page({ doc, page, comments }: { doc: DocxDocument; page: PageModel; com
   };
   const notes = page.footnotes.map((l) => doc.notes.find((n) => n.kind === 'footnote' && n.label === l)).filter((n) => !!n);
   return (
-    <div className="dp-docx__pagerow">
+    // Off-screen pages skip layout and paint (they stay in the DOM for search, copy and print).
+    <div className="dp-docx__pagerow" style={{ contentVisibility: 'auto', containIntrinsicSize: `auto ${setup.width}px auto ${setup.height}px` }}>
     <div ref={pageRef} className="dp-docx__page" style={style} role="region" aria-label={m.pageLabel(pageNumber, pageCount)}>
       {header && (
         <div className="dp-docx__header" style={{ top: setup.headerDistance, left: setup.marginLeft, right: setup.marginRight }}>

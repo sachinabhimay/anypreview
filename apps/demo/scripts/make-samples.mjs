@@ -464,3 +464,24 @@ write('archive.zip', buildArchive({
 // ---------- OpenDocument ----------
 write('budget.ods', buildOds());
 write('deck.odp', buildOdp());
+
+// ---------- large files (virtualization): a 100,000-line log and a 100,000-row CSV ----------
+{
+  const levels = ['INFO', 'DEBUG', 'WARN', 'INFO', 'ERROR'];
+  const lines = [];
+  for (let i = 1; i <= 100_000; i++) {
+    const t = new Date(Date.UTC(2026, 10, 1) + i * 997).toISOString();
+    const msg = i === 77_777 ? 'checksum mismatch on shard quokka-17, retrying' : `request ${i} served in ${(i * 37) % 900} ms`;
+    lines.push(`${t} ${levels[i % levels.length].padEnd(5)} worker-${i % 8} ${msg}`);
+  }
+  write('large.log', lines.join('\n') + '\n');
+}
+{
+  const cities = ['London', 'Paris', 'Berlin', 'Madrid', 'Rome', 'Lisbon', 'Vienna', 'Prague', 'Oslo', 'Dublin'];
+  const rows = ['id,customer,city,amount,date,status'];
+  for (let i = 1; i <= 100_000; i++) {
+    const name = i === 64_321 ? 'Quentin Quokka' : `Customer ${i}`;
+    rows.push(`${i},${name},${cities[i % cities.length]},${((i * 7919) % 100000) / 100},2026-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 28) + 1).padStart(2, '0')},${i % 3 ? 'paid' : 'open'}`);
+  }
+  write('large.csv', rows.join('\n') + '\n');
+}

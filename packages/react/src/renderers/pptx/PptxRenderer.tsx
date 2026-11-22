@@ -82,7 +82,7 @@ function PresentationView({ pres, zoom, onInfo, registerNavigation }: { pres: Pr
         </div>
         <div className="dp-pptx__slides">
           {pres.slides.map((slide) => (
-            <figure key={slide.number} id={`dp-slide-${slide.number}`} data-slide={slide.number} className="dp-pptx__item" data-hidden={slide.hidden || undefined} aria-label={m.slideTitle(slide.number)}>
+            <figure key={slide.number} id={`dp-slide-${slide.number}`} data-slide={slide.number} className="dp-pptx__item" data-hidden={slide.hidden || undefined} aria-label={m.slideTitle(slide.number)} style={{ contentVisibility: 'auto', containIntrinsicSize: `auto ${pres.width * scale}px auto ${pres.height * scale + 32}px` }}>
               <div className="dp-pptx__frame" style={{ width: pres.width * scale, height: pres.height * scale }}>
                 <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left' }}>
                   <SlideCanvas slide={slide} width={pres.width} height={pres.height} />

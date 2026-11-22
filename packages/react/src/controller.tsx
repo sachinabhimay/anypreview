@@ -609,6 +609,7 @@ export function ViewerBody({ viewer, slots }: { viewer: DocViewerController; slo
     body = <OfficeUnlock data={doc.bytes} password={password} onUnlocked={unlock} />;
   } else if (Renderer && rendererProps) {
     const content = <Renderer {...rendererProps} />;
+    const cssZoom = typeof viewer.zoom === 'number' ? viewer.zoom : 1;
     body = (
       <RendererBoundary key={String(sourceKey)} onError={onError}>
         <Suspense
@@ -619,7 +620,14 @@ export function ViewerBody({ viewer, slots }: { viewer: DocViewerController; slo
             </div>
           }
         >
-          {zoomMode === 'css' ? <div className="dp-css-zoom" style={{ zoom: typeof viewer.zoom === 'number' ? viewer.zoom : 1 }}>{content}</div> : content}
+          {zoomMode === 'css' ? (
+            // The wrapper fills the view (at any zoom), so views with their own scroll box (tables) keep it.
+            <div className="dp-css-zoom" style={{ zoom: cssZoom, height: `${100 / cssZoom}%` }}>
+              {content}
+            </div>
+          ) : (
+            content
+          )}
         </Suspense>
       </RendererBoundary>
     );
