@@ -1,0 +1,28 @@
+---
+title: Markdown, code and notebooks
+description: Show Markdown, source code in 200+ languages, plain text, huge logs and Jupyter notebooks in React, with highlighting, search and printing.
+---
+
+## Markdown
+
+Rendered with [markdown-it](https://github.com/markdown-it/markdown-it), with raw HTML off and the output sanitised by DOMPurify. Tables, task lists and highlighted code blocks are supported, and headings form the outline.
+
+<LiveExample file="README.md" height={420} />
+
+## Code and text
+
+Highlighted by [Shiki](https://shiki.style) with its JavaScript regex engine, loading only the grammar the file needs. The language comes from the file name, and from a shebang line when there is no extension. Colours meet WCAG AA contrast in light and dark themes.
+
+<LiveExample file="app.ts" height={380} />
+
+### Long files
+
+Plain text files over 3,000 lines, such as logs and dumps, are windowed by blocks of lines. Line numbers, search and printing still cover the whole file.
+
+<LiveExample file="large.log" height={380} caption="Live: a 100,000-line log." />
+
+## Jupyter notebooks
+
+Our own nbformat 3 and 4 reader shows Markdown cells (with attachments), highlighted code with In and Out prompts, and saved outputs: sanitised HTML tables, PNG, JPEG and SVG plots, text, and ANSI-coloured tracebacks. Headings form the outline. Nothing is executed.
+
+<LiveExample file="analysis.ipynb" height={420} />

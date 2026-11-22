@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { detect, loadSource, type DetectionResult, type DocKind, type DocSource } from '@doc-preview/core';
+import { detect, loadSource, type DetectionResult, type DocKind, type DocSource } from '@openpreview/core';
 
 export interface UseDocumentOptions {
   /** Helps detection when the source has no name (Blob, ArrayBuffer). */

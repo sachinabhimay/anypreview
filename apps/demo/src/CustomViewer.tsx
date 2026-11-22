@@ -4,7 +4,7 @@
  */
 import { useState } from 'react';
 import './CustomViewer.css';
-import { DocumentSurface, Thumbnail, useDocViewer, useDocumentSearch, useOutline, useThumbnails, type DocViewerOptions, type OutlineItem } from '@doc-preview/react';
+import { DocumentSurface, Thumbnail, useDocViewer, useDocumentSearch, useOutline, useThumbnails, type DocViewerOptions, type OutlineItem } from '@openpreview/react';
 
 export function CustomViewer(props: DocViewerOptions) {
   const viewer = useDocViewer(props);

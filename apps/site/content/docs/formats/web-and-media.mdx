@@ -1,0 +1,22 @@
+---
+title: HTML, audio and video
+description: Show HTML pages safely in a sandboxed frame, and play audio and video files, inside the OpenPreview React viewer.
+---
+
+## HTML
+
+HTML files show in a sandboxed `<iframe srcdoc>` with an opaque origin, and a Content Security Policy blocks network requests. The page cannot reach your app, its cookies or the network.
+
+Two options loosen this when you trust the files:
+
+```tsx
+<DocViewer source={file} html={{ allowScripts: true, allowExternalResources: true }} />
+```
+
+<LiveExample file="page.html" height={400} />
+
+## Audio and video
+
+Played with the browser's own `<audio>` and `<video>` elements, so the formats are whatever the browser supports: MP3, AAC, WAV, Ogg and FLAC for audio, and MP4 (H.264), WebM and often HEVC for video.
+
+<LiveExample file="tone.wav" height={200} />

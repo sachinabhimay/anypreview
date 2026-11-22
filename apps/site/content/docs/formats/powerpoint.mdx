@@ -1,0 +1,25 @@
+---
+title: PowerPoint (PPTX)
+description: Show PowerPoint decks (PPTX, PPTM, PPSX, POTX) in React with masters, layouts, all 187 preset shapes, tables, charts, speaker notes, media and a full-screen presenter.
+---
+
+Slides are drawn by our own renderer, following PowerPoint's master, layout and slide inheritance.
+
+<LiveExample file="slides.pptx" />
+
+**File types:** `.pptx`, `.pptm` (macros are never run), `.ppsx`, `.potx`.
+
+## Supported
+
+- **Design:** theme colours and fonts, style references, backgrounds, master and layout placeholders.
+- **Shapes:** all 187 preset shapes and custom geometry, gradients, shadows, arrowheads, groups.
+- **Content:** text with bullets and numbering, pictures with cropping, tables with table styles, charts, SmartArt (from its saved drawing), EMF/WMF pictures, links.
+- **Presenting:** a full-screen presenter with slide transitions, speaker notes, hidden slides skipped, embedded audio and video playback.
+- **Navigation:** slide thumbnails, an outline from slide titles, search, and printing one slide per sheet.
+
+<LiveExample file="media.pptx" height={420} caption="Live: a deck with sound and transitions." />
+
+## Not yet
+
+- Entrance and emphasis animations. Every object is shown in its final state.
+- Legacy `.ppt` files.

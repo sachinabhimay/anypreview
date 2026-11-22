@@ -5,7 +5,7 @@
  *   Calibri → Carlito, Cambria → Caladea, Arial → Arimo, Times New Roman → Tinos, Courier New → Cousine
  *
  * Install the @fontsource packages (optional peer dependencies), then import once:
- *   import '@doc-preview/react/office-fonts';
+ *   import '@openpreview/react/office-fonts';
  * Font files are split by script (unicode-range), so browsers fetch only what a document uses.
  */
 import '@fontsource/carlito/400.css';

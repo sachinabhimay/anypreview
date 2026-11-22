@@ -1,0 +1,20 @@
+---
+title: Email and ZIP archives
+description: Show EML and Outlook MSG emails with attachments, and browse ZIP archives, in React. Attachments and archive entries open in a nested viewer.
+---
+
+## Email (EML and MSG)
+
+Our own MIME parser handles multipart messages, base64 and quoted-printable, RFC 2047 and 2231 encoded headers and names, and character sets. Outlook `.msg` files are read with our MS-OXMSG and compound-file readers.
+
+- The HTML body shows in a sandboxed, sanitised frame. Remote images are blocked until the reader asks for them, so opening a message does not tell the sender.
+- Inline `cid:` images are shown in place.
+- Attachments open in a nested viewer with all its features, including other emails and archives.
+
+<LiveExample file="message.eml" height={460} />
+
+## ZIP archives
+
+A folder tree of the archive, ZIP64 and UTF-8 names included. Any file inside opens in a nested viewer. Entries are decompressed only when opened, and never past their declared size, which guards against zip bombs.
+
+<LiveExample file="archive.zip" height={420} />

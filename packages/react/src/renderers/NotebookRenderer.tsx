@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { decodeText, parseAnsi, parseNotebook, type MimeBundle, type Notebook, type NotebookCell, type NotebookOutput } from '@doc-preview/core';
+import { decodeText, parseAnsi, parseNotebook, type MimeBundle, type Notebook, type NotebookCell, type NotebookOutput } from '@openpreview/core';
 import type { RendererProps } from '../types';
 import { domOutline } from '../outline';
 import { ensureLanguage, getHighlighter, highlightToHtml } from './highlighter';

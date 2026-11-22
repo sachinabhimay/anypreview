@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { isMetafileMime, metafileToSvg } from '@doc-preview/core';
+import { isMetafileMime, metafileToSvg } from '@openpreview/core';
 import type { RendererProps } from '../types';
 import { useObjectUrl } from '../useObjectUrl';
 import { useFitScale } from '../fit';

@@ -1,0 +1,29 @@
+---
+title: PDF
+description: Show PDF files in React with pdf.js in a Web Worker, selectable text, search, bookmarks, password prompts and smooth scrolling through 1,000-page documents.
+---
+
+PDFs are drawn by [pdf.js](https://mozilla.github.io/pdf.js/), the engine inside Firefox, running in a Web Worker.
+
+<LiveExample file="report.pdf" />
+
+## Supported
+
+- Selectable and searchable text, with search covering every page from a background index.
+- Bookmarks as the outline, page thumbnails, links inside and out of the document.
+- Encrypted files: the viewer asks for the password, or uses the `password` prop.
+- Zoom, fit to width or page, rotation, and printing every page at about 190 dpi, form fields included.
+
+## Long documents
+
+Only pages within about a screen of the view are drawn, and pages that scroll far away release their memory. Every page keeps its real size, so the scroll bar is accurate and jumping to any page is immediate.
+
+<LiveExample file="long.pdf" height={420} caption="Live: a 500-page PDF." />
+
+## Setup
+
+Serve the pdf.js assets and pass `pdf={{ assetsUrl }}`. See [Installation](/docs/installation#pdf-assets-recommended). For strict CSPs or unusual bundlers, `pdf.createWorker` lets you supply the worker.
+
+## Not yet
+
+- Filling in forms. Form fields are shown, not edited.

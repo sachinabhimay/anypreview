@@ -1,4 +1,4 @@
-import { parseHeif, type HeifImage } from '@doc-preview/core';
+import { parseHeif, type HeifImage } from '@openpreview/core';
 
 /**
  * Decode a HEIC image with the browser's own HEVC decoder (WebCodecs). Safari shows HEIC in <img>

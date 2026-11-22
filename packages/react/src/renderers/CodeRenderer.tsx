@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { decodeText } from '@doc-preview/core';
+import { decodeText } from '@openpreview/core';
 import type { RendererProps } from '../types';
 import { ensureLanguage, getHighlighter, highlightToHtml } from './highlighter';
 import { useI18n } from '../messages';

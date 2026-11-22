@@ -1,0 +1,70 @@
+---
+title: Headless hooks
+description: Build your own toolbar, search, sidebar or whole viewer layout with useDocViewer and the OpenPreview building blocks.
+---
+
+Everything `<DocViewer>` does is available as a controller, so you can draw the controls with your own components, such as shadcn/ui, MUI or your design system, and keep the document rendering.
+
+```tsx
+import { useState } from 'react';
+import { DocumentSurface, useDocViewer, useDocumentSearch, useOutline } from '@openpreview/react';
+
+export function MyViewer({ file }: { file: File }) {
+  const viewer = useDocViewer({ source: file, rememberPosition: true });
+  const [query, setQuery] = useState('');
+  const results = useDocumentSearch(viewer, query);
+  const outline = useOutline(viewer);
+
+  return (
+    <div className="my-viewer">
+      <header>
+        <button onClick={viewer.prev}>Back</button>
+        {viewer.page} / {viewer.pageCount}
+        <button onClick={viewer.next}>Next</button>
+        <button onClick={viewer.zoomIn}>{Math.round(viewer.scale * 100)}%</button>
+        <input value={query} onChange={(e) => setQuery(e.target.value)} /> {results.count} found
+        {viewer.can.print && <button onClick={() => void viewer.print()}>Print</button>}
+      </header>
+      <aside>
+        {outline.map((item) => (
+          <button key={item.title} onClick={() => viewer.goToOutline(item)}>{item.title}</button>
+        ))}
+      </aside>
+      <DocumentSurface viewer={viewer} />
+    </div>
+  );
+}
+```
+
+## Building blocks
+
+| Piece | What it is |
+| --- | --- |
+| `useDocViewer(options)` | The controller. Takes the same options as `<DocViewer>`, except layout props. |
+| `<DocumentSurface viewer>` | Just the document, with its keyboard shortcuts, theme and language. |
+| `<DocViewerToolbar>`, `<DocViewerSearchBar>`, `<DocViewerSidebar>` | The stock parts, to mix with your own. Each takes `viewer`. |
+| `useDocumentSearch(viewer, query, options?)` | Search from your own input: `{ count, current, next, prev, clear }`. |
+| `useOutline(viewer)` | The outline from PDF bookmarks, Word headings, slide titles or Markdown headings. |
+| `useThumbnails(viewer)`, `<Thumbnail viewer index width>` | Page previews, drawn as they scroll into view. |
+| `useDocument(source, options?)` | Load and detect only: `loading` with progress, then `ready` with bytes and detection, or `error`. |
+
+## Controller state and commands
+
+**State:** `status`, `progress`, `detection`, `fileName`, `page`, `pageCount`, `pageKind`, `zoom`, `scale`, `rotation`, `can.{zoom, fit, rotate, search, print, download, sidebar}`, `outline`, `thumbnails`, `search`, `sidebar`, `printing`, `theme`, `i18n`.
+
+**Commands:** `goTo`, `next`, `prev`, `setZoom`, `zoomIn`, `zoomOut`, `rotate`, `download`, `print`, `toggleFullscreen`, `find`, `findNext`, `findPrev`, `setSearchOpen`, `clearSearch`, `toggleSidebar`, `setSidebarTab`, `goToOutline`, `onKeyDown`.
+
+## Replacing one part
+
+To swap one piece of the stock viewer, use `slots` instead of going fully headless:
+
+```tsx
+<DocViewer
+  source={file}
+  slots={{
+    toolbar: (viewer) => <MyToolbar viewer={viewer} />,
+    loading: (viewer) => <MySpinner percent={viewer.progress.total ? viewer.progress.loaded / viewer.progress.total : undefined} />,
+    sidebar: () => null,
+  }}
+/>
+```

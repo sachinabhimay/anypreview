@@ -1,0 +1,36 @@
+name: A file looks wrong
+description: A document opens but does not look like it does in its own app.
+labels: [rendering]
+body:
+  - type: input
+    id: format
+    attributes:
+      label: File type
+      placeholder: DOCX, XLSX, PDF…
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong
+      description: What you expected (a screenshot from Word, Excel, PowerPoint or Acrobat helps) and what you see.
+    validations:
+      required: true
+  - type: textarea
+    id: file
+    attributes:
+      label: Sample file
+      description: Attach the file or a smaller one with the same problem. Remove anything private first.
+  - type: input
+    id: env
+    attributes:
+      label: Browser and OS
+      placeholder: Chrome 142 on Windows 11
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "@openpreview/react version"
+    validations:
+      required: true

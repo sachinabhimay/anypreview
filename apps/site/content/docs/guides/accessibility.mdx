@@ -1,0 +1,14 @@
+---
+title: Accessibility
+description: Keyboard, screen-reader and contrast support in the OpenPreview document viewer, checked with axe-core on every sample file.
+---
+
+- The viewer is a labelled region, and the document area is a keyboard tab stop that scrolls with the arrow keys.
+- Every control has a name. The toolbar follows the WAI-ARIA toolbar pattern (arrow keys move between controls), and tab lists for sheets, the side panel and view switches follow the tabs pattern.
+- Page jumps from the keyboard, buttons or the page box are announced to screen readers; ordinary scrolling is not.
+- Spreadsheets are an ARIA grid: the active cell and selected range are exposed, and a cell's comment opens when the keyboard lands on it.
+- Word pages are labelled "Page 3 of 12"; diagrams are labelled groups whose text stays readable.
+- UI colours, code highlighting included, meet WCAG AA contrast in light and dark themes.
+- Every sample file is checked with axe-core in Chromium, Firefox and WebKit in our test suite.
+
+A document's own content, such as its colours and tables, is shown as the author made it.

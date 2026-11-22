@@ -1,0 +1,30 @@
+---
+title: Word (DOCX)
+description: Show Word documents (DOCX, DOCM, DOTX) in React with real page layout, styles, tables, headers, footers, footnotes, comments and charts, entirely in the browser.
+---
+
+Word files are laid out into pages by our own parser and layout engine, so what the reader sees follows the document's page size, margins and sections.
+
+<LiveExample file="report.docx" />
+
+**File types:** `.docx`, `.docm` (macros are never run), `.dotx`. Password-protected files open after the reader enters the password, or with the `password` prop.
+
+## Supported
+
+- **Text:** paragraph and character styles, theme fonts and colours, lists and numbering, custom tab stops with leaders, links and bookmarks.
+- **Pages:** sections with their own page size and orientation, multi-column sections with column breaks and balanced columns, headers and footers with page numbers, footnotes at the bottom of their page.
+- **Flow:** paragraphs split across pages with widow and orphan control, and keep-with-next.
+- **Tables:** table styles with banding, merged cells, borders, and header rows repeated on each page.
+- **Pictures and drawings:** images with text wrapping, text boxes, charts, SmartArt (from its saved drawing), and EMF/WMF pictures.
+- **Review:** comments in a margin beside each page, with replies and resolved state.
+- **Navigation:** page thumbnails, an outline from headings, search across all pages, and printing at each section's paper size.
+
+## Tips
+
+- For line breaks that match Word, install the [Office fonts](/docs/installation#office-fonts-optional). Without Calibri or its metric twin Carlito, lines wrap a little differently.
+- Large files (512 KB and up) are parsed in a Web Worker, so the page stays responsive.
+
+## Not yet
+
+- Viewing tracked changes. Documents show their current text.
+- Legacy Word 97–2003 `.doc` files are detected but not drawn yet. See [Coming later](/docs/formats/coming-later).

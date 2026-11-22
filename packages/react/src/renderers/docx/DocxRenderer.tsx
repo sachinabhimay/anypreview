@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { type Block, type DocxComment, type DocxDocument, type DocxSection, type Inline } from '@doc-preview/core';
+import { type Block, type DocxComment, type DocxDocument, type DocxSection, type Inline } from '@openpreview/core';
 import type { RendererProps } from '../../types';
 import { BlockBox, Blocks, DocxContext, TableView, type DocxRenderContext } from './blocks';
 import { useBlobUrls } from '../../useObjectUrl';

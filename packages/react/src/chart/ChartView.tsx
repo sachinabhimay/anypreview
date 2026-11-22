@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
-import { formatValue, type Axis, type ChartModel, type ChartText, type PlotGroup, type Series } from '@doc-preview/core';
+import { formatValue, type Axis, type ChartModel, type ChartText, type PlotGroup, type Series } from '@openpreview/core';
 import { useI18n } from '../messages';
 
 /** Chart rendering shared by the DOCX, XLSX and PPTX viewers. Pure SVG, sized in px. */

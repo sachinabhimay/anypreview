@@ -7,19 +7,26 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @doc-preview/demo",
-    "build": "npm run build -w @doc-preview/core && npm run build -w @doc-preview/react && npm run build -w @doc-preview/demo",
-    "test": "npm run test -w @doc-preview/core",
+    "dev": "npm run dev -w @openpreview/demo",
+    "build": "npm run build -w @openpreview/core && npm run build -w @openpreview/react && npm run build -w @openpreview/demo",
+    "test": "npm run test -w @openpreview/core",
     "typecheck": "tsc -p packages/core && tsc -p packages/react && tsc -p apps/demo && tsc -p tests/visual",
     "corpus:fetch": "node scripts/corpus.mjs fetch",
     "corpus:verify": "node scripts/corpus.mjs verify",
     "corpus:list": "node scripts/corpus.mjs list",
     "test:visual": "playwright test",
     "test:visual:update": "playwright test --update-snapshots",
-    "test:visual:chromium": "playwright test --project=chromium"
+    "test:visual:chromium": "playwright test --project=chromium",
+    "build:site": "npm run build -w @openpreview/site",
+    "dev:site": "npm run dev -w @openpreview/site",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "npm run build -w @openpreview/core && npm run build -w @openpreview/react && changeset publish"
   },
   "license": "MIT",
   "devDependencies": {
+    "@changesets/changelog-github": "^1.0.1",
+    "@changesets/cli": "^3.0.3",
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",

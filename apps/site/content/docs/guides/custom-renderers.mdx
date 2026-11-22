@@ -1,0 +1,24 @@
+---
+title: Custom renderers
+description: Add a renderer for your own file type, or replace a built-in one, in the OpenPreview React viewer.
+---
+
+Renderers are lazy React components chosen by the detected kind. Add your own, or replace a built-in one, with `renderers`:
+
+```tsx
+import { DocViewer, defaultRenderers, type RendererDefinition } from '@openpreview/react';
+
+const gpx: RendererDefinition = {
+  id: 'gpx-map',
+  kinds: ['xml'],
+  test: (d) => d.ext === 'gpx',
+  priority: 1, // win over the built-in XML view
+  load: () => import('./GpxMap'), // default export: (props: RendererProps) => JSX
+  zoom: 'none',
+  search: false,
+};
+
+<DocViewer source={file} renderers={[gpx, ...defaultRenderers]} />;
+```
+
+A renderer gets `data` (the bytes), `detection`, `fileName`, `zoom`, `rotation`, `theme` and `options`. It reports facts back through `onInfo({ pageCount, currentPage, scale, outline, thumbnails })`, and paged renderers register `registerNavigation({ goTo })`. `domOutline` and `domThumbnails` help renderers that draw DOM pages.

@@ -1,0 +1,22 @@
+---
+title: CSV, JSON and XML
+description: Show CSV and TSV tables of up to a million rows, JSON as a collapsible tree and XML with highlighting, in React and in the browser.
+---
+
+## CSV and TSV
+
+Our own RFC 4180 parser handles quoted fields, embedded newlines and the delimiter (comma, semicolon, tab or pipe), which is detected from the file. Tables over 1,000 rows are windowed: rows are drawn near the view, column widths are fixed, the header stays put, and search covers every row. Up to a million rows open.
+
+<LiveExample file="people.csv" height={380} />
+
+<LiveExample file="large.csv" height={380} caption="Live: 100,000 rows." />
+
+## JSON
+
+A collapsible tree of objects and arrays. Search finds keys and values.
+
+<LiveExample file="data.json" height={380} />
+
+## XML
+
+Shown as highlighted code. SVG files are shown as images, and Office and OpenDocument files (which are ZIP files of XML) get their own renderers.

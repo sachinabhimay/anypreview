@@ -1,0 +1,27 @@
+---
+title: OpenDocument (ODT, ODS, ODP)
+description: Show LibreOffice and OpenOffice files (ODT text, ODS spreadsheets, ODP presentations) in React, drawn by the same engines as Word, Excel and PowerPoint.
+---
+
+OpenDocument files are read by their own parsers and mapped onto the Word, Excel and PowerPoint models, so they get the same layout, grid and slide renderers, including search, thumbnails and printing.
+
+<LiveExample file="open.odt" />
+
+## Text documents (ODT)
+
+Page styles, headers and footers, paragraph and text styles, lists with ODF numbering, tables, images, text boxes, links, notes, page number fields, and annotations shown as comments.
+
+## Spreadsheets (ODS)
+
+Sheets, column widths, cell styles, merges, and typed values shown with LibreOffice's formatted text. Huge runs of repeated empty rows are trimmed.
+
+<LiveExample file="budget.ods" height={400} />
+
+## Presentations (ODP)
+
+Master pages, backgrounds, text boxes, lists, images, tables, LibreOffice custom shapes (enhanced geometry formulas), lines and connectors, groups, notes and transitions.
+
+## Not yet
+
+- Charts and images in ODS spreadsheets.
+- Tracked changes in ODT.

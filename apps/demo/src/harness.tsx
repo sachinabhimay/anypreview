@@ -2,9 +2,9 @@
 //   /harness.html?file=/corpus/poi/sample.docx&theme=light&toolbar=0[&password=...][&remember=1][&lang=pseudo|pseudo-rtl][&locale=ar]
 //   [&ui=custom][&slot=toolbar][&links=intercept][&workers=0|broken]
 import { createRoot } from 'react-dom/client';
-import '@doc-preview/react/styles.css';
-import '@doc-preview/react/office-fonts';
-import { DocViewer, pseudoMessages, type DocViewerController, type ThemeMode } from '@doc-preview/react';
+import '@openpreview/react/styles.css';
+import '@openpreview/react/office-fonts';
+import { DocViewer, pseudoMessages, type DocViewerController, type ThemeMode } from '@openpreview/react';
 import { CustomViewer } from './CustomViewer';
 
 declare global {

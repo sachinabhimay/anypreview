@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { readZip, readZipEntry, type ZipArchive, type ZipEntry } from '@doc-preview/core';
+import { readZip, readZipEntry, type ZipArchive, type ZipEntry } from '@openpreview/core';
 import type { RendererProps } from '../types';
 import { DocViewer } from '../DocViewer';
 import { useI18n } from '../messages';
