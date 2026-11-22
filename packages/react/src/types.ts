@@ -14,8 +14,13 @@ export type Zoom = ZoomMode | number;
 
 /** What the shell can ask a renderer to do. */
 export interface NavigationHandle {
-  /** Go to a page, slide or sheet (1-based). */
-  goTo: (page: number) => void;
+  /**
+   * Go to a page, slide or sheet (1-based). `offset` (0–1) is how far down that page the view
+   * starts, for renderers that scroll through pages.
+   */
+  goTo: (page: number, offset?: number) => void;
+  /** Where the view is: the page in view and how far down it (0–1). Used to remember position. */
+  getPosition?: () => { page: number; offset: number } | undefined;
   /** Go to an outline destination the renderer created (e.g. a PDF named destination). */
   goToDestination?: (dest: unknown) => void;
 }

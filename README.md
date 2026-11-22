@@ -76,6 +76,7 @@ shell and (next) the Office renderers are our own code. Unmaintained or restrict
 | `maxBytes` | Refuse larger files. |
 | `defaultZoom` | `'auto'` (default), `'fit-width'`, `'fit-page'`, `'actual'`, or a number (1 = 100%). |
 | `defaultSidebar` | Open the side panel on load: `true` / `'pages'` for thumbnails, `'outline'` for the outline. Closed by default; the toolbar button toggles it. |
+| `rememberPosition` | Reopen documents where the reader left off: page, position on the page, zoom and rotation (spreadsheets: the sheet; pageless documents: the scroll position). `true` keeps up to 50 documents in `localStorage`, keyed by a fingerprint of the file's bytes (so a renamed copy matches). Pass `{ key, storage, limit }` to use your own document id, a different store (anything with `getItem` / `setItem`), or limit. Off by default. |
 | `password` | Password for protected PDFs and Office files, tried before asking. |
 | `onLoad`, `onError` | Callbacks with the detection result or the error. |
 | `onPageChange`, `onZoomChange` | Page / slide / sheet in view, and zoom changes. |
@@ -138,7 +139,7 @@ to produce JPEG/GIF/TIFF/HEIC/AVIF/BMP and DOCX/DOC/ODT/RTF samples.
 
 ## Roadmap
 
-1. **Common features on the formats we open (now):** ✅ copy and selection; next remember position, accessibility, translations and right-to-left UI, print.
+1. **Common features on the formats we open (now):** ✅ copy and selection, ✅ remember position; next accessibility, translations and right-to-left UI, print.
 2. **Large documents:** virtualized PDF pages, canvas grid for spreadsheets, virtualized code view, range requests.
 3. **Benchmarks, optimisation and the npm release**, then a public hooks API for custom UIs.
 4. **Held for later:** more document types (RTF, EPUB, XLS / XLSB, DOC / PPT, iWork, fonts) and remaining per-format gaps.

@@ -1,5 +1,5 @@
 // Bare viewer used by the visual regression tests: renders one file full-window and reports status.
-//   /harness.html?file=/corpus/poi/sample.docx&theme=light&toolbar=0[&password=...]
+//   /harness.html?file=/corpus/poi/sample.docx&theme=light&toolbar=0[&password=...][&remember=1]
 import { createRoot } from 'react-dom/client';
 import '@doc-preview/react/styles.css';
 import '@doc-preview/react/office-fonts';
@@ -22,6 +22,7 @@ createRoot(document.getElementById('root')!).render(
     theme={theme}
     password={params.get('password') ?? undefined}
     toolbar={params.get('toolbar') === '1'}
+    rememberPosition={params.get('remember') === '1'}
     pdf={{ assetsUrl: `${import.meta.env.BASE_URL}pdfjs/` }}
     style={{ height: '100%', borderRadius: 0, border: 0 }}
     onLoad={({ detection }) => Object.assign(window.__dp, { status: 'loaded', kind: detection.kind, loadedAt: performance.now() })}

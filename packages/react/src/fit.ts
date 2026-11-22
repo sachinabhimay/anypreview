@@ -97,11 +97,24 @@ export function usePageTracking(
     const ro = new ResizeObserver(onScroll);
     ro.observe(root);
     registerNavigation?.({
-      goTo: (page) => {
+      goTo: (page, offset = 0) => {
         const pages = root.querySelectorAll<HTMLElement>(selector);
         const el = pages[Math.min(Math.max(page, 1), pages.length) - 1];
         if (!el) return;
-        scroller.scrollTop += el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8;
+        const rect = el.getBoundingClientRect();
+        const into = offset > 0 ? offset * rect.height : -8;
+        scroller.scrollTop += rect.top - scroller.getBoundingClientRect().top + into;
+      },
+      getPosition: () => {
+        const pages = root.querySelectorAll<HTMLElement>(selector);
+        const top = scroller.getBoundingClientRect().top;
+        // The page under the top edge of the view, and how far down it that edge is.
+        for (let i = 0; i < pages.length; i++) {
+          const r = pages[i]!.getBoundingClientRect();
+          const next = pages[i + 1]?.getBoundingClientRect().top ?? Infinity;
+          if (next > top) return { page: i + 1, offset: r.height ? Math.min(1, Math.max(0, (top - r.top) / r.height)) : 0 };
+        }
+        return undefined;
       },
     });
     return () => {

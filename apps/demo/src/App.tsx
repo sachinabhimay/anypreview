@@ -28,6 +28,7 @@ export function App() {
   const [error, setError] = useState<string>();
   const [allowScripts, setAllowScripts] = useState(false);
   const [allowNetwork, setAllowNetwork] = useState(false);
+  const [remember, setRemember] = useState(true);
   const [override, setOverride] = useState<DocKind | ''>('');
   const [url, setUrl] = useState('');
   const [dragging, setDragging] = useState(false);
@@ -152,6 +153,7 @@ export function App() {
             theme={theme}
             html={html}
             pdf={pdf}
+            rememberPosition={remember}
             onLoad={setInfo}
             onError={(e) => setError(e.message)}
             className="demo__viewer"
@@ -238,6 +240,10 @@ export function App() {
             <label className="demo__toggle">
               <input type="checkbox" checked={allowNetwork} onChange={(e) => setAllowNetwork(e.target.checked)} />
               <span>HTML: allow network</span>
+            </label>
+            <label className="demo__toggle">
+              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+              <span>Remember reading position</span>
             </label>
           </section>
         </aside>

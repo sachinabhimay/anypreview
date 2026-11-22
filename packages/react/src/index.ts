@@ -20,5 +20,7 @@ export type {
 export type { SidebarTab } from './Sidebar';
 export { domOutline, domThumbnails } from './outline';
 export { formatBytes } from './util';
+export { loadPosition, savePosition } from './position';
+export type { PositionStorage, RememberPositionOptions, SavedPosition } from './position';
 export { detect } from '@doc-preview/core';
 export type { DetectionResult, DocKind, DocSource } from '@doc-preview/core';

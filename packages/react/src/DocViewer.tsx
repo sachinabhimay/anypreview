@@ -14,7 +14,7 @@ import {
   type LazyExoticComponent,
   type ReactNode,
 } from 'react';
-import { decryptOffice, detect, isEncryptedOffice, loadSource, WrongPasswordError, type DetectionResult, type DocKind, type DocSource } from '@doc-preview/core';
+import { decryptOffice, detect, fingerprint, isEncryptedOffice, loadSource, WrongPasswordError, type DetectionResult, type DocKind, type DocSource } from '@doc-preview/core';
 import { PasswordForm } from './PasswordForm';
 import { defaultRenderers, pickRenderer } from './registry';
 import { Toolbar } from './Toolbar';
@@ -22,6 +22,7 @@ import { SearchBar, useSearch } from './SearchBar';
 import { Sidebar, type SidebarTab } from './Sidebar';
 import type { SearchOptions } from './search';
 import { useResolvedTheme } from './useResolvedTheme';
+import { loadPosition, usePositionMemory, type RememberPositionOptions } from './position';
 import { formatBytes } from './util';
 import type { NavigationHandle, OutlineItem, RendererDefinition, RendererInfo, RendererProps, ThemeMode, ViewerOptions, Zoom } from './types';
 
@@ -53,6 +54,11 @@ export interface DocViewerProps extends ViewerOptions {
    * thumbnails, or name the tab. Closed by default; users can toggle it from the toolbar.
    */
   defaultSidebar?: boolean | SidebarTab;
+  /**
+   * Reopen documents where the reader left off: page, position on the page, zoom and rotation.
+   * Kept in `localStorage` by default, keyed by a fingerprint of the file's bytes. Off by default.
+   */
+  rememberPosition?: boolean | RememberPositionOptions;
   onLoad?: (info: { detection: DetectionResult; byteLength: number; fileName?: string }) => void;
   onError?: (error: Error) => void;
   /** Fires when the page, slide or sheet in view changes (1-based). */
@@ -155,6 +161,7 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
     onZoomChange,
     defaultZoom = 'auto',
     defaultSidebar = false,
+    rememberPosition = false,
     pdf,
     html,
     password,
@@ -232,6 +239,19 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
       }),
     [],
   );
+  // Remembered position: looked up when a document is ready, restored once it has laid out.
+  const memory = typeof rememberPosition === 'object' ? rememberPosition : undefined;
+  const docKey = useMemo(
+    () => (rememberPosition && state.status === 'ready' && !locked ? (memory?.key ?? fingerprint(state.data)) : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [!!rememberPosition, memory?.key, state, locked],
+  );
+  const saved = useMemo(() => (docKey ? loadPosition(docKey, memory?.storage) : undefined), [docKey, memory?.storage]);
+  useEffect(() => {
+    if (saved?.zoom !== undefined) setZoom(saved.zoom);
+    if (saved?.rotation) setRotation(saved.rotation);
+  }, [saved]);
+
   const canSearch = state.status === 'ready' && renderer?.search !== false;
   const search = useSearch(bodyRef, canSearch);
   const closeSearch = useCallback(() => {
@@ -265,6 +285,17 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
     },
     [pageCount],
   );
+
+  usePositionMemory({
+    enabled: !!rememberPosition,
+    docKey,
+    saved,
+    bodyRef,
+    navRef,
+    tracked: { zoom, rotation, page },
+    ready: !!Renderer,
+    options: memory,
+  });
 
   useEffect(() => {
     if (page && pageCount) callbacks.current.onPageChange?.(page, pageCount);

@@ -59,3 +59,4 @@ export type { ColorContext as DrawingColorContext } from './drawingml/color';
 export { presetGeometry, customGeometry, presetNames } from './drawingml/geometry';
 export { parseChartXml, parseChartPart } from './chart/parse';
 export type * from './chart/types';
+export { fingerprint } from './fingerprint';
