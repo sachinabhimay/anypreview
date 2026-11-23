@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CsvParseResult } from '@openpreview/core';
+import type { CsvParseResult } from '@anypreview/core';
 import type { RendererProps } from '../types';
 import { useI18n } from '../messages';
 import { useBlockHeights, useNearBlocks } from '../virtual';

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { decodeText } from '@openpreview/core';
+import { decodeText } from '@anypreview/core';
 import type { HtmlOptions, RendererProps } from '../types';
 import { onTabListKeyDown } from '../a11y';
 import { useI18n } from '../messages';

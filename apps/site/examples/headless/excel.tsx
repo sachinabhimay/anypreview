@@ -2,8 +2,8 @@
 // A workbook viewer. For spreadsheets a "page" is a sheet: pageCount is the number of visible
 // sheets and goTo(n) switches sheet. The grid, formula bar and sheet tabs are part of the surface.
 import { useState } from 'react';
-import { DocumentSurface, useDocViewer, useDocumentSearch, type DocSource } from '@openpreview/react';
-import '@openpreview/react/styles.css';
+import { DocumentSurface, useDocViewer, useDocumentSearch, type DocSource } from '@anypreview/react';
+import '@anypreview/react/styles.css';
 
 export default function WorkbookViewer({ source }: { source: DocSource }) {
   const viewer = useDocViewer({ source });

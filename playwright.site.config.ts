@@ -1,15 +1,15 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 5301;
-/** Set SITE_URL to test a deployed site instead, e.g. SITE_URL=https://openpreview.pages.dev */
+/** Set SITE_URL to test a deployed site instead, e.g. SITE_URL=https://anypreview.pages.dev */
 const SITE_URL = process.env.SITE_URL;
 
 /**
  * Smoke tests against the built docs site (apps/site/out). The site consumes the published build of
- * @openpreview/react through Next.js, so these catch problems only a real app would hit: worker
+ * @anypreview/react through Next.js, so these catch problems only a real app would hit: worker
  * URLs, bundler rewrites, CSS imports.
  *   npm run build:site && npx playwright test -c playwright.site.config.ts
- *   SITE_URL=https://openpreview.pages.dev npx playwright test -c playwright.site.config.ts
+ *   SITE_URL=https://anypreview.pages.dev npx playwright test -c playwright.site.config.ts
  */
 export default defineConfig({
   testDir: 'tests/site',

@@ -1,4 +1,4 @@
-# @openpreview/react
+# @anypreview/react
 
 ## 0.1.0
 
@@ -9,4 +9,4 @@
 ### Patch Changes
 
 - Updated dependencies [`3b9403f`]:
-  - @openpreview/core@0.1.0
+  - @anypreview/core@0.1.0

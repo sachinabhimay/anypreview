@@ -2,8 +2,8 @@
 // A PDF reader: page box, zoom and fit, rotation, search, print, and a side panel with page
 // thumbnails and the PDF's bookmarks.
 import { useState } from 'react';
-import { DocumentSurface, Thumbnail, useDocViewer, useDocumentSearch, useOutline, useThumbnails, type DocSource, type OutlineItem } from '@openpreview/react';
-import '@openpreview/react/styles.css';
+import { DocumentSurface, Thumbnail, useDocViewer, useDocumentSearch, useOutline, useThumbnails, type DocSource, type OutlineItem } from '@anypreview/react';
+import '@anypreview/react/styles.css';
 
 export default function PdfReader({ source }: { source: DocSource }) {
   const viewer = useDocViewer({ source, defaultZoom: 'fit-width', pdf: { assetsUrl: '/pdfjs/' } });

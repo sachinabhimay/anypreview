@@ -5,8 +5,8 @@
  */
 import dynamic from 'next/dynamic';
 import type { ComponentType } from 'react';
-import type { DocSource } from '@openpreview/react';
-import '@openpreview/react/styles.css';
+import type { DocSource } from '@anypreview/react';
+import '@anypreview/react/styles.css';
 import { sampleUrl } from '@/lib/samples';
 
 const placeholder = (height: number) =>

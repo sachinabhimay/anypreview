@@ -1,6 +1,6 @@
 ---
 title: File type detection
-description: How OpenPreview identifies a file from its bytes (magic numbers, ZIP and compound-file structure, text sniffing) and how to use detect() on its own.
+description: How AnyPreview identifies a file from its bytes (magic numbers, ZIP and compound-file structure, text sniffing) and how to use detect() on its own.
 ---
 
 The viewer picks a renderer from what the file is, not what it is called. `detect()` checks the strongest signals first:
@@ -17,7 +17,7 @@ The viewer picks a renderer from what the file is, not what it is called. `detec
 `detect` works anywhere, in a Web Worker or Node too. Use it to validate uploads before you store them:
 
 ```ts
-import { detect } from '@openpreview/core';
+import { detect } from '@anypreview/core';
 
 const result = detect({ bytes: new Uint8Array(await file.arrayBuffer()), fileName: file.name, mimeType: file.type });
 // { kind: 'docx', ext: 'docx', mime: 'application/vnd.openxmlformats-...', confidence: 'certain', source: 'container', ... }

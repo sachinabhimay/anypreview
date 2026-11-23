@@ -1,16 +1,16 @@
-# @openpreview/react
+# @anypreview/react
 
 Open Word, Excel, PowerPoint, PDF, OpenDocument, CSV, Markdown, code, images, email and ZIP files inside your React app. Everything is drawn in the browser: files never leave the reader's device and there is no server to run.
 
-**[Docs](https://openpreview.pages.dev/docs) · [Playground](https://openpreview.pages.dev/playground) · [GitHub](https://github.com/sachinabhimay/doc-preview)**
+**[Docs](https://anypreview.pages.dev/docs) · [Playground](https://anypreview.pages.dev/playground) · [GitHub](https://github.com/sachinabhimay/doc-preview)**
 
 ```bash
-npm i @openpreview/react
+npm i @anypreview/react
 ```
 
 ```tsx
-import { DocViewer } from '@openpreview/react';
-import '@openpreview/react/styles.css';
+import { DocViewer } from '@anypreview/react';
+import '@anypreview/react/styles.css';
 
 export function Preview({ file }: { file: File }) {
   return (

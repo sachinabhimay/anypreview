@@ -1,14 +1,14 @@
 import { createGetUrl } from 'fumadocs-core/source';
 
-export const appName = 'OpenPreview';
+export const appName = 'AnyPreview';
 export const tagline = 'Open Word, Excel, PowerPoint, PDF and dozens more file types inside your React app. Nothing is uploaded.';
 /** Where the site is served; set NEXT_PUBLIC_SITE_URL when deploying to a custom domain. */
-export const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://openpreview.pages.dev').replace(/\/$/, '');
+export const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://anypreview.pages.dev').replace(/\/$/, '');
 export const docsRoute = '/docs';
 export const docsImageRoute = '/og/docs';
 
 /** npm package names, in one place so a rename touches one line. */
-export const pkg = { react: '@openpreview/react', core: '@openpreview/core' } as const;
+export const pkg = { react: '@anypreview/react', core: '@anypreview/core' } as const;
 
 export const gitConfig = {
   user: 'sachinabhimay',

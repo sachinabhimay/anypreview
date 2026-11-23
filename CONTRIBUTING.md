@@ -1,4 +1,4 @@
-# Contributing to OpenPreview
+# Contributing to AnyPreview
 
 Thanks for helping. The most valuable contribution is a file that renders wrongly: it becomes a regression test that protects everyone.
 

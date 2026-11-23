@@ -256,8 +256,8 @@ A React library that previews **documents in the browser** — no server, no upl
 ## Example
 
 \`\`\`tsx
-import { DocViewer } from '@openpreview/react';
-import '@openpreview/react/styles.css';
+import { DocViewer } from '@anypreview/react';
+import '@anypreview/react/styles.css';
 
 export function Preview({ file }: { file: File }) {
   return <DocViewer source={file} />;

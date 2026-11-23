@@ -12,7 +12,7 @@ const external = [/^react($|\/)/, /^react-dom($|\/)/, /^@doc-preview\//, /^pdfjs
 function portableWorkerUrls(): Plugin {
   const re = /new URL\(\s*(?:\/\*\s*@vite-ignore\s*\*\/\s*)?"\/(assets\/[^"]+\.js)",\s*""\s*\+\s*import\.meta\.url\s*\)/g;
   return {
-    name: 'openpreview:portable-worker-urls',
+    name: 'anypreview:portable-worker-urls',
     apply: 'build',
     enforce: 'post',
     generateBundle(_options, bundle) {

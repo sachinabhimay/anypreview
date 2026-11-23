@@ -1,5 +1,5 @@
 {
-  "name": "@openpreview/site",
+  "name": "@anypreview/site",
   "version": "0.0.0",
   "private": true,
   "scripts": {
@@ -10,8 +10,8 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
-    "@openpreview/core": "*",
-    "@openpreview/react": "*",
+    "@anypreview/core": "*",
+    "@anypreview/react": "*",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "fumadocs-core": "16.19.7",

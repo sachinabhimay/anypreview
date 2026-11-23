@@ -11,7 +11,7 @@ import type {
   TableElement,
   TextBody,
   TextParagraph,
-} from '@openpreview/core';
+} from '@anypreview/core';
 import { fontFamily } from '../../fonts';
 import { CopyTab } from '../../CopyTab';
 import { ChartView } from '../../chart/ChartView';

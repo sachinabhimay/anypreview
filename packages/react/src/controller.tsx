@@ -20,7 +20,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { decryptOffice, fingerprint, isEncryptedOffice, WrongPasswordError, type DetectionResult, type DocKind, type DocSource } from '@openpreview/core';
+import { decryptOffice, fingerprint, isEncryptedOffice, WrongPasswordError, type DetectionResult, type DocKind, type DocSource } from '@anypreview/core';
 import { PasswordForm } from './PasswordForm';
 import { defaultRenderers, pickRenderer } from './registry';
 import { useSearch, type SearchState } from './SearchBar';

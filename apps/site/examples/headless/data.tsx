@@ -2,8 +2,8 @@
 // A CSV / TSV / JSON viewer: a loading bar while the file downloads, search with match
 // navigation, zoom, and download. Tables have no pages, so pageCount is 0.
 import { useState } from 'react';
-import { DocumentSurface, formatBytes, useDocViewer, useDocumentSearch, type DocSource } from '@openpreview/react';
-import '@openpreview/react/styles.css';
+import { DocumentSurface, formatBytes, useDocViewer, useDocumentSearch, type DocSource } from '@anypreview/react';
+import '@anypreview/react/styles.css';
 
 export default function DataViewer({ source }: { source: DocSource }) {
   const viewer = useDocViewer({ source });

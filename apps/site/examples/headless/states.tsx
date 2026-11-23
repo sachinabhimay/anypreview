@@ -1,8 +1,8 @@
 'use client';
 // Every state a document goes through, with your own UI for each. The surface still draws the
 // password prompt for protected files (status 'locked'); pass `password` to skip it.
-import { DocumentSurface, formatBytes, useDocViewer, type DocSource } from '@openpreview/react';
-import '@openpreview/react/styles.css';
+import { DocumentSurface, formatBytes, useDocViewer, type DocSource } from '@anypreview/react';
+import '@anypreview/react/styles.css';
 
 export default function StatefulViewer({ source }: { source: DocSource }) {
   const viewer = useDocViewer({

@@ -2,8 +2,8 @@
 // A Word reader: a table of contents built from the document's headings, "Page 3 of 12",
 // fit-to-width by default, search and print.
 import { useState } from 'react';
-import { DocumentSurface, useDocViewer, useDocumentSearch, useOutline, type DocSource, type OutlineItem } from '@openpreview/react';
-import '@openpreview/react/styles.css';
+import { DocumentSurface, useDocViewer, useDocumentSearch, useOutline, type DocSource, type OutlineItem } from '@anypreview/react';
+import '@anypreview/react/styles.css';
 
 export default function WordReader({ source }: { source: DocSource }) {
   const viewer = useDocViewer({ source, defaultZoom: 'fit-width' });

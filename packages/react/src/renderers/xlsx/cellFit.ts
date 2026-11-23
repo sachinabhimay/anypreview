@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { FontStyle } from '@openpreview/core';
+import type { FontStyle } from '@anypreview/core';
 import { fontFamily } from '../../fonts';
 
 /**

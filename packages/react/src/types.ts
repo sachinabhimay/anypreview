@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import type { DetectionResult, DocKind } from '@openpreview/core';
+import type { DetectionResult, DocKind } from '@anypreview/core';
 import type { PrintJob } from './print';
 
 export type ThemeMode = 'light' | 'dark' | 'auto';

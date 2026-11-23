@@ -1,6 +1,6 @@
 # Security policy
 
-OpenPreview opens files from untrusted sources, so security reports get priority.
+AnyPreview opens files from untrusted sources, so security reports get priority.
 
 ## Reporting a vulnerability
 

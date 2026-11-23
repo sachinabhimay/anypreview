@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { parseEmail, type EmailAttachment, type EmailMessage } from '@openpreview/core';
+import { parseEmail, type EmailAttachment, type EmailMessage } from '@anypreview/core';
 import type { RendererProps } from '../types';
 import { DocViewer } from '../DocViewer';
 import { purifier } from './markdown';

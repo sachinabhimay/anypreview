@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { decodeTiffPage, readTiff, type DecodedTiffPage, type TiffPageInfo } from '@openpreview/core';
+import { decodeTiffPage, readTiff, type DecodedTiffPage, type TiffPageInfo } from '@anypreview/core';
 import type { RendererProps } from '../types';
 import { useFitScale, usePageTracking } from '../fit';
 import { domThumbnails } from '../outline';

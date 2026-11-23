@@ -19,6 +19,6 @@ body:
     id: env
     attributes:
       label: Versions
-      placeholder: "@openpreview/react 0.1.0, React 19.3, Next.js 16, Chrome 142"
+      placeholder: "@anypreview/react 0.1.0, React 19.3, Next.js 16, Chrome 142"
     validations:
       required: true

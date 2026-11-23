@@ -2,7 +2,7 @@
 
 ## npm packages
 
-`@openpreview/core` and `@openpreview/react` are versioned together with [Changesets](https://github.com/changesets/changesets) and published from GitHub Actions with npm trusted publishing, so no npm token is stored anywhere and every release carries a provenance attestation.
+`@anypreview/core` and `@anypreview/react` are versioned together with [Changesets](https://github.com/changesets/changesets) and published from GitHub Actions with npm trusted publishing, so no npm token is stored anywhere and every release carries a provenance attestation.
 
 ### Day to day
 
@@ -14,7 +14,7 @@
 
 Trusted publishing is configured per package on npmjs.com, which needs the package to exist, so the very first version is published by hand:
 
-1. Create the `openpreview` organisation on npmjs.com (free for public packages), and turn on two-factor authentication for your account.
+1. Create the `anypreview` organisation on npmjs.com (free for public packages), and turn on two-factor authentication for your account.
 2. Locally: `npm login`, then `npx changeset version` (turns the pending changeset into version 0.1.0 and a changelog), commit, then `npm run release`.
 3. On npmjs.com, for each package: Settings → Trusted publishing → GitHub Actions, repository `sachinabhimay/doc-preview`, workflow `release.yml`. Then set "Require two-factor authentication and disallow tokens".
 4. From then on, releases only come from the workflow.
@@ -25,27 +25,27 @@ CI runs typecheck, unit tests, the library and site builds, `publint`, `@arethet
 
 ## Docs and playground site (`apps/site`)
 
-Live at **https://openpreview.pages.dev**, on the Cloudflare Pages project `openpreview` (a direct-upload project, production branch `main`). The site is a static export (`apps/site/out`).
+Live at **https://anypreview.pages.dev**, on the Cloudflare Pages project `anypreview` (a direct-upload project, production branch `main`). The site is a static export (`apps/site/out`).
 
 ### Deploying
 
 ```bash
-npm run build -w @openpreview/core && npm run build -w @openpreview/react
-NEXT_PUBLIC_SITE_URL=https://openpreview.pages.dev npm run build:site
-npx wrangler pages deploy apps/site/out --project-name openpreview --branch main
+npm run build -w @anypreview/core && npm run build -w @anypreview/react
+NEXT_PUBLIC_SITE_URL=https://anypreview.pages.dev npm run build:site
+npx wrangler pages deploy apps/site/out --project-name anypreview --branch main
 ```
 
 `--branch main` publishes to production; any other branch name gives a preview URL. Then check the live site:
 
 ```bash
-SITE_URL=https://openpreview.pages.dev npx playwright test -c playwright.site.config.ts
+SITE_URL=https://anypreview.pages.dev npx playwright test -c playwright.site.config.ts
 ```
 
 `apps/site/public/_headers` sets security headers and long caching for hashed build files.
 
 ### Custom domain
 
-Cloudflare dashboard → Workers & Pages → `openpreview` → Custom domains. Then rebuild with `NEXT_PUBLIC_SITE_URL` set to the new domain, redeploy, and update `homepage` in both package.json files and the links in the READMEs.
+Cloudflare dashboard → Workers & Pages → `anypreview` → Custom domains. Then rebuild with `NEXT_PUBLIC_SITE_URL` set to the new domain, redeploy, and update `homepage` in both package.json files and the links in the READMEs.
 
 ### Deploying from CI (optional)
 

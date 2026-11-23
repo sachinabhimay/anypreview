@@ -13,7 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const site = join(here, '..');
 const require = createRequire(join(site, 'package.json'));
 
-const pdfjs = dirname(require.resolve('pdfjs-dist/package.json', { paths: [dirname(require.resolve('@openpreview/react/package.json'))] }));
+const pdfjs = dirname(require.resolve('pdfjs-dist/package.json', { paths: [dirname(require.resolve('@anypreview/react/package.json'))] }));
 const pdfOut = join(site, 'public/pdfjs');
 rmSync(pdfOut, { recursive: true, force: true });
 for (const dir of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) {

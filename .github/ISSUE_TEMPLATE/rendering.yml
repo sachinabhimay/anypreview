@@ -31,6 +31,6 @@ body:
   - type: input
     id: version
     attributes:
-      label: "@openpreview/react version"
+      label: "@anypreview/react version"
     validations:
       required: true

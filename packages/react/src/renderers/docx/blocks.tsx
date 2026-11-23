@@ -1,5 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
-import type { Block, BorderLine, Inline, Paragraph, ParagraphStyle, RunStyle, Table } from '@openpreview/core';
+import type { Block, BorderLine, Inline, Paragraph, ParagraphStyle, RunStyle, Table } from '@anypreview/core';
 import { fontFamily, singleLineFactor } from '../../fonts';
 import { ChartView } from '../../chart/ChartView';
 import { ElementView, SlideContext } from '../pptx/slide';

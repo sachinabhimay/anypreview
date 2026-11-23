@@ -1,8 +1,8 @@
 'use client';
 // An image viewer: zoom slider, fit and actual size, rotation. Multi-page TIFF scans also get
 // page navigation and thumbnails; other images have pageCount 0 and no thumbnails.
-import { DocumentSurface, Thumbnail, useDocViewer, useThumbnails, type DocSource } from '@openpreview/react';
-import '@openpreview/react/styles.css';
+import { DocumentSurface, Thumbnail, useDocViewer, useThumbnails, type DocSource } from '@anypreview/react';
+import '@anypreview/react/styles.css';
 
 export default function ImageViewer({ source }: { source: DocSource }) {
   const viewer = useDocViewer({ source, defaultZoom: 'fit-page' });

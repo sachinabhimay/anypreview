@@ -2,8 +2,8 @@
 // Markdown, code and notebooks: search with match-case and whole-word options, and a table of
 // contents when the file has headings (Markdown, notebooks). Code files have no outline.
 import { useState } from 'react';
-import { DocumentSurface, useDocViewer, useDocumentSearch, useOutline, type DocSource } from '@openpreview/react';
-import '@openpreview/react/styles.css';
+import { DocumentSurface, useDocViewer, useDocumentSearch, useOutline, type DocSource } from '@anypreview/react';
+import '@anypreview/react/styles.css';
 
 export default function TextViewer({ source }: { source: DocSource }) {
   const viewer = useDocViewer({ source });

@@ -1,4 +1,4 @@
-import type { DetectionResult } from '@openpreview/core';
+import type { DetectionResult } from '@anypreview/core';
 import type { RendererDefinition } from './types';
 
 /** Built-in renderers. Each one is code-split and only downloaded when a matching file opens. */

@@ -38,7 +38,7 @@ export default defineConfig({
     { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 } },
   ],
   webServer: {
-    command: `npm run dev -w @openpreview/demo -- --port ${PORT} --strictPort`,
+    command: `npm run dev -w @anypreview/demo -- --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}/harness.html`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

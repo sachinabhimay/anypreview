@@ -2,7 +2,7 @@
 import { Check, Copy, FileUp, Link2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DynamicCodeBlock } from 'fumadocs-ui/components/dynamic-codeblock';
-import { pseudoMessages, type DocSource, type DocViewerHandle, type Messages } from '@openpreview/react';
+import { pseudoMessages, type DocSource, type DocViewerHandle, type Messages } from '@anypreview/react';
 import { Viewer } from '@/components/viewer/doc-viewer';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

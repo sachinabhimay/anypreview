@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { CustomViewer } from './CustomViewer';
-import { DocViewer, formatBytes, type DetectionResult, type DocKind, type DocSource, type ThemeMode, pseudoMessages } from '@openpreview/react';
+import { DocViewer, formatBytes, type DetectionResult, type DocKind, type DocSource, type ThemeMode, pseudoMessages } from '@anypreview/react';
 import { SAMPLE_GROUPS } from './samples';
 
 const SAMPLE_BASE = `${import.meta.env.BASE_URL}samples/`;

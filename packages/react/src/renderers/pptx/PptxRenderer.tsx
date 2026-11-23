@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { type Presentation } from '@openpreview/core';
+import { type Presentation } from '@anypreview/core';
 import type { RendererProps } from '../../types';
 import { useBlobUrls } from '../../useObjectUrl';
 import { useFitScale, usePageTracking } from '../../fit';

@@ -1,8 +1,8 @@
 'use client';
 // A slide deck: one slide in view, a strip of slide thumbnails, arrow-key navigation, and a
 // Present button that goes full screen.
-import { DocumentSurface, Thumbnail, useDocViewer, useThumbnails, type DocSource } from '@openpreview/react';
-import '@openpreview/react/styles.css';
+import { DocumentSurface, Thumbnail, useDocViewer, useThumbnails, type DocSource } from '@anypreview/react';
+import '@anypreview/react/styles.css';
 
 export default function SlideDeck({ source }: { source: DocSource }) {
   const viewer = useDocViewer({ source, defaultZoom: 'fit-page' });

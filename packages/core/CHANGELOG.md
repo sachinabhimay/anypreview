@@ -1,4 +1,4 @@
-# @openpreview/core
+# @anypreview/core
 
 ## 0.1.0
 

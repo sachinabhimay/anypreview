@@ -73,7 +73,7 @@ export default defineConfig({
     rollupOptions: { input: { main: 'index.html', harness: 'harness.html' } },
   },
   // Resolve workspace packages to their TypeScript sources during development.
-  resolve: { conditions: ['@openpreview/source', ...defaultClientConditions] },
+  resolve: { conditions: ['@anypreview/source', ...defaultClientConditions] },
   worker: { format: 'es' },
   base: './',
 });

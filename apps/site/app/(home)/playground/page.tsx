@@ -3,7 +3,7 @@ import { Playground } from '@/components/playground/playground';
 
 export const metadata: Metadata = {
   title: 'Playground',
-  description: 'Open a Word, Excel, PowerPoint, PDF or other file in the OpenPreview React viewer, change its options and copy the code. Files stay in your browser.',
+  description: 'Open a Word, Excel, PowerPoint, PDF or other file in the AnyPreview React viewer, change its options and copy the code. Files stay in your browser.',
   alternates: { canonical: '/playground' },
 };
 

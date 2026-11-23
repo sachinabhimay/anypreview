@@ -2,10 +2,10 @@
   "$schema": "https://unpkg.com/@changesets/config@3.1.1/schema.json",
   "changelog": ["@changesets/changelog-github", { "repo": "sachinabhimay/doc-preview" }],
   "commit": false,
-  "fixed": [["@openpreview/core", "@openpreview/react"]],
+  "fixed": [["@anypreview/core", "@anypreview/react"]],
   "linked": [],
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": ["@openpreview/demo", "@openpreview/site"]
+  "ignore": ["@anypreview/demo", "@anypreview/site"]
 }

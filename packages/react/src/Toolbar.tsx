@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { DetectionResult } from '@openpreview/core';
+import type { DetectionResult } from '@anypreview/core';
 import { DownloadIcon, FileIcon, FullscreenIcon, PrintIcon, RotateIcon, ZoomInIcon, ZoomOutIcon } from './icons';
 import type { Zoom } from './types';
 import { onToolbarKeyDown } from './a11y';

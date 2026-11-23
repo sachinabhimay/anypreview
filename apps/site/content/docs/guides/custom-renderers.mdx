@@ -1,12 +1,12 @@
 ---
 title: Custom renderers
-description: Add a renderer for your own file type, or replace a built-in one, in the OpenPreview React viewer.
+description: Add a renderer for your own file type, or replace a built-in one, in the AnyPreview React viewer.
 ---
 
 Renderers are lazy React components chosen by the detected kind. Add your own, or replace a built-in one, with `renderers`:
 
 ```tsx
-import { DocViewer, defaultRenderers, type RendererDefinition } from '@openpreview/react';
+import { DocViewer, defaultRenderers, type RendererDefinition } from '@anypreview/react';
 
 const gpx: RendererDefinition = {
   id: 'gpx-map',

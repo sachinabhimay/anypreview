@@ -2,8 +2,8 @@
 // HTML pages and media. HTML runs in a sandbox, so its text is not searchable from outside
 // (can.search is false); it can be zoomed and printed. Audio and video use the browser's own
 // player controls, so there is nothing to zoom, search or page through.
-import { DocumentSurface, useDocViewer, type DocSource } from '@openpreview/react';
-import '@openpreview/react/styles.css';
+import { DocumentSurface, useDocViewer, type DocSource } from '@anypreview/react';
+import '@anypreview/react/styles.css';
 
 export default function WebAndMediaViewer({ source, allowScripts = false }: { source: DocSource; allowScripts?: boolean }) {
   const viewer = useDocViewer({ source, html: { allowScripts } });

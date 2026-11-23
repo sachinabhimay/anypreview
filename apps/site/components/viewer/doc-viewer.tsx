@@ -5,8 +5,8 @@
  */
 import dynamic from 'next/dynamic';
 import { forwardRef, useMemo } from 'react';
-import type { DocViewerHandle, DocViewerProps } from '@openpreview/react';
-import '@openpreview/react/styles.css';
+import type { DocViewerHandle, DocViewerProps } from '@anypreview/react';
+import '@anypreview/react/styles.css';
 
 const Inner = dynamic(() => import('./inner'), {
   ssr: false,

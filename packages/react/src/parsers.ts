@@ -2,7 +2,7 @@
  * The document parsers that run in the parse worker (or on the main thread for small files, or
  * where workers are unavailable). Shared by both sides so they always agree.
  */
-import { decodeText, parseCsv, parseDocx, parseOdp, parseOds, parseOdt, parsePptx, parseXlsx } from '@openpreview/core';
+import { decodeText, parseCsv, parseDocx, parseOdp, parseOds, parseOdt, parsePptx, parseXlsx } from '@anypreview/core';
 
 export const PARSERS = {
   xlsx: (bytes: Uint8Array) => parseXlsx(bytes),

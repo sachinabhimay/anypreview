@@ -7,9 +7,9 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @openpreview/demo",
-    "build": "npm run build -w @openpreview/core && npm run build -w @openpreview/react && npm run build -w @openpreview/demo",
-    "test": "npm run test -w @openpreview/core",
+    "dev": "npm run dev -w @anypreview/demo",
+    "build": "npm run build -w @anypreview/core && npm run build -w @anypreview/react && npm run build -w @anypreview/demo",
+    "test": "npm run test -w @anypreview/core",
     "typecheck": "tsc -p packages/core && tsc -p packages/react && tsc -p apps/demo && tsc -p tests/visual",
     "corpus:fetch": "node scripts/corpus.mjs fetch",
     "corpus:verify": "node scripts/corpus.mjs verify",
@@ -17,11 +17,11 @@
     "test:visual": "playwright test",
     "test:visual:update": "playwright test --update-snapshots",
     "test:visual:chromium": "playwright test --project=chromium",
-    "build:site": "npm run build -w @openpreview/site",
-    "dev:site": "npm run dev -w @openpreview/site",
+    "build:site": "npm run build -w @anypreview/site",
+    "dev:site": "npm run dev -w @anypreview/site",
     "changeset": "changeset",
     "version-packages": "changeset version",
-    "release": "npm run build -w @openpreview/core && npm run build -w @openpreview/react && changeset publish"
+    "release": "npm run build -w @anypreview/core && npm run build -w @anypreview/react && changeset publish"
   },
   "license": "MIT",
   "devDependencies": {

@@ -1,12 +1,12 @@
 ---
 title: Translations and right-to-left
-description: Translate every label in the OpenPreview viewer with a typed message catalogue, format numbers by locale and mirror the UI for Arabic, Hebrew and other right-to-left languages.
+description: Translate every label in the AnyPreview viewer with a typed message catalogue, format numbers by locale and mirror the UI for Arabic, Hebrew and other right-to-left languages.
 ---
 
 All of the viewer's own text, including labels, tooltips, messages and screen-reader announcements, goes through one typed catalogue, `Messages`. Pass any subset; the rest stay English.
 
 ```tsx
-import { DocViewer, type Messages } from '@openpreview/react';
+import { DocViewer, type Messages } from '@anypreview/react';
 
 const de: Partial<Messages> = {
   zoomIn: 'Vergrößern',

@@ -15,7 +15,7 @@ import {
   type SheetDrawing,
   type TextRun,
   type Workbook,
-} from '@openpreview/core';
+} from '@anypreview/core';
 import type { RendererProps } from '../../types';
 import { fontFamily } from '../../fonts';
 import { ChartView } from '../../chart/ChartView';

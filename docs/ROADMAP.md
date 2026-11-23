@@ -218,7 +218,7 @@ Goal: opening a 1,000-page PDF, a 500-page Word file, a 300-slide deck or a 1,00
 - **npm release**:
   - versioning and changelogs with Changesets
   - publish from CI with npm provenance
-  - packages `@openpreview/core`, `@openpreview/react`, plus optional format plugins
+  - packages `@anypreview/core`, `@anypreview/react`, plus optional format plugins
   - semantic versioning from 1.0 onwards
 - **Repository hygiene**: CONTRIBUTING, code of conduct, issue templates, security policy, licence notices for bundled third-party code.
 

@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: Install @openpreview/react, import its stylesheet and serve the pdf.js assets. Setup notes for Vite, Next.js and strict Content Security Policies.
+description: Install @anypreview/react, import its stylesheet and serve the pdf.js assets. Setup notes for Vite, Next.js and strict Content Security Policies.
 ---
 
 <Steps>
@@ -9,7 +9,7 @@ description: Install @openpreview/react, import its stylesheet and serve the pdf
 ### Install the package
 
 ```bash
-npm i @openpreview/react
+npm i @anypreview/react
 ```
 
 React 18.3 or newer is required. The package is ESM-only and ships its own TypeScript types.
@@ -20,7 +20,7 @@ React 18.3 or newer is required. The package is ESM-only and ships its own TypeS
 ### Import the stylesheet once
 
 ```ts
-import '@openpreview/react/styles.css';
+import '@anypreview/react/styles.css';
 ```
 
 </Step>
@@ -31,7 +31,7 @@ import '@openpreview/react/styles.css';
 The viewer fills its container, so give the container a height.
 
 ```tsx
-import { DocViewer } from '@openpreview/react';
+import { DocViewer } from '@anypreview/react';
 
 export function Preview({ file }: { file: File }) {
   return (
@@ -69,7 +69,7 @@ npm i @fontsource/carlito @fontsource/caladea @fontsource/arimo @fontsource/tino
 ```
 
 ```ts
-import '@openpreview/react/office-fonts';
+import '@anypreview/react/office-fonts';
 ```
 
 ## Frameworks
@@ -87,9 +87,9 @@ The viewer reads files, canvases and workers, which only exist in the browser. L
 ```tsx title="components/preview.tsx"
 'use client';
 import dynamic from 'next/dynamic';
-import '@openpreview/react/styles.css';
+import '@anypreview/react/styles.css';
 
-const DocViewer = dynamic(() => import('@openpreview/react').then((m) => m.DocViewer), { ssr: false });
+const DocViewer = dynamic(() => import('@anypreview/react').then((m) => m.DocViewer), { ssr: false });
 
 export function Preview({ url }: { url: string }) {
   return (

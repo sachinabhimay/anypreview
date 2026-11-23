@@ -1,20 +1,20 @@
-# OpenPreview
+# AnyPreview
 
-[![npm](https://img.shields.io/npm/v/@openpreview/react)](https://www.npmjs.com/package/@openpreview/react)
+[![npm](https://img.shields.io/npm/v/@anypreview/react)](https://www.npmjs.com/package/@anypreview/react)
 [![CI](https://github.com/sachinabhimay/doc-preview/actions/workflows/ci.yml/badge.svg)](https://github.com/sachinabhimay/doc-preview/actions/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
 Open-source React library that previews documents entirely in the browser — no server, no uploads.
 
-**[Docs](https://openpreview.pages.dev/docs) · [Playground](https://openpreview.pages.dev/playground)**
+**[Docs](https://anypreview.pages.dev/docs) · [Playground](https://anypreview.pages.dev/playground)**
 
 ```bash
-npm i @openpreview/react
+npm i @anypreview/react
 ```
 
 ```tsx
-import { DocViewer } from '@openpreview/react';
-import '@openpreview/react/styles.css';
+import { DocViewer } from '@anypreview/react';
+import '@anypreview/react/styles.css';
 
 <DocViewer source={file} />                        // File, Blob, ArrayBuffer, Uint8Array
 <DocViewer source="https://example.com/a.pdf" />    // URL (CORS must allow it)
@@ -25,8 +25,8 @@ import '@openpreview/react/styles.css';
 
 | Package | What it is |
 | --- | --- |
-| `@openpreview/core` | Framework-agnostic: file type detection, loading, text decoding, CSV parsing. Safe to run in a Web Worker. |
-| `@openpreview/react` | `<DocViewer>` shell, toolbar and renderers. Each renderer is a separate lazy chunk. |
+| `@anypreview/core` | Framework-agnostic: file type detection, loading, text decoding, CSV parsing. Safe to run in a Web Worker. |
+| `@anypreview/react` | `<DocViewer>` shell, toolbar and renderers. Each renderer is a separate lazy chunk. |
 | `apps/site` | Documentation and playground (Next.js + Fumadocs + shadcn/ui), deployed as a static site. |
 | `apps/demo` | Test harness and demo used by the browser tests. |
 
@@ -115,7 +115,7 @@ npm i @fontsource/carlito @fontsource/caladea @fontsource/arimo @fontsource/tino
 ```
 
 ```ts
-import '@openpreview/react/office-fonts';
+import '@anypreview/react/office-fonts';
 ```
 
 ## Development
@@ -163,7 +163,7 @@ to produce JPEG/GIF/TIFF/HEIC/AVIF/BMP and DOCX/DOC/ODT/RTF samples.
 Everything `<DocViewer>` does is available as a controller, so an app can bring its own toolbar, search, sidebar or whole layout:
 
 ```tsx
-import { DocumentSurface, Thumbnail, useDocViewer, useDocumentSearch, useOutline } from '@openpreview/react';
+import { DocumentSurface, Thumbnail, useDocViewer, useDocumentSearch, useOutline } from '@anypreview/react';
 
 function MyViewer({ file }: { file: File }) {
   const viewer = useDocViewer({ source: file, rememberPosition: true });
@@ -219,7 +219,7 @@ The toolbar's print button, Ctrl/Cmd+P while the viewer has focus, or `ref.curre
 Every piece of the viewer's own text goes through one typed catalogue (`Messages`, English by default):
 
 ```tsx
-import { DocViewer, type Messages } from '@openpreview/react';
+import { DocViewer, type Messages } from '@anypreview/react';
 
 const de: Partial<Messages> = {
   zoomIn: 'Vergrößern',

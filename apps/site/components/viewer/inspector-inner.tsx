@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { DocumentSurface, useDocViewer } from '@openpreview/react';
+import { DocumentSurface, useDocViewer } from '@anypreview/react';
 import { sampleUrl } from '@/lib/samples';
 
 function Val({ v }: { v: unknown }) {

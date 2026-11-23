@@ -1,5 +1,5 @@
 {
-  "name": "@openpreview/core",
+  "name": "@anypreview/core",
   "version": "0.1.0",
   "description": "Framework-agnostic file type detection, loading and parsing for Office, OpenDocument, PDF, images, email and more. Runs in the browser, Web Workers and Node.",
   "keywords": [
@@ -20,7 +20,7 @@
     "url": "git+https://github.com/sachinabhimay/doc-preview.git",
     "directory": "packages/core"
   },
-  "homepage": "https://openpreview.pages.dev",
+  "homepage": "https://anypreview.pages.dev",
   "bugs": {
     "url": "https://github.com/sachinabhimay/doc-preview/issues"
   },
@@ -39,7 +39,7 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "@openpreview/source": "./src/index.ts",
+      "@anypreview/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },

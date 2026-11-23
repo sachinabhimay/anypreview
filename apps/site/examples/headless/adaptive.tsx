@@ -2,8 +2,8 @@
 // One toolbar for every format: each control appears only when the open file supports it,
 // read from `viewer.can`, `pageCount`, `pageKind`, `outline` and `thumbnails`.
 import { useState } from 'react';
-import { DocumentSurface, useDocViewer, useDocumentSearch, type DocSource } from '@openpreview/react';
-import '@openpreview/react/styles.css';
+import { DocumentSurface, useDocViewer, useDocumentSearch, type DocSource } from '@anypreview/react';
+import '@anypreview/react/styles.css';
 
 export default function AdaptiveViewer({ source }: { source: DocSource }) {
   const viewer = useDocViewer({ source });
