@@ -20,3 +20,23 @@ Two options loosen this when you trust the files:
 Played with the browser's own `<audio>` and `<video>` elements, so the formats are whatever the browser supports: MP3, AAC, WAV, Ogg and FLAC for audio, and MP4 (H.264), WebM and often HEVC for video.
 
 <LiveExample file="tone.wav" height={200} />
+
+## Controller
+
+| State | For HTML | For audio and video |
+| --- | --- | --- |
+| `page`, `pageCount` | No pages. | No pages. |
+| `zoom`, `scale` | Number zooms scale the page inside its sandbox. | Not supported. |
+| `search` | Not searchable: the page runs in an isolated, sandboxed frame. | Not searchable. |
+| `print()` | Prints the page in a script-free sandbox. | Available, but prints only the player. |
+| `can` | zoom, print, download. | print, download. |
+
+<ControllerInspector file="page.html" />
+
+## Headless
+
+One wrapper for HTML and media, showing zoom only when it applies:
+
+<include meta='title="examples/headless/web-and-media.tsx"'>../../../examples/headless/web-and-media.tsx</include>
+
+<HeadlessExample name="web-and-media" file="page.html" height={460} />

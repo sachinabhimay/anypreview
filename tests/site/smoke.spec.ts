@@ -40,3 +40,32 @@ test('sitemap and robots are published', async ({ request }) => {
   expect((await request.get('/sitemap.xml')).ok()).toBe(true);
   expect(await (await request.get('/robots.txt')).text()).toContain('Sitemap:');
 });
+
+/** Every format page carries a live controller inspector and a headless example; both must load. */
+const FORMAT_PAGES = ['pdf', 'word', 'powerpoint', 'excel', 'opendocument', 'data', 'text-and-code', 'images', 'email-and-archives', 'web-and-media'];
+for (const name of FORMAT_PAGES) {
+  test(`format page ${name}: inspector and headless example run`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`/docs/formats/${name}`);
+    const inspector = page.locator('aside').filter({ hasText: 'Commands' });
+    await inspector.scrollIntoViewIfNeeded();
+    await expect(inspector).toContainText("status'ready'", { timeout: 30_000 });
+    const example = page.locator('figure').filter({ hasText: 'built only with the public hooks' });
+    await example.scrollIntoViewIfNeeded();
+    await expect(example.locator('.dp-root').first()).toBeVisible({ timeout: 30_000 });
+    expect(errors).toEqual([]);
+  });
+}
+
+test('headless page: examples and reference render', async ({ page }) => {
+  await page.goto('/docs/headless');
+  await expect(page.getByRole('heading', { name: 'State reference' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Commands reference' })).toBeVisible();
+  const examples = page.locator('figure').filter({ hasText: 'built only with the public hooks' });
+  await expect(examples).toHaveCount(2);
+  for (const ex of await examples.all()) {
+    await ex.scrollIntoViewIfNeeded();
+    await expect(ex.locator('.dp-root').first()).toBeVisible({ timeout: 30_000 });
+  }
+});

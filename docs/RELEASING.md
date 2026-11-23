@@ -25,16 +25,28 @@ CI runs typecheck, unit tests, the library and site builds, `publint`, `@arethet
 
 ## Docs and playground site (`apps/site`)
 
-A static export (`apps/site/out`), so any static host works. Recommended: **Cloudflare Pages** (free, unlimited bandwidth, commercial use allowed, global CDN, preview deployments for pull requests).
+Live at **https://openpreview.pages.dev**, on the Cloudflare Pages project `openpreview` (a direct-upload project, production branch `main`). The site is a static export (`apps/site/out`).
 
-Cloudflare dashboard → Workers & Pages → Create → Pages → Connect to Git, choose the repository, then:
+### Deploying
 
-| Setting | Value |
-| --- | --- |
-| Build command | `npm ci && npm run build -w @openpreview/core && npm run build -w @openpreview/react && npm run build:site` |
-| Build output directory | `apps/site/out` |
-| Environment variable | `NODE_VERSION=24`, and `NEXT_PUBLIC_SITE_URL=https://<your domain>` once you have one |
+```bash
+npm run build -w @openpreview/core && npm run build -w @openpreview/react
+NEXT_PUBLIC_SITE_URL=https://openpreview.pages.dev npm run build:site
+npx wrangler pages deploy apps/site/out --project-name openpreview --branch main
+```
 
-Add a custom domain (for example `openpreview.dev`) under the project's Custom domains, then update `NEXT_PUBLIC_SITE_URL` and the `homepage` field in both package.json files.
+`--branch main` publishes to production; any other branch name gives a preview URL. Then check the live site:
 
-Alternatives: GitHub Pages (free, but needs a base path unless you use a custom domain) or Netlify. Avoid Vercel's free Hobby plan if the site will carry sponsorship or ads: that plan is for non-commercial use.
+```bash
+SITE_URL=https://openpreview.pages.dev npx playwright test -c playwright.site.config.ts
+```
+
+`apps/site/public/_headers` sets security headers and long caching for hashed build files.
+
+### Custom domain
+
+Cloudflare dashboard → Workers & Pages → `openpreview` → Custom domains. Then rebuild with `NEXT_PUBLIC_SITE_URL` set to the new domain, redeploy, and update `homepage` in both package.json files and the links in the READMEs.
+
+### Deploying from CI (optional)
+
+Direct-upload projects cannot later be connected to Git, so deploy from GitHub Actions instead: create a Cloudflare API token with the "Cloudflare Pages: Edit" permission, store it and your account id as repository secrets, and run the commands above in a workflow on pushes to `main`.

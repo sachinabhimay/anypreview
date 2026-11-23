@@ -21,6 +21,26 @@ Sheets, column widths, cell styles, merges, and typed values shown with LibreOff
 
 Master pages, backgrounds, text boxes, lists, images, tables, LibreOffice custom shapes (enhanced geometry formulas), lines and connectors, groups, notes and transitions.
 
+## Controller
+
+OpenDocument files use the same renderers as their Office counterparts, so the controller reports exactly what it does for them:
+
+| File | Behaves like | `pageKind` | Outline | Thumbnails |
+| --- | --- | --- | --- | --- |
+| ODT | [Word](/docs/formats/word#controller) | `'page'` | headings | ✓ |
+| ODS | [Excel](/docs/formats/excel#controller) | `'sheet'` | | |
+| ODP | [PowerPoint](/docs/formats/powerpoint#controller) | `'slide'` | slide titles | ✓ |
+
+`detection.kind` tells them apart from Office files (`'odt'`, `'ods'`, `'odp'`) if your UI needs to.
+
+<ControllerInspector file="deck.odp" query="slide" />
+
+## Headless
+
+The [Word](/docs/formats/word#headless), [Excel](/docs/formats/excel#headless) and [PowerPoint](/docs/formats/powerpoint#headless) examples work unchanged with ODT, ODS and ODP files. Here is the PowerPoint one on an ODP presentation:
+
+<HeadlessExample name="powerpoint" file="deck.odp" height={520} />
+
 ## Not yet
 
 - Charts and images in ODS spreadsheets.

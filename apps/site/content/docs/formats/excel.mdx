@@ -25,6 +25,36 @@ Sheets over 2,000 rows are windowed: rows are drawn in blocks near the view, fro
 
 <LiveExample file="large.xlsx" height={420} caption="Live: a 100,000-row workbook." />
 
+## Controller
+
+In a workbook, a "page" is a **sheet**.
+
+| State | For a workbook |
+| --- | --- |
+| `pageKind`, `page`, `pageCount` | `'sheet'`, the active sheet (1-based among visible sheets), and the number of visible sheets. Chart sheets count. |
+| `goTo(n)`, `next()`, `prev()` | Switch sheet, like clicking its tab. |
+| `zoom`, `scale` | Number zooms scale the grid only; the formula bar and sheet tabs keep their size. Fit modes do not apply (`can.fit` is false). |
+| `rotation` | Not supported. |
+| `outline`, `thumbnails` | None (`can.sidebar` is false). Sheet tabs are drawn inside the surface. |
+| `search.count` | Matches in the active sheet's cells, including rows not drawn yet in large sheets. |
+| `can` | zoom, search, print, download. |
+
+<ControllerInspector file="budget.xlsx" query="total" />
+
+Things to know:
+
+- Sheet names appear on the tabs inside the surface; the controller gives you the index and count, so your own sheet switcher can label them "Sheet 2 of 3".
+- Cell selection, copying, Ctrl+Arrow and column resizing are handled inside the grid.
+- `print()` prints the active sheet, scaled to the page width.
+
+## Headless
+
+A workbook viewer with sheet navigation, a zoom menu, search and printing:
+
+<include meta='title="examples/headless/excel.tsx"'>../../../examples/headless/excel.tsx</include>
+
+<HeadlessExample name="excel" file="budget.xlsx" height={540} />
+
 ## Not yet
 
 - Recalculating formulas. Cells show the values Excel saved.

@@ -18,3 +18,27 @@ Our own MIME parser handles multipart messages, base64 and quoted-printable, RFC
 A folder tree of the archive, ZIP64 and UTF-8 names included. Any file inside opens in a nested viewer. Entries are decompressed only when opened, and never past their declared size, which guards against zip bombs.
 
 <LiveExample file="archive.zip" height={420} />
+
+## Controller
+
+The message or archive is drawn inside the surface, with each attachment or entry in its own nested viewer. The nested viewers have their own toolbars and are not part of your controller.
+
+| State | For email (EML, MSG) | For ZIP |
+| --- | --- | --- |
+| `detection.kind` | `'email'` | `'zip'` |
+| `page`, `pageCount` | No pages. | No pages. |
+| `zoom` | Not supported (`can.zoom` false); nested viewers zoom on their own. | Same. |
+| `search.count` | Matches in the header fields and attachment names. The body is in a sandboxed frame, so its text is not searched from outside. | Matches in the entry open in the preview (file names in the tree are not searched). |
+| `print()` | Prints the message: header fields, then the body. | Prints the entry open in the preview (the file tree is left out). |
+| `download()` | The original `.eml` / `.msg`. | The original archive. |
+| `can` | search, print, download. | search, print, download. |
+
+<ControllerInspector file="message.eml" query="report" />
+
+## Headless
+
+A wrapper that labels the file and offers search, print and download; the message or archive itself stays inside the surface:
+
+<include meta='title="examples/headless/email-and-archives.tsx"'>../../../examples/headless/email-and-archives.tsx</include>
+
+<HeadlessExample name="email-and-archives" file="archive.zip" height={480} />

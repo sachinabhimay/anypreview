@@ -20,3 +20,29 @@ A collapsible tree of objects and arrays. Search finds keys and values.
 ## XML
 
 Shown as highlighted code. SVG files are shown as images, and Office and OpenDocument files (which are ZIP files of XML) get their own renderers.
+
+## Controller
+
+| State | For CSV, TSV, JSON and XML |
+| --- | --- |
+| `page`, `pageCount` | No pages: `page` is undefined and `pageCount` is 0. |
+| `zoom`, `scale` | Number zooms scale the table, tree or text; fit modes do not apply. |
+| `outline`, `thumbnails` | None. |
+| `search.count` | CSV: every cell of every row, including rows not drawn yet in large files. JSON: keys and values. |
+| `progress` | Worth showing for large files: a 5 MB CSV over a slow connection takes a while. |
+| `can` | zoom, search, print, download. |
+
+<ControllerInspector file="people.csv" query="a" />
+
+Things to know:
+
+- The delimiter and header-row controls are drawn in the surface, above the table.
+- Files of 512 KB and up are parsed in a Web Worker; `status` is `'ready'` while parsing finishes, and the surface shows progress.
+
+## Headless
+
+A data viewer with a download progress bar, search over all rows, text size and download:
+
+<include meta='title="examples/headless/data.tsx"'>../../../examples/headless/data.tsx</include>
+
+<HeadlessExample name="data" file="large.csv" height={500} />

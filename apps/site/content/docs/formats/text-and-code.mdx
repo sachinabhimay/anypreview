@@ -26,3 +26,24 @@ Plain text files over 3,000 lines, such as logs and dumps, are windowed by block
 Our own nbformat 3 and 4 reader shows Markdown cells (with attachments), highlighted code with In and Out prompts, and saved outputs: sanitised HTML tables, PNG, JPEG and SVG plots, text, and ANSI-coloured tracebacks. Headings form the outline. Nothing is executed.
 
 <LiveExample file="analysis.ipynb" height={420} />
+
+## Controller
+
+| State | For code, text, Markdown and notebooks |
+| --- | --- |
+| `page`, `pageCount` | No pages: `pageCount` is 0. |
+| `zoom`, `scale` | Number zooms make the text larger or smaller; fit modes do not apply. |
+| `outline` | Markdown and notebooks: their headings, nested. Code and plain text: none. |
+| `thumbnails` | None. |
+| `search.count` | Matches in the whole file, including lines not drawn yet in long logs. `matchCase` and `wholeWord` are supported. |
+| `can` | zoom, search, print, download; sidebar for Markdown and notebooks with headings. |
+
+<ControllerInspector file="README.md" query="viewer" />
+
+## Headless
+
+A text viewer with search options and a table of contents that appears only when the file has headings:
+
+<include meta='title="examples/headless/text-and-code.tsx"'>../../../examples/headless/text-and-code.tsx</include>
+
+<HeadlessExample name="text-and-code" file="README.md" height={520} />

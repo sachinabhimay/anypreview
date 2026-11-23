@@ -22,3 +22,25 @@ Strips and tiles; no compression, LZW, Deflate, PackBits, CCITT G3 and G4 fax an
 ## EMF and WMF
 
 Shapes, paths, pens and brushes (hatches and patterns too), text with per-character spacing, Symbol-font maths, clipping, world transforms, gradients, bitmaps, and WMF embedded in EMF. The same interpreter draws metafile pictures inside Word, Excel and PowerPoint files. Pictures stored only as EMF+ (GDI+) are not drawn yet.
+
+## Controller
+
+| State | For images | For TIFF |
+| --- | --- | --- |
+| `page`, `pageCount` | No pages (`pageCount` 0). | `'page'`, the page in view and the number of pages. |
+| `zoom`, `scale` | Every zoom, fit modes included. `'actual'` is one image pixel per CSS pixel. | Same. |
+| `rotation` | 0, 90, 180 or 270. | Same, for every page. |
+| `thumbnails` | None. | One per page. |
+| `outline` | None. | None. |
+| `search` | Not searchable (`can.search` false). | Not searchable. |
+| `can` | zoom, fit, rotate, print, download. | zoom, fit, rotate, print, download, sidebar. |
+
+<ControllerInspector file="scan.tiff" />
+
+## Headless
+
+An image viewer with a zoom slider, fit and actual size, rotation, and page thumbnails that appear only for multi-page files:
+
+<include meta='title="examples/headless/images.tsx"'>../../../examples/headless/images.tsx</include>
+
+<HeadlessExample name="images" file="scan.tiff" height={520} />

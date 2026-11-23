@@ -24,6 +24,37 @@ Only pages within about a screen of the view are drawn, and pages that scroll fa
 
 Serve the pdf.js assets and pass `pdf={{ assetsUrl }}`. See [Installation](/docs/installation#pdf-assets-recommended). For strict CSPs or unusual bundlers, `pdf.createWorker` lets you supply the worker.
 
+## Controller
+
+What [`useDocViewer`](/docs/headless) reports while a PDF is open:
+
+| State | For a PDF |
+| --- | --- |
+| `pageKind`, `page`, `pageCount` | `'page'`, the page most in view, and the number of pages. |
+| `zoom`, `scale` | Every zoom works, fit modes included. `scale` is the size shown, so fit-width on a wide window may be 1.4. |
+| `rotation` | 0, 90, 180 or 270; rotates every page. |
+| `outline` | The PDF's bookmarks, nested as in the file. `goToOutline` jumps to the bookmark's exact position, not just its page. Empty when the PDF has none. |
+| `thumbnails` | One per page, drawn by pdf.js at thumbnail size. |
+| `search.count` | Matches across all pages, from a background text index, so pages not drawn yet are counted too. |
+| `can` | All true: zoom, fit, rotate, search, print, download, sidebar. |
+
+<ControllerInspector file="report.pdf" query="browser" />
+
+Things to know:
+
+- `goTo(n)` on a long PDF is immediate: every page keeps its real size, so the target page is scrolled to and drawn.
+- `findNext()` reaches matches on pages that are not drawn yet; they are drawn as it scrolls there.
+- `print()` re-renders every page for paper, so it can take a few seconds on long files: show `printing`.
+- Encrypted PDFs reach `status: 'ready'`, and pdf.js asks for the password inside the surface. Pass `password` to skip the prompt.
+
+## Headless
+
+A reader with a page box, zoom and fit, rotation, search, printing, and a side panel with thumbnails and bookmarks:
+
+<include meta='title="examples/headless/pdf.tsx"'>../../../examples/headless/pdf.tsx</include>
+
+<HeadlessExample name="pdf" file="report.pdf" height={560} />
+
 ## Not yet
 
 - Filling in forms. Form fields are shown, not edited.

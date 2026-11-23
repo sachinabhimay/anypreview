@@ -19,6 +19,34 @@ Slides are drawn by our own renderer, following PowerPoint's master, layout and 
 
 <LiveExample file="media.pptx" height={420} caption="Live: a deck with sound and transitions." />
 
+## Controller
+
+| State | For a presentation |
+| --- | --- |
+| `pageKind`, `page`, `pageCount` | `'slide'`, the slide most in view, and the number of slides. Hidden slides are shown, marked as hidden. |
+| `zoom`, `scale` | Every zoom works; `'fit-page'` shows one whole slide at a time. |
+| `rotation` | Not supported. |
+| `outline` | The slide titles, one entry per slide, when the slides have titles. |
+| `thumbnails` | One per slide, drawn from the slide itself. |
+| `search.count` | Matches in slide text, tables, SmartArt and shapes. |
+| `can` | zoom, fit, search, print, download, sidebar. |
+
+<ControllerInspector file="slides.pptx" query="slide" />
+
+Things to know:
+
+- `toggleFullscreen()` shows the deck full screen; with `'fit-page'` zoom each slide fills the screen, and `next()` and `prev()` move between slides.
+- Speaker notes, media playback and transitions are drawn in the surface.
+- `print()` prints one slide per sheet and skips hidden slides, as PowerPoint does.
+
+## Headless
+
+A deck with a thumbnail strip, arrow-key navigation and a Present button:
+
+<include meta='title="examples/headless/powerpoint.tsx"'>../../../examples/headless/powerpoint.tsx</include>
+
+<HeadlessExample name="powerpoint" file="slides.pptx" height={540} />
+
 ## Not yet
 
 - Entrance and emphasis animations. Every object is shown in its final state.

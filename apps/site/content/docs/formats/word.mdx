@@ -24,6 +24,35 @@ Word files are laid out into pages by our own parser and layout engine, so what 
 - For line breaks that match Word, install the [Office fonts](/docs/installation#office-fonts-optional). Without Calibri or its metric twin Carlito, lines wrap a little differently.
 - Large files (512 KB and up) are parsed in a Web Worker, so the page stays responsive.
 
+## Controller
+
+| State | For a Word document |
+| --- | --- |
+| `pageKind`, `page`, `pageCount` | `'page'`, the laid-out page most in view, and the number of pages after layout. Page breaks follow the document's page sizes and margins. |
+| `zoom`, `scale` | Every zoom works, fit modes included. Layout is measured at 100%, so zooming never moves page breaks. |
+| `rotation` | Not supported (`can.rotate` is false). |
+| `outline` | The document's headings (Heading 1, 2, 3… and outline levels), nested, each with the page it falls on. |
+| `thumbnails` | One per laid-out page. |
+| `search.count` | Matches in the body, tables, headers and footers, footnotes and text boxes. |
+| `can` | zoom, fit, search, print, download, sidebar. |
+
+<ControllerInspector file="report.docx" query="budget" />
+
+Things to know:
+
+- `pageCount` is known once layout finishes, usually a moment after `status` becomes `'ready'`. Show `page` only when it is defined.
+- For layout that matches Word, install the [Office fonts](/docs/installation#office-fonts-optional); without them line breaks, and so `pageCount`, can differ slightly.
+- Comments show in the surface's margin; they are not part of the controller.
+- Protected documents give `status: 'locked'` until the password is entered.
+
+## Headless
+
+A reader with a table of contents built from the headings, "Page 3 of 12", whole-word search and printing:
+
+<include meta='title="examples/headless/word.tsx"'>../../../examples/headless/word.tsx</include>
+
+<HeadlessExample name="word" file="report.docx" height={540} />
+
 ## Not yet
 
 - Viewing tracked changes. Documents show their current text.
