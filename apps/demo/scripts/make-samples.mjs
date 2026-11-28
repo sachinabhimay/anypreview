@@ -209,7 +209,12 @@ function makeLongPdf(count = 500) {
   objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
   objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
   const res = '<< /Font << /F1 3 0 R /F2 4 0 R >> >>';
-  const kids = [];
+  // A balanced page tree (groups of 25 under the root), as most PDF writers make: with one flat
+  // list of 500 pages, pdf.js reads every page object to count them, which defeats range loading.
+  const GROUP = 25;
+  const groups = Math.ceil(count / GROUP);
+  const firstGroupId = 5 + 2 * count;
+  const groupKids = Array.from({ length: groups }, () => []);
   for (let n = 1; n <= count; n++) {
     const landscape = n % 50 === 0;
     const [w, h] = landscape ? [792, 612] : [612, 792];
@@ -226,11 +231,15 @@ function makeLongPdf(count = 500) {
     const stream = lines.join('\n');
     const pageId = objs.length;
     const contentId = pageId + 1;
-    objs[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources ${res} /Contents ${contentId} 0 R >>`;
+    const group = Math.floor((n - 1) / GROUP);
+    objs[pageId] = `<< /Type /Page /Parent ${firstGroupId + group} 0 R /MediaBox [0 0 ${w} ${h}] /Resources ${res} /Contents ${contentId} 0 R >>`;
     objs[contentId] = `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`;
-    kids.push(`${pageId} 0 R`);
+    groupKids[group].push(`${pageId} 0 R`);
   }
-  objs[2] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${count} >>`;
+  groupKids.forEach((kids, g) => {
+    objs[firstGroupId + g] = `<< /Type /Pages /Parent 2 0 R /Kids [${kids.join(' ')}] /Count ${kids.length} >>`;
+  });
+  objs[2] = `<< /Type /Pages /Kids [${groupKids.map((_, g) => `${firstGroupId + g} 0 R`).join(' ')}] /Count ${count} >>`;
   let pdf = '%PDF-1.7\n%\xE2\xE3\xCF\xD3\n';
   const offsets = [];
   for (let i = 1; i < objs.length; i++) {

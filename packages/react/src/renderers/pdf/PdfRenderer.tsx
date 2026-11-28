@@ -13,6 +13,7 @@ import {
 import type { NavigationHandle, OutlineItem, PdfOptions, RendererProps } from '../../types';
 import { useFitScale, usePageTracking } from '../../fit';
 import { PasswordForm } from '../../PasswordForm';
+import { RemoteRangeTransport } from './remote';
 import { useI18n } from '../../messages';
 import type { PrintJob } from '../../print';
 
@@ -52,7 +53,10 @@ interface PasswordRequest {
   incorrect: boolean;
 }
 
-export default function PdfRenderer({ data, zoom, rotation, options, onInfo, registerNavigation }: RendererProps) {
+/** Remote PDFs are read in chunks of this size (pdf.js's default). */
+const RANGE_CHUNK = 64 * 1024;
+
+export default function PdfRenderer({ data, remote, zoom, rotation, options, onInfo, registerNavigation }: RendererProps) {
   const [doc, setDoc] = useState<PDFDocumentProxy>();
   const [error, setError] = useState<Error>();
   const [passwordRequest, setPasswordRequest] = useState<PasswordRequest>();
@@ -62,8 +66,19 @@ export default function PdfRenderer({ data, zoom, rotation, options, onInfo, reg
   useEffect(() => {
     setDoc(undefined);
     setError(undefined);
+    const common = { worker: getWorker(options.pdf), password: options.password, ...assetUrls(assetsUrl) };
     // pdf.js transfers the buffer to its worker; copy so the caller's bytes stay usable (e.g. for download).
-    const task = getDocument({ data: data.slice(), worker: getWorker(options.pdf), password: options.password, ...assetUrls(assetsUrl) });
+    // A remote file is read in pieces: pdf.js asks for byte ranges as pages need them, starting
+    // from the bytes already fetched, with no background download of the rest.
+    const task = remote
+      ? getDocument({
+          ...common,
+          range: new RemoteRangeTransport(remote, data.slice()),
+          rangeChunkSize: RANGE_CHUNK,
+          disableStream: true,
+          disableAutoFetch: true,
+        })
+      : getDocument({ ...common, data: data.slice() });
     let active = true;
     task.onPassword = (submit: (pw: string) => void, reason: number) => {
       if (active) setPasswordRequest({ submit, incorrect: reason === PasswordResponses.INCORRECT_PASSWORD });
@@ -85,7 +100,7 @@ export default function PdfRenderer({ data, zoom, rotation, options, onInfo, reg
     };
     // options.pdf.createWorker is only read once per page load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, assetsUrl]);
+  }, [data, remote, assetsUrl]);
 
   if (passwordRequest && !doc) return <PasswordForm title={m.pdfProtected} incorrect={passwordRequest.incorrect} onSubmit={passwordRequest.submit} />;
   if (error) {
@@ -104,10 +119,10 @@ export default function PdfRenderer({ data, zoom, rotation, options, onInfo, reg
       </div>
     );
   }
-  return <PdfDocumentView doc={doc} zoom={zoom} rotation={rotation} onInfo={onInfo} registerNavigation={registerNavigation} />;
+  return <PdfDocumentView doc={doc} remote={!!remote} zoom={zoom} rotation={rotation} onInfo={onInfo} registerNavigation={registerNavigation} />;
 }
 
-function PdfDocumentView({ doc, zoom, rotation, onInfo, registerNavigation }: { doc: PDFDocumentProxy } & Pick<RendererProps, 'zoom' | 'rotation' | 'onInfo' | 'registerNavigation'>) {
+function PdfDocumentView({ doc, remote, zoom, rotation, onInfo, registerNavigation }: { doc: PDFDocumentProxy; remote: boolean } & Pick<RendererProps, 'zoom' | 'rotation' | 'onInfo' | 'registerNavigation'>) {
   const rootRef = useRef<HTMLDivElement>(null);
   const { m } = useI18n();
   // Fit modes are computed from the first page's size at 100%.
@@ -146,32 +161,61 @@ function PdfDocumentView({ doc, zoom, rotation, onInfo, registerNavigation }: { 
     };
   }, [doc, onInfo, m.untitledEntry]);
 
-  // One background pass reads every page's size and text: placeholders get their real size, and
-  // search can count matches on pages that are not drawn.
+  // Background passes read every page's size (placeholders get their real size) and text (search
+  // counts matches on pages that are not drawn). For a file read in pieces, reading all the text
+  // would download nearly all of it, so the text pass waits for the first search, and sizes are
+  // not read ahead at all.
   const [pages, setPages] = useState<{ sizes: Array<{ w: number; h: number; rotate: number } | undefined>; texts: Array<string | undefined>; version: number }>({ sizes: [], texts: [], version: 0 });
+  const [wantText, setWantText] = useState(!remote);
+  const wantTextRef = useRef(wantText);
+  wantTextRef.current = wantText;
   useEffect(() => {
+    setWantText(!remote);
+    setPages({ sizes: [], texts: [], version: 0 });
+  }, [doc, remote]);
+  useEffect(() => {
+    // A remote file's pages are often spread through the whole file, so reading every size would
+    // fetch most of it: undrawn pages keep page 1's size and take their own as they are drawn.
+    if (remote) return;
     let alive = true;
     const sizes: Array<{ w: number; h: number; rotate: number } | undefined> = [];
-    const texts: Array<string | undefined> = [];
     (async () => {
       for (let n = 1; n <= doc.numPages && alive; n++) {
         const page = await doc.getPage(n);
         const vp = page.getViewport({ scale: PixelsPerInch.PDF_TO_CSS_UNITS, rotation: page.rotate });
         sizes[n - 1] = { w: vp.width, h: vp.height, rotate: page.rotate };
+        if (n % 25 === 0 || n === doc.numPages) {
+          if (!alive) return;
+          setPages((p) => ({ ...p, sizes: [...sizes], version: p.version + 1 }));
+          await new Promise((r) => setTimeout(r, 0)); // let the page breathe on long documents
+        }
+      }
+    })().catch((err: unknown) => console.warn('[anypreview] could not read PDF page sizes', err));
+    return () => {
+      alive = false;
+    };
+  }, [doc, remote]);
+  useEffect(() => {
+    if (!wantText) return;
+    let alive = true;
+    const texts: Array<string | undefined> = [];
+    (async () => {
+      for (let n = 1; n <= doc.numPages && alive; n++) {
+        const page = await doc.getPage(n);
         const content = await page.getTextContent();
         // Same text, in the same order and line breaks, as pdf.js's text layer draws.
         texts[n - 1] = content.items.map((it) => ('str' in it ? it.str + (it.hasEOL ? '\n' : '') : '')).join('');
         if (n % 25 === 0 || n === doc.numPages) {
           if (!alive) return;
-          setPages((p) => ({ sizes: [...sizes], texts: [...texts], version: p.version + 1 }));
-          await new Promise((r) => setTimeout(r, 0)); // let the page breathe on long documents
+          setPages((p) => ({ ...p, texts: [...texts], version: p.version + 1 }));
+          await new Promise((r) => setTimeout(r, 0));
         }
       }
-    })().catch((err: unknown) => console.warn('[doc-preview] could not read PDF page text', err));
+    })().catch((err: unknown) => console.warn('[anypreview] could not read PDF page text', err));
     return () => {
       alive = false;
     };
-  }, [doc]);
+  }, [doc, wantText]);
 
   // Only pages near the view are drawn; the rest keep their size but release canvas and text.
   const [active, setActive] = useState<Set<number>>(() => new Set([1, 2]));
@@ -203,7 +247,11 @@ function PdfDocumentView({ doc, zoom, rotation, onInfo, registerNavigation }: { 
     onInfo?.({
       searchIndex: {
         units: doc.numPages,
-        text: (u) => pages.texts[u],
+        text: (u) => {
+          // The first search starts the text pass for a remote file.
+          if (!wantTextRef.current) setWantText(true);
+          return pages.texts[u];
+        },
         element,
         reveal: (u) => {
           const el = element(u);

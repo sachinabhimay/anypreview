@@ -49,7 +49,7 @@ createRoot(document.getElementById('root')!).render(
     messages={params.get('lang')?.startsWith('pseudo') ? pseudoMessages({ rtl: params.get('lang') === 'pseudo-rtl' }) : undefined}
     dir={params.get('lang') === 'pseudo-rtl' ? 'rtl' : undefined}
     locale={params.get('locale') ?? undefined}
-    pdf={{ assetsUrl: `${import.meta.env.BASE_URL}pdfjs/` }}
+    pdf={{ assetsUrl: `${import.meta.env.BASE_URL}pdfjs/`, rangeRequests: params.get('ranges') !== '0' }}
     style={{ height: '100%', borderRadius: 0, border: 0 }}
     onLoad={({ detection }) => Object.assign(window.__dp, { status: 'loaded', kind: detection.kind, loadedAt: performance.now() })}
     onError={(e) => Object.assign(window.__dp, { status: 'error', error: e.message })}

@@ -5,8 +5,10 @@ import { expect, test, type Page } from '@playwright/test';
  * search and printing still cover the whole document.
  */
 
+// These tests check the background pass over a whole file (as for File objects and small URLs);
+// remote.spec.ts covers large PDFs read in pieces with range requests.
 async function open(page: Page, file: string, query = '') {
-  await page.goto(`/harness.html?file=${encodeURIComponent(`/samples/${file}`)}&theme=light&toolbar=1${query}`);
+  await page.goto(`/harness.html?file=${encodeURIComponent(`/samples/${file}`)}&theme=light&toolbar=1&ranges=0${query}`);
   await page.waitForFunction(() => window.__dp?.status === 'loaded', null, { timeout: 25_000 });
   await page.waitForFunction(() => !document.querySelector('.dp-spinner') && !!document.querySelector('.dp-pdf__page canvas[width]:not([width="0"])'), null, { timeout: 25_000 });
 }

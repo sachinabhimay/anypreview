@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { detect, loadSource, type DetectionResult, type DocKind, type DocSource } from '@anypreview/core';
+import { detect, loadSource, type DetectionResult, type DocKind, type DocSource, type RangeOptions, type RemoteFile } from '@anypreview/core';
 
 export interface UseDocumentOptions {
   /** Helps detection when the source has no name (Blob, ArrayBuffer). */
@@ -9,6 +9,12 @@ export interface UseDocumentOptions {
   type?: DocKind;
   /** Refuse files bigger than this (bytes). */
   maxBytes?: number;
+  /**
+   * URL sources only: read the start of the file first, and leave files that `ranges.accept` picks
+   * on the server (`state.remote` is then set and `state.bytes` holds only the start). Read when a
+   * load starts; changing it does not reload.
+   */
+  ranges?: RangeOptions;
   onLoad?: (info: { detection: DetectionResult; byteLength: number; fileName?: string }) => void;
   onError?: (error: Error) => void;
 }
@@ -23,6 +29,8 @@ export type DocumentState =
       fileName?: string;
       /** The encrypted original when the file was unlocked with a password (used for download). */
       original?: Uint8Array;
+      /** The file stays on its server and is read in pieces; `bytes` is only its start. */
+      remote?: RemoteFile;
     }
   | { status: 'error'; error: Error };
 
@@ -58,6 +66,7 @@ export function useDocument(source: DocSource, options: UseDocumentOptions = {})
       const file = await loadSource(source, {
         signal: controller.signal,
         maxBytes,
+        ranges: callbacks.current.ranges,
         onProgress: (loaded, total) => {
           if (!controller.signal.aborted) setState({ status: 'loading', loaded, total });
         },
@@ -65,8 +74,8 @@ export function useDocument(source: DocSource, options: UseDocumentOptions = {})
       const name = fileName ?? file.fileName;
       const detection = detect({ bytes: file.bytes, fileName: name, mimeType: mimeType ?? file.mimeType, override: type });
       if (controller.signal.aborted) return;
-      setState({ status: 'ready', bytes: file.bytes, detection, fileName: name });
-      callbacks.current.onLoad?.({ detection, byteLength: file.bytes.length, fileName: name });
+      setState({ status: 'ready', bytes: file.bytes, detection, fileName: name, remote: file.remote });
+      callbacks.current.onLoad?.({ detection, byteLength: file.remote?.length ?? file.bytes.length, fileName: name });
     })().catch((err: unknown) => {
       if (controller.signal.aborted) return;
       const error = err instanceof Error ? err : new Error(String(err));

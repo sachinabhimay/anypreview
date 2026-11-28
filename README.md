@@ -34,7 +34,7 @@ import '@anypreview/react/styles.css';
 
 | Format | Status | Engine |
 | --- | --- | --- |
-| PDF | ✅ | `pdfjs-dist` in a Web Worker, text layer, password prompt. Long files are virtualized: only pages within about a screen of the view are drawn and distant ones release their memory, while every page keeps its real size; search counts matches across all pages from a background text index and jumps to undrawn ones |
+| PDF | ✅ | `pdfjs-dist` in a Web Worker, text layer, password prompt. Long files are virtualized: only pages within about a screen of the view are drawn and distant ones release their memory, while every page keeps its real size; search counts matches across all pages from a background text index and jumps to undrawn ones. Large PDFs from a URL (1 MB and up) are read in pieces with HTTP range requests, so they open without a full download |
 | PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, SVG | ✅ | Browser decoders (SVG via `<img>`, so scripts never run) |
 | TIFF | ✅ | Own decoder in every browser: strips and tiles, none / LZW / Deflate / PackBits / CCITT G3 and G4 fax / JPEG, predictor, 1–16-bit, palette, CMYK, L\*a\*b\*, alpha, planar, BigTIFF, orientation; multi-page files show as pages with thumbnails |
 | HEIC, HEIF | ✅ where HEVC exists | Safari natively; elsewhere our own HEIF container reader (grids, rotation, mirroring) feeds the tiles to the browser's HEVC decoder (WebCodecs: Chrome and Edge on systems with HEVC support). Otherwise a clear message |
@@ -84,6 +84,7 @@ shell and (next) the Office renderers are our own code. Unmaintained or restrict
 | `workers` | Parse large Office, OpenDocument and CSV files (512 KB and up) in a Web Worker, so the page stays responsive while they load. Default `true`; falls back to the main thread by itself if the worker cannot start (e.g. a strict CSP). |
 | `createParseWorker` | Supply the parse worker yourself (custom bundlers, CSP setups), like `pdf.createWorker`. |
 | `pdf.createWorker` | Supply your own pdf.js worker. |
+| `pdf.rangeRequests`, `pdf.rangeMinBytes` | Read large PDFs from a URL in pieces with HTTP range requests (default on, for files of 1 MB and up). Needs range support and, cross-origin, `Content-Range` exposed through CORS; otherwise the file downloads in full. |
 | `html.allowScripts`, `html.allowExternalResources` | Loosen the HTML sandbox. Both off by default. |
 | `renderers` | Replace or extend the built-in renderers (`defaultRenderers` is exported). |
 | `maxBytes` | Refuse larger files. |

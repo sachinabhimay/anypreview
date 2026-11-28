@@ -20,7 +20,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { decryptOffice, fingerprint, isEncryptedOffice, WrongPasswordError, type DetectionResult, type DocKind, type DocSource } from '@anypreview/core';
+import { decryptOffice, detect, fingerprint, isEncryptedOffice, loadSource, WrongPasswordError, type DetectionResult, type DocKind, type DocSource, type RangeOptions } from '@anypreview/core';
 import { PasswordForm } from './PasswordForm';
 import { defaultRenderers, pickRenderer } from './registry';
 import { useSearch, type SearchState } from './SearchBar';
@@ -226,11 +226,29 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
   const callbacks = useRef(options);
   callbacks.current = options;
 
+  // Large PDFs from a URL stay on the server and are read in pieces, when the server allows it and
+  // the built-in PDF renderer will show them (a custom PDF renderer gets the whole file).
+  const rangeMinBytes = pdf?.rangeMinBytes ?? 1024 * 1024;
+  const ranges = useMemo<RangeOptions | undefined>(
+    () =>
+      pdf?.rangeRequests === false
+        ? undefined
+        : {
+            accept: (head, info) => {
+              if (info.length < rangeMinBytes) return false;
+              const detection = detect({ bytes: head, fileName: fileName ?? info.fileName, mimeType: mimeType ?? info.mimeType, override: type });
+              return detection.kind === 'pdf' && pickRenderer(renderers, detection).id === 'pdf';
+            },
+          },
+    [pdf?.rangeRequests, rangeMinBytes, fileName, mimeType, type, renderers],
+  );
+
   const { state: doc, unlock, sourceKey } = useDocument(source, {
     fileName,
     mimeType,
     type,
     maxBytes,
+    ranges,
     onLoad: (i) => callbacks.current.onLoad?.(i),
     onError: (e) => callbacks.current.onError?.(e),
   });
@@ -273,7 +291,7 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
   // Remembered position: looked up when a document is ready, restored once it has laid out.
   const memory = typeof rememberPosition === 'object' ? rememberPosition : undefined;
   const docKey = useMemo(
-    () => (rememberPosition && doc.status === 'ready' && !locked ? (memory?.key ?? fingerprint(doc.bytes)) : undefined),
+    () => (rememberPosition && doc.status === 'ready' && !locked ? (memory?.key ?? (doc.remote ? `${doc.remote.url}#${doc.remote.length}` : fingerprint(doc.bytes))) : undefined),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [!!rememberPosition, memory?.key, doc, locked],
   );
@@ -395,14 +413,26 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
 
   const download = useCallback(() => {
     if (doc.status !== 'ready') return;
+    const save = (bytes: Uint8Array, type: string) => {
+      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = doc.fileName ?? `document.${doc.detection.ext}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    // A file read in pieces is fetched whole only when someone asks to keep it.
+    if (doc.remote) {
+      loadSource(source).then(
+        (file) => save(file.bytes, doc.detection.mime),
+        (err: unknown) => callbacks.current.onError?.(err instanceof Error ? err : new Error(String(err))),
+      );
+      return;
+    }
     // A file that was unlocked downloads as the protected original, never decrypted.
-    const blob = new Blob([(doc.original ?? doc.bytes) as BlobPart], { type: doc.original ? 'application/octet-stream' : doc.detection.mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = doc.fileName ?? `document.${doc.detection.ext}`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    save(doc.original ?? doc.bytes, doc.original ? 'application/octet-stream' : doc.detection.mime);
+    // `source` changes with `doc` (a new source loads a new document).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc]);
 
   const toggleFullscreen = useCallback(() => {
@@ -491,6 +521,7 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
     ready && Renderer
       ? {
           data: doc.bytes,
+          remote: doc.remote,
           detection: doc.detection,
           fileName: doc.fileName,
           zoom: zoomMode === 'native' ? zoom : 1,
@@ -504,7 +535,7 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
 
   return {
     status: doc.status === 'ready' ? (locked ? 'locked' : 'ready') : doc.status,
-    progress: doc.status === 'loading' ? { loaded: doc.loaded, total: doc.total } : { loaded: ready ? doc.bytes.length : 0 },
+    progress: doc.status === 'loading' ? { loaded: doc.loaded, total: doc.total } : { loaded: ready ? (doc.remote?.length ?? doc.bytes.length) : 0 },
     error: doc.status === 'error' ? doc.error : undefined,
     detection: ready ? doc.detection : undefined,
     fileName: ready ? doc.fileName : undefined,

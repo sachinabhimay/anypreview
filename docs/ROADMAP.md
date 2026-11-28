@@ -26,7 +26,7 @@ Published: `@anypreview/core` and `@anypreview/react` 0.1.0 on npm; docs and pla
 ### 2. Phase 3: large documents (remaining)
 | Item | Size |
 | --- | --- |
-| Remote PDFs loaded by range requests (only the parts being viewed are downloaded) | M |
+| ✅ Remote PDFs loaded by range requests (only the parts being viewed are downloaded) | M |
 | Excel: parse sheets lazily, one at a time; a more compact cell model (cheaper worker hand-off) | M |
 | Very wide sheets: window columns too (currently capped at 200) | M |
 | Highlight large code files in a worker, block by block | M |
@@ -236,7 +236,7 @@ Goal: opening a 1,000-page PDF, a 500-page Word file, a 300-slide deck or a 1,00
 
 | Format | Approach |
 | --- | --- |
-| PDF | ✅ Pages drawn only within ~1.5 screens of the view, distant ones release canvas and text layer; real page sizes and text read in a background pass; search over a text index (works for undrawn pages). Still to do: range requests and streaming for remote files. |
+| PDF | ✅ Pages drawn only within ~1.5 screens of the view, distant ones release canvas and text layer; real page sizes and text read in a background pass; search over a text index (works for undrawn pages). ✅ Large PDFs from a URL are read in pieces with range requests (own pdf.js range transport reusing the detected head bytes; text read on first search). |
 | DOCX | ✅ (first step) Off-screen pages skip layout and paint (`content-visibility`) while staying searchable. Still to do: paginate in a Web Worker; unmount far pages for very long documents. |
 | PPTX | ✅ (first step) Off-screen slides skip layout and paint. Still to do: unmount far slides in very long decks. |
 | XLSX / CSV | CSV ✅ windowed rows (blocks of 200, fixed column widths measured from a sample, search index over every row, up to 1M rows). XLSX ✅ row windowing (blocks of ~100 rows that never split merges, frozen rows always mounted, exact placeholder heights, scroll-to-row for keyboard / links / search, search index over cell text). ✅ Streaming sheetData reader: rows and cells are read straight from the XML text (no element tree) and cells carry no empty keys — a 100,000-row × 8-column workbook peaks at +163 MB while parsing instead of +736 MB, keeps 107 MB instead of 128 MB, parses in 0.7 s instead of 0.9 s, and the browser heap after opening is 188 MB instead of 521 MB. Still to do: parsing in a worker, lazy per sheet; a more compact cell store. Very wide sheets (columns are not windowed, capped at 200). |

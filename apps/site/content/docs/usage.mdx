@@ -33,7 +33,7 @@ The type is detected from the file's bytes, so a missing or wrong extension does
     maxBytes: { type: 'number', description: 'Refuse files larger than this.' },
     workers: { type: 'boolean', default: 'true', description: 'Parse large Office, OpenDocument and CSV files in a Web Worker.' },
     createParseWorker: { type: '() => Worker', description: 'Supply the parse worker yourself.' },
-    pdf: { type: '{ assetsUrl?: string; createWorker?: () => Worker }', description: 'Where the pdf.js assets are served, and an optional custom worker.' },
+    pdf: { type: '{ assetsUrl?: string; createWorker?: () => Worker; rangeRequests?: boolean; rangeMinBytes?: number }', description: 'Where the pdf.js assets are served, an optional custom worker, and whether large PDFs from a URL are read in pieces (on by default, for files of 1 MB and up). See PDF.' },
     html: { type: '{ allowScripts?: boolean; allowExternalResources?: boolean }', description: 'Loosen the HTML sandbox. Both are off by default.' },
     messages: { type: 'Partial<Messages>', description: 'Translate or reword any of the viewer\'s own text.' },
     locale: { type: 'string', description: 'BCP 47 locale for numbers, sizes and dates. Right-to-left locales mirror the UI.' },

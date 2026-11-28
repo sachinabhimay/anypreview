@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import type { DetectionResult, DocKind } from '@anypreview/core';
+import type { DetectionResult, DocKind, RemoteFile } from '@anypreview/core';
 import type { PrintJob } from './print';
 
 export type ThemeMode = 'light' | 'dark' | 'auto';
@@ -73,6 +73,14 @@ export interface PdfOptions {
   assetsUrl?: string;
   /** Supply your own pdf.js worker (for strict CSPs or custom bundlers). */
   createWorker?: () => Worker;
+  /**
+   * Open large PDFs from a URL in pieces with HTTP range requests, instead of downloading the whole
+   * file first (default true). Needs a server that supports ranges and, cross-origin, exposes
+   * `Content-Range` (and `Accept-Ranges`) through CORS; otherwise the file is downloaded as usual.
+   */
+  rangeRequests?: boolean;
+  /** Only PDFs at least this large are opened in pieces (default 1 MB). */
+  rangeMinBytes?: number;
 }
 
 export interface HtmlOptions {
@@ -98,7 +106,10 @@ export interface ViewerOptions {
 
 /** Everything a renderer receives from the viewer shell. */
 export interface RendererProps {
+  /** The file's bytes; for a remote file (see `remote`), only its first part. */
   data: Uint8Array;
+  /** Set when the file stays on its server and is read in pieces (large PDFs from a URL). */
+  remote?: RemoteFile;
   detection: DetectionResult;
   fileName?: string;
   /**
