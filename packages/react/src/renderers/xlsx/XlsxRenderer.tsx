@@ -31,13 +31,16 @@ import { cloneForPrint, type PrintJob } from '../../print';
 import { useBlockHeights, useNearBlocks } from '../../virtual';
 import { useWorkbook, type WorkbookState } from '../../parse';
 
-/** Phase 1 renders plain DOM; beyond this many cells we truncate (virtualized grid comes later). */
-/** Cells laid out at most (rows × columns). Large sheets are windowed, so this is a safety net. */
-const MAX_CELLS = 30_000_000;
+/** Excel's limits: rows and columns beyond these are never laid out. */
+const MAX_ROWS = 1_048_576;
+const MAX_COLS = 16_384;
 /** Sheets with more visible rows than this mount groups of rows only near the view. */
 const VIRTUAL_MIN_ROWS = 2000;
 const BLOCK_ROWS = 100;
-const MAX_COLS = 200;
+/** Sheets with more (unfrozen) columns than this mount only the columns near the view. */
+const VIRTUAL_MIN_COLS = 64;
+/** Column windows move in steps of this many columns, so scrolling re-renders rarely. */
+const COL_CHUNK = 16;
 const HEADER_HEIGHT = 20;
 const GRIDLINE = '1px solid #e1e1e1';
 /** Horizontal padding plus the right border of a cell. */
@@ -174,10 +177,9 @@ function computeLayout(sheet: Sheet): Layout {
   const wantCols = Math.min(MAX_COLS, Math.max(sheet.colCount + 3, 12));
   const allCols: number[] = [];
   for (let c = 0; c < wantCols; c++) if (!sheet.cols.get(c)?.hidden) allCols.push(c);
-  const maxRows = Math.max(1, Math.floor(MAX_CELLS / Math.max(1, allCols.length)));
-  const wantRows = Math.max(sheet.rowCount + 10, 40);
+  const wantRows = Math.min(MAX_ROWS, Math.max(sheet.rowCount + 10, 40));
   const rows: number[] = [];
-  for (let r = 0; r < wantRows && rows.length < maxRows; r++) if (!sheet.rows.get(r)?.hidden) rows.push(r);
+  for (let r = 0; r < wantRows; r++) if (!sheet.rows.get(r)?.hidden) rows.push(r);
 
   const spans: Layout['spans'] = new Map();
   const covered = new Set<string>();
@@ -447,12 +449,16 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
     if (!scrollTo) return;
     const el = scrollRef.current?.querySelector<HTMLElement>(`[data-cell="${scrollTo.row},${scrollTo.col}"]`);
     if (el) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    else scrollToRowRef.current(scrollTo.row);
+    else {
+      scrollToRowRef.current(scrollTo.row);
+      scrollToColRef.current(scrollTo.col);
+    }
     onScrolled();
   }, [scrollTo, onScrolled]);
 
   const cellOfSheet = (r: number, c: number) => cellAt(sheet.cells, r, c);
   const scrollToRowRef = useRef<(r: number) => void>(() => {});
+  const scrollToColRef = useRef<(c: number) => void>(() => {});
 
   // ---------- range selection ----------
   const range: CellRange = useMemo(
@@ -484,7 +490,10 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
     const m = mergeAt(r, c);
     const td = scrollRef.current?.querySelector<HTMLElement>(`[data-cell="${m ? m.r1 : r},${m ? m.c1 : c}"]`);
     if (td) td.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    else scrollToRowRef.current(m ? m.r1 : r);
+    else {
+      scrollToRowRef.current(m ? m.r1 : r);
+      scrollToColRef.current(m ? m.c1 : c);
+    }
   };
 
   useEffect(() => {
@@ -621,7 +630,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
     };
     // Nearest visible rows / columns inside the range (hidden ones have no cells).
     const vr = layout.rows.filter((x) => x >= range.r1 && x <= range.r2);
-    const vc = layout.cols.filter((x) => x >= range.c1 && x <= range.c2);
+    const vc = layout.cols.filter((x, i) => x >= range.c1 && x <= range.c2 && colShown(i));
     const a = multi && vr.length && vc.length ? corner(vr[0]!, vc[0]!) : null;
     const b = multi && vr.length && vc.length ? corner(vr[vr.length - 1]!, vc[vc.length - 1]!) : null;
     if (!a || !b) {
@@ -768,7 +777,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
   const blockEstimate = useCallback((b: number) => rowTops[blocks[b]![1]]! - rowTops[blocks[b]![0]]!, [rowTops, blocks]);
   const { height: blockHeight, measure: measureBlock } = useBlockHeights(blockEstimate);
   const renderBody = (row: (r: number) => ReactNode) => {
-    if (!virtual) return <tbody>{layout.rows.map(row)}</tbody>;
+    if (!virtual) return <tbody data-block={colsVirtual ? 0 : undefined}>{layout.rows.map(row)}</tbody>;
     return blocks.map(([a, b], i) =>
       i === 0 || nearBlocks.has(i) ? (
         <tbody key={i} data-block={i} ref={measureBlock(i)}>
@@ -777,7 +786,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
       ) : (
         <tbody key={i} data-block={i} aria-hidden>
           <tr style={{ height: blockHeight(i) }}>
-            <td colSpan={layout.cols.length + 1} className="dp-xl__placeholder" />
+            <td colSpan={gridColumns} className="dp-xl__placeholder" />
           </tr>
         </tbody>
       ),
@@ -798,36 +807,165 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
   };
   scrollToRowRef.current = scrollToRow;
 
-  // Windowed sheets: search reads every cell's shown text from the sheet, block by block.
+  // ---------- column windowing (wide sheets) ----------
+  // Frozen columns are always mounted; the others only in a window around the view, with a spacer
+  // column for each run of unmounted ones. A window never splits a merge. Indexes are into layout.cols.
+  const nFrozen = useMemo(() => {
+    const i = layout.cols.findIndex((c) => c >= sheet.frozenCols);
+    return i < 0 ? layout.cols.length : i;
+  }, [layout, sheet.frozenCols]);
+  const colIndex = useMemo(() => new Map(layout.cols.map((c, i) => [c, i])), [layout]);
+  const mergeCols = useMemo(() => {
+    const out: Array<[number, number]> = [];
+    for (const [key, span] of layout.spans) {
+      const i = span.colSpan > 1 ? colIndex.get(Number(key.split(',')[1])) : undefined;
+      if (i !== undefined) out.push([i, i + span.colSpan - 1]);
+    }
+    return out;
+  }, [layout, colIndex]);
+  const colsVirtual = layout.cols.length - nFrozen > VIRTUAL_MIN_COLS && !mergeCols.some(([a, b]) => a < nFrozen && b >= nFrozen);
+  // Column lefts (sheet px from the left edge of the first column).
+  const colLefts = useMemo(() => {
+    const lefts = new Float64Array(layout.cols.length + 1);
+    layout.cols.forEach((c, i) => (lefts[i + 1] = lefts[i]! + colWidth(c)));
+    return lefts;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout, sizes, sheet]);
+  /** The window of columns covering sheet px `lo`…`hi`, widened to whole chunks and merges. */
+  const windowFor = useCallback(
+    (lo: number, hi: number): [number, number] => {
+      const n = layout.cols.length;
+      const at = (x: number) => {
+        let a = 0;
+        let b = n;
+        while (a < b) {
+          const mid = (a + b) >> 1;
+          if (colLefts[mid + 1]! <= x) a = mid + 1;
+          else b = mid;
+        }
+        return Math.min(a, n - 1);
+      };
+      let a = Math.max(nFrozen, at(lo));
+      let b = Math.max(a + 1, at(hi) + 1);
+      a = nFrozen + Math.floor((a - nFrozen) / COL_CHUNK) * COL_CHUNK;
+      b = Math.min(n, nFrozen + Math.ceil((b - nFrozen) / COL_CHUNK) * COL_CHUNK);
+      for (let changed = true; changed; ) {
+        changed = false;
+        for (const [ma, mb] of mergeCols) {
+          if (ma < a && mb >= a) [a, changed] = [ma, true];
+          if (ma < b && mb >= b) [b, changed] = [mb + 1, true];
+        }
+      }
+      return [a, b];
+    },
+    [layout, colLefts, nFrozen, mergeCols],
+  );
+  const [colWin, setColWin] = useState<[number, number]>();
+  const win: [number, number] = !colsVirtual ? [nFrozen, layout.cols.length] : (colWin ?? windowFor(0, 2000));
+  const colShown = (i: number) => i < nFrozen || (i >= win[0] && i < win[1]);
+  const leftGap = colsVirtual ? colLefts[win[0]]! - colLefts[nFrozen]! : 0;
+  const rightGap = colsVirtual ? colLefts[layout.cols.length]! - colLefts[win[1]]! : 0;
+  /** One entry per mounted column (frozen, then the window), with the spacers in between. */
+  const slots = <T,>(fn: (c: number, ci: number) => T, gap: (side: 'l' | 'r', width: number) => T): T[] => {
+    const out: T[] = [];
+    for (let i = 0; i < nFrozen; i++) out.push(fn(layout.cols[i]!, i));
+    if (leftGap > 0) out.push(gap('l', leftGap));
+    for (let i = win[0]; i < win[1]; i++) out.push(fn(layout.cols[i]!, i));
+    if (rightGap > 0) out.push(gap('r', rightGap));
+    return out;
+  };
+  const gridColumns = 1 + nFrozen + (win[1] - win[0]) + (leftGap > 0 ? 1 : 0) + (rightGap > 0 ? 1 : 0);
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!colsVirtual || !el) return;
+    const update = () => {
+      const scale = screenScale();
+      const x = Math.abs(el.scrollLeft) / scale - rowHeaderWidth;
+      const view = el.clientWidth / scale;
+      const next = windowFor(x - view, x + 2 * view);
+      setColWin((cur) => (cur && cur[0] === next[0] && cur[1] === next[1] ? cur : next));
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener('scroll', update);
+      ro.disconnect();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [colsVirtual, windowFor, rowHeaderWidth, zoom]);
+  /** Scroll so sheet column `c` is in view even if it is not mounted (it mounts on arrival). */
+  scrollToColRef.current = (c: number) => {
+    const el = scrollRef.current;
+    const i = colIndex.get(c);
+    if (!el || i === undefined || i < nFrozen) return;
+    const scale = screenScale();
+    const fixed = (rowHeaderWidth + colLefts[nFrozen]!) * scale;
+    const left = (rowHeaderWidth + colLefts[i]!) * scale;
+    const right = (rowHeaderWidth + colLefts[i + 1]!) * scale;
+    const cur = Math.abs(el.scrollLeft);
+    let next = cur;
+    if (left < cur + fixed) next = left - fixed;
+    else if (right > cur + el.clientWidth) next = right - el.clientWidth + 4;
+    if (next !== cur) el.scrollLeft = sheet.rightToLeft ? -next : next;
+  };
+
+  // Windowed sheets: search reads every cell's shown text from the sheet, block by block. With
+  // windowed columns, matches are found cell by cell, so ones in unmounted columns can be revealed.
   useEffect(() => {
-    if (!virtual) {
+    if (!virtual && !colsVirtual) {
       onInfo?.({ searchIndex: undefined });
       return;
     }
+    const units = virtual ? blocks : [[0, layout.rows.length] as [number, number]];
     const element = (b: number) => tableRef.current?.querySelector(`tbody[data-block="${b}"]`) ?? null;
+    const shown = (r: number, c: number) => sheet.conditional.get(r)?.get(c)?.text ?? textAt(sheet.cells, r, c);
+    const parts = (b: number) => {
+      const out: Array<{ text: string; element: () => Element | null; reveal: () => void }> = [];
+      const [a, e] = units[b]!;
+      for (let i = a; i < e; i++) {
+        const r = layout.rows[i]!;
+        for (const c of layout.cols) {
+          if (layout.covered.has(`${r},${c}`)) continue;
+          const t = shown(r, c);
+          if (!t) continue;
+          out.push({
+            text: t,
+            element: () => tableRef.current?.querySelector(`td[data-cell="${r},${c}"]`) ?? null,
+            reveal: () => {
+              scrollToRowRef.current(r);
+              scrollToColRef.current(c);
+            },
+          });
+        }
+      }
+      return out;
+    };
     onInfo?.({
       searchIndex: {
-        units: blocks.length,
+        units: units.length,
         text: (b) => {
           let out = '';
-          const [a, e] = blocks[b]!;
+          const [a, e] = units[b]!;
           for (let i = a; i < e; i++) {
             const r = layout.rows[i]!;
             for (const c of layout.cols) {
               if (layout.covered.has(`${r},${c}`)) continue;
-              const t = sheet.conditional.get(r)?.get(c)?.text ?? textAt(sheet.cells, r, c);
+              const t = shown(r, c);
               if (t) out += `${t}\n`;
             }
           }
           return out;
         },
         element,
-        reveal: (b) => scrollToRowRef.current(layout.rows[blocks[b]![0]]!),
+        reveal: (b) => scrollToRowRef.current(layout.rows[units[b]![0]]!),
+        parts: colsVirtual ? parts : undefined,
       },
     });
     return () => onInfo?.({ searchIndex: undefined });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [virtual, blocks, layout, sheet, onInfo]);
+  }, [virtual, colsVirtual, blocks, layout, sheet, onInfo]);
 
   return (
     <div ref={scrollRef} className="dp-xl__scroll" dir={sheet.rightToLeft ? 'rtl' : undefined} onKeyDown={onGridKeyDown}>
@@ -851,9 +989,10 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
       >
         <colgroup>
           <col style={{ width: rowHeaderWidth }} />
-          {layout.cols.map((c) => (
-            <col key={c} data-col={c} style={{ width: colWidth(c) }} />
-          ))}
+          {slots(
+            (c) => <col key={c} data-col={c} style={{ width: colWidth(c) }} />,
+            (side, width) => <col key={`gap-${side}`} className="dp-xl__colgap" style={{ width }} />,
+          )}
         </colgroup>
         <thead>
           <tr style={{ height: HEADER_HEIGHT }}>
@@ -869,14 +1008,16 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
             >
               <span className="dp-sr">{m.selectAll}</span>
             </th>
-            {layout.cols.map((c) => (
+            {slots(
+              (c) => (
               <th
                 key={c}
                 className="dp-xl__colhead"
                 data-active={(c >= range.c1 && c <= range.c2) || undefined}
                 onPointerDown={(e) => headerPointerDown(e, 'cols', c)}
                 onPointerEnter={() => headerPointerEnter('cols', c)}
-                style={stickyLeft.has(c) ? { left: stickyLeft.get(c), zIndex: 5 } : undefined}
+                // Above the other column headers, which scroll underneath.
+                style={stickyLeft.has(c) ? { left: stickyLeft.get(c), zIndex: 6 } : undefined}
               >
                 {columnLetters(c)}
                 <span
@@ -887,7 +1028,9 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                   onDoubleClick={() => autoFit('cols', c)}
                 />
               </th>
-            ))}
+              ),
+              (side) => <th key={`gap-${side}`} className="dp-xl__colgap" aria-hidden />,
+            )}
           </tr>
         </thead>
         {renderBody((r) => {
@@ -910,7 +1053,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                     onDoubleClick={() => autoFit('rows', r)}
                   />
                 </th>
-                {layout.cols.map((c, ci) => {
+                {slots((c, ci) => {
                   const key = `${r},${c}`;
                   if (layout.covered.has(key)) return null;
                   const cell = cellOfSheet(r, c);
@@ -1075,7 +1218,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                       {spills ? <span className="dp-xl__spilltext">{content}</span> : content}
                     </td>
                   );
-                })}
+                }, (side) => <td key={`gap-${side}`} className="dp-xl__colgap" aria-hidden />)}
               </tr>
             );
           })}
@@ -1281,6 +1424,8 @@ function sheetPrintJob(root: HTMLElement): PrintJob {
   const copy = cloneForPrint(canvas);
   copy.style.zoom = '1';
   copy.querySelector('.dp-xl__range')?.remove();
+  // Spacers for columns not mounted (wide sheets): the copy keeps the mounted columns only.
+  copy.querySelectorAll('.dp-xl__colgap').forEach((el) => el.remove());
   const copyRows = [...copy.querySelectorAll('tbody > tr')];
   copyRows.slice(keepRows).forEach((tr) => tr.remove());
   for (const td of copy.querySelectorAll<HTMLElement>('td')) {

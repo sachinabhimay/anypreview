@@ -52,6 +52,13 @@ export interface SearchIndex {
   element: (unit: number) => Element | null;
   /** Bring the unit into view so it gets drawn. */
   reveal: (unit: number) => void;
+  /**
+   * For units whose text is drawn in parts that mount separately (spreadsheet cells in windowed
+   * columns): the unit's text part by part, in the same order as `text`, each with its element
+   * (null while not drawn) and a way to bring it into view. Parts are separated by line breaks in
+   * `text`, so no match spans two parts.
+   */
+  parts?: (unit: number) => Array<{ text: string; element: () => Element | null; reveal: () => void }>;
 }
 
 /** Draws small previews of pages for the sidebar. */

@@ -25,7 +25,7 @@ export function useSearch(bodyRef: RefObject<HTMLElement | null>, enabled: boole
   /** DOM mode: every match. Index mode: the drawn match for each entry of `virtual` (or a hole). */
   const ranges = useRef<Array<Range | undefined>>([]);
   /** Index mode: every match as (unit, k-th in unit). */
-  const virtual = useRef<Array<{ unit: number; k: number }>>([]);
+  const virtual = useRef<Array<{ unit: number; k: number; reveal?: () => void }>>([]);
   const pendingReveal = useRef(false);
   // The latest search, updated as soon as a search runs. Delayed re-runs (after pages draw) read it,
   // so they must never see an older query just because React has not re-rendered yet.
@@ -62,10 +62,26 @@ export function useSearch(bodyRef: RefObject<HTMLElement | null>, enabled: boole
       }
       counts.current = { key, index: idx, perUnit };
     }
-    const list: Array<{ unit: number; k: number }> = [];
+    const list: Array<{ unit: number; k: number; reveal?: () => void }> = [];
     const drawn: Array<Range | undefined> = [];
+    const re = idx.parts ? buildMatcher(query, options) : undefined;
     counts.current.perUnit.forEach((n, unit) => {
       if (!n) return;
+      if (idx.parts && re) {
+        // Match by match, part by part: drawn parts give their ranges, others a way to reveal them.
+        let k = 0;
+        for (const part of idx.parts(unit)) {
+          const m = countMatches(part.text, re);
+          if (!m) continue;
+          const el = part.element();
+          const found = el ? findMatches(el, query, options) : [];
+          for (let j = 0; j < m; j++, k++) {
+            list.push({ unit, k, reveal: part.reveal });
+            drawn.push(found[j]);
+          }
+        }
+        return;
+      }
       const el = idx.element(unit);
       const found = el ? findMatches(el, query, options) : [];
       for (let k = 0; k < n; k++) {
@@ -86,7 +102,9 @@ export function useSearch(bodyRef: RefObject<HTMLElement | null>, enabled: boole
       pendingReveal.current = false;
     } else if (indexRef.current && virtual.current[current]) {
       // Not drawn yet: bring its page into view; the re-run after it draws reveals the match.
-      indexRef.current.reveal(virtual.current[current]!.unit);
+      const v = virtual.current[current]!;
+      if (v.reveal) v.reveal();
+      else indexRef.current.reveal(v.unit);
       pendingReveal.current = true;
     }
   };

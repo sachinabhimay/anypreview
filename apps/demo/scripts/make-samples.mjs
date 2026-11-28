@@ -594,3 +594,36 @@ write('deck.odp', buildOdp());
   };
   write('sheets.xlsx', zipSync(files, { level: 6 }));
 }
+
+// ---------- wide XLSX (column windowing): 3,000 columns × 60 rows, frozen first column ----------
+{
+  const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const letters = (i) => {
+    let s = '';
+    for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+    return s;
+  };
+  const str = (ref, t) => `<c r="${ref}" t="inlineStr"><is><t>${t}</t></is></c>`;
+  const COLS = 3000;
+  const rows = [];
+  // Header: "Item" then a day number per column.
+  rows.push(`<row r="1">${str('A1', 'Item')}${Array.from({ length: COLS - 1 }, (_, k) => str(`${letters(k + 1)}1`, `Day ${k + 1}`)).join('')}</row>`);
+  for (let r = 2; r <= 60; r++) {
+    let cells = str(`A${r}`, `Item ${r - 1}`);
+    for (let c = 1; c < COLS; c++) {
+      const ref = `${letters(c)}${r}`;
+      cells += r === 40 && c === 2800 ? str(ref, 'Xavier Xylophone') : `<c r="${ref}"><v>${(r * 31 + c * 7) % 1000}</v></c>`;
+    }
+    rows.push(`<row r="${r}">${cells}</row>`);
+  }
+  const sheet = `${XML}<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="14" customWidth="1"/></cols><sheetData>${rows.join('')}</sheetData><mergeCells count="1"><mergeCell ref="${letters(1500)}5:${letters(1503)}6"/></mergeCells></worksheet>`;
+  const files = {
+    '[Content_Types].xml': strToU8(`${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`),
+    '_rels/.rels': strToU8(`${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
+    'xl/workbook.xml': strToU8(`${XML}<workbook ${NS}><sheets><sheet name="Wide" sheetId="1" r:id="rId1"/></sheets></workbook>`),
+    'xl/_rels/workbook.xml.rels': strToU8(`${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`),
+    'xl/worksheets/sheet1.xml': strToU8(sheet),
+  };
+  write('wide.xlsx', zipSync(files, { level: 6 }));
+}

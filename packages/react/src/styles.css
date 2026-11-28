@@ -828,6 +828,13 @@
   min-height: 0;
 }
 
+/* Stands in for columns of a wide sheet that are not mounted. */
+.dp-xl__grid .dp-xl__colgap {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
 /* A sheet being read when its tab is first opened. */
 .dp-xl__loading {
   flex: 1;
