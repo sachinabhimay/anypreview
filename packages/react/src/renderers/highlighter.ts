@@ -1,4 +1,5 @@
-import { createHighlighterCore, type HighlighterCore } from 'shiki/core';
+import { createHighlighterCore, type GrammarState, type HighlighterCore } from 'shiki/core';
+import { highlightLines } from './highlight-core';
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 import { bundledLanguages, bundledLanguagesAlias } from 'shiki/langs';
 import { ensureContrast } from '../contrast';
@@ -77,4 +78,26 @@ export function highlightToHtml(hl: HighlighterCore, code: string, lang: string)
     defaultColor: false,
     colorReplacements: replacements,
   });
+}
+
+/** Highlight lines on this thread, continuing from `state` (see highlight-core.ts). */
+export function highlightLinesHere(hl: HighlighterCore, code: string, lang: string, state?: GrammarState) {
+  return highlightLines(hl, code, lang, replacements, state);
+}
+
+/**
+ * What the highlight worker needs to highlight `lang`, as plain data: the grammar (with the ones
+ * it embeds), both themes and the readability colour fixes. The worker then needs neither Shiki's
+ * language list nor its themes, so it stays small. Undefined when Shiki has no such language.
+ */
+export async function grammarForWorker(lang: string | undefined): Promise<{ id: string; langs: unknown[]; themes: unknown[]; replacements: Record<string, Record<string, string>> } | undefined> {
+  const id = resolveLanguage(lang);
+  const loader = id
+    ? ((bundledLanguages as Record<string, () => Promise<{ default: unknown[] }>>)[id] ??
+      (bundledLanguagesAlias as Record<string, () => Promise<{ default: unknown[] }>>)[id])
+    : undefined;
+  if (!id || !loader) return undefined;
+  const hl = await getHighlighter();
+  const mod = await loader();
+  return { id, langs: mod.default, themes: [hl.getTheme('github-light'), hl.getTheme('github-dark')], replacements };
 }

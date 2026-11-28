@@ -627,3 +627,29 @@ write('deck.odp', buildOdp());
   };
   write('wide.xlsx', zipSync(files, { level: 6 }));
 }
+
+// ---------- large TypeScript (highlighted block by block in a worker): 30,000 lines ----------
+{
+  const out = ['// Generated sample: a long TypeScript module.'];
+  let n = 0;
+  let spanned = false;
+  while (out.length < 30_000) {
+    // A block comment that spans the boundary between the first two 500-line blocks,
+    // so highlighting must carry the grammar state across blocks.
+    if (!spanned && out.length >= 494) {
+      spanned = true;
+      out.push('/* This comment starts in the first block', ' * and goes on', ' * across the block boundary', ' * into the second', ' * still a comment', ' */');
+      continue;
+    }
+    n++;
+    out.push(
+      `export function item${n}(value: number): string {`,
+      `  const label = \`Item ${n}: \${value * ${n % 7}}\`; // a comment`,
+      n === 1234 ? `  return 'needle-pangolin' + label;` : `  return label.padStart(${n % 40});`,
+      '}',
+      '',
+    );
+  }
+  // Whole functions only, so the file is valid TypeScript.
+  write('large.ts', out.join('\n') + '\n');
+}

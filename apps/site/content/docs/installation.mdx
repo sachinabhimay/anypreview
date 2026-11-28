@@ -112,6 +112,7 @@ The workers are created with the standard `new Worker(new URL('./worker.js', imp
   source={file}
   pdf={{ createWorker: () => new Worker('/workers/pdf.worker.js', { type: 'module' }) }}
   createParseWorker={() => new Worker('/workers/parse.worker.js', { type: 'module' })}
+  createHighlightWorker={() => new Worker('/workers/highlight.worker.js', { type: 'module' })}
 />
 ```
 
@@ -122,7 +123,7 @@ The workers are created with the standard `new Worker(new URL('./worker.js', imp
 
 The viewer runs no inline scripts. With a strict CSP, allow:
 
-- `worker-src 'self'` for the PDF and parse workers.
+- `worker-src 'self'` for the PDF, parse and code highlighting workers.
 - `img-src 'self' blob: data:` for pictures inside documents.
 - `media-src 'self' blob:` for audio, video and media in slides.
 - `connect-src` for every origin you load documents from by URL.

@@ -17,9 +17,13 @@ Highlighted by [Shiki](https://shiki.style) with its JavaScript regex engine, lo
 
 ### Long files
 
-Plain text files over 3,000 lines, such as logs and dumps, are windowed by blocks of lines. Line numbers, search and printing still cover the whole file.
+Files over 3,000 lines, such as logs, dumps and generated code, are windowed by blocks of lines. Line numbers, search and printing still cover the whole file.
+
+Code files over 64 KB are highlighted in a Web Worker, 500 lines at a time, so the page stays responsive. Blocks show plain until their colours arrive, and each block continues from where the previous one ended, so a comment or string that spans two blocks is coloured correctly. Without workers (the `workers` option, or a worker blocked by a Content-Security-Policy), the same blocks are highlighted on the main thread in short slices.
 
 <LiveExample file="large.log" height={380} caption="Live: a 100,000-line log." />
+
+<LiveExample file="large.ts" height={380} caption="Live: 30,000 lines of TypeScript, highlighted in a worker." />
 
 ## Jupyter notebooks
 

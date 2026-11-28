@@ -214,6 +214,7 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
     password,
     workers,
     createParseWorker,
+    createHighlightWorker,
   } = options;
 
   // A viewer nested in another (a file in a ZIP, an email attachment) speaks the outer one's language.
@@ -286,7 +287,10 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
   const renderer = doc.status === 'ready' && !locked ? pickRenderer(renderers, doc.detection) : undefined;
   const Renderer = renderer ? lazyFor(renderer) : undefined;
   const zoomMode = renderer?.zoom ?? 'none';
-  const viewerOptions = useMemo<ViewerOptions>(() => ({ pdf, html, password, workers, createParseWorker }), [pdf, html, password, workers, createParseWorker]);
+  const viewerOptions = useMemo<ViewerOptions>(
+    () => ({ pdf, html, password, workers, createParseWorker, createHighlightWorker }),
+    [pdf, html, password, workers, createParseWorker, createHighlightWorker],
+  );
 
   // Remembered position: looked up when a document is ready, restored once it has laid out.
   const memory = typeof rememberPosition === 'object' ? rememberPosition : undefined;

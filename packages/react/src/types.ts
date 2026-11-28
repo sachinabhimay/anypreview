@@ -101,12 +101,15 @@ export interface ViewerOptions {
   pdf?: PdfOptions;
   html?: HtmlOptions;
   /**
-   * Parse large Office, OpenDocument and CSV files in a Web Worker (default true). Turn off where
-   * workers are not allowed; the viewer also falls back by itself if the worker cannot start.
+   * Parse large Office, OpenDocument and CSV files, and highlight large code files, in Web Workers
+   * (default true). Turn off where workers are not allowed; the viewer also falls back by itself if
+   * a worker cannot start (code is then highlighted on the main thread, in short slices).
    */
   workers?: boolean;
   /** Supply your own parse worker (strict CSPs, custom bundlers); it must run `parse.worker`. */
   createParseWorker?: () => Worker;
+  /** Supply your own highlight worker (strict CSPs, custom bundlers); it must run `highlight.worker`. */
+  createHighlightWorker?: () => Worker;
   /** Password for protected PDFs and Office files, tried before asking the user. */
   password?: string;
 }

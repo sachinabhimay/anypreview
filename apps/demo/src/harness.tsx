@@ -7,6 +7,9 @@ import '@anypreview/react/office-fonts';
 import { DocViewer, pseudoMessages, type DocViewerController, type ThemeMode } from '@anypreview/react';
 import { CustomViewer } from './CustomViewer';
 
+/** A worker that fails to load, to check the viewer's fallbacks. */
+const brokenWorker = () => new Worker(URL.createObjectURL(new Blob(['throw new Error("worker failed to load")'], { type: 'text/javascript' })));
+
 declare global {
   interface Window {
     __dp: { status: 'loading' | 'loaded' | 'error'; kind?: string; error?: string; loadedAt?: number };
@@ -27,13 +30,10 @@ createRoot(document.getElementById('root')!).render(
     password={params.get('password') ?? undefined}
     toolbar={params.get('toolbar') === '1'}
     rememberPosition={params.get('remember') === '1'}
-    // Parse worker checks: off, or one that fails to load (the viewer must fall back).
+    // Worker checks: off, or ones that fail to load (the viewer must fall back).
     workers={params.get('workers') !== '0'}
-    createParseWorker={
-      params.get('workers') === 'broken'
-        ? () => new Worker(URL.createObjectURL(new Blob(['throw new Error("worker failed to load")'], { type: 'text/javascript' })))
-        : undefined
-    }
+    createParseWorker={params.get('workers') === 'broken' ? brokenWorker : undefined}
+    createHighlightWorker={params.get('workers') === 'broken' ? brokenWorker : undefined}
     // Headless API checks: a replaced toolbar slot, and intercepted links.
     {...(params.get('slot') === 'toolbar'
       ? { slots: { toolbar: (v: DocViewerController) => <div className="test-slot">{`${v.fileName ?? ''} · ${v.pageCount} · ${v.status}`}</div> } }

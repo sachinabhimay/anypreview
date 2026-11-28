@@ -480,6 +480,9 @@
 
 .dp-code__body {
   padding: 8px 0 24px;
+  /* Blocks of lines are swapped as they mount and get highlighted; scroll anchoring on a line that
+     is replaced makes WebKit jump by a whole block, so the code view does without it. */
+  overflow-anchor: none;
 }
 
 .dp-code pre.shiki {
@@ -526,8 +529,10 @@
   min-width: 0;
 }
 
+/* Still inline-blocks (a block would turn the newline between lines into an empty line), one per row. */
 .dp-code[data-wrap] .line {
-  display: block;
+  width: 100%;
+  box-sizing: border-box;
   padding-left: 5em;
   text-indent: -5em;
 }
