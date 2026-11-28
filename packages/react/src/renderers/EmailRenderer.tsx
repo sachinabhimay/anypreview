@@ -79,6 +79,9 @@ function HtmlBody({ html, allowRemote }: { html: string; allowRemote: boolean })
       }
     };
     frame.addEventListener('load', onLoad);
+    // A srcdoc frame can finish loading before this effect runs (WebKit does on Linux); its load
+    // event is then gone, so size it now.
+    if (frame.contentDocument?.readyState === 'complete' && frame.contentDocument.body) onLoad();
     return () => {
       frame.removeEventListener('load', onLoad);
       ro?.disconnect();

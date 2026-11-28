@@ -415,6 +415,7 @@ function renderPdfThumbnail(doc: PDFDocumentProxy, pageNumber: number, rotation:
 function PdfPage({ doc, pageNumber, scale, rotation, active, estimate }: { doc: PDFDocumentProxy; pageNumber: number; scale: number; rotation: number; active: boolean; estimate?: { w: number; h: number } }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number; scale: number }>();
   const { m } = useI18n();
 
@@ -422,14 +423,24 @@ function PdfPage({ doc, pageNumber, scale, rotation, active, estimate }: { doc: 
     let cancelled = false;
     let renderTask: RenderTask | undefined;
     let textLayer: TextLayer | undefined;
+    // `data-state` says whether the page is being drawn or has been ("drawing" / "drawn"), so apps
+    // and tests can wait for the bitmap: drawing into a canvas changes nothing else in the DOM.
+    const setState = (state?: 'drawing' | 'drawn') => {
+      const el = pageRef.current;
+      if (!el) return;
+      if (state) el.dataset.state = state;
+      else delete el.dataset.state;
+    };
     if (!active) {
       // Far from the view: free the bitmap and the text layer, keep the size.
       const canvas = canvasRef.current;
       if (canvas) canvas.width = canvas.height = 0;
       textRef.current?.replaceChildren();
+      setState();
       return;
     }
 
+    setState('drawing');
     (async () => {
       const page = await doc.getPage(pageNumber);
       if (cancelled) return;
@@ -454,9 +465,11 @@ function PdfPage({ doc, pageNumber, scale, rotation, active, estimate }: { doc: 
       textDiv.replaceChildren();
       textLayer = new TextLayer({ textContentSource: page.streamTextContent(), container: textDiv, viewport });
       await textLayer.render();
+      if (!cancelled) setState('drawn');
     })().catch((err: unknown) => {
       if (err instanceof RenderingCancelledException || cancelled) return;
-      console.error(`[doc-preview] PDF page ${pageNumber} failed to render`, err);
+      setState();
+      console.error(`[anypreview] PDF page ${pageNumber} failed to render`, err);
     });
 
     return () => {
@@ -470,6 +483,7 @@ function PdfPage({ doc, pageNumber, scale, rotation, active, estimate }: { doc: 
   const shown = size && size.scale === scale * PixelsPerInch.PDF_TO_CSS_UNITS ? size : estimate ? { w: estimate.w * scale, h: estimate.h * scale, scale: scale * PixelsPerInch.PDF_TO_CSS_UNITS } : size;
   return (
     <div
+      ref={pageRef}
       className="dp-pdf__page"
       data-page-number={pageNumber}
       role="group"

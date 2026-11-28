@@ -26,7 +26,7 @@ PREP='h=$(sha1sum package-lock.json | cut -c1-40); if [ "$(cat node_modules/.loc
 
 case "$MODE" in
   visual) CMD="$PREP && npx playwright test $*" ;;
-  update) CMD="$PREP && npx playwright test --update-snapshots $*" ;;
+  update) CMD="$PREP && npx playwright test --update-snapshots=all $*" ;;
   site) CMD="$PREP && node apps/demo/scripts/make-samples.mjs && npm run build -w @anypreview/core && npm run build -w @anypreview/react && npm run build:site && npx playwright test -c playwright.site.config.ts $*" ;;
   shell) CMD="$PREP && bash" ;;
   *) echo "usage: $0 visual|update|site|shell [playwright args]" >&2; exit 2 ;;

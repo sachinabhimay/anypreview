@@ -60,7 +60,8 @@ async function waitForStable(page: Page, quietMs = 600, maxMs = 25_000) {
         const cap = setTimeout(done, maxMs);
         async function done() {
           // Still busy if anything shows a spinner or an image is undecoded.
-          const busy = document.querySelector('.dp-spinner') || [...document.images].some((i) => !i.complete);
+          // PDF pages report data-state="drawing" until pdf.js has painted their canvas.
+          const busy = document.querySelector('.dp-spinner, .dp-pdf__page[data-state="drawing"]') || [...document.images].some((i) => !i.complete);
           if (busy && performance.now() - start < maxMs) {
             timer = setTimeout(done, quietMs);
             return;
