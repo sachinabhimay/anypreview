@@ -19,7 +19,7 @@ npm run dev:site     # docs and playground at http://localhost:5300
 npm test             # unit tests
 npm run typecheck
 npm run test:visual  # browser tests (run `npx playwright install` once)
-npm run test:docker  # the same tests in CI's Linux container: run before pushing
+npm run test:docker  # the same tests in CI's Linux container, on a snapshot: run before pushing
 ```
 
 ## Pull requests
