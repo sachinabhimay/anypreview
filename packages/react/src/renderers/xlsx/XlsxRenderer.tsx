@@ -2,7 +2,9 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import {
   columnLetters,
   copyRange,
+  cellAt,
   expandToMerges,
+  textAt,
   parseCellRef,
   rangeOf,
   type CellRange,
@@ -27,7 +29,7 @@ import { onTabListKeyDown } from '../../a11y';
 import { useI18n } from '../../messages';
 import { cloneForPrint, type PrintJob } from '../../print';
 import { useBlockHeights, useNearBlocks } from '../../virtual';
-import { useParsed } from '../../parse';
+import { useWorkbook, type WorkbookState } from '../../parse';
 
 /** Phase 1 renders plain DOM; beyond this many cells we truncate (virtualized grid comes later). */
 /** Cells laid out at most (rows × columns). Large sheets are windowed, so this is a safety net. */
@@ -218,8 +220,12 @@ export default function XlsxRenderer({ data, detection, zoom: zoomRequest, optio
   // Spreadsheets have no page to fit: fit modes mean 100%.
   const zoom = typeof zoomRequest === 'number' ? zoomRequest : 1;
   const { m } = useI18n();
-  const result = useParsed(detection.kind === 'ods' ? 'ods' : 'xlsx', data, options);
-  if (result.status === 'pending') {
+  // The sheet on screen (undefined: the first visible one). Kept here so the workbook hook can read
+  // it in place during render.
+  const [active, setActive] = useState<number>();
+  const book = useWorkbook(detection.kind === 'ods' ? 'ods' : 'xlsx', data, options, active);
+  if (book.status === 'pending' || !book.workbook) {
+    if (book.status === 'error') return <ReadFailed error={book.error!} />;
     return (
       <div className="dp-message" role="status">
         <div className="dp-spinner" aria-hidden />
@@ -227,19 +233,28 @@ export default function XlsxRenderer({ data, detection, zoom: zoomRequest, optio
       </div>
     );
   }
-  const parsed: { wb: Workbook } | { error: Error } = result.status === 'ready' ? { wb: result.model as Workbook } : { error: result.error };
-  if ('error' in parsed) {
-    return (
-      <div className="dp-message dp-message--error" role="alert">
-        <strong>{m.readFailed('spreadsheet')}</strong>
-        <span>{parsed.error.message}</span>
-      </div>
-    );
-  }
-  return <WorkbookView wb={parsed.wb} zoom={zoom} onInfo={onInfo} registerNavigation={registerNavigation} />;
+  return <WorkbookView wb={book.workbook} book={book} active={active} setActive={setActive} zoom={zoom} onInfo={onInfo} registerNavigation={registerNavigation} />;
 }
 
-function WorkbookView({ wb, zoom, onInfo, registerNavigation }: { wb: Workbook; zoom: number } & Pick<RendererProps, 'onInfo' | 'registerNavigation'>) {
+function ReadFailed({ error }: { error: Error }) {
+  const { m } = useI18n();
+  return (
+    <div className="dp-message dp-message--error" role="alert">
+      <strong>{m.readFailed('spreadsheet')}</strong>
+      <span>{error.message}</span>
+    </div>
+  );
+}
+
+function WorkbookView({
+  wb,
+  book,
+  active: activeSheet,
+  setActive,
+  zoom,
+  onInfo,
+  registerNavigation,
+}: { wb: Workbook; book: WorkbookState; active: number | undefined; setActive: (i: number) => void; zoom: number } & Pick<RendererProps, 'onInfo' | 'registerNavigation'>) {
   const visible = useMemo(() => wb.sheets.map((s, i) => ({ s, i })).filter(({ s }) => s.state === 'visible'), [wb]);
   const { m } = useI18n();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -247,7 +262,7 @@ function WorkbookView({ wb, zoom, onInfo, registerNavigation }: { wb: Workbook; 
   useEffect(() => {
     onInfo?.({ print: () => (rootRef.current ? sheetPrintJob(rootRef.current) : {}) });
   }, [onInfo]);
-  const [active, setActive] = useState(visible[0]?.i ?? 0);
+  const active = activeSheet ?? visible[0]?.i ?? 0;
   const [selection, setSelection] = useState<Selection>({ row: 0, col: 0 });
   const [pendingScroll, setPendingScroll] = useState<Selection>();
   // Resized columns and rows, kept per sheet so switching tabs doesn't lose them.
@@ -264,6 +279,11 @@ function WorkbookView({ wb, zoom, onInfo, registerNavigation }: { wb: Workbook; 
     [active],
   );
   const sheet = wb.sheets[active];
+  // Sheets are read when their tab is first shown.
+  const { load } = book;
+  useEffect(() => {
+    if (sheet?.pending) load(active);
+  }, [sheet, active, load]);
   // Sheets are the "pages" for navigation.
   const activeIndex = Math.max(0, visible.findIndex((v) => v.i === active));
   useEffect(() => {
@@ -295,7 +315,7 @@ function WorkbookView({ wb, zoom, onInfo, registerNavigation }: { wb: Workbook; 
   };
 
   if (!sheet) return <div className="dp-message">{m.noVisibleSheets}</div>;
-  const selected = sheet.cells.get(selection.row)?.get(selection.col);
+  const selected = sheet.pending ? undefined : cellAt(sheet.cells, selection.row, selection.col);
   const formulaText = selected ? (selected.formula ? `=${selected.formula}` : selected.type === 'string' ? String(selected.value) : selected.text) : '';
 
   return (
@@ -309,10 +329,19 @@ function WorkbookView({ wb, zoom, onInfo, registerNavigation }: { wb: Workbook; 
           {formulaText}
         </span>
       </div>
-      {sheet.unsupported.length > 0 && (
+      {!sheet.pending && sheet.unsupported.length > 0 && (
         <div className="dp-xl__notice">{m.notShownYet(sheet.unsupported)}</div>
       )}
-      {sheet.isChartSheet ? (
+      {sheet.pending ? (
+        book.sheetError(active) ? (
+          <ReadFailed error={book.sheetError(active)!} />
+        ) : (
+          <div className="dp-message dp-xl__loading" role="status">
+            <div className="dp-spinner" aria-hidden />
+            <span>{m.reading}</span>
+          </div>
+        )
+      ) : sheet.isChartSheet ? (
         <ChartSheetView key={active} sheet={sheet} zoom={zoom} />
       ) : (
       <SheetGrid
@@ -422,7 +451,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
     onScrolled();
   }, [scrollTo, onScrolled]);
 
-  const cellAt = (r: number, c: number) => sheet.cells.get(r)?.get(c);
+  const cellOfSheet = (r: number, c: number) => cellAt(sheet.cells, r, c);
   const scrollToRowRef = useRef<(r: number) => void>(() => {});
 
   // ---------- range selection ----------
@@ -504,7 +533,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
   };
   const step = (r: number, c: number, dr: number, dc: number, toEdge: boolean) => {
     const m = mergeAt(r, c);
-    const has = (row: number, col: number) => !!cellAt(row, col)?.text;
+    const has = (row: number, col: number) => !!textAt(sheet.cells, row, col);
     if (dr) {
       const from = m ? (dr > 0 ? m.r2 : m.r1) : r;
       const i = layout.rows.indexOf(from);
@@ -786,7 +815,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
             const r = layout.rows[i]!;
             for (const c of layout.cols) {
               if (layout.covered.has(`${r},${c}`)) continue;
-              const t = sheet.conditional.get(r)?.get(c)?.text ?? sheet.cells.get(r)?.get(c)?.text;
+              const t = sheet.conditional.get(r)?.get(c)?.text ?? textAt(sheet.cells, r, c);
               if (t) out += `${t}\n`;
             }
           }
@@ -884,7 +913,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                 {layout.cols.map((c, ci) => {
                   const key = `${r},${c}`;
                   if (layout.covered.has(key)) return null;
-                  const cell = cellAt(r, c);
+                  const cell = cellOfSheet(r, c);
                   const span = layout.spans.get(key);
                   const style = wb.styles[styleOf(r, c, cell)] ?? wb.styles[0]!;
                   const css: CSSProperties = { ...styleCss[styleOf(r, c, cell)] };
@@ -907,8 +936,8 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                   // Each grid line is drawn once, by the cell on its left / above.
                   const spanEnd = span ? span.r2 : r;
                   const rightNeighbor = layout.cols[ci + (span?.colSpan ?? 1)];
-                  const rightNStyle = rightNeighbor !== undefined ? wb.styles[styleOf(r, rightNeighbor, cellAt(r, rightNeighbor))] : undefined;
-                  const belowStyle = wb.styles[styleOf(spanEnd + 1, c, cellAt(spanEnd + 1, c))];
+                  const rightNStyle = rightNeighbor !== undefined ? wb.styles[styleOf(r, rightNeighbor, cellOfSheet(r, rightNeighbor))] : undefined;
+                  const belowStyle = wb.styles[styleOf(spanEnd + 1, c, cellOfSheet(spanEnd + 1, c))];
                   const right = heavier(style.border.right, rightNStyle?.border.left);
                   const bottom = heavier(style.border.bottom, belowStyle?.border.top);
                   const filled = !!(style.fill?.color || style.fill?.gradient);
@@ -927,7 +956,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
 
                   // Text that doesn't fit spills into empty cells to the right, as in Excel.
                   const text = cf?.text ?? cell?.text ?? '';
-                  const nextEmpty = rightNeighbor === undefined || !cellAt(r, rightNeighbor)?.text;
+                  const nextEmpty = rightNeighbor === undefined || !cellOfSheet(r, rightNeighbor)?.text;
                   const spills =
                     !!text && !span && !style.align.wrap && cell?.type === 'string' && css.textAlign === 'left' && nextEmpty;
 

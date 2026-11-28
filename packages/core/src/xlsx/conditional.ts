@@ -6,6 +6,7 @@ import { attr, boolAttr, element, elements, numAttr, textContent, type XmlElemen
 import { resolveColor, type ColorContext } from './colors';
 import { compareValues, evaluateFormula, FormulaUnsupported, formulaToBool, isErrorValue, type Scalar } from './formula';
 import { formatValue } from './numfmt';
+import { cellAt, textAt } from './cells';
 import type { Cell, CfResult, CfRule, Cfvo, ConditionalFormat, DiffStyle, MergeRange, Sheet } from './types';
 
 const CFVO_TYPES = new Set(['min', 'max', 'num', 'percent', 'percentile', 'formula', 'autoMin', 'autoMax']);
@@ -228,7 +229,7 @@ export function evaluateConditionalFormats(sheet: Sheet, opts: EvaluateOptions):
   const results: Sheet['conditional'] = new Map();
   const unsupported = new Set<string>();
   const today = opts.today ?? todaySerial();
-  const valueAt = (r: number, c: number) => cellScalar(sheet.cells.get(r)?.get(c));
+  const valueAt = (r: number, c: number) => cellScalar(cellAt(sheet.cells, r, c));
   const stopped = new Set<string>();
 
   const entries = sheet.conditionalFormats.flatMap((cf) => cf.rules.map((rule) => ({ cf, rule })));
@@ -374,7 +375,7 @@ export function evaluateConditionalFormats(sheet: Sheet, opts: EvaluateOptions):
       const textOf = (v: Scalar, r: number, c: number) => {
         if (v === null) return '';
         if (typeof v === 'string') return v;
-        return sheet.cells.get(r)?.get(c)?.text ?? String(v);
+        return textAt(sheet.cells, r, c) ?? String(v);
       };
       switch (rule.type) {
         case 'cellIs': {
@@ -499,7 +500,7 @@ export function evaluateConditionalFormats(sheet: Sheet, opts: EvaluateOptions):
   for (const [r, row] of results) {
     for (const [c, res] of row) {
       const fmt = res.style?.numFmt;
-      const cell = sheet.cells.get(r)?.get(c);
+      const cell = cellAt(sheet.cells, r, c);
       if (!fmt || !cell || (cell.type !== 'number' && cell.type !== 'date')) continue;
       const f = formatValue(cell.value as number, fmt, { date1904: opts.date1904 });
       res.text = f.text;

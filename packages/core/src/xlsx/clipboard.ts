@@ -3,6 +3,7 @@
  * basic formatting (what rich editors and spreadsheets prefer when it is there).
  */
 import type { CellStyle, MergeRange, Sheet } from './types';
+import { cellAt } from './cells';
 
 /** Inclusive cell range, 0-based. */
 export type CellRange = MergeRange;
@@ -124,7 +125,7 @@ export function copyRange(sheet: Sheet, styles: CellStyle[], range: CellRange): 
     const tRow: string[] = [];
     const hRow: Array<HtmlCell | null> = [];
     for (const c of cols) {
-      const cell = sheet.cells.get(r)?.get(c);
+      const cell = cellAt(sheet.cells, r, c);
       // Number formats pad with spaces (`_)`); pasted values read better without them.
       const raw = cell?.text ?? '';
       const value = cell?.type === 'number' || cell?.type === 'date' ? raw.trim() : raw;

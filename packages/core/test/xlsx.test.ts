@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { cellAt } from '../src/xlsx/cells';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
@@ -12,7 +13,7 @@ const wb = parseXlsx(buildSampleXlsx() as Uint8Array);
 const sheet = (name: string) => wb.sheets.find((s) => s.name === name)!;
 const cell = (name: string, ref: string) => {
   const { row, col } = parseCellRef(ref)!;
-  return sheet(name).cells.get(row)?.get(col);
+  return cellAt(sheet(name).cells, row, col);
 };
 
 describe('cell references', () => {
@@ -156,10 +157,10 @@ describe('parseXlsx: robustness', () => {
     });
     const w = parseXlsx(file);
     const s = w.sheets[0]!;
-    expect(s.cells.get(0)?.get(0)?.text).toBe('no refs');
-    expect(s.cells.get(0)?.get(1)?.text).toBe('2');
-    expect(s.cells.get(1)?.get(0)).toMatchObject({ type: 'date', value: 45000, text: '2023-03-15' });
-    expect(s.cells.get(1)?.get(1)?.text).toBe('line\rbreak');
+    expect(cellAt(s.cells, 0, 0)?.text).toBe('no refs');
+    expect(cellAt(s.cells, 0, 1)?.text).toBe('2');
+    expect(cellAt(s.cells, 1, 0)).toMatchObject({ type: 'date', value: 45000, text: '2023-03-15' });
+    expect(cellAt(s.cells, 1, 1)?.text).toBe('line\rbreak');
   });
 
   it('explains a non-workbook ZIP', () => {

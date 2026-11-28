@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { packCells } from '../src/xlsx/cells';
 import { copyRange, expandToMerges, rangeLabel, rangeOf, rowsToTsv, columnLetters } from '../src';
 import { emptySheet } from '../src/xlsx/parse';
 import { FALLBACK_FONT } from '../src/xlsx/styles';
@@ -9,11 +10,13 @@ const bold: CellStyle = { ...plain, font: { ...FALLBACK_FONT, bold: true, color:
 
 function sheetWith(cells: Array<[number, number, string, number?]>) {
   const s = emptySheet('S', 'visible', FALLBACK_FONT);
+  const byRow = new Map<number, Map<number, Cell>>();
   for (const [r, c, text, style] of cells) {
-    const row = s.cells.get(r) ?? new Map<number, Cell>();
+    const row = byRow.get(r) ?? new Map<number, Cell>();
     row.set(c, { type: 'string', value: text, text, style: style ?? 0 });
-    s.cells.set(r, row);
+    byRow.set(r, row);
   }
+  s.cells = packCells(byRow);
   return s;
 }
 

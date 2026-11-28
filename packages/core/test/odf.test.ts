@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { cellAt } from '../src/xlsx/cells';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { detect, parseCellRef, parseOdp, parseOds, parseOdt, type ShapeElement } from '../src';
@@ -27,7 +28,7 @@ describe('ODS', () => {
   const wb = parseOds(bytes);
   const cell = (ref: string) => {
     const { row, col } = parseCellRef(ref)!;
-    return wb.sheets[0]!.cells.get(row)?.get(col);
+    return cellAt(wb.sheets[0]!.cells, row, col);
   };
 
   it('is detected', () => expect(detect({ bytes }).kind).toBe('ods'));

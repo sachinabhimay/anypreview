@@ -5,6 +5,7 @@
 import { attr, element, elements, localName, type XmlElement } from '../xml/parse';
 import { isoToSerial } from '../xlsx/numfmt';
 import { emptySheet } from '../xlsx/parse';
+import { packCells } from '../xlsx/cells';
 import { FALLBACK_FONT } from '../xlsx/styles';
 import type { BorderEdge, Cell, CellStyle, FontStyle, Sheet, Workbook } from '../xlsx/types';
 import { border, color, lengthPx, odfText, OdfPackage, OdfStyles, sizePt } from './common';
@@ -95,6 +96,7 @@ export function parseOds(bytes: Uint8Array): Workbook {
     if (tableStyle.display === 'false') sheet.state = 'hidden';
     sheet.defaultRowHeight = Math.round(defaultFont.size * 1.7);
     const unsupported = new Set<string>();
+    const byRow = new Map<number, Map<number, Cell>>();
 
     // Columns (possibly inside header / group containers).
     const columnDefaults: Array<string | undefined> = [];
@@ -156,7 +158,7 @@ export function parseOds(bytes: Uint8Array): Workbook {
         const copies = hasContent || ((height || hidden) && repeat <= 1000) ? Math.min(repeat, MAX_ROWS - row) : 0;
         for (let k = 0; k < copies; k++) {
           const at = row + k;
-          if (cells.size) sheet.cells.set(at, new Map([...cells].map(([ci, cell]) => [ci, { ...cell }])));
+          if (cells.size) byRow.set(at, new Map([...cells].map(([ci, cell]) => [ci, { ...cell }])));
           if (height || hidden) sheet.rows.set(at, { height: height || undefined, hidden });
           if (hasContent) {
             rowCount = Math.max(rowCount, at + 1);
@@ -199,6 +201,7 @@ export function parseOds(bytes: Uint8Array): Workbook {
     sheet.rowCount = rowCount;
     sheet.colCount = colCount;
     sheet.unsupported = [...unsupported];
+    sheet.cells = packCells(byRow);
     sheets.push(sheet);
   }
   if (!sheets.length) throw new Error('This spreadsheet has no tables.');

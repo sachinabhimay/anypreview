@@ -3,7 +3,7 @@
  * decompressed up front), and single entries are inflated on demand into a buffer of their declared
  * size, so a "zip bomb" entry can never grow past what it claims.
  */
-import { inflateSync } from 'fflate';
+import { Inflate, inflateSync } from 'fflate';
 
 export interface ZipEntry {
   /** Full path inside the archive, "/"-separated. */
@@ -124,4 +124,29 @@ export function readZipEntry(bytes: Uint8Array, entry: ZipEntry, maxBytes = 512 
   if (entry.method === 0) return data.slice(0, entry.size);
   if (entry.method === 8) return inflateSync(data, { out: new Uint8Array(entry.size) });
   throw new Error(`Compression method ${entry.method} is not supported.`);
+}
+
+/** The first `n` bytes (or a few more) of an entry, decompressing only as much as that needs. */
+export function readZipEntryHead(bytes: Uint8Array, entry: ZipEntry, n: number): Uint8Array {
+  if (entry.isDirectory || entry.encrypted) return new Uint8Array(0);
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (entry.offset + 30 > bytes.length || v.getUint32(entry.offset, true) !== LOCAL) throw new Error('Damaged ZIP entry.');
+  const start = entry.offset + 30 + v.getUint16(entry.offset + 26, true) + v.getUint16(entry.offset + 28, true);
+  const data = bytes.subarray(start, start + entry.compressedSize);
+  if (entry.method === 0) return data.slice(0, Math.min(n, entry.size));
+  if (entry.method !== 8) throw new Error(`Compression method ${entry.method} is not supported.`);
+  const chunks: Uint8Array[] = [];
+  let got = 0;
+  const inflate = new Inflate((chunk) => {
+    chunks.push(chunk);
+    got += chunk.length;
+  });
+  for (let at = 0; at < data.length && got < n; at += 4096) inflate.push(data.subarray(at, Math.min(at + 4096, data.length)), at + 4096 >= data.length);
+  const out = new Uint8Array(got);
+  let o = 0;
+  for (const c of chunks) {
+    out.set(c, o);
+    o += c.length;
+  }
+  return out;
 }

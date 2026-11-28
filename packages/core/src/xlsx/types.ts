@@ -27,8 +27,8 @@ export interface DiffStyle {
 export interface Sheet {
   name: string;
   state: 'visible' | 'hidden' | 'veryHidden';
-  /** Row index → column index → cell (both 0-based). */
-  cells: Map<number, Map<number, Cell>>;
+  /** The cells, packed; read one with `cellAt(sheet.cells, row, col)` (both 0-based). */
+  cells: import('./cells').CellStore;
   /** Number of rows / columns in the used range (0-based exclusive bounds). */
   rowCount: number;
   colCount: number;
@@ -53,6 +53,8 @@ export interface Sheet {
   isChartSheet: boolean;
   /** Notes and threaded comments, in reading order. */
   comments: SheetComment[];
+  /** Not read yet: a placeholder from `openXlsx` until `readSheet` reads this sheet. */
+  pending?: boolean;
   /** Conditional formatting rules, as written in the file. */
   conditionalFormats: ConditionalFormat[];
   /** Per-cell outcome of the rules (row → column → result), computed once at parse time. */

@@ -1,6 +1,7 @@
-import { OpcPackage } from '../ooxml/package';
+import { OpcPackage, type Relationship } from '../ooxml/package';
 import { attr, boolAttr, element, elements, localName, numAttr, parseXml, path, textContent, relId, type XmlElement } from '../xml/parse';
 import { scanSheetData, splitSheetData, type RawCell } from './sheetData';
+import { emptyCells, packCells } from './cells';
 import { readIndexedPalette, readThemeColors, type ColorContext } from './colors';
 import { parseChartPart } from '../chart/parse';
 import { DEFAULT_CLR_MAP, readColorScheme, type ColorContext as DrawingColorContext } from '../drawingml/color';
@@ -79,12 +80,37 @@ export interface ParseXlsxOptions {
   maxRows?: number;
 }
 
-/** Parse an XLSX / XLSM / XLTX file into a renderable workbook model. */
+/** Parse an XLSX / XLSM / XLTX file into a renderable workbook model, every sheet included. */
 export function parseXlsx(bytes: Uint8Array, options: ParseXlsxOptions = {}): Workbook {
+  const reader = openXlsx(bytes, options);
+  reader.workbook.sheets.forEach((_, i) => reader.readSheet(i));
+  return reader.workbook;
+}
+
+/** A workbook opened for reading one sheet at a time. */
+export interface XlsxReader {
+  /**
+   * Styles and every sheet's name and state. Sheets not read yet are placeholders with
+   * `pending: true`; `readSheet` replaces them.
+   */
+  workbook: Workbook;
+  /**
+   * Read sheet `index` (cells, drawings, comments, conditional formatting), put it in
+   * `workbook.sheets` and return it with the images its drawings use. Reading it again returns the
+   * same sheet.
+   */
+  readSheet(index: number): { sheet: Sheet; media: Workbook['media'] };
+}
+
+/**
+ * Open an XLSX file without reading its sheets yet. The shared parts (styles, shared strings,
+ * theme) are read now; each worksheet's XML is decompressed and parsed only when it is asked for.
+ */
+export function openXlsx(bytes: Uint8Array, options: ParseXlsxOptions = {}): XlsxReader {
   const pkg = new OpcPackage(bytes);
   const workbookPath = pkg.mainPart() ?? 'xl/workbook.xml';
-  const workbook = pkg.xml(workbookPath);
-  if (!workbook) throw new Error('This file has no workbook part; it may not be an Excel file.');
+  const workbookXml = pkg.xml(workbookPath);
+  if (!workbookXml) throw new Error('This file has no workbook part; it may not be an Excel file.');
 
   const themeRel = pkg.relOfType(workbookPath, 'theme');
   const stylesRel = pkg.relOfType(workbookPath, 'styles');
@@ -95,55 +121,85 @@ export function parseXlsx(bytes: Uint8Array, options: ParseXlsxOptions = {}): Wo
     indexed: readIndexedPalette(stylesDoc),
   };
   const { styles, dxfs, defaultFont } = readStyles(stylesDoc, ctx);
-  const date1904 = boolAttr(element(workbook, 'workbookPr'), 'date1904');
-
-  const shared: SharedString[] = stringsRel
-    ? elements(pkg.xml(stringsRel.target), 'si').map((si) => readStringItem(si, ctx))
-    : [];
+  const date1904 = boolAttr(element(workbookXml, 'workbookPr'), 'date1904');
 
   const rels = pkg.rels(workbookPath);
-  // Threaded-comment authors.
-  const persons = new Map<string, string>();
-  const personRel = [...rels.values()].find((r) => r.type.endsWith('/person'));
-  for (const p of elements(personRel ? pkg.xml(personRel.target) : undefined, 'person')) {
-    const id = attr(p, 'id');
-    if (id) persons.set(id, attr(p, 'displayName') ?? '');
-  }
-  const sheets: Sheet[] = [];
   const media = new Map<string, { bytes: Uint8Array; mime: string }>();
-  const drawingCtx: DrawingContext = {
+  const workbook: Workbook = { sheets: [], styles, dxfs, date1904, defaultFont, media };
+  const sources: Array<{ name: string; state: Sheet['state']; rel?: Relationship }> = [];
+  for (const s of elements(element(workbookXml, 'sheets'), 'sheet')) {
+    const rel = rels.get(relId(s) ?? '');
+    const name = attr(s, 'name') ?? `Sheet${sources.length + 1}`;
+    const state = (attr(s, 'state') ?? 'visible') as Sheet['state'];
+    // A worksheet part that is missing from the package is left out, as Excel does.
+    if (rel?.type.endsWith('/worksheet') && !pkg.has(rel.target)) continue;
+    sources.push({ name, state, rel });
+    const placeholder = emptySheet(name, state, defaultFont);
+    placeholder.pending = true;
+    placeholder.isChartSheet = !!rel?.type.endsWith('/chartsheet');
+    // The tab colour is in <sheetPr>, at the start of the part: read just that much.
+    if (rel?.type.endsWith('/worksheet')) {
+      const head = pkg.head(rel.target, 8192) ?? '';
+      const pr = /<(?:[\w.-]+:)?sheetPr[\s>][\s\S]*?(?:<\/(?:[\w.-]+:)?sheetPr>|(?=<(?:[\w.-]+:)?(?:dimension|sheetViews|sheetFormatPr|cols|sheetData)[\s/>]))/.exec(head);
+      const tab = pr && /<(?:[\w.-]+:)?tabColor\b[^>]*\/?>/.exec(pr[0]);
+      if (tab) placeholder.tabColor = resolveTab(parseXml(tab[0].replace(/<[\w.-]+:/, '<')), ctx) ?? undefined;
+    }
+    workbook.sheets.push(placeholder);
+  }
+
+  // Shared strings and comment authors are read with the first sheet that needs them.
+  let shared: SharedString[] | undefined;
+  let persons: Map<string, string> | undefined;
+  const sheetContext = (sheetPath: string): SheetContext => {
+    shared ??= stringsRel ? elements(pkg.xml(stringsRel.target), 'si').map((si) => readStringItem(si, ctx)) : [];
+    if (!persons) {
+      persons = new Map();
+      const personRel = [...rels.values()].find((r) => r.type.endsWith('/person'));
+      for (const p of elements(personRel ? pkg.xml(personRel.target) : undefined, 'person')) {
+        const id = attr(p, 'id');
+        if (id) persons.set(id, attr(p, 'displayName') ?? '');
+      }
+    }
+    return { pkg, sheetPath, shared, styles, dxfs, persons, defaultFont, ctx, date1904, maxRows: options.maxRows ?? Infinity };
+  };
+  const drawingCtx = (sheetMedia: Workbook['media']): DrawingContext => ({
     pkg,
-    media,
+    media: sheetMedia,
     color: { scheme: readColorScheme(themeRel ? pkg.xml(themeRel.target) : undefined), clrMap: DEFAULT_CLR_MAP },
     themePath: themeRel?.target,
-  };
-  for (const s of elements(element(workbook, 'sheets'), 'sheet')) {
-    const rel = rels.get(relId(s) ?? '');
-    const name = attr(s, 'name') ?? `Sheet${sheets.length + 1}`;
-    const state = (attr(s, 'state') ?? 'visible') as Sheet['state'];
+  });
+
+  const done = new Map<number, { sheet: Sheet; media: Workbook['media'] }>();
+  const readSheet = (index: number) => {
+    const hit = done.get(index);
+    if (hit) return hit;
+    const src = sources[index];
+    if (!src) throw new RangeError(`This workbook has no sheet ${index}.`);
+    const { name, state, rel } = src;
+    const sheetMedia: Workbook['media'] = new Map();
+    let sheet: Sheet;
     if (rel?.type.endsWith('/chartsheet')) {
-      const sheet = emptySheet(name, state, defaultFont);
+      sheet = emptySheet(name, state, defaultFont);
       sheet.isChartSheet = true;
-      const chartDoc = pkg.xml(rel.target);
-      sheet.drawings = readDrawings(element(chartDoc, 'drawing'), rel.target, drawingCtx, sheet.unsupported);
-      sheets.push(sheet);
-      continue;
-    }
-    if (!rel || !rel.type.endsWith('/worksheet')) {
+      sheet.drawings = readDrawings(element(pkg.xml(rel.target), 'drawing'), rel.target, drawingCtx(sheetMedia), sheet.unsupported);
+    } else if (!rel || !rel.type.endsWith('/worksheet')) {
       // Dialog and macro sheets: listed so the tab exists, rendered as unsupported.
-      sheets.push(emptySheet(name, state, defaultFont, ['non-worksheet sheet']));
-      continue;
+      sheet = emptySheet(name, state, defaultFont, ['non-worksheet sheet']);
+    } else {
+      // Rows and cells are streamed from the text; only the rest of the sheet becomes an XML tree.
+      // The worksheet's bytes are not kept: each sheet is read once.
+      const { rest, sheetData } = splitSheetData(pkg.text(rel.target, false) ?? '');
+      const doc = parseXml(rest);
+      sheet = readSheetXml(doc, sheetData, name, state, sheetContext(rel.target));
+      sheet.drawings = readDrawings(element(doc, 'drawing'), rel.target, drawingCtx(sheetMedia), sheet.unsupported);
     }
-    // Rows and cells are streamed from the text; only the rest of the sheet becomes an XML tree.
-    const text = pkg.text(rel.target);
-    if (text === undefined) continue;
-    const { rest, sheetData } = splitSheetData(text);
-    const doc = parseXml(rest);
-    const sheet = readSheet(doc, sheetData, name, state, { pkg, sheetPath: rel.target, shared, styles, dxfs, persons, defaultFont, ctx, date1904, maxRows: options.maxRows ?? Infinity });
-    sheet.drawings = readDrawings(element(doc, 'drawing'), rel.target, drawingCtx, sheet.unsupported);
-    sheets.push(sheet);
-  }
-  return { sheets, styles, dxfs, date1904, defaultFont, media };
+    for (const [p, m] of sheetMedia) media.set(p, m);
+    workbook.sheets[index] = sheet;
+    const result = { sheet, media: sheetMedia };
+    done.set(index, result);
+    return result;
+  };
+  return { workbook, readSheet };
 }
 
 export function emptySheet(name: string, state: Sheet['state'], font: FontStyle, unsupported: string[] = []): Sheet {
@@ -151,7 +207,7 @@ export function emptySheet(name: string, state: Sheet['state'], font: FontStyle,
   return {
     name,
     state,
-    cells: new Map(),
+    cells: emptyCells(),
     rowCount: 0,
     colCount: 0,
     rows: new Map(),
@@ -299,7 +355,7 @@ interface SheetContext {
   maxRows: number;
 }
 
-function readSheet(doc: XmlElement, sheetData: string | undefined, name: string, state: Sheet['state'], c: SheetContext): Sheet {
+function readSheetXml(doc: XmlElement, sheetData: string | undefined, name: string, state: Sheet['state'], c: SheetContext): Sheet {
   const sheet = emptySheet(name, state, c.defaultFont);
   const mdw = maxDigitWidth(c.defaultFont);
 
@@ -334,6 +390,8 @@ function readSheet(doc: XmlElement, sheetData: string | undefined, name: string,
     for (let i = min; i <= max; i++) sheet.cols.set(i, info);
   }
 
+  // Built as row → column → cell, then packed (see cells.ts).
+  const cells = new Map<number, Map<number, Cell>>();
   let rowCount = 0;
   let colCount = 0;
   let nextRow = 0;
@@ -362,7 +420,7 @@ function readSheet(doc: XmlElement, sheetData: string | undefined, name: string,
         if (col + 1 > colCount) colCount = col + 1;
         if (r + 1 > rowCount) rowCount = r + 1;
       }
-      if (rowCells) sheet.cells.set(r, rowCells);
+      if (rowCells) cells.set(r, rowCells);
     });
   }
   for (const rowEl of elements(element(doc, 'sheetData'), 'row')) {
@@ -390,7 +448,7 @@ function readSheet(doc: XmlElement, sheetData: string | undefined, name: string,
       if (col + 1 > colCount) colCount = col + 1;
       if (r + 1 > rowCount) rowCount = r + 1;
     }
-    if (rowCells) sheet.cells.set(r, rowCells);
+    if (rowCells) cells.set(r, rowCells);
   }
 
   for (const m of elements(element(doc, 'mergeCells'), 'mergeCell')) {
@@ -411,7 +469,7 @@ function readSheet(doc: XmlElement, sheetData: string | undefined, name: string,
     if (!target) continue;
     for (let r = range.r1; r <= range.r2; r++) {
       for (let col = range.c1; col <= range.c2; col++) {
-        const cell = sheet.cells.get(r)?.get(col);
+        const cell = cells.get(r)?.get(col);
         if (cell) cell.link = target;
       }
     }
@@ -428,6 +486,7 @@ function readSheet(doc: XmlElement, sheetData: string | undefined, name: string,
 
   sheet.rowCount = rowCount;
   sheet.colCount = colCount;
+  sheet.cells = packCells(cells);
 
   sheet.conditionalFormats = readConditionalFormats(doc, c.ctx, parseRange);
   if (sheet.conditionalFormats.length) {

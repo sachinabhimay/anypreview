@@ -1,4 +1,5 @@
 import { unzipSync } from 'fflate';
+import { readZip, readZipEntry, readZipEntryHead, type ZipEntry } from '../zip/archive';
 import { attr, elements, parseXml, type XmlElement } from '../xml/parse';
 
 export interface Relationship {
@@ -24,32 +25,78 @@ export function resolvePartPath(fromPart: string, target: string): string {
 
 /** An Open Packaging Conventions (OPC) package: the ZIP container behind DOCX, XLSX and PPTX. */
 export class OpcPackage {
-  private readonly files: Record<string, Uint8Array>;
+  /** Entries from the central directory; each is inflated the first time it is read. */
+  private readonly entries = new Map<string, ZipEntry>();
+  private readonly files = new Map<string, Uint8Array>();
   private readonly lowerIndex = new Map<string, string>();
   private readonly xmlCache = new Map<string, XmlElement | undefined>();
 
-  constructor(bytes: Uint8Array) {
-    this.files = unzipSync(bytes);
-    for (const name of Object.keys(this.files)) this.lowerIndex.set(name.toLowerCase(), name);
+  constructor(private readonly zip: Uint8Array) {
+    let entries: ZipEntry[] | undefined;
+    try {
+      entries = readZip(zip).entries.filter((e) => !e.isDirectory);
+    } catch {
+      // A damaged central directory: let fflate try the whole archive.
+    }
+    if (entries) for (const e of entries) this.entries.set(e.path, e);
+    else for (const [name, data] of Object.entries(unzipSync(zip))) this.files.set(name, data);
+    for (const name of [...this.entries.keys(), ...this.files.keys()]) this.lowerIndex.set(name.toLowerCase(), name);
   }
 
   /** Part names are case-insensitive in OPC. */
   private find(path: string): string | undefined {
     const clean = path.replace(/^\//, '');
-    return this.files[clean] ? clean : this.lowerIndex.get(clean.toLowerCase());
+    return this.entries.has(clean) || this.files.has(clean) ? clean : this.lowerIndex.get(clean.toLowerCase());
   }
 
   has(path: string): boolean {
     return this.find(path) !== undefined;
   }
 
-  bytes(path: string): Uint8Array | undefined {
-    const name = this.find(path);
-    return name ? this.files[name] : undefined;
+  /** Every part name in the package. */
+  names(): string[] {
+    return [...this.lowerIndex.values()];
   }
 
-  text(path: string): string | undefined {
-    const b = this.bytes(path);
+  /**
+   * A part's bytes. Kept for later reads unless `keep` is false (large parts read once, such as
+   * worksheets, are then not held in memory).
+   */
+  bytes(path: string, keep = true): Uint8Array | undefined {
+    const name = this.find(path);
+    if (!name) return undefined;
+    const cached = this.files.get(name);
+    if (cached) return cached;
+    const entry = this.entries.get(name);
+    if (!entry) return undefined;
+    let data: Uint8Array;
+    try {
+      data = readZipEntry(this.zip, entry);
+    } catch {
+      return undefined;
+    }
+    if (keep) this.files.set(name, data);
+    return data;
+  }
+
+  /** About the first `n` bytes of a part as text, without decompressing the rest. */
+  head(path: string, n: number): string | undefined {
+    const name = this.find(path);
+    if (!name) return undefined;
+    const cached = this.files.get(name);
+    const entry = this.entries.get(name);
+    let b: Uint8Array | undefined;
+    try {
+      b = cached ? cached.subarray(0, n) : entry ? readZipEntryHead(this.zip, entry, n) : undefined;
+    } catch {
+      return undefined;
+    }
+    // A UTF-8 sequence cut at the end decodes as U+FFFD, which is harmless here.
+    return b ? decoder.decode(b) : undefined;
+  }
+
+  text(path: string, keep = true): string | undefined {
+    const b = this.bytes(path, keep);
     return b ? decoder.decode(b) : undefined;
   }
 

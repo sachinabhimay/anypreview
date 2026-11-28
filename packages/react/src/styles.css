@@ -828,6 +828,12 @@
   min-height: 0;
 }
 
+/* A sheet being read when its tab is first opened. */
+.dp-xl__loading {
+  flex: 1;
+  min-height: 0;
+}
+
 .dp-xl__formula {
   display: flex;
   align-items: center;

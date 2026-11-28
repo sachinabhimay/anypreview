@@ -568,3 +568,29 @@ write('deck.odp', buildOdp());
   };
   write('large.xlsx', zipSync(files, { level: 6 }));
 }
+
+// ---------- multi-sheet XLSX (sheets read on demand): a summary, then two 50,000-row sheets ----------
+{
+  const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const str = (ref, t) => `<c r="${ref}" t="inlineStr"><is><t>${t}</t></is></c>`;
+  const ordersSheet = (year, needleRow, needle, tab) => {
+    const rows = [`<row r="1">${['Order', 'Customer', 'Units', 'Price'].map((h, c) => str(`${'ABCD'[c]}1`, h)).join('')}</row>`];
+    for (let i = 1; i <= 50_000; i++) {
+      const r = i + 1;
+      rows.push(`<row r="${r}"><c r="A${r}"><v>${year * 100_000 + i}</v></c>${str(`B${r}`, i === needleRow ? needle : `Customer ${i}`)}<c r="C${r}"><v>${(i * 13) % 97}</v></c><c r="D${r}"><v>${((i * 7919) % 10000) / 100}</v></c></row>`);
+    }
+    return `${XML}<worksheet ${NS}><sheetPr><tabColor rgb="${tab}"/></sheetPr><sheetData>${rows.join('')}</sheetData></worksheet>`;
+  };
+  const summary = `${XML}<worksheet ${NS}><sheetData><row r="1">${str('A1', 'Orders by year')}</row><row r="2">${str('A2', '2025')}<c r="B2"><v>50000</v></c></row><row r="3">${str('A3', '2026')}<c r="B3"><v>50000</v></c></row></sheetData></worksheet>`;
+  const names = ['Summary', 'Orders 2025', 'Orders 2026'];
+  const sheets = [summary, ordersSheet(2025, 12_345, 'Yolanda Yak', 'FFC00000'), ordersSheet(2026, 43_210, 'Zelda Zebra', 'FF70AD47')];
+  const files = {
+    '[Content_Types].xml': strToU8(`${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`),
+    '_rels/.rels': strToU8(`${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
+    'xl/workbook.xml': strToU8(`${XML}<workbook ${NS}><sheets>${names.map((n, i) => `<sheet name="${n}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`),
+    'xl/_rels/workbook.xml.rels': strToU8(`${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}</Relationships>`),
+    ...Object.fromEntries(sheets.map((x, i) => [`xl/worksheets/sheet${i + 1}.xml`, strToU8(x)])),
+  };
+  write('sheets.xlsx', zipSync(files, { level: 6 }));
+}

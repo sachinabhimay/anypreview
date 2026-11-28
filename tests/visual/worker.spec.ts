@@ -55,3 +55,33 @@ test('workers off, or a worker that cannot load, still opens the document', asyn
   await open(page, 'large.csv', '&workers=broken');
   await expect(page.locator('.dp-subbar')).toContainText('100,000 rows', { timeout: 20_000 });
 });
+
+test('a large workbook opens on its first sheet; other sheets are read in the worker when their tab is opened', async ({ page }) => {
+  await open(page, 'sheets.xlsx', '&toolbar=1');
+  await expect(page.locator('.dp-xl__grid td', { hasText: 'Orders by year' })).toBeVisible({ timeout: 20_000 });
+  expect(await workerScripts(page)).toBeGreaterThan(0);
+  // Tabs of sheets not read yet still show their colours.
+  await expect(page.getByRole('tab', { name: 'Orders 2026' })).toHaveAttribute('style', /--dp-tab-color: #70ad47/);
+
+  await page.getByRole('tab', { name: 'Orders 2026' }).click();
+  await expect(page.locator('.dp-xl__grid td', { hasText: 'Customer 1' }).first()).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Find in document' }).click();
+  await page.locator('.dp-search__input').fill('Zelda Zebra');
+  await expect(page.locator('.dp-search__status')).toHaveText('1 of 1', { timeout: 15_000 });
+
+  // A sheet already read opens at once.
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Summary' }).click();
+  await expect(page.locator('.dp-xl__grid td', { hasText: 'Orders by year' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Orders 2025' }).click();
+  await expect(page.locator('.dp-xl__grid td', { hasText: 'Customer 1' }).first()).toBeVisible({ timeout: 20_000 });
+});
+
+test('a multi-sheet workbook still switches sheets when the worker cannot load', async ({ page }) => {
+  for (const query of ['&workers=0', '&workers=broken']) {
+    await open(page, 'sheets.xlsx', query);
+    await expect(page.locator('.dp-xl__grid td', { hasText: 'Orders by year' })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('tab', { name: 'Orders 2026' }).click();
+    await expect(page.locator('.dp-xl__grid td', { hasText: 'Customer 1' }).first()).toBeVisible({ timeout: 20_000 });
+  }
+});
