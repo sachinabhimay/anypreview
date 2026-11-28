@@ -1,4 +1,4 @@
-# doc-preview roadmap
+# AnyPreview roadmap
 
 Where the project stands and what comes next, in the order agreed:
 1. missing features (paused; the rest is held for later) → 2. common features ✅ → 5. headless API (hooks) for custom UIs ✅
@@ -6,6 +6,58 @@ Where the project stands and what comes next, in the order agreed:
 
 Sizes are rough: **S** ≈ a day, **M** ≈ a few days, **L** ≈ a week or more.
 Every item ships with sample files in the demo, parser tests, and a browser check.
+
+## Pending now (updated 28 Nov 2026)
+
+Published: `@anypreview/core` and `@anypreview/react` 0.1.0 on npm; docs and playground at https://anypreview.pages.dev.
+
+### 1. CI and release follow-ups (now)
+| Item | State |
+| --- | --- |
+| CI green on PR #2 | In progress: Linux baselines being generated in Docker; samples made identical on every OS; WebKit fixes (arrow-key scrolling, search race) done |
+| Tests in CI's container locally (`npm run test:docker`) | ✅ Added; CI browser jobs run in the same Playwright image |
+| Merge PR #2 into `main` | After CI passes |
+| Make the GitHub repository public | Needed for working npm links and provenance |
+| npm trusted publishing for both packages (`release.yml`) | Configure on npmjs.com after the merge |
+| GitHub settings: Discussions, branch protection, Sponsors, topics | To do |
+| Delete the old `openpreview` Cloudflare Pages project | To do (needs your OK) |
+| Custom domain for the docs site | Optional |
+
+### 2. Phase 3: large documents (remaining)
+| Item | Size |
+| --- | --- |
+| Remote PDFs loaded by range requests (only the parts being viewed are downloaded) | M |
+| Excel: parse sheets lazily, one at a time; a more compact cell model (cheaper worker hand-off) | M |
+| Very wide sheets: window columns too (currently capped at 200) | M |
+| Highlight large code files in a worker, block by block | M |
+| Word: paginate in a worker; unmount far pages in very long documents | L |
+| PowerPoint: unmount far slides in very long decks | S |
+| JSON: virtualized tree, parsed in a worker | M |
+
+### 3. Phase 4: benchmarks and optimisation
+| Item | Size |
+| --- | --- |
+| Benchmark suite by size per format (time to first content, scroll smoothness, peak memory, bundle size), with comparisons | L |
+| Decide React vs direct DOM/canvas for the heaviest views, and WebAssembly only where profiling shows a hot spot | M |
+| Per-format bundle-size budgets in CI | S |
+| Benchmarks page on the docs site | S |
+| 1.0 release with a written deprecation policy | S |
+
+### 4. Held for later
+| Group | Items |
+| --- | --- |
+| New document types | RTF, EPUB, XLS / XLSB, DOC / PPT, Apple iWork previews, fonts, Visio, XPS |
+| Word | Tracked-changes view, more field types (DATE, REF), content controls |
+| Excel | "Show all comments" panel, shrink-to-fit text |
+| Charts | Office 2016 types (waterfall, treemap, sunburst, histogram, box and whisker, funnel), trendlines, error bars |
+| PowerPoint | Entrance and emphasis animations |
+| PDF | Form filling |
+| OpenDocument | ODS charts and images, ODT tracked changes |
+| Images | HEIC without an HEVC decoder; TIFF old-style JPEG and floating-point samples; EMF+ (GDI+) pictures |
+| Passwords | Legacy Office encryption (RC4, .doc/.xls/.ppt) |
+| Email, archives, notebooks | RTF-only Outlook bodies, embedded .msg attachments; encrypted ZIP entries, 7z/RAR/TAR; LaTeX maths and widget outputs |
+
+The sections below are the original phase plan with its detail; where they disagree with this list, this list is current.
 
 ## Working backlog (one at a time, locally; push and optimise later)
 
@@ -36,10 +88,10 @@ Already have: download, full screen, zoom, rotate, light/dark theme, presenter (
 
 | Type | Pending |
 | --- | --- |
-| **XLSX** | ✅ Comments/notes, conditional formatting, `####` overflow, column/row resizing. Still to do: shapes and text boxes on sheets, shrink-to-fit, freeze-pane line polish, a "show all comments" panel |
+| **XLSX** | ✅ Comments/notes, conditional formatting, `####` overflow, column/row resizing, shapes and text boxes on sheets. Still to do: shrink-to-fit, a "show all comments" panel |
 | **DOCX** | ✅ Comments margin, multi-column sections, SmartArt (from saved drawing), EMF/WMF images. Still to do: tracked-changes view, more field types |
-| **PPTX** | ~110 rarer preset shapes, video/audio playback, transitions and entrance animations (✅ EMF/WMF images done) |
-| **PDF** | Outline panel, form filling, annotation display options (via pdf.js) |
+| **PPTX** | ✅ All 187 preset shapes, media playback, transitions, EMF/WMF images. Still to do: entrance animations |
+| **PDF** | ✅ Outline panel. Still to do: form filling |
 | **Images** | ✅ TIFF (own decoder, multi-page), ✅ HEIC via WebCodecs. Still to do: HEIC on browsers without HEVC, EXIF orientation check for JPEG |
 | **Charts** | Office 2016 types (waterfall, treemap, sunburst, histogram, box and whisker, funnel), trendlines, error bars |
 
@@ -274,8 +326,8 @@ const thumbs = useThumbnails(viewer, { width: 120 });
 | Format | Status |
 | --- | --- |
 | PDF, images (HEIC needs a browser with HEVC), CSV/TSV, JSON, Markdown, HTML, code/text, audio/video | ✅ |
-| XLSX | ✅ except shapes on sheets |
+| XLSX | ✅ except shrink-to-fit and an all-comments panel |
 | DOCX | ✅ except tracked-changes view |
-| PPTX | ✅ except animations, transitions, media playback, ~110 rarer shapes |
+| PPTX | ✅ except entrance animations |
 | ODT, ODS, ODP | ✅ (no ODS charts/images, no ODT tracked changes) |
 | DOC, XLS, PPT, RTF, EPUB, XLSB | Detected only |

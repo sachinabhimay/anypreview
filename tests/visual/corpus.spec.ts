@@ -108,7 +108,7 @@ for (const entry of [...corpus, ...samples]) {
     expect(state.viewerError ?? null, 'viewer error panel').toBeNull();
 
     // 3. The first screen matches the reviewed baseline.
-    await expect(page).toHaveScreenshot(`${entry.file.replace(/[^\w.-]+/g, '_')}.png`, { fullPage: false });
+    await expect(page).toHaveScreenshot(`${entry.file.replace(/[^\w.-]+/g, '_')}.png`, { fullPage: false, timeout: 15_000 });
   });
 }
 

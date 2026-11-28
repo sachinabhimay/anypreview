@@ -19,12 +19,13 @@ npm run dev:site     # docs and playground at http://localhost:5300
 npm test             # unit tests
 npm run typecheck
 npm run test:visual  # browser tests (run `npx playwright install` once)
+npm run test:docker  # the same tests in CI's Linux container: run before pushing
 ```
 
 ## Pull requests
 
 1. Branch from `main` and keep each pull request to one change.
-2. Add or update tests. Rendering fixes need a sample file and a visual test.
+2. Add or update tests. Rendering fixes need a sample file and a visual test. If the rendering changes on purpose, refresh the Linux baselines with `npm run test:docker:update` and commit them.
 3. Run `npx changeset` and describe the change for the changelog, unless it only touches docs, tests or the apps.
 4. Keep dependencies minimal: no deprecated or unmaintained packages, nothing under AGPL or non-commercial licences.
 

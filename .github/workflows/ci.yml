@@ -36,6 +36,10 @@ jobs:
           key: corpus-${{ hashFiles('corpus/manifest.json', 'corpus/lock.json') }}
       - run: npm run corpus:fetch
       - run: node apps/demo/scripts/make-samples.mjs
+      - name: Playwright image matches the installed Playwright
+        run: |
+          v=$(node -p "require('@playwright/test/package.json').version")
+          grep -q "playwright:v$v-noble" .github/workflows/ci.yml || { echo "Update the playwright:v…-noble image tags in ci.yml to v$v"; exit 1; }
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
@@ -51,16 +55,18 @@ jobs:
   visual:
     name: Visual tests (${{ matrix.browser }})
     runs-on: ubuntu-latest
+    # The same image as scripts/docker-test.sh, so local Docker runs match CI exactly.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --ipc=host
+    env:
+      HOME: /root
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: npm
       - run: npm ci
       - name: Cache corpus
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -68,8 +74,6 @@ jobs:
           path: corpus/files
           key: corpus-${{ hashFiles('corpus/manifest.json', 'corpus/lock.json') }}
       - run: npm run corpus:fetch
-      - name: Install ${{ matrix.browser }}
-        run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: Run visual tests
         run: npx playwright test --project=${{ matrix.browser }} ${{ inputs.update_snapshots && '--update-snapshots' || '' }}
       - name: Upload report
@@ -91,15 +95,16 @@ jobs:
   site:
     name: Docs site smoke tests
     runs-on: ubuntu-latest
+    # The same image as scripts/docker-test.sh, so local Docker runs match CI exactly.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --ipc=host
+    env:
+      HOME: /root
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: npm
       - run: npm ci
       - run: node apps/demo/scripts/make-samples.mjs
       - run: npm run build -w @anypreview/core && npm run build -w @anypreview/react
       - run: npm run build:site
-      - run: npx playwright install --with-deps
       - run: npx playwright test -c playwright.site.config.ts

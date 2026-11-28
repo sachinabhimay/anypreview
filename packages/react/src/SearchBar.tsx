@@ -21,14 +21,19 @@ export interface SearchState {
  */
 export function useSearch(bodyRef: RefObject<HTMLElement | null>, enabled: boolean, index?: SearchIndex) {
   const id = useId();
-  const [state, setState] = useState<SearchState>({ query: '', options: {}, count: 0, current: -1 });
+  const [state, setReactState] = useState<SearchState>({ query: '', options: {}, count: 0, current: -1 });
   /** DOM mode: every match. Index mode: the drawn match for each entry of `virtual` (or a hole). */
   const ranges = useRef<Array<Range | undefined>>([]);
   /** Index mode: every match as (unit, k-th in unit). */
   const virtual = useRef<Array<{ unit: number; k: number }>>([]);
   const pendingReveal = useRef(false);
+  // The latest search, updated as soon as a search runs. Delayed re-runs (after pages draw) read it,
+  // so they must never see an older query just because React has not re-rendered yet.
   const stateRef = useRef(state);
-  stateRef.current = state;
+  const setState = (next: SearchState) => {
+    stateRef.current = next;
+    setReactState(next);
+  };
   const indexRef = useRef(index);
   indexRef.current = index;
   /** Per-unit counts for the last query, reused while the index and query are unchanged. */
@@ -145,7 +150,7 @@ export function useSearch(bodyRef: RefObject<HTMLElement | null>, enabled: boole
       const next = (current + dir + count) % count;
       paint(next);
       reveal(next);
-      setState((s) => ({ ...s, current: next }));
+      setState({ ...stateRef.current, current: next });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [bodyRef, id],

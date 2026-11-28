@@ -1,7 +1,9 @@
 // Generates the demo's sample files into public/samples.
-// Pure Node for most formats; macOS `sips` / `textutil` (when present) add JPEG, GIF, TIFF, HEIC, AVIF, BMP, DOCX, DOC, ODT, RTF.
+// Pure Node for most formats. JPEG, GIF, TIFF, HEIC, AVIF, BMP and the textutil DOCX, DOC, ODT, RTF are
+// copied from scripts/converted/ so every machine (and CI's Linux) tests the same files; run with
+// --convert on macOS to regenerate them with `sips` / `textutil` and refresh scripts/converted/.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
@@ -95,7 +97,11 @@ function makeChartPng(w, h) {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), pngChunk('IHDR', ihdr), pngChunk('IDAT', deflateSync(raw)), pngChunk('IEND', Buffer.alloc(0))]);
 }
 
-if (has('sips')) {
+const CONVERT = process.argv.includes('--convert');
+const convertedDir = join(dirname(fileURLToPath(import.meta.url)), 'converted');
+const CONVERTED = ['photo.jpg', 'animation-frame.gif', 'scan.tiff', 'iphone.heic', 'modern.avif', 'bitmap.bmp', 'textutil.docx', 'legacy.doc', 'open.odt', 'rich.rtf'];
+
+if (CONVERT && has('sips')) {
   const src = join(out, 'landscape.png');
   const conv = (fmt, name, width) => {
     try {
@@ -424,12 +430,19 @@ writeFileSync(officeHtml, `<html><body><h1>Quarterly report</h1><p>This document
 <h2>Highlights</h2><ul><li><b>Revenue</b> grew 12%</li><li><i>Costs</i> fell 3%</li></ul>
 <table border="1"><tr><th>Region</th><th>Q1</th><th>Q2</th></tr><tr><td>North</td><td>120</td><td>140</td></tr><tr><td>South</td><td>98</td><td>101</td></tr></table>
 </body></html>`);
-if (has('textutil')) {
+if (CONVERT && has('textutil')) {
   for (const [fmt, name] of [['docx', 'textutil.docx'], ['doc', 'legacy.doc'], ['odt', 'open.odt'], ['rtf', 'rich.rtf']]) {
     execFileSync('textutil', ['-convert', fmt, officeHtml, '-output', join(out, name)]);
   }
 }
 rmSync(officeHtml);
+
+// Converted samples: refresh the stored copies after --convert, otherwise use them.
+mkdirSync(convertedDir, { recursive: true });
+for (const name of CONVERTED) {
+  if (CONVERT && existsSync(join(out, name))) copyFileSync(join(out, name), join(convertedDir, name));
+  else if (existsSync(join(convertedDir, name))) copyFileSync(join(convertedDir, name), join(out, name));
+}
 
 // Feature-rich DOCX built from the WordprocessingML spec (see docx-sample.mjs).
 write('report.docx', buildSampleDocx({ chartPng: makeChartPng(600, 300), photoPng: makePng(480, 300) }));
@@ -443,7 +456,7 @@ write('slides.pptx', buildSamplePptx({ photoPng: makePng(800, 500) }));
 write('media.pptx', buildMediaPptx({ posterPng: makePng(240, 150), wav: makeWav() }));
 
 console.log(`Samples written to ${out}`);
-console.log(existsSync(join(out, 'photo.jpg')) ? 'Image conversions: yes' : 'Image conversions skipped (no sips)');
+console.log(CONVERT ? 'Converted samples regenerated with sips / textutil' : 'Converted samples copied from scripts/converted/');
 
 // ---------- notebook, archive, email ----------
 const chartPng = makeChartPng(640, 320);
