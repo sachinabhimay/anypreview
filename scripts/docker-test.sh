@@ -36,10 +36,13 @@ if [ "$MODE" = clean ]; then
   exit 0
 fi
 
+# Arguments are quoted for the container's shell, so patterns like -g "a|b" stay one argument.
+ARGS=""
+[ $# -gt 0 ] && ARGS="$(printf ' %q' "$@")"
 case "$MODE" in
-  visual) RUN="npx playwright test $*" ;;
-  update) RUN="npx playwright test --update-snapshots=all $*" ;;
-  site) RUN="node apps/demo/scripts/make-samples.mjs && npm run build -w @anypreview/core && npm run build -w @anypreview/react && npm run build:site && npx playwright test -c playwright.site.config.ts $*" ;;
+  visual) RUN="npx playwright test$ARGS" ;;
+  update) RUN="npx playwright test --update-snapshots=all$ARGS" ;;
+  site) RUN="node apps/demo/scripts/make-samples.mjs && npm run build -w @anypreview/core && npm run build -w @anypreview/react && npm run build:site && npx playwright test -c playwright.site.config.ts$ARGS" ;;
   shell) RUN="bash" ;;
   *) echo "usage: $0 visual|update|site|shell|clean [playwright args]" >&2; exit 2 ;;
 esac
