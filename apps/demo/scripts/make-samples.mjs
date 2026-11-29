@@ -10,7 +10,7 @@ import { deflateSync } from 'node:zlib';
 import { strToU8, zipSync } from 'fflate';
 import { buildSampleXlsx } from './xlsx-sample.mjs';
 import { buildReviewDocx, buildSampleDocx } from './docx-sample.mjs';
-import { buildMediaPptx, buildSamplePptx } from './pptx-sample.mjs';
+import { buildLongPptx, buildMediaPptx, buildSamplePptx } from './pptx-sample.mjs';
 import { buildArchive, buildEml, buildNotebook } from './misc-samples.mjs';
 import { buildOdp, buildOds } from './odf-sample.mjs';
 import { readFileSync } from 'node:fs';
@@ -462,6 +462,8 @@ write('budget.xlsx', buildSampleXlsx());
 
 // Feature-rich PPTX built from the PresentationML spec (see pptx-sample.mjs).
 write('slides.pptx', buildSamplePptx({ photoPng: makePng(800, 500) }));
+// A 200-slide deck: far slides are unmounted (see PptxRenderer).
+write('long.pptx', buildLongPptx(200));
 write('media.pptx', buildMediaPptx({ posterPng: makePng(240, 150), wav: makeWav() }));
 
 console.log(`Samples written to ${out}`);
@@ -626,6 +628,23 @@ write('deck.odp', buildOdp());
     'xl/worksheets/sheet1.xml': strToU8(sheet),
   };
   write('wide.xlsx', zipSync(files, { level: 6 }));
+}
+
+// ---------- large JSON (flat tree, parsed in the worker): 50,000 records ----------
+{
+  const records = [];
+  for (let i = 0; i < 50_000; i++) {
+    records.push({
+      id: i,
+      name: i === 43_210 ? 'needle-okapi' : `Record ${i}`,
+      active: i % 3 !== 0,
+      score: Math.round(((i * 7919) % 10000) / 7) / 10,
+      tags: [`t${i % 7}`, `g${i % 11}`],
+      owner: { team: `team-${i % 13}`, since: 2000 + (i % 25) },
+      note: i % 1000 === 0 ? null : undefined,
+    });
+  }
+  write('large.json', JSON.stringify(records, null, 1));
 }
 
 // ---------- large TypeScript (highlighted block by block in a worker): 30,000 lines ----------

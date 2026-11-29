@@ -750,6 +750,12 @@
 
 /* ---------- json ---------- */
 
+.dp-json__tree,
+.dp-json .dp-markdown-source {
+  /* Rows mount and unmount in blocks; WebKit's scroll anchoring then jumps by whole blocks. */
+  overflow-anchor: none;
+}
+
 .dp-json__tree {
   padding: 12px 16px 32px;
   font-family: var(--dp-mono);
@@ -757,15 +763,21 @@
   line-height: 1.65;
 }
 
-.dp-json__children {
-  padding-left: 18px;
-  margin-left: 6px;
-  border-left: 1px solid var(--dp-border);
-}
-
+/* Rows are flat; each is indented by its depth (--d), with a guide line per level as nested
+   containers used to have. */
 .dp-json__line {
+  --dp-json-indent: 24px;
+  padding-left: calc(var(--d, 0) * var(--dp-json-indent));
+  background-image: repeating-linear-gradient(to right, transparent 0 6px, var(--dp-border) 6px 7px, transparent 7px var(--dp-json-indent));
+  background-size: calc(var(--d, 0) * var(--dp-json-indent)) 100%;
+  background-repeat: no-repeat;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* Raw view, windowed: each block of lines is a block box (placeholders keep their height). */
+.dp-json__rawblock {
+  display: block;
 }
 
 .dp-json__toggle {

@@ -13,7 +13,7 @@ Our own RFC 4180 parser handles quoted fields, embedded newlines and the delimit
 
 ## JSON
 
-A collapsible tree of objects and arrays. Search finds keys and values.
+A collapsible tree of objects and arrays. Search finds keys and values. Files of 512 KB and up are parsed in a Web Worker into a compact flat tree, and only the rows near the view are in the page, so every node of a large file can be expanded and searched. The raw view shows the document pretty-printed.
 
 <LiveExample file="data.json" height={380} />
 

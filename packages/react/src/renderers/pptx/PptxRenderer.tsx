@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { type Presentation } from '@anypreview/core';
-import type { RendererProps } from '../../types';
+import { createPortal, flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { type Presentation, type Slide, type SlideElement, type TextBody } from '@anypreview/core';
+import type { RendererProps, ThumbnailProvider } from '../../types';
+import { useNearBlocks } from '../../virtual';
 import { useBlobUrls } from '../../useObjectUrl';
 import { useFitScale, usePageTracking } from '../../fit';
 import { domThumbnails } from '../../outline';
@@ -9,6 +11,79 @@ import { SlideCanvas, SlideContext, type SlideRenderContext } from './slide';
 import { useI18n } from '../../messages';
 import { cloneForPrint, type PrintJob } from '../../print';
 import { useParsed } from '../../parse';
+
+/** Decks with more slides than this draw only the slides near the view (the rest keep their size). */
+const LONG_DECK = 30;
+
+/** A slide's text from the model, paragraph by paragraph (for search when slides are not drawn). */
+function slideText(slide: Slide): string {
+  const out: string[] = [];
+  const body = (b: TextBody | undefined) => b?.paragraphs.forEach((p) => out.push(p.runs.map((r) => r.text).join('')));
+  const walk = (els: SlideElement[]) => {
+    for (const el of els) {
+      if (el.type === 'shape') body(el.text);
+      else if (el.type === 'table') for (const row of el.rows) for (const cell of row.cells) body(cell?.text);
+      else if (el.type === 'group') walk(el.children);
+    }
+  };
+  walk(slide.elements);
+  return out.filter(Boolean).join('\n');
+}
+
+/** A slide drawn at its own size, scaled by `scale`, outside the slide list (thumbnails, printing). */
+function ScaledSlide({ ctx, slide, pres, scale }: { ctx: SlideRenderContext; slide: Slide; pres: Presentation; scale: number }) {
+  return (
+    <SlideContext.Provider value={ctx}>
+      <div style={{ width: pres.width * scale, height: pres.height * scale, overflow: 'hidden' }}>
+        <div style={{ transform: scale === 1 ? undefined : `scale(${scale})`, transformOrigin: 'top left' }}>
+          <SlideCanvas slide={slide} width={pres.width} height={pres.height} />
+        </div>
+      </div>
+    </SlideContext.Provider>
+  );
+}
+
+/** Thumbnails drawn from the model, so slides that are not mounted get one too. */
+function modelThumbnails(pres: Presentation, ctx: SlideRenderContext): ThumbnailProvider {
+  return {
+    count: pres.slides.length,
+    aspect: () => pres.height / pres.width,
+    render: (i, container, width) => {
+      const slide = pres.slides[i];
+      if (!slide) return;
+      const host = document.createElement('div');
+      host.setAttribute('aria-hidden', 'true');
+      container.appendChild(host);
+      const root = createRoot(host);
+      root.render(<ScaledSlide ctx={ctx} slide={slide} pres={pres} scale={width / pres.width} />);
+      return () => {
+        root.unmount();
+        host.remove();
+      };
+    },
+  };
+}
+
+/** Every visible slide drawn off screen for printing (long decks do not have them all mounted). */
+function renderedPrintJob(pres: Presentation, ctx: SlideRenderContext): PrintJob {
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  const shown = pres.slides.filter((sl) => !sl.hidden);
+  flushSync(() =>
+    root.render(
+      <>
+        {shown.map((sl) => (
+          <div key={sl.number}>
+            <ScaledSlide ctx={ctx} slide={sl} pres={pres} scale={1} />
+          </div>
+        ))}
+      </>,
+    ),
+  );
+  const pages = [...host.children].map((el) => ({ node: cloneForPrint(el.firstElementChild as HTMLElement), width: pres.width, height: pres.height }));
+  root.unmount();
+  return { pages };
+}
 
 export default function PptxRenderer({ data, detection, zoom, options, onInfo, registerNavigation }: RendererProps) {
   const { m } = useI18n();
@@ -48,15 +123,16 @@ function PresentationView({ pres, zoom, onInfo, registerNavigation }: { pres: Pr
   const scale = useFitScale(rootRef, zoom, natural, onInfo, { x: 0, y: 0 });
   usePageTracking(rootRef, '[data-slide]', pres.slides.length, onInfo, registerNavigation, 'slide');
 
+  // Long decks: only slides near the view are drawn; the others keep their frame (and size).
+  const long = pres.slides.length > LONG_DECK;
+  const listRef = useRef<HTMLDivElement>(null);
+  const near = useNearBlocks(listRef, long ? pres.slides.length : 0, '200%', 2);
+
   // Slide titles make the outline; rendered slides make the thumbnails.
   useEffect(() => {
     const titled = pres.slides.some((sl) => sl.title);
     onInfo?.({ outline: titled ? pres.slides.map((sl) => ({ title: sl.title ?? m.slideTitle(sl.number), page: sl.number })) : [] });
   }, [pres, onInfo, m]);
-  useEffect(() => {
-    const root = rootRef.current?.querySelector<HTMLElement>('.dp-pptx__slides');
-    if (root) onInfo?.({ thumbnails: domThumbnails(root, '[data-slide] .dp-pptx__frame > div > *', pres.slides.length), print: () => slidesPrintJob(root, pres) });
-  }, [pres, media, onInfo]);
 
   const goTo = useCallback(
     (n: number) => {
@@ -67,6 +143,30 @@ function PresentationView({ pres, zoom, onInfo, registerNavigation }: { pres: Pr
   );
 
   const ctx: SlideRenderContext = useMemo(() => ({ media, onSlideLink: goTo }), [media, goTo]);
+
+  // Thumbnails and printing: from the drawn slides, or for long decks from the model. Long decks
+  // also get a search index over every slide's text (most slides are not in the page).
+  useEffect(() => {
+    const root = listRef.current;
+    if (!root) return;
+    if (!long) {
+      onInfo?.({ thumbnails: domThumbnails(root, '[data-slide] .dp-pptx__frame > div > *', pres.slides.length), print: () => slidesPrintJob(root, pres), searchIndex: undefined });
+      return;
+    }
+    const frame = (i: number) => root.querySelector(`[data-block="${i}"] .dp-pptx__frame`);
+    onInfo?.({
+      thumbnails: modelThumbnails(pres, ctx),
+      print: () => renderedPrintJob(pres, ctx),
+      searchIndex: {
+        units: pres.slides.length,
+        text: (i) => slideText(pres.slides[i]!),
+        // The frame only: slide numbers and notes are not part of the index.
+        element: (i) => (frame(i)?.querySelector('.dp-slide') ? frame(i) : null),
+        reveal: (i) => root.querySelector(`[data-block="${i}"]`)?.scrollIntoView({ block: 'start' }),
+      },
+    });
+    return () => onInfo?.({ searchIndex: undefined });
+  }, [pres, media, long, ctx, onInfo]);
 
   return (
     <SlideContext.Provider value={ctx}>
@@ -84,13 +184,24 @@ function PresentationView({ pres, zoom, onInfo, registerNavigation }: { pres: Pr
             </button>
           </span>
         </div>
-        <div className="dp-pptx__slides">
-          {pres.slides.map((slide) => (
-            <figure key={slide.number} id={`dp-slide-${slide.number}`} data-slide={slide.number} className="dp-pptx__item" data-hidden={slide.hidden || undefined} aria-label={m.slideTitle(slide.number)} style={{ contentVisibility: 'auto', containIntrinsicSize: `auto ${pres.width * scale}px auto ${pres.height * scale + 32}px` }}>
+        <div ref={listRef} className="dp-pptx__slides">
+          {pres.slides.map((slide, i) => (
+            <figure
+              key={slide.number}
+              id={`dp-slide-${slide.number}`}
+              data-slide={slide.number}
+              data-block={long ? i : undefined}
+              className="dp-pptx__item"
+              data-hidden={slide.hidden || undefined}
+              aria-label={m.slideTitle(slide.number)}
+              style={{ contentVisibility: 'auto', containIntrinsicSize: `auto ${pres.width * scale}px auto ${pres.height * scale + 32}px` }}
+            >
               <div className="dp-pptx__frame" style={{ width: pres.width * scale, height: pres.height * scale }}>
-                <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-                  <SlideCanvas slide={slide} width={pres.width} height={pres.height} />
-                </div>
+                {(!long || near.has(i)) && (
+                  <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+                    <SlideCanvas slide={slide} width={pres.width} height={pres.height} />
+                  </div>
+                )}
               </div>
               <figcaption className="dp-pptx__caption">
                 {slide.number}

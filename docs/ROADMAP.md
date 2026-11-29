@@ -31,8 +31,8 @@ Published: `@anypreview/core` and `@anypreview/react` 0.1.0 on npm; docs and pla
 | ✅ Very wide sheets: columns windowed too (all 16,384 columns reachable; only those near the view are mounted; keys, search and links reach the rest) | M |
 | ✅ Highlight large code files in a worker, block by block (250 KB file: colours in 0.6 s instead of 1.4 s, no main-thread freeze over 50 ms instead of 0.4 s) | M |
 | Word: paginate in a worker; unmount far pages in very long documents | L |
-| PowerPoint: unmount far slides in very long decks | S |
-| JSON: virtualized tree, parsed in a worker | M |
+| ✅ PowerPoint: unmount far slides in very long decks (200 slides: 765 elements instead of 6,841, heap 8 MB instead of 23 MB) | S |
+| ✅ JSON: flat, windowed tree, parsed in a worker (every node expandable and searchable; 43 MB file: heap 34 MB instead of 47 MB, first rows 0.4 s later) | M |
 
 ### 3. Phase 4: benchmarks and optimisation
 | Item | Size |
@@ -238,10 +238,10 @@ Goal: opening a 1,000-page PDF, a 500-page Word file, a 300-slide deck or a 1,00
 | --- | --- |
 | PDF | ✅ Pages drawn only within ~1.5 screens of the view, distant ones release canvas and text layer; real page sizes and text read in a background pass; search over a text index (works for undrawn pages). ✅ Large PDFs from a URL are read in pieces with range requests (own pdf.js range transport reusing the detected head bytes; text read on first search). |
 | DOCX | ✅ (first step) Off-screen pages skip layout and paint (`content-visibility`) while staying searchable. Still to do: paginate in a Web Worker; unmount far pages for very long documents. |
-| PPTX | ✅ (first step) Off-screen slides skip layout and paint. Still to do: unmount far slides in very long decks. |
+| PPTX | ✅ Off-screen slides skip layout and paint; decks over 30 slides draw only the slides within two screens of the view (thumbnails, printing and search work from the model). |
 | XLSX / CSV | CSV ✅ windowed rows (blocks of 200, fixed column widths measured from a sample, search index over every row, up to 1M rows). XLSX ✅ row windowing (blocks of ~100 rows that never split merges, frozen rows always mounted, exact placeholder heights, scroll-to-row for keyboard / links / search, search index over cell text). ✅ Streaming sheetData reader: rows and cells are read straight from the XML text (no element tree) and cells carry no empty keys — a 100,000-row × 8-column workbook peaks at +163 MB while parsing instead of +736 MB, keeps 107 MB instead of 128 MB, parses in 0.7 s instead of 0.9 s, and the browser heap after opening is 188 MB instead of 521 MB. ✅ Parsed in the worker, one sheet at a time (a three-sheet, 100,000-row workbook shows its first sheet in 0.5 s instead of 0.94 s), cells packed into typed arrays (`CellStore`). ✅ Very wide sheets: columns are windowed as well (frozen columns always mounted, windows never split merges); a 3,000-column sheet mounts under 200 columns. |
 | Text / code | ✅ Plain view windowed by blocks of 500 lines (line numbers, search index, full-text print). ✅ Large files (over 64 KB) highlighted in a worker, 500 lines at a time, carrying the grammar state from block to block; the worker holds only Shiki's core (166 KB) and gets the one grammar it needs from the page. |
-| JSON | Flattened, virtualized tree; parse in a worker. |
+| JSON | ✅ Parsed in the worker into a flat tree (typed arrays, keys and values packed in one string), rows windowed in blocks; raw view windowed too. |
 | All | ✅ Large Office / OpenDocument / CSV files (≥ 512 KB) parse in one shared module worker, with a main-thread fallback. 100,000-row workbook, production build: longest main-thread freeze 0.79 s → 0.23 s (Chromium), 1.3–1.6 s → 0.4–0.5 s (Firefox), 0.93 s → 0.09 s (WebKit); cost ≈ 0.2–0.3 s more to first grid (copying the model back). ✅ Packed spreadsheet cells: copying a 100,000-row sheet back takes 28 ms instead of 148 ms. Still to do: the same for Word and PowerPoint models. |
 
 ## Phase 4 — optimisation, benchmarks, and npm release

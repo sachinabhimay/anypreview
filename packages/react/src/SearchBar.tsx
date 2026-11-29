@@ -27,6 +27,7 @@ export function useSearch(bodyRef: RefObject<HTMLElement | null>, enabled: boole
   /** Index mode: every match as (unit, k-th in unit). */
   const virtual = useRef<Array<{ unit: number; k: number; reveal?: () => void }>>([]);
   const pendingReveal = useRef(false);
+  const pendingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // The latest search, updated as soon as a search runs. Delayed re-runs (after pages draw) read it,
   // so they must never see an older query just because React has not re-rendered yet.
   const stateRef = useRef(state);
@@ -106,6 +107,12 @@ export function useSearch(bodyRef: RefObject<HTMLElement | null>, enabled: boole
       if (v.reveal) v.reveal();
       else indexRef.current.reveal(v.unit);
       pendingReveal.current = true;
+      // The re-run on redraw watches for DOM changes from the next render on; the unit may be drawn
+      // before that (WebKit often is), so look again shortly in any case.
+      clearTimeout(pendingTimer.current);
+      pendingTimer.current = setTimeout(() => {
+        if (pendingReveal.current) runRef.current(stateRef.current.query, stateRef.current.options, true, false);
+      }, 300);
     }
   };
 
@@ -158,6 +165,10 @@ export function useSearch(bodyRef: RefObject<HTMLElement | null>, enabled: boole
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [bodyRef, enabled, id],
   );
+
+  const runRef = useRef(run);
+  runRef.current = run;
+  useEffect(() => () => clearTimeout(pendingTimer.current), []);
 
   const search = useCallback((query: string, options: SearchOptions = stateRef.current.options) => run(query, options, false, true), [run]);
 

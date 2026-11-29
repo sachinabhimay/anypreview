@@ -40,6 +40,7 @@ export { parseEmail, parseEml, parseMsg } from './email/parse';
 export type { EmailMessage, EmailAttachment } from './email/parse';
 export type { Cfb } from './cfb/reader';
 export { parseXlsx, openXlsx, columnIndex, columnLetters, parseCellRef, parseRange } from './xlsx/parse';
+export { jsonKey, jsonText, jsonTree, jsonTreeToText, parseJsonTree, JSON_KINDS, type JsonKind, type JsonTree } from './json/tree';
 export { allCells, cellAt, cellCount, cellIndex, cellOf, emptyCells, packCells, textAt, CELL_TYPES, type CellStore } from './xlsx/cells';
 export { copyRange, expandToMerges, rangeLabel, rangeOf, rowsToHtml, rowsToTsv, type CellRange, type HtmlCell } from './xlsx/clipboard';
 export type { ParseXlsxOptions, XlsxReader } from './xlsx/parse';

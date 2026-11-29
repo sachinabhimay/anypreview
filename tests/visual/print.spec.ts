@@ -115,6 +115,16 @@ test('PowerPoint: one sheet per visible slide at slide size', async ({ page }) =
   noChrome(p);
 });
 
+test('PowerPoint, long deck: every slide prints, including those not drawn on screen', async ({ page }) => {
+  await open(page, 'long.pptx');
+  expect(await page.locator('.dp-slide').count()).toBeLessThan(30);
+  const p = await print(page);
+  expect(p.pages).toHaveLength(200);
+  expect(p.pages[149]!.text).toContain('needle-capybara');
+  expect(p.pages[199]!.text).toContain('slide 200');
+  noChrome(p);
+});
+
 test('Spreadsheet: the sheet on screen, without headings, gridlines or selection', async ({ page }) => {
   await open(page, 'budget.xlsx');
   await page.locator('td[data-cell="3,0"]').click();
