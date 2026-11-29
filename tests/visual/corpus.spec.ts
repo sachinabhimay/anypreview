@@ -113,6 +113,8 @@ for (const entry of [...corpus, ...samples]) {
   });
 }
 
+// Playwright reads fixtures from the first parameter, which must be a destructuring pattern.
+// oxlint-disable-next-line no-empty-pattern
 test.afterAll(async ({}, info) => {
   const dir = join(root, 'test-results');
   mkdirSync(dir, { recursive: true });

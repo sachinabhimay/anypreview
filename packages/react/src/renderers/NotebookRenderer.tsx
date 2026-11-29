@@ -5,6 +5,7 @@ import { domOutline } from '../outline';
 import { ensureLanguage, getHighlighter, highlightToHtml } from './highlighter';
 import { md, purifier, sanitizeFragment } from './markdown';
 import { useI18n } from '../messages';
+import { toError } from '../util';
 
 /** Richest representation first, as Jupyter picks it. */
 const MIME_ORDER = ['text/html', 'image/svg+xml', 'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'text/markdown', 'text/latex', 'application/json', 'text/plain'];
@@ -93,7 +94,7 @@ export default function NotebookRenderer({ data, detection, onInfo }: RendererPr
     try {
       return { nb: parseNotebook(decodeText(data, detection.encoding).text) };
     } catch (err) {
-      return { error: err instanceof Error ? err : new Error(String(err)) };
+      return { error: toError(err) };
     }
   }, [data, detection.encoding]);
 

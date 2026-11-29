@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { detect, loadSource, type DetectionResult, type DocKind, type DocSource, type RangeOptions, type RemoteFile } from '@anypreview/core';
+import { toError } from './util';
 
 export interface UseDocumentOptions {
   /** Helps detection when the source has no name (Blob, ArrayBuffer). */
@@ -78,7 +79,7 @@ export function useDocument(source: DocSource, options: UseDocumentOptions = {})
       callbacks.current.onLoad?.({ detection, byteLength: file.remote?.length ?? file.bytes.length, fileName: name });
     })().catch((err: unknown) => {
       if (controller.signal.aborted) return;
-      const error = err instanceof Error ? err : new Error(String(err));
+      const error = toError(err);
       setState({ status: 'error', error });
       callbacks.current.onError?.(error);
     });

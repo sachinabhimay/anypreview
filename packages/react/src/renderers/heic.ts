@@ -13,7 +13,7 @@ export async function decodeHeic(bytes: Uint8Array): Promise<Blob> {
   // "Main Still Picture" streams are also valid Main: try both codec strings.
   const candidates = [img.codec, img.codec.replace(/^hvc1\.(A|B|C)?3\./, 'hvc1.$11.')];
   let config: VideoDecoderConfig | undefined;
-  for (const codec of [...new Set(candidates)]) {
+  for (const codec of new Set(candidates)) {
     const c: VideoDecoderConfig = { codec, description: img.description as BufferSource, optimizeForLatency: true };
     try {
       if ((await VD.isConfigSupported(c)).supported) {
@@ -79,7 +79,7 @@ function orient(src: HTMLCanvasElement, img: HeifImage): HTMLCanvasElement {
   return cur;
 }
 
-export class HeicUnsupported extends Error {
+class HeicUnsupported extends Error {
   constructor() {
     super("This browser has no HEVC decoder, so it can't show HEIC photos.");
     this.name = 'HeicUnsupported';

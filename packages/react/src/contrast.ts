@@ -5,7 +5,7 @@
 
 type Rgb = [number, number, number];
 
-export function parseHex(hex: string): Rgb | undefined {
+function parseHex(hex: string): Rgb | undefined {
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})(?:[0-9a-f]{2})?$/i.exec(hex.trim());
   if (!m) return undefined;
   const h = m[1]!.length === 3 ? m[1]!.replace(/./g, '$&$&') : m[1]!;
@@ -22,7 +22,7 @@ function luminance([r, g, b]: Rgb): number {
   return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
 }
 
-export function contrastRatio(a: string, b: string): number {
+function contrastRatio(a: string, b: string): number {
   const ca = parseHex(a);
   const cb = parseHex(b);
   if (!ca || !cb) return 21;

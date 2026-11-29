@@ -5,6 +5,7 @@
  * pixels.
  */
 import { decodeDib, type DecodedDib } from './dib';
+import { escapeHtml } from '../util/html';
 
 export type Pt = [number, number];
 
@@ -80,9 +81,9 @@ interface State {
 }
 
 export const BLACK = '#000000';
-export const DEFAULT_PEN: Pen = { kind: 'pen', style: 0, width: 0, color: BLACK };
-export const DEFAULT_BRUSH: Brush = { kind: 'brush', style: 0, color: '#ffffff', hatch: 0 };
-export const DEFAULT_FONT: Font = { kind: 'font', height: -16, escapement: 0, weight: 400, italic: false, underline: false, strike: false, charset: 0, face: 'Arial' };
+const DEFAULT_PEN: Pen = { kind: 'pen', style: 0, width: 0, color: BLACK };
+const DEFAULT_BRUSH: Brush = { kind: 'brush', style: 0, color: '#ffffff', hatch: 0 };
+const DEFAULT_FONT: Font = { kind: 'font', height: -16, escapement: 0, weight: 400, italic: false, underline: false, strike: false, charset: 0, face: 'Arial' };
 
 /** Stock objects (index | 0x80000000 in EMF). */
 export function stockObject(i: number): GdiObject | undefined {
@@ -101,7 +102,7 @@ export function stockObject(i: number): GdiObject | undefined {
 export const colorRef = (v: DataView, o: number) =>
   `#${[v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2)].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const esc = escapeHtml;
 const num = (n: number) => (Number.isFinite(n) ? String(Math.round(n * 100) / 100) : '0');
 
 /** Windows charset → TextDecoder label for 8-bit text. */
@@ -588,6 +589,7 @@ export class SvgDevice {
     }
     const f = this.s.font;
     const symbol = isSymbolFont(f);
+    // oxlint-disable-next-line no-control-regex -- control characters are what this removes
     const clean = (symbol ? symbolToUnicode(text) : text).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
     if (!clean.trim()) return;
     const scale = Math.abs(m[3]) || this.scale(m);

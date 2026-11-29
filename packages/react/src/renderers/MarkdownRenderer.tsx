@@ -6,6 +6,7 @@ import { ensureLanguage, getHighlighter, highlightToHtml } from './highlighter';
 import { createMarkdown, fenceLanguages, md, purifier } from './markdown';
 import { onTabListKeyDown } from '../a11y';
 import { useI18n } from '../messages';
+import { warn } from '../util';
 
 export default function MarkdownRenderer({ data, detection, onInfo }: RendererProps) {
   const source = useMemo(() => decodeText(data, detection.encoding).text, [data, detection.encoding]);
@@ -40,7 +41,7 @@ export default function MarkdownRenderer({ data, detection, onInfo }: RendererPr
         return id && id !== 'text' ? highlightToHtml(hl, code, id) : '';
       }).render(source);
       if (!cancelled) setHtml(purifier.sanitize(highlighted));
-    })().catch((err: unknown) => console.warn('[doc-preview] code block highlighting failed', err));
+    })().catch((err: unknown) => warn('code block highlighting failed', err));
     return () => {
       cancelled = true;
     };

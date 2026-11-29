@@ -8,9 +8,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Sheet, Workbook } from '@anypreview/core';
 import { openWorkbook, PARSERS, type ParseArgs, type ParseKind, type ParseRequest, type ParseResponse, type ParseResult, type SessionRequest, type SheetResult, type WorkbookReader } from './parsers';
 import type { ViewerOptions } from './types';
+import { toError } from './util';
 
 /** Files at least this big are parsed in the worker. */
-export const WORKER_MIN_BYTES = 512 * 1024;
+const WORKER_MIN_BYTES = 512 * 1024;
 
 let worker: Worker | undefined;
 let workerBroken = false;
@@ -53,7 +54,7 @@ function parseHere<K extends ParseKind>(kind: K, bytes: Uint8Array, args?: Parse
 }
 
 /** Parse a document, in the worker when it is large enough and workers are allowed. */
-export function parseDocument<K extends ParseKind>(kind: K, bytes: Uint8Array, args: ParseArgs<K> | undefined, options: ViewerOptions = {}): Promise<ParseResult<K>> {
+function parseDocument<K extends ParseKind>(kind: K, bytes: Uint8Array, args: ParseArgs<K> | undefined, options: ViewerOptions = {}): Promise<ParseResult<K>> {
   const w = options.workers !== false && bytes.length >= WORKER_MIN_BYTES ? getWorker(options.createParseWorker) : undefined;
   if (!w) {
     try {
@@ -68,7 +69,7 @@ export function parseDocument<K extends ParseKind>(kind: K, bytes: Uint8Array, a
       try {
         resolve(parseHere(kind, bytes, args));
       } catch (err) {
-        reject(err instanceof Error ? err : new Error(String(err)));
+        reject(toError(err));
       }
     };
     pending.set(id, { resolve: resolve as (v: unknown) => void, reject, fallback });
@@ -91,7 +92,7 @@ export function useParsed<K extends ParseKind>(kind: K, bytes: Uint8Array, optio
     try {
       return { status: 'ready', model: parseHere(kind, bytes, args) };
     } catch (err) {
-      return { status: 'error', error: err instanceof Error ? err : new Error(String(err)) };
+      return { status: 'error', error: toError(err) };
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inPlace, kind, bytes, argsKey]);
@@ -102,7 +103,7 @@ export function useParsed<K extends ParseKind>(kind: K, bytes: Uint8Array, optio
     let alive = true;
     parseDocument(kind, bytes, args, options).then(
       (model) => alive && setAsync({ key, result: { status: 'ready', model } }),
-      (err: unknown) => alive && setAsync({ key, result: { status: 'error', error: err instanceof Error ? err : new Error(String(err)) } }),
+      (err: unknown) => alive && setAsync({ key, result: { status: 'error', error: toError(err) } }),
     );
     return () => {
       alive = false;
@@ -174,7 +175,7 @@ export function useWorkbook(kind: 'xlsx' | 'ods', bytes: Uint8Array, options: Vi
       const base: Loaded = { key, workbook: reader.workbook, media: new Map(), sheetErrors: new Map() };
       return reader.first ? merge(base, reader.first) : base;
     } catch (err) {
-      return { key, error: err instanceof Error ? err : new Error(String(err)), media: new Map(), sheetErrors: new Map() };
+      return { key, error: toError(err), media: new Map(), sheetErrors: new Map() };
     }
   }, [kind, bytes, key]);
   const [state, setState] = useState<Loaded>(() => (inPlace ? openHere() : { key, media: new Map(), sheetErrors: new Map() }));
@@ -189,7 +190,7 @@ export function useWorkbook(kind: 'xlsx' | 'ods', bytes: Uint8Array, options: Vi
     try {
       current = merge(current, reader.readSheet(active));
     } catch (err) {
-      current = { ...current, sheetErrors: new Map(current.sheetErrors).set(active, err instanceof Error ? err : new Error(String(err))) };
+      current = { ...current, sheetErrors: new Map(current.sheetErrors).set(active, toError(err)) };
     }
     setState(current);
   }
@@ -213,7 +214,7 @@ export function useWorkbook(kind: 'xlsx' | 'ods', bytes: Uint8Array, options: Vi
       (err: unknown) => {
         if (!alive) return;
         if (err instanceof WorkerLost) setState(openHere());
-        else setState({ key, error: err instanceof Error ? err : new Error(String(err)), media: new Map(), sheetErrors: new Map() });
+        else setState({ key, error: toError(err), media: new Map(), sheetErrors: new Map() });
       },
     );
     return () => {
@@ -232,7 +233,7 @@ export function useWorkbook(kind: 'xlsx' | 'ods', bytes: Uint8Array, options: Vi
       const sheet = current.workbook?.sheets[index];
       if (!sheet?.pending || current.sheetErrors.has(index)) return;
       const fail = (err: unknown) =>
-        setState((s) => (s.key === key ? { ...s, sheetErrors: new Map(s.sheetErrors).set(index, err instanceof Error ? err : new Error(String(err))) } : s));
+        setState((s) => (s.key === key ? { ...s, sheetErrors: new Map(s.sheetErrors).set(index, toError(err)) } : s));
       const reader = local.current?.key === key ? local.current.reader : undefined;
       if (reader) {
         // Normally read during render already (see above).

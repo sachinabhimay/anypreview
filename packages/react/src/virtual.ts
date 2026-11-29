@@ -51,7 +51,7 @@ export function useNearBlocks(containerRef: RefObject<HTMLElement | null>, count
  * The nearest ancestor that actually scrolls vertically (where "near the view" is measured): an
  * overflow box that is shorter than its content. Falls back to the viewer body.
  */
-export function scrollParent(el: HTMLElement): HTMLElement | null {
+function scrollParent(el: HTMLElement): HTMLElement | null {
   for (let p = el.parentElement; p; p = p.parentElement) {
     const o = getComputedStyle(p).overflowY;
     if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight + 1) return p;

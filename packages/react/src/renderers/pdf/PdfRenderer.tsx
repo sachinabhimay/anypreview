@@ -16,6 +16,7 @@ import { PasswordForm } from '../../PasswordForm';
 import { RemoteRangeTransport } from './remote';
 import { useI18n } from '../../messages';
 import type { PrintJob } from '../../print';
+import { toError, warn } from '../../util';
 
 /** Above this the canvas gets too large on phones; text stays sharp enough. */
 const MAX_DEVICE_PIXEL_RATIO = 2;
@@ -91,7 +92,7 @@ export default function PdfRenderer({ data, remote, zoom, rotation, options, onI
       },
       (err: unknown) => {
         // A destroyed task rejects with "Loading aborted"; that is expected after cleanup.
-        if (active) setError(err instanceof Error ? err : new Error(String(err)));
+        if (active) setError(toError(err));
       },
     );
     return () => {
@@ -155,7 +156,7 @@ function PdfDocumentView({ doc, remote, zoom, rotation, onInfo, registerNavigati
     onInfo?.({ print: () => pdfPrintJob(doc) });
     void pdfOutline(doc, m.untitledEntry)
       .then((outline) => alive && onInfo?.({ outline }))
-      .catch((err: unknown) => console.warn('[doc-preview] could not read the PDF outline', err));
+      .catch((err: unknown) => warn('could not read the PDF outline', err));
     return () => {
       alive = false;
     };
@@ -190,7 +191,7 @@ function PdfDocumentView({ doc, remote, zoom, rotation, onInfo, registerNavigati
           await new Promise((r) => setTimeout(r, 0)); // let the page breathe on long documents
         }
       }
-    })().catch((err: unknown) => console.warn('[anypreview] could not read PDF page sizes', err));
+    })().catch((err: unknown) => warn('could not read PDF page sizes', err));
     return () => {
       alive = false;
     };
@@ -211,7 +212,7 @@ function PdfDocumentView({ doc, remote, zoom, rotation, onInfo, registerNavigati
           await new Promise((r) => setTimeout(r, 0));
         }
       }
-    })().catch((err: unknown) => console.warn('[anypreview] could not read PDF page text', err));
+    })().catch((err: unknown) => warn('could not read PDF page text', err));
     return () => {
       alive = false;
     };
@@ -403,7 +404,7 @@ function renderPdfThumbnail(doc: PDFDocumentProxy, pageNumber: number, rotation:
       return task.promise;
     })
     .catch((err: unknown) => {
-      if (!(err instanceof RenderingCancelledException) && !cancelled) console.warn(`[doc-preview] thumbnail ${pageNumber} failed`, err);
+      if (!(err instanceof RenderingCancelledException) && !cancelled) warn(`thumbnail ${pageNumber} failed`, err);
     });
   return () => {
     cancelled = true;
@@ -469,7 +470,7 @@ function PdfPage({ doc, pageNumber, scale, rotation, active, estimate }: { doc: 
     })().catch((err: unknown) => {
       if (err instanceof RenderingCancelledException || cancelled) return;
       setState();
-      console.error(`[anypreview] PDF page ${pageNumber} failed to render`, err);
+      warn(`PDF page ${pageNumber} failed to render`, err);
     });
 
     return () => {

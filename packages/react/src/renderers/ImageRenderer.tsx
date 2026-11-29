@@ -6,6 +6,7 @@ import { useFitScale } from '../fit';
 import { decodeHeic } from './heic';
 import { useI18n } from '../messages';
 import type { PrintJob } from '../print';
+import { toError } from '../util';
 
 /** Formats only some browsers decode natively. */
 const PARTIAL_SUPPORT: Record<string, string> = {
@@ -19,7 +20,7 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
     try {
       return { bytes: new TextEncoder().encode(metafileToSvg(data).svg) };
     } catch (err) {
-      return { error: err instanceof Error ? err.message : String(err) };
+      return { error: toError(err).message };
     }
   }, [data, detection.mime]);
   const mime = converted && 'bytes' in converted ? 'image/svg+xml' : detection.kind === 'svg' ? 'image/svg+xml' : detection.mime;
@@ -50,7 +51,7 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
     setHeic('decoding');
     decodeHeic(data).then(
       (blob) => setHeic({ url: URL.createObjectURL(blob) }),
-      (err: unknown) => setHeic({ error: err instanceof Error ? err.message : String(err) }),
+      (err: unknown) => setHeic({ error: toError(err).message }),
     );
   };
   const shownUrl = heic && typeof heic === 'object' && 'url' in heic ? heic.url : url;

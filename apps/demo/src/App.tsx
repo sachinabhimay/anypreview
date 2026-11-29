@@ -81,7 +81,7 @@ export function App() {
             ▤
           </span>
           <div>
-            <h1>doc-preview</h1>
+            <h1>AnyPreview</h1>
             <p>Open-source document viewer for React — everything renders in your browser.</p>
           </div>
         </div>

@@ -8,32 +8,26 @@ import {
   parseCellRef,
   rangeOf,
   type CellRange,
-  type BorderEdge,
   type Cell,
-  type CellStyle,
-  type FontStyle,
   type Sheet,
-  type SheetComment,
-  type SheetDrawing,
-  type TextRun,
   type Workbook,
 } from '@anypreview/core';
 import type { RendererProps } from '../../types';
-import { fontFamily } from '../../fonts';
-import { ChartView } from '../../chart/ChartView';
 import { useBlobUrls } from '../../useObjectUrl';
 import { CfIcon } from './CfIcon';
-import { ElementView, SlideContext } from '../pptx/slide';
 import { fitNumber, fontString, measureText, useFontsVersion } from './cellFit';
 import { onTabListKeyDown } from '../../a11y';
 import { useI18n } from '../../messages';
-import { cloneForPrint, type PrintJob } from '../../print';
 import { useBlockHeights, useNearBlocks } from '../../virtual';
 import { useWorkbook, type WorkbookState } from '../../parse';
+import { baseCss, edgeCss, fontCss, heavier, horizontalAlign } from './styles';
+import { computeLayout, HEADER_HEIGHT } from './layout';
+import { Runs } from './Runs';
+import { CommentPopover } from './CommentPopover';
+import { drawingBox, DrawingView } from './drawings';
+import { sheetPrintJob } from './print';
+import { ChartSheetView } from './ChartSheetView';
 
-/** Excel's limits: rows and columns beyond these are never laid out. */
-const MAX_ROWS = 1_048_576;
-const MAX_COLS = 16_384;
 /** Sheets with more visible rows than this mount groups of rows only near the view. */
 const VIRTUAL_MIN_ROWS = 2000;
 const BLOCK_ROWS = 100;
@@ -41,7 +35,6 @@ const BLOCK_ROWS = 100;
 const VIRTUAL_MIN_COLS = 64;
 /** Column windows move in steps of this many columns, so scrolling re-renders rarely. */
 const COL_CHUNK = 16;
-const HEADER_HEIGHT = 20;
 const GRIDLINE = '1px solid #e1e1e1';
 /** Horizontal padding plus the right border of a cell. */
 const CELL_CHROME = 7;
@@ -57,165 +50,12 @@ interface SizeOverrides {
   rows: Record<number, number>;
 }
 
-function fontCss(font: Partial<FontStyle>): CSSProperties {
-  const css: CSSProperties = {};
-  if (font.name) css.fontFamily = fontFamily(font.name);
-  if (font.size) css.fontSize = `${font.size}pt`;
-  if (font.bold !== undefined) css.fontWeight = font.bold ? 700 : 400;
-  if (font.italic !== undefined) css.fontStyle = font.italic ? 'italic' : 'normal';
-  const deco = [font.underline && font.underline !== 'none' ? 'underline' : '', font.strike ? 'line-through' : ''].filter(Boolean).join(' ');
-  if (deco) css.textDecoration = deco;
-  if (font.underline === 'double') css.textDecorationStyle = 'double';
-  if (font.color) css.color = font.color;
-  if (font.vertAlign) {
-    css.verticalAlign = font.vertAlign === 'superscript' ? 'super' : 'sub';
-    css.fontSize = `${(font.size ?? 11) * 0.7}pt`;
-  }
-  return css;
-}
-
-const BORDER_CSS: Record<BorderEdge['style'], string> = {
-  thin: '1px solid',
-  hair: '1px dotted',
-  medium: '2px solid',
-  thick: '3px solid',
-  double: '3px double',
-  dashed: '1px dashed',
-  dotted: '1px dotted',
-  mediumDashed: '2px dashed',
-  dashDot: '1px dashed',
-  mediumDashDot: '2px dashed',
-  dashDotDot: '1px dotted',
-  mediumDashDotDot: '2px dotted',
-  slantDashDot: '2px dashed',
-};
-
-const edgeCss = (e: BorderEdge) => `${BORDER_CSS[e.style]} ${e.color}`;
-
-/** Where two cells share an edge and both define a border, the heavier one is drawn (as Excel does). */
-const BORDER_WEIGHT: Record<BorderEdge['style'], number> = {
-  hair: 1, dotted: 2, dashDotDot: 3, dashDot: 4, dashed: 5, thin: 6,
-  mediumDashDotDot: 7, slantDashDot: 8, mediumDashDot: 9, mediumDashed: 10, medium: 11, thick: 12, double: 13,
-};
-
-function heavier(a: BorderEdge | undefined, b: BorderEdge | undefined): BorderEdge | undefined {
-  if (!a) return b;
-  if (!b) return a;
-  return BORDER_WEIGHT[b.style] > BORDER_WEIGHT[a.style] ? b : a;
-}
-
-function horizontalAlign(style: CellStyle, cell: Cell | undefined): CSSProperties['textAlign'] {
-  switch (style.align.horizontal) {
-    case 'left':
-    case 'fill':
-      return 'left';
-    case 'center':
-    case 'centerContinuous':
-    case 'distributed':
-      return 'center';
-    case 'right':
-      return 'right';
-    case 'justify':
-      return 'justify';
-    default:
-      // "General": numbers and dates right, booleans and errors centred, text left.
-      if (!cell) return 'left';
-      if (cell.type === 'number' || cell.type === 'date') return 'right';
-      if (cell.type === 'boolean' || cell.type === 'error') return 'center';
-      return 'left';
-  }
-}
-
-/** Static part of a style, shared by every cell using it. */
-function baseCss(style: CellStyle): CSSProperties {
-  const css: CSSProperties = { ...fontCss(style.font) };
-  if (style.fill?.gradient) css.backgroundImage = style.fill.gradient;
-  else if (style.fill?.color) css.backgroundColor = style.fill.color;
-  css.verticalAlign = style.align.vertical === 'top' ? 'top' : style.align.vertical === 'center' ? 'middle' : 'bottom';
-  css.whiteSpace = style.align.wrap ? 'pre-wrap' : 'pre';
-  if (style.align.wrap) css.overflowWrap = 'anywhere';
-  if (style.align.indent) {
-    const pad = 2 + style.align.indent * 9;
-    if (style.align.horizontal === 'right') css.paddingRight = pad;
-    else css.paddingLeft = pad;
-  }
-  return css;
-}
-
-function Runs({ runs }: { runs: TextRun[] }) {
-  return (
-    <>
-      {runs.map((r, i) => (
-        <span key={i} style={r.font ? fontCss(r.font) : undefined}>
-          {r.text}
-        </span>
-      ))}
-    </>
-  );
-}
-
 interface Selection {
   /** The active cell (shown in the formula bar). */
   row: number;
   col: number;
   /** The range's other corner when more than one cell is selected. */
   end?: { row: number; col: number };
-}
-
-interface Layout {
-  rows: number[];
-  cols: number[];
-  truncatedRows: boolean;
-  truncatedCols: boolean;
-  /** "r,c" of the top-left cell → spans in visible rows/cols. */
-  spans: Map<string, { rowSpan: number; colSpan: number; r2: number; c2: number }>;
-  covered: Set<string>;
-}
-
-function computeLayout(sheet: Sheet): Layout {
-  // Show the used range plus some empty grid, like Excel does.
-  const wantCols = Math.min(MAX_COLS, Math.max(sheet.colCount + 3, 12));
-  const allCols: number[] = [];
-  for (let c = 0; c < wantCols; c++) if (!sheet.cols.get(c)?.hidden) allCols.push(c);
-  const wantRows = Math.min(MAX_ROWS, Math.max(sheet.rowCount + 10, 40));
-  const rows: number[] = [];
-  for (let r = 0; r < wantRows; r++) if (!sheet.rows.get(r)?.hidden) rows.push(r);
-
-  const spans: Layout['spans'] = new Map();
-  const covered = new Set<string>();
-  // First index in a sorted list at or after `v` (layouts can have a million rows).
-  const lowerBound = (list: number[], v: number) => {
-    let lo = 0;
-    let hi = list.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (list[mid]! < v) lo = mid + 1;
-      else hi = mid;
-    }
-    return lo;
-  };
-  const between = (list: number[], a: number, b: number) => {
-    const out: number[] = [];
-    for (let i = lowerBound(list, a); i < list.length && list[i]! <= b; i++) out.push(list[i]!);
-    return out;
-  };
-  for (const m of sheet.merges) {
-    // Span counts only visible rows/columns; anchor at the first visible cell of the range.
-    const vr = between(rows, m.r1, m.r2);
-    const vc = between(allCols, m.c1, m.c2);
-    if (!vr.length || !vc.length) continue;
-    const anchor = `${vr[0]},${vc[0]}`;
-    spans.set(anchor, { rowSpan: vr.length, colSpan: vc.length, r2: m.r2, c2: m.c2 });
-    for (const r of vr) for (const c of vc) if (`${r},${c}` !== anchor) covered.add(`${r},${c}`);
-  }
-  return {
-    rows,
-    cols: allCols,
-    truncatedRows: rows.length < sheet.rowCount - [...sheet.rows.values()].filter((r) => r.hidden).length,
-    truncatedCols: sheet.colCount > MAX_COLS,
-    spans,
-    covered,
-  };
 }
 
 export default function XlsxRenderer({ data, detection, zoom: zoomRequest, options, onInfo, registerNavigation }: RendererProps) {
@@ -301,7 +141,7 @@ function WorkbookView({
       },
     });
     return () => registerNavigation?.(null);
-  }, [visible, registerNavigation]);
+  }, [visible, registerNavigation, setActive]);
   const media = useBlobUrls(wb.media, () => [...wb.media].map(([p, m]) => [p, new Blob([m.bytes as BlobPart], { type: m.mime })] as [string, Blob]));
 
   const followLink = (href: string) => {
@@ -893,6 +733,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
       el.removeEventListener('scroll', update);
       ro.disconnect();
     };
+    // screenScale reads the DOM each call; it is a new function every render on purpose.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [colsVirtual, windowFor, rowHeaderWidth, zoom]);
   /** Scroll so sheet column `c` is in view even if it is not mounted (it mounts on arrival). */
@@ -964,7 +805,6 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
       },
     });
     return () => onInfo?.({ searchIndex: undefined });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [virtual, colsVirtual, blocks, layout, sheet, onInfo]);
 
   return (
@@ -1237,246 +1077,6 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
         <div className="dp-xl__truncated">
           {m.largeSheet(layout.rows.length, layout.cols.length)}
         </div>
-      )}
-    </div>
-  );
-}
-
-/** A note or comment thread, placed beside its cell like Excel's hover card. */
-function CommentPopover({ comment, table, canvas, rtl }: { comment: SheetComment; table: React.RefObject<HTMLTableElement | null>; canvas: React.RefObject<HTMLDivElement | null>; rtl: boolean }) {
-  const [pos, setPos] = useState<{ x: number; y: number }>();
-  const { m, locale } = useI18n();
-  useLayoutEffect(() => {
-    const td = table.current?.querySelector<HTMLElement>(`[data-cell="${comment.row},${comment.col}"]`);
-    const host = canvas.current;
-    if (!td || !host) {
-      setPos(undefined);
-      return;
-    }
-    const scale = host.offsetWidth ? host.getBoundingClientRect().width / host.offsetWidth : 1;
-    const a = td.getBoundingClientRect();
-    const h = host.getBoundingClientRect();
-    setPos({ x: ((rtl ? a.left : a.right) - h.left) / scale + (rtl ? -8 : 8), y: (a.top - h.top) / scale });
-  }, [comment, table, canvas, rtl]);
-  if (!pos) return null;
-  const date = (iso?: string) => {
-    if (!iso) return '';
-    const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
-  };
-  return (
-    <div
-      className={`dp-xl__comment${comment.threaded ? ' dp-xl__comment--thread' : ''}`}
-      role="note"
-      aria-label={comment.threaded ? m.comment : m.note}
-      style={rtl ? { right: `calc(100% - ${pos.x}px)`, top: pos.y } : { left: pos.x, top: pos.y }}
-    >
-      {comment.thread.map((e, i) => (
-        <div key={i} className="dp-xl__comment-entry">
-          {(e.author || e.date) && comment.threaded && (
-            <div className="dp-xl__comment-head">
-              <strong>{e.author ?? m.unknownAuthor}</strong>
-              {e.date && <span>{date(e.date)}</span>}
-            </div>
-          )}
-          <div className="dp-xl__comment-body">{e.runs ? <Runs runs={e.runs} /> : e.text}</div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** Pixel position of a drawing over the grid, from its cell anchors and the visible column/row sizes. */
-function drawingBox(
-  d: SheetDrawing,
-  sheet: Sheet,
-  layout: { rows: number[]; cols: number[] },
-  rowHeaderWidth: number,
-  colWidth: (c: number) => number,
-  rowHeight: (r: number) => number,
-): { x: number; y: number; w: number; h: number } | undefined {
-  const xOf = (col: number, off: number) => {
-    let x = rowHeaderWidth;
-    for (const c of layout.cols) {
-      if (c >= col) break;
-      x += colWidth(c);
-    }
-    // Beyond the rendered columns: extend with default widths.
-    const last = layout.cols[layout.cols.length - 1] ?? -1;
-    if (col > last + 1) x += (col - last - 1) * sheet.defaultColWidth;
-    return x + (sheet.cols.get(col)?.hidden ? 0 : off);
-  };
-  const yOf = (row: number, off: number) => {
-    let y = HEADER_HEIGHT;
-    for (const r of layout.rows) {
-      if (r >= row) break;
-      y += rowHeight(r);
-    }
-    const last = layout.rows[layout.rows.length - 1] ?? -1;
-    if (row > last + 1) y += (row - last - 1) * sheet.defaultRowHeight;
-    return y + (sheet.rows.get(row)?.hidden ? 0 : off);
-  };
-  if (d.from) {
-    const x = xOf(d.from.col, d.from.colOff);
-    const y = yOf(d.from.row, d.from.rowOff);
-    if (d.to) return { x, y, w: Math.max(1, xOf(d.to.col, d.to.colOff) - x), h: Math.max(1, yOf(d.to.row, d.to.rowOff) - y) };
-    if (d.size) return { x, y, ...{ w: d.size.w, h: d.size.h } };
-  }
-  if (d.pos && d.size) return { x: rowHeaderWidth + d.pos.x, y: HEADER_HEIGHT + d.pos.y, w: d.size.w, h: d.size.h };
-  return undefined;
-}
-
-function DrawingView({ d, box, media }: { d: SheetDrawing; box: { x: number; y: number; w: number; h: number }; media: Map<string, string> }) {
-  const style: CSSProperties = { position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h };
-  const { m } = useI18n();
-  if (d.kind === 'chart' && d.chart) {
-    return (
-      <div className="dp-xl__drawing" style={style}>
-        <ChartView chart={d.chart} width={box.w} height={box.h} label={d.name} />
-      </div>
-    );
-  }
-  if (d.kind === 'shapes' && d.elements && d.frame) {
-    // The shapes keep their own coordinates; map their bounding frame onto the anchor box.
-    const sx = d.frame.w ? box.w / d.frame.w : 1;
-    const sy = d.frame.h ? box.h / d.frame.h : 1;
-    return (
-      <div className="dp-xl__drawing dp-xl__shapes" style={style}>
-        <div style={{ position: 'absolute', left: 0, top: 0, width: d.frame.w, height: d.frame.h, transform: `scale(${sx}, ${sy})`, transformOrigin: 'top left' }}>
-          <div style={{ position: 'absolute', left: -d.frame.x, top: -d.frame.y }}>
-            <SlideContext.Provider value={{ media, onSlideLink: () => {} }}>
-              {d.elements.map((el, i) => (
-                <ElementView key={i} el={el} />
-              ))}
-            </SlideContext.Provider>
-          </div>
-        </div>
-      </div>
-    );
-  }
-  const url = d.src ? media.get(d.src) : undefined;
-  if (d.kind === 'image' && url) {
-    return <img className="dp-xl__drawing" src={url} alt={d.name ?? ''} style={{ ...style, objectFit: 'fill' }} draggable={false} />;
-  }
-  return (
-    <div className="dp-xl__drawing dp-xl__drawing--placeholder" style={style}>
-      {d.name ?? m.drawing}
-    </div>
-  );
-}
-
-/** A chart sheet: one chart filling the view. */
-/** Printable area (CSS px) that fits both Letter and A4 with the print margins: long and short side. */
-const PRINT_LONG = 940;
-const PRINT_SHORT = 680;
-
-/**
- * The sheet on screen, as Excel prints it by default: the used range (plus any drawings), no
- * headings or gridlines, no selection, scaled to fit the page width.
- */
-function sheetPrintJob(root: HTMLElement): PrintJob {
-  const chart = root.querySelector('.dp-xl__chartsheet');
-  if (chart) {
-    const copy = cloneForPrint(chart);
-    copy.style.width = '100%';
-    return { flow: copy, landscape: true };
-  }
-  const canvas = root.querySelector<HTMLElement>('.dp-xl__canvas');
-  const table = canvas?.querySelector<HTMLTableElement>('table');
-  if (!canvas || !table) return {};
-  const headerW = parseFloat(table.querySelector<HTMLElement>('colgroup col')?.style.width ?? '') || 0;
-  const headerH = parseFloat((table.tHead?.rows[0] as HTMLElement | undefined)?.style.height ?? '') || 20;
-  const rows = [...table.tBodies[0]!.rows];
-  // Extent of drawings (charts, pictures, shapes) in sheet px, so they are kept whole.
-  let drawRight = 0;
-  let drawBottom = 0;
-  for (const d of canvas.querySelectorAll<HTMLElement>('.dp-xl__drawing')) {
-    drawRight = Math.max(drawRight, (parseFloat(d.style.left) || 0) + (parseFloat(d.style.width) || 0));
-    drawBottom = Math.max(drawBottom, (parseFloat(d.style.top) || 0) + (parseFloat(d.style.height) || 0));
-  }
-  // Used range: the last row / column with something in it.
-  let lastRow = -1;
-  rows.forEach((tr, i) => {
-    if ([...tr.cells].some((td) => td.tagName === 'TD' && (td.textContent?.trim() || td.querySelector('img, svg')))) lastRow = i;
-  });
-  // Last used column, from cell positions and the column widths (sheet px, unaffected by zoom).
-  const dataCols = [...table.querySelectorAll<HTMLElement>('col[data-col]')].map((c) => ({ c: Number(c.dataset.col), w: parseFloat(c.style.width) || 0 }));
-  let lastIdx = -1;
-  for (const td of table.querySelectorAll<HTMLTableCellElement>('tbody td')) {
-    if (!td.textContent?.trim() && !td.querySelector('img, svg')) continue;
-    const c = Number(td.dataset.cell?.split(',')[1]);
-    lastIdx = Math.max(lastIdx, dataCols.findIndex((x) => x.c === c) + td.colSpan - 1);
-  }
-  const cellsWidth = dataCols.slice(0, lastIdx + 1).reduce((a, x) => a + x.w, 0);
-  let y = headerH;
-  let keepRows = 0;
-  let height = 0;
-  rows.forEach((tr, i) => {
-    if (i <= lastRow || y < drawBottom) {
-      keepRows = i + 1;
-      height = y + (parseFloat(tr.style.height) || tr.offsetHeight) - headerH;
-    }
-    y += parseFloat(tr.style.height) || tr.offsetHeight;
-  });
-  height = Math.max(height, drawBottom - headerH);
-  const width = Math.max(cellsWidth, drawRight - headerW, 1);
-
-  const copy = cloneForPrint(canvas);
-  copy.style.zoom = '1';
-  copy.querySelector('.dp-xl__range')?.remove();
-  // Spacers for columns not mounted (wide sheets): the copy keeps the mounted columns only.
-  copy.querySelectorAll('.dp-xl__colgap').forEach((el) => el.remove());
-  const copyRows = [...copy.querySelectorAll('tbody > tr')];
-  copyRows.slice(keepRows).forEach((tr) => tr.remove());
-  for (const td of copy.querySelectorAll<HTMLElement>('td')) {
-    td.classList.remove('dp-xl__sel', 'dp-xl__inrange', 'dp-xl__hasnote', 'dp-xl__hasthread');
-    td.removeAttribute('aria-selected');
-    // Gridlines are for the screen (Excel doesn't print them by default).
-    for (const side of ['Right', 'Bottom'] as const) {
-      if (td.style[`border${side}Color`] === 'rgb(225, 225, 225)') td.style[`border${side}Color`] = 'transparent';
-    }
-    if (td.style.position === 'sticky') td.style.position = '';
-    td.style.boxShadow = '';
-  }
-  // Fit the width; and if it then only just misses one page, fit that page too (as Excel scales).
-  const landscape = width > PRINT_SHORT;
-  const [pageW, pageH] = landscape ? [PRINT_LONG, PRINT_SHORT] : [PRINT_SHORT, PRINT_LONG];
-  let zoom = Math.min(1, pageW / Math.max(1, width));
-  if (height * zoom > pageH && height * zoom < pageH * 1.15) zoom = pageH / height;
-  const clip = document.createElement('div');
-  clip.style.cssText = `overflow:hidden;width:${width}px;height:${height}px;zoom:${zoom}`;
-  copy.style.marginLeft = `${-headerW}px`;
-  copy.style.marginTop = `${-headerH}px`;
-  clip.append(copy);
-  return {
-    flow: clip,
-    landscape,
-    css: '.dp-print .dp-xl__colhead, .dp-print .dp-xl__rowhead, .dp-print .dp-xl__corner { visibility: hidden; } .dp-print .dp-xl__resize { display: none; } .dp-print tr { break-inside: avoid; }',
-  };
-}
-
-function ChartSheetView({ sheet, zoom }: { sheet: Sheet; zoom: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ w: 800, h: 500 });
-  const { m } = useI18n();
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const update = () => setSize({ w: Math.max(200, el.clientWidth - 32), h: Math.max(160, el.clientHeight - 32) });
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const chart = sheet.drawings.find((d) => d.kind === 'chart')?.chart;
-  return (
-    <div ref={ref} className="dp-xl__chartsheet">
-      {chart ? (
-        <div style={{ zoom }}>
-          <ChartView chart={chart} width={size.w / zoom} height={size.h / zoom} label={sheet.name} />
-        </div>
-      ) : (
-        <div className="dp-message">{m.noChart}</div>
       )}
     </div>
   );

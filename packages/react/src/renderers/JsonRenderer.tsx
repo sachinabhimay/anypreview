@@ -5,6 +5,7 @@ import { onTabListKeyDown } from '../a11y';
 import { useI18n } from '../messages';
 import { useParsed } from '../parse';
 import { useBlockHeights, useNearBlocks } from '../virtual';
+import { ARRAY, keyText, OBJECT, openTo, rowText, summarizer, visibleRows } from './jsonRows';
 
 /** Rows per block; trees with more rows than VIRTUAL_MIN_ROWS mount only the blocks near the view. */
 const BLOCK_ROWS = 200;
@@ -15,57 +16,7 @@ const ROW_PX = 21.45;
 const RAW_BLOCK = 500;
 const RAW_VIRTUAL_MIN = 3000;
 
-const ARRAY = 4;
-const OBJECT = 5;
 const CLASS = ['dp-json__null', 'dp-json__bool', 'dp-json__number', 'dp-json__string'];
-
-/**
- * The visible rows of the tree: node `i` opening (as `i`), and the closing bracket of each open
- * container with children (as `~i`, i.e. -i - 1).
- */
-function visibleRows(tree: JsonTree, open: Uint8Array): Int32Array {
-  const rows: number[] = [];
-  const closers: number[] = [];
-  let i = 0;
-  while (i < tree.count) {
-    rows.push(i);
-    const container = tree.kind[i] === ARRAY || tree.kind[i] === OBJECT;
-    if (container && open[i] && tree.size[i]) {
-      closers.push(i);
-      i++;
-    } else i = tree.end[i]!;
-    while (closers.length && tree.end[closers[closers.length - 1]!] === i) rows.push(~closers.pop()!);
-  }
-  return Int32Array.from(rows);
-}
-
-/** Containers shallower than `depth` start open. */
-function openTo(tree: JsonTree, depth: number): Uint8Array {
-  const open = new Uint8Array(tree.count);
-  for (let i = 0; i < tree.count; i++) if (tree.depth[i]! < depth) open[i] = 1;
-  return open;
-}
-
-const summary = (tree: JsonTree, i: number) => `${tree.size[i]} ${tree.kind[i] === ARRAY ? 'items' : 'keys'}`;
-const keyText = (tree: JsonTree, i: number) => {
-  const k = jsonKey(tree, i);
-  return k !== undefined ? `${JSON.stringify(k)}: ` : '';
-};
-
-/** A row's text as drawn (for the search index). */
-function rowText(tree: JsonTree, open: Uint8Array, row: number): string {
-  if (row < 0) {
-    const i = ~row;
-    return `${tree.kind[i] === ARRAY ? ']' : '}'}${tree.last[i] ? '' : ','}`;
-  }
-  const i = row;
-  const comma = tree.last[i] ? '' : ',';
-  const kind = tree.kind[i]!;
-  if (kind !== ARRAY && kind !== OBJECT) return `${keyText(tree, i)}${jsonText(tree, i)}${comma}`;
-  const [o, c] = kind === ARRAY ? ['[', ']'] : ['{', '}'];
-  if (!tree.size[i]) return `${keyText(tree, i)}${o}${c}${comma}`;
-  return open[i] ? `${keyText(tree, i)}${o}` : `${keyText(tree, i)}${o}${summary(tree, i)}${c}${comma}`;
-}
 
 export default function JsonRenderer({ data, detection, options, onInfo }: RendererProps) {
   // Large files are parsed into the flat tree in the worker.
@@ -97,6 +48,7 @@ export default function JsonRenderer({ data, detection, options, onInfo }: Rende
 
 function JsonView({ tree, view, setView, onInfo }: { tree: JsonTree; view: 'tree' | 'raw'; setView: (v: 'tree' | 'raw') => void; onInfo: RendererProps['onInfo'] }) {
   const { m } = useI18n();
+  const summary = useMemo(() => summarizer(m), [m]);
   const [open, setOpen] = useState(() => openTo(tree, 2));
   const rows = useMemo(() => visibleRows(tree, open), [tree, open]);
   const toggle = useCallback((i: number) => {
@@ -130,7 +82,7 @@ function JsonView({ tree, view, setView, onInfo }: { tree: JsonTree; view: 'tree
         units: blockCount,
         text: (b) => {
           let out = '';
-          for (let k = b * BLOCK_ROWS; k < Math.min(rows.length, (b + 1) * BLOCK_ROWS); k++) out += `${rowText(tree, open, rows[k]!)}\n`;
+          for (let k = b * BLOCK_ROWS; k < Math.min(rows.length, (b + 1) * BLOCK_ROWS); k++) out += `${rowText(tree, open, rows[k]!, summary)}\n`;
           return out;
         },
         element,
@@ -138,7 +90,7 @@ function JsonView({ tree, view, setView, onInfo }: { tree: JsonTree; view: 'tree
       },
     });
     return () => onInfo?.({ searchIndex: undefined });
-  }, [view, virtual, blockCount, rows, tree, open, onInfo]);
+  }, [view, virtual, blockCount, rows, tree, open, summary, onInfo]);
 
   const row = (r: number) => <JsonRow key={r} tree={tree} row={r} open={open} onToggle={toggle} />;
 
@@ -231,7 +183,7 @@ function JsonRow({ tree, row, open, onToggle }: { tree: JsonTree; row: number; o
       {!isOpen && (
         <>
           <button type="button" className="dp-json__summary" onClick={() => onToggle(i)}>
-            {summary(tree, i)}
+            {summarizer(m)(tree, i)}
           </button>
           {c}
           {comma}

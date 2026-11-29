@@ -1,4 +1,4 @@
-/* doc-preview viewer styles. Override any --dp-* variable on .dp-root to theme it. */
+/* AnyPreview viewer styles. Override any --dp-* variable on .dp-root to theme it. */
 
 .dp-root {
   --dp-bg: #ffffff;

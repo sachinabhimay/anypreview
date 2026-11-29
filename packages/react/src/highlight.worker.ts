@@ -4,6 +4,7 @@ import { createHighlighterCore, type HighlighterCore, type LanguageRegistration,
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 import { highlightLines } from './renderers/highlight-core';
 import type { HighlightRequest, HighlightResponse } from './renderers/highlight';
+import { toError } from './util';
 
 let highlighter: Promise<HighlighterCore> | undefined;
 /** The job being worked on; a newer start or a cancel stops the old one between blocks. */
@@ -35,6 +36,6 @@ self.onmessage = async (e: MessageEvent<HighlightRequest>) => {
     }
     post({ type: 'done', job });
   } catch (err) {
-    post({ type: 'error', job, message: err instanceof Error ? err.message : String(err) });
+    post({ type: 'error', job, message: toError(err).message });
   }
 };

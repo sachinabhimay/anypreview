@@ -38,7 +38,7 @@
     "access": "public"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "type": "module",
   "sideEffects": [
@@ -65,7 +65,8 @@
     "src/styles.css"
   ],
   "scripts": {
-    "build": "vite build && tsc -p tsconfig.build.json && node ../../scripts/fix-dts-extensions.mjs dist"
+    "build": "vite build && tsc -p tsconfig.build.json && node ../../scripts/fix-dts-extensions.mjs dist",
+    "test": "vitest run"
   },
   "peerDependencies": {
     "react": ">=18.3",

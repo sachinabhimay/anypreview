@@ -1,5 +1,6 @@
 // Parses Office, OpenDocument and CSV files off the main thread (see parse.ts).
 import { openWorkbook, PARSERS, type ParseRequest, type ParseResponse, type SessionRequest, type WorkbookReader } from './parsers';
+import { toError } from './util';
 
 /** Workbooks kept open between requests, by the id of the request that opened them. */
 const open = new Map<number, WorkbookReader>();
@@ -30,7 +31,7 @@ self.onmessage = (e: MessageEvent<ParseRequest | SessionRequest>) => {
   try {
     reply = { id, model: handle(e.data) };
   } catch (err) {
-    const error = err instanceof Error ? err : new Error(String(err));
+    const error = toError(err);
     reply = { id, error: { name: error.name, message: error.message } };
   }
   (self as unknown as Worker).postMessage(reply);

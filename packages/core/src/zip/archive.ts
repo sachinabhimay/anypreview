@@ -118,7 +118,7 @@ export function readZip(bytes: Uint8Array): ZipArchive {
  * they would take far more memory than the file suggests.
  */
 export const ZIP_BOMB_RATIO = 200;
-export const ZIP_BOMB_MIN_SIZE = 16 * 1024 * 1024;
+const ZIP_BOMB_MIN_SIZE = 16 * 1024 * 1024;
 
 /** An archive that would unpack to far more than its size suggests (a "zip bomb"). */
 export class ZipBombError extends Error {

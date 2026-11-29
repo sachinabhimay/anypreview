@@ -484,7 +484,7 @@ export function parseOdt(bytes: Uint8Array): DocxDocument {
     } else if (m) current.master = m;
     current.blocks.push(c);
   }
-  groups.forEach((g, i) => {
+  groups.forEach((g) => {
     const { page, header, footer } = pageFor(g.master);
     sections.push({
       page,

@@ -127,6 +127,9 @@ function decode2D(bits: Bits, width: number, ref: number[], out: number[]) {
     return i;
   };
   // Valid lines always move a0 right; damaged ones might not, so cap the work per line.
+  // Each `bits.bit()` in the else-if chain below reads the next bit of the mode code, so the
+  // conditions only look alike.
+  /* oxlint-disable no-dupe-else-if */
   for (let guard = 0; a0 < width; guard++) {
     if (guard > width * 2 + 16) throw new Error('CCITT line does not advance');
     const k = findB1();
@@ -174,6 +177,7 @@ function decode2D(bits: Bits, width: number, ref: number[], out: number[]) {
     }
     if (a0 < 0) a0 = 0;
   }
+  /* oxlint-enable no-dupe-else-if */
 }
 
 export interface CcittOptions {

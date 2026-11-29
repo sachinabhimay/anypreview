@@ -5,6 +5,7 @@
  */
 import { PDFDataRangeTransport } from 'pdfjs-dist';
 import type { RemoteFile } from '@anypreview/core';
+import { warn } from '../../util';
 
 export class RemoteRangeTransport extends PDFDataRangeTransport {
   readonly #remote: RemoteFile;
@@ -36,7 +37,7 @@ export class RemoteRangeTransport extends PDFDataRangeTransport {
     } catch (err) {
       if (this.#abort.signal.aborted) return;
       if (attempts > 1) return this.#fetch(begin, end, attempts - 1);
-      console.warn('[anypreview] could not read part of the PDF', err);
+      warn('could not read part of the PDF', err);
     }
   }
 

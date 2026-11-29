@@ -555,7 +555,10 @@ function renderCartesian(plots: PlotGroup[], model: ChartModel, area: Rect, inne
           const v = norm(raw, i);
           const start = stacked ? (v >= 0 ? posAcc[i] : negAcc[i]) : 0;
           const end = start + v;
-          if (stacked) v >= 0 ? (posAcc[i] = end) : (negAcc[i] = end);
+          if (stacked) {
+            if (v >= 0) posAcc[i] = end;
+            else negAcc[i] = end;
+          }
           const offset = -groupW / 2 + (stacked ? 0 : si * barW * (1 - overlap));
           const a = scale.map(start);
           const b = scale.map(end);

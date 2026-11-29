@@ -37,7 +37,7 @@ function sp({ name, x, y, w, h, geom = 'rect', av = '', fill = '', ln = '', text
 }
 
 const phSp = (name, type, idx, text, pos) =>
-  sp({ name, ph: `<p:ph${type ? ` type="${type}"` : ''}${idx !== undefined ? ` idx="${idx}"` : ''}/>`, style: false, text, bodyPr: '<a:bodyPr/>', ...(pos ?? {}) });
+  sp({ name, ph: `<p:ph${type ? ` type="${type}"` : ''}${idx !== undefined ? ` idx="${idx}"` : ''}/>`, style: false, text, bodyPr: '<a:bodyPr/>', ...pos });
 
 const tree = (shapes) => `<p:cSld>BG<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${shapes.join('')}</p:spTree></p:cSld>`;
 

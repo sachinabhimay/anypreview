@@ -32,6 +32,7 @@ import { createI18n, I18nContext, useI18n, type I18n, type Messages, type PageKi
 import { cloneForPrint, printJob, type PrintJob } from './print';
 import { useDocument, type DocumentState } from './useDocument';
 import type { NavigationHandle, OutlineItem, RendererDefinition, RendererInfo, RendererProps, ResolvedTheme, ThemeMode, ThumbnailProvider, ViewerOptions, Zoom } from './types';
+import { downloadBytes, toError, warn } from './util';
 
 /** Everything that configures a viewer (all `<DocViewer>` props except its layout and look). */
 export interface DocViewerOptions extends ViewerOptions {
@@ -408,7 +409,7 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
       await printJob(job, { title: doc.fileName, lang: i18n.locale, dir: i18n.dir });
       setAnnouncement('');
     } catch (err) {
-      console.error('[doc-preview] printing failed', err);
+      warn('printing failed', err);
       setAnnouncement(m.printFailed);
     } finally {
       setPrinting(false);
@@ -417,19 +418,12 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
 
   const download = useCallback(() => {
     if (doc.status !== 'ready') return;
-    const save = (bytes: Uint8Array, type: string) => {
-      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = doc.fileName ?? `document.${doc.detection.ext}`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    };
+    const save = (bytes: Uint8Array, type: string) => downloadBytes(bytes, doc.fileName ?? `document.${doc.detection.ext}`, type);
     // A file read in pieces is fetched whole only when someone asks to keep it.
     if (doc.remote) {
       loadSource(source).then(
         (file) => save(file.bytes, doc.detection.mime),
-        (err: unknown) => callbacks.current.onError?.(err instanceof Error ? err : new Error(String(err))),
+        (err: unknown) => callbacks.current.onError?.(toError(err)),
       );
       return;
     }
@@ -727,7 +721,7 @@ function OfficeUnlock({ data, password, onUnlocked }: { data: Uint8Array; passwo
         return 'ok';
       } catch (err) {
         if (err instanceof WrongPasswordError) return 'wrong';
-        setError(err instanceof Error ? err.message : String(err));
+        setError(toError(err).message);
         return 'failed';
       }
     },

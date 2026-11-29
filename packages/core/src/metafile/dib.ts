@@ -23,7 +23,7 @@ function crc32(data: Uint8Array): number {
 }
 
 /** RGBA pixels (row-major, top-down) → PNG bytes. */
-export function encodePng(width: number, height: number, rgba: Uint8Array): Uint8Array {
+function encodePng(width: number, height: number, rgba: Uint8Array): Uint8Array {
   const raw = new Uint8Array((width * 4 + 1) * height);
   for (let y = 0; y < height; y++) raw.set(rgba.subarray(y * width * 4, (y + 1) * width * 4), y * (width * 4 + 1) + 1);
   const chunk = (type: string, data: Uint8Array) => {

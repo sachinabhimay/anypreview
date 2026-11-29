@@ -3,6 +3,7 @@ import { readZip, readZipEntry, type ZipArchive, type ZipEntry } from '@anyprevi
 import type { RendererProps } from '../types';
 import { DocViewer } from '../DocViewer';
 import { useI18n } from '../messages';
+import { downloadBytes, toError } from '../util';
 
 interface Node {
   name: string;
@@ -91,7 +92,7 @@ export default function ZipRenderer({ data, theme, options }: RendererProps) {
     try {
       return { zip: readZip(data) };
     } catch (err) {
-      return { error: err instanceof Error ? err : new Error(String(err)) };
+      return { error: toError(err) };
     }
   }, [data]);
   const { m, bytes } = useI18n();
@@ -111,7 +112,7 @@ export default function ZipRenderer({ data, theme, options }: RendererProps) {
     try {
       return { bytes: readZipEntry(data, selected) };
     } catch (err) {
-      return { error: err instanceof Error ? err.message : String(err) };
+      return { error: toError(err).message };
     }
   }, [data, selected]);
 
@@ -127,12 +128,7 @@ export default function ZipRenderer({ data, theme, options }: RendererProps) {
   const name = selected?.path.split('/').pop();
   const download = () => {
     if (!content || !('bytes' in content) || !name) return;
-    const url = URL.createObjectURL(new Blob([content.bytes as BlobPart]));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadBytes(content.bytes, name);
   };
 
   return (

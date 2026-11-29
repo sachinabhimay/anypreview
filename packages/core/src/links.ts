@@ -12,6 +12,7 @@ const SAFE_SCHEMES = new Set(['http', 'https', 'mailto', 'tel']);
  */
 export function safeHref(href: string | undefined): string | undefined {
   if (!href) return undefined;
+  // oxlint-disable-next-line no-control-regex -- browsers drop these control characters, so must we
   const clean = href.replace(/[\t\n\r]/g, '').replace(/^[\u0000- ]+|[\u0000- ]+$/g, '');
   if (!clean) return undefined;
   const scheme = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(clean)?.[1];

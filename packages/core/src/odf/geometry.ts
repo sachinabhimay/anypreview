@@ -255,7 +255,8 @@ export function enhancedGeometry(geom: XmlElement, w: number, h: number): Geomet
           const [ex, ey] = v as [number, number];
           const rx = Math.abs(ex - cur[0]);
           const ry = Math.abs(ey - cur[1]);
-          const sweep = horizontal === ex > cur[0] === ey > cur[1] ? 1 : 0;
+          // Sweep flag: (starts horizontal ⇔ moves right) ⇔ moves down.
+          const sweep = (horizontal === (ex > cur[0])) === (ey > cur[1]) ? 1 : 0;
           d += ` A${f(rx * sx)} ${f(ry * sy)} 0 0 ${sweep} ${f(X(ex))} ${f(Y(ey))}`;
           cur = [ex, ey];
           horizontal = !horizontal;

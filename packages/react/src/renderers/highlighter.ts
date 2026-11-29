@@ -49,7 +49,7 @@ function readable(hl: HighlighterCore, theme: string, backgrounds: string[]): Re
 }
 
 /** Resolve a language id or alias to a bundled grammar id, or undefined if Shiki lacks it. */
-export function resolveLanguage(lang: string | undefined): string | undefined {
+function resolveLanguage(lang: string | undefined): string | undefined {
   if (!lang) return undefined;
   const id = lang.toLowerCase();
   if (id in bundledLanguages) return id;

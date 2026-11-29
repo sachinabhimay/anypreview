@@ -48,7 +48,7 @@ const MODES: Array<[Zoom, keyof Messages]> = [
 const isDigit = (cp: number) => /\p{Nd}/u.test(String.fromCodePoint(cp));
 
 /** Any Unicode decimal digits → ASCII ("١٢" → "12"): digits come in runs of ten from zero. */
-export function asciiDigits(text: string): string {
+function asciiDigits(text: string): string {
   return text.replace(/\p{Nd}/gu, (d) => {
     const cp = d.codePointAt(0)!;
     let start = cp;
@@ -61,7 +61,6 @@ function PageBox({ page, pageCount, label, onGoTo }: { page: number; pageCount: 
   const [draft, setDraft] = useState(String(page));
   useEffect(() => setDraft(String(page)), [page]);
   const { m, num } = useI18n();
-  const name = m.pageName(label);
   const prevLabel = m.previousPage(label);
   const nextLabel = m.nextPage(label);
   const commit = () => {

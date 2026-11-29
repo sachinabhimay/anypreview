@@ -27,7 +27,7 @@ export const SlideContext = createContext<SlideRenderContext>({ media: new Map()
 // ---------- fills ----------
 
 /** CSS background for a fill (slide backgrounds, table cells). */
-export function fillCss(fill: ShapeFill | undefined, media: Map<string, string>): CSSProperties {
+function fillCss(fill: ShapeFill | undefined, media: Map<string, string>): CSSProperties {
   if (!fill || fill.type === 'none') return {};
   if (fill.type === 'solid') return { backgroundColor: fill.color };
   if (fill.type === 'gradient') {
@@ -173,7 +173,7 @@ function Paragraph({ p, first }: { p: TextParagraph; first: boolean }) {
   );
 }
 
-export function TextBodyView({ body, style }: { body: TextBody; style?: CSSProperties }) {
+function TextBodyView({ body, style }: { body: TextBody; style?: CSSProperties }) {
   const css: CSSProperties = {
     position: 'absolute',
     inset: 0,

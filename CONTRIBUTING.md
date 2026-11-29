@@ -16,7 +16,8 @@ Open an issue with:
 npm install
 npm run dev          # demo app at http://localhost:5173
 npm run dev:site     # docs and playground at http://localhost:5300
-npm test             # unit tests
+npm run lint         # oxlint (warnings fail)
+npm test             # unit tests (core and react)
 npm run typecheck
 npm run test:visual  # browser tests (run `npx playwright install` once)
 npm run test:docker  # the same tests in CI's Linux container, on a snapshot: run before pushing

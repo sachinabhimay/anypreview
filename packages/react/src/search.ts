@@ -139,7 +139,7 @@ type HighlightCtor = new (...ranges: Range[]) => unknown;
 const registry = (): HighlightRegistry | undefined => (globalThis.CSS as unknown as { highlights?: HighlightRegistry })?.highlights;
 const HighlightClass = (): HighlightCtor | undefined => (globalThis as unknown as { Highlight?: HighlightCtor }).Highlight;
 
-export const supportsHighlights = () => !!registry() && !!HighlightClass();
+const supportsHighlights = () => !!registry() && !!HighlightClass();
 
 // One pair of highlights for the page, rebuilt from every viewer's matches (CSS can only style
 // fixed highlight names, and several viewers may be open at once).

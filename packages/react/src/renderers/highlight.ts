@@ -5,6 +5,7 @@
  */
 import type { ViewerOptions } from '../types';
 import { ensureLanguage, getHighlighter, grammarForWorker, highlightLinesHere } from './highlighter';
+import { warn } from '../util';
 
 export type HighlightRequest =
   | {
@@ -67,7 +68,7 @@ function highlightHere(text: string, lang: string, blockLines: number, onBlock: 
       onBlock(b, r.html);
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
-  })().catch((err: unknown) => console.warn('[anypreview] highlighting failed', err));
+  })().catch((err: unknown) => warn('highlighting failed', err));
   return () => {
     cancelled = true;
   };
@@ -91,7 +92,7 @@ export function highlightBlocks(text: string, lang: string, blockLines: number, 
       if (r.type === 'block') onBlock(r.block, r.html);
       else {
         jobs.delete(job);
-        if (r.type === 'error') console.warn('[anypreview] highlighting failed', r.message);
+        if (r.type === 'error') warn('highlighting failed', r.message);
       }
     },
     onLost: here,
@@ -103,7 +104,7 @@ export function highlightBlocks(text: string, lang: string, blockLines: number, 
       if (!g) return void jobs.delete(job);
       w.postMessage({ type: 'start', job, text, lang: g.id, langs: g.langs, themes: g.themes, replacements: g.replacements, blockLines } satisfies HighlightRequest);
     },
-    (err: unknown) => console.warn('[anypreview] highlighting failed', err),
+    (err: unknown) => warn('highlighting failed', err),
   );
   return () => {
     cancelled = true;

@@ -3,8 +3,8 @@
  * (no language or theme lists), so the worker bundle stays small.
  */
 import type { GrammarState, HighlighterCore } from 'shiki/core';
+import { escapeHtml } from '@anypreview/core';
 
-const escapeHtml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
  * Highlight some lines, continuing from `state` (the grammar state where the previous lines
@@ -32,7 +32,7 @@ export function highlightLines(
     html += '<span class="line">';
     for (const t of line) {
       const style = t.htmlStyle ? Object.entries(t.htmlStyle).map(([k, v]) => `${k}:${v}`).join(';') : '';
-      html += style ? `<span style="${escapeHtml(style).replace(/"/g, '&quot;')}">${escapeHtml(t.content)}</span>` : escapeHtml(t.content);
+      html += style ? `<span style="${escapeHtml(style)}">${escapeHtml(t.content)}</span>` : escapeHtml(t.content);
     }
     html += '</span>\n';
   }

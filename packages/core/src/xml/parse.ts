@@ -33,7 +33,7 @@ function isNameChar(c: number): boolean {
   return !(c === 32 || c === 9 || c === 10 || c === 13 || c === 47 || c === 62 || c === 61);
 }
 
-export class XmlParseError extends Error {}
+class XmlParseError extends Error {}
 
 export function parseXml(xml: string): XmlElement {
   const root: XmlElement = { name: '#document', attrs: {}, children: [] };

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { parseEmail, type EmailAttachment, type EmailMessage } from '@anypreview/core';
+import { escapeHtml, parseEmail, type EmailAttachment, type EmailMessage } from '@anypreview/core';
 import type { RendererProps } from '../types';
 import { DocViewer } from '../DocViewer';
 import { purifier } from './markdown';
 import { useI18n } from '../messages';
+import { downloadBytes, toError } from '../util';
 
 const toBase64 = (b: Uint8Array) => {
   let s = '';
@@ -36,7 +37,6 @@ function buildSrcDoc(html: string, allowRemote: boolean): string {
   return /<head[\s>]/i.test(clean) ? clean.replace(/<head(\s[^>]*)?>/i, (m) => m + head) : `<!doctype html><html><head>${head}</head><body>${clean}</body></html>`;
 }
 
-const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /**
  * The message as one printable page: subject and header fields, then the body (sanitised, with the
@@ -101,7 +101,7 @@ export default function EmailRenderer({ data, theme, options, onInfo }: Renderer
     try {
       return { msg: parseEmail(data) };
     } catch (err) {
-      return { error: err instanceof Error ? err : new Error(String(err)) };
+      return { error: toError(err) };
     }
   }, [data]);
   const [allowRemote, setAllowRemote] = useState(false);
@@ -142,14 +142,7 @@ export default function EmailRenderer({ data, theme, options, onInfo }: Renderer
   const body = msg.html?.toLowerCase() ?? '';
   const files = msg.attachments.filter((a) => !(a.inline && a.contentId && body.includes(`cid:${a.contentId.toLowerCase()}`)));
   const hasRemote = !!html && REMOTE.test(html);
-  const download = (a: EmailAttachment) => {
-    const url = URL.createObjectURL(new Blob([a.data as BlobPart], { type: a.mime }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = a.name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  const download = (a: EmailAttachment) => downloadBytes(a.data, a.name, a.mime);
   const rows: Array<[string, string | undefined]> = [
     [m.from, msg.from],
     [m.to, msg.to],

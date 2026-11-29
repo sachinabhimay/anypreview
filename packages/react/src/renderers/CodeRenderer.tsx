@@ -5,6 +5,7 @@ import { ensureLanguage, getHighlighter, highlightToHtml } from './highlighter';
 import { highlightBlocks } from './highlight';
 import { useI18n } from '../messages';
 import { useBlockHeights, useNearBlocks } from '../virtual';
+import { warn } from '../util';
 
 /** Files up to this size are highlighted in one go on the main thread; larger ones block by block in a worker. */
 const WHOLE_LIMIT = 64 * 1024;
@@ -31,7 +32,7 @@ export default function CodeRenderer({ data, detection, options, onInfo }: Rende
       const hl = await getHighlighter();
       const id = await ensureLanguage(hl, lang);
       if (!cancelled && id !== 'text') setHtml(highlightToHtml(hl, text, id));
-    })().catch((err: unknown) => console.warn('[anypreview] highlighting failed', err));
+    })().catch((err: unknown) => warn('highlighting failed', err));
     return () => {
       cancelled = true;
     };

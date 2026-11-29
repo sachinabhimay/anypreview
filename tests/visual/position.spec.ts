@@ -95,7 +95,8 @@ test('corrupt or hostile stored data is ignored', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/harness.html');
-  // A fingerprint-shaped key with nonsense values, plus junk entries.
+  // A fingerprint-shaped key with nonsense values, plus junk entries, under the key used before
+  // the rename (it is moved to the new key on first read).
   await page.evaluate(() =>
     localStorage.setItem(
       'doc-preview:positions',
@@ -109,7 +110,7 @@ test('corrupt or hostile stored data is ignored', async ({ page }) => {
   // Saving afterwards still works and keeps the store a plain object.
   await page.evaluate(() => (document.querySelector('.dp-body')!.scrollTop = 400));
   await page.waitForTimeout(800);
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('doc-preview:positions') ?? '{}') as Record<string, unknown>);
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('anypreview:positions') ?? '{}') as Record<string, unknown>);
   // Junk entries are dropped on save; the malformed-but-object entry has no valid time either.
   expect(Object.keys(stored)).toHaveLength(1);
   expect(Object.values(stored)[0]).toMatchObject({ page: 1, zoom: 'auto', rotation: 0 });

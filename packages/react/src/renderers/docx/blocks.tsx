@@ -57,7 +57,7 @@ export function runCss(s: RunStyle): CSSProperties {
   return css;
 }
 
-export function borderCss(b: BorderLine | undefined): string | undefined {
+function borderCss(b: BorderLine | undefined): string | undefined {
   if (!b) return undefined;
   if (b.style === 'none') return 'none';
   return `${b.width}px ${b.style} ${b.color}`;
@@ -277,7 +277,7 @@ function layoutTabs(el: HTMLElement, style: ParagraphStyle, tabSize: number) {
   });
 }
 
-export function ParagraphView({ p }: { p: Paragraph }) {
+function ParagraphView({ p }: { p: Paragraph }) {
   const ctx = useContext(DocxContext);
   const ref = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
@@ -361,7 +361,7 @@ export function TableView({ table, rowStart = 0, rowEnd = table.rows.length, rep
   );
 }
 
-export function BlockView({ block }: { block: Block }) {
+function BlockView({ block }: { block: Block }) {
   if (block.type === 'paragraph') return <ParagraphView p={block} />;
   if (block.type === 'table') return <TableView table={block} />;
   return null;

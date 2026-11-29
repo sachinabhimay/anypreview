@@ -30,7 +30,9 @@ export interface SavedPosition {
   t: number;
 }
 
-const STORE_KEY = 'doc-preview:positions';
+const STORE_KEY = 'anypreview:positions';
+/** Where 0.1 saved positions (before the rename); read once and moved. */
+const OLD_STORE_KEY = 'doc-preview:positions';
 
 function defaultStorage(): PositionStorage | undefined {
   try {
@@ -42,7 +44,16 @@ function defaultStorage(): PositionStorage | undefined {
 
 function readAll(storage: PositionStorage): Record<string, SavedPosition> {
   try {
-    const parsed = JSON.parse(storage.getItem(STORE_KEY) ?? '{}') as unknown;
+    let raw = storage.getItem(STORE_KEY);
+    if (raw === null) {
+      raw = storage.getItem(OLD_STORE_KEY);
+      if (raw !== null) {
+        storage.setItem(STORE_KEY, raw);
+        // Custom storages need only get and set; remove where possible.
+        (storage as Partial<Storage>).removeItem?.(OLD_STORE_KEY);
+      }
+    }
+    const parsed = JSON.parse(raw ?? '{}') as unknown;
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, SavedPosition>) : {};
   } catch {
     return {};

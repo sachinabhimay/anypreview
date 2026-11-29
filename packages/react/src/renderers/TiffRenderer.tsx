@@ -5,6 +5,7 @@ import { useFitScale, usePageTracking } from '../fit';
 import { domThumbnails } from '../outline';
 import { useI18n } from '../messages';
 import type { PrintJob } from '../print';
+import { toError } from '../util';
 
 /** Upright size of a page after its EXIF-style orientation (5–8 swap width and height). */
 const upright = (p: { width: number; height: number; orientation: number }) => (p.orientation >= 5 ? { w: p.height, h: p.width } : { w: p.width, h: p.height });
@@ -71,15 +72,18 @@ function printSize(w: number, h: number, dpi: { x: number; y: number } | undefin
 
 type PageState = { url: string } | { error: string } | undefined;
 
+/** Shared, so a file that fails to parse doesn't give the effects a new array every render. */
+const NO_PAGES: TiffPageInfo[] = [];
+
 export default function TiffRenderer({ data, zoom, rotation, onInfo, registerNavigation }: RendererProps) {
   const parsed = useMemo((): { pages: TiffPageInfo[] } | { error: string } => {
     try {
       return readTiff(data);
     } catch (err) {
-      return { error: err instanceof Error ? err.message : String(err) };
+      return { error: toError(err).message };
     }
   }, [data]);
-  const pages = 'pages' in parsed ? parsed.pages : [];
+  const pages = 'pages' in parsed ? parsed.pages : NO_PAGES;
   const [states, setStates] = useState<PageState[]>([]);
   const { m } = useI18n();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -98,7 +102,7 @@ export default function TiffRenderer({ data, zoom, rotation, onInfo, registerNav
           urls.push(url);
           state = { url };
         } catch (err) {
-          state = { error: err instanceof Error ? err.message : String(err) };
+          state = { error: toError(err).message };
         }
         if (!alive) break;
         setStates((s) => {

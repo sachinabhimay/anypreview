@@ -16,7 +16,7 @@ export function startsWith(bytes: Uint8Array, sig: readonly number[], offset = 0
   return true;
 }
 
-export function readAscii(bytes: Uint8Array, start: number, length: number): string {
+function readAscii(bytes: Uint8Array, start: number, length: number): string {
   let s = '';
   const end = Math.min(bytes.length, start + length);
   for (let i = start; i < end; i++) s += String.fromCharCode(bytes[i]!);

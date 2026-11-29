@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   checks:
-    name: Typecheck, unit tests, build, audit
+    name: Lint, typecheck, unit tests, build, audit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,6 +40,7 @@ jobs:
         run: |
           v=$(node -p "require('@playwright/test/package.json').version")
           grep -q "playwright:v$v-noble" .github/workflows/ci.yml || { echo "Update the playwright:v…-noble image tags in ci.yml to v$v"; exit 1; }
+      - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

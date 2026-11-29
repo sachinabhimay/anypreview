@@ -150,6 +150,9 @@ export interface Messages {
   taskDone: string;
   taskNotDone: string;
   invalidJson: string;
+  /** A collapsed array's or object's size in the JSON tree. */
+  jsonItems: (n: number) => string;
+  jsonKeys: (n: number) => string;
   tree: string;
   raw: string;
   expandAll: string;
@@ -343,6 +346,8 @@ export const en: Messages = {
   taskDone: 'Task, done',
   taskNotDone: 'Task, not done',
   invalidJson: 'Invalid JSON',
+  jsonItems: (n) => plural(n, 'item', 'items'),
+  jsonKeys: (n) => plural(n, 'key', 'keys'),
   tree: 'Tree',
   raw: 'Raw',
   expandAll: 'Expand all',

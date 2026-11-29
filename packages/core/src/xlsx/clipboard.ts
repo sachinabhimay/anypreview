@@ -4,6 +4,7 @@
  */
 import type { CellStyle, MergeRange, Sheet } from './types';
 import { cellAt } from './cells';
+import { escapeHtml } from '../util/html';
 
 /** Inclusive cell range, 0-based. */
 export type CellRange = MergeRange;
@@ -49,7 +50,6 @@ export function rowsToTsv(rows: string[][]): string {
   return rows.map((r) => r.map(tsvField).join('\t')).join('\r\n');
 }
 
-const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export interface HtmlCell {
   text: string;

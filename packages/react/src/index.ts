@@ -26,6 +26,7 @@ export type {
   NavigationHandle,
   OutlineItem,
   ThumbnailProvider,
+  SearchIndex,
 } from './types';
 export type { SidebarTab } from './Sidebar';
 export { domOutline, domThumbnails } from './outline';

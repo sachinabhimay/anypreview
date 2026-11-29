@@ -422,6 +422,7 @@ function readSheetXml(doc: XmlElement, sheetData: string | undefined, name: stri
         if (r + 1 > rowCount) rowCount = r + 1;
       }
       if (rowCells) cells.set(r, rowCells);
+      return true;
     });
   }
   for (const rowEl of elements(element(doc, 'sheetData'), 'row')) {
