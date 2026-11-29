@@ -1,6 +1,6 @@
 {
   "name": "@anypreview/react",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "React document viewer: open Word, Excel, PowerPoint, PDF, OpenDocument, CSV, Markdown, code, images, email and ZIP files in the browser, with no server.",
   "keywords": [
     "react",
@@ -95,7 +95,7 @@
     }
   },
   "dependencies": {
-    "@anypreview/core": "^0.1.0",
+    "@anypreview/core": "^0.2.0",
     "dompurify": "^3.4.18",
     "markdown-it": "^15.0.3",
     "pdfjs-dist": "6.5.438",
