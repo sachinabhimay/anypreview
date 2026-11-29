@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
-const external = [/^react($|\/)/, /^react-dom($|\/)/, /^@doc-preview\//, /^pdfjs-dist($|\/)/, /^shiki($|\/)/, 'markdown-it', 'dompurify', /^@fontsource\//];
+const external = [/^react($|\/)/, /^react-dom($|\/)/, /^@anypreview\//, /^pdfjs-dist($|\/)/, /^shiki($|\/)/, 'markdown-it', 'dompurify', /^@fontsource\//];
 
 /**
  * Vite's library build writes worker URLs as `new URL("/assets/x.js", "" + import.meta.url)`, which

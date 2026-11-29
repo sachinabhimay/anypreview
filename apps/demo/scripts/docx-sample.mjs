@@ -124,7 +124,7 @@ export function buildSampleDocx({ chartPng, photoPng } = {}) {
     styled('Heading1', `<w:bookmarkStart w:id="1" w:name="summary"/>` + run('Summary') + `<w:bookmarkEnd w:id="1"/>`),
     p(
       run('This report was generated for the ') +
-        run('doc-preview', '<w:b/>') +
+        run('AnyPreview', '<w:b/>') +
         run(' demo. It exercises ') +
         run('italic', '<w:i/>') + run(', ') +
         run('underlined', '<w:u w:val="single"/>') + run(', ') +

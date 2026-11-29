@@ -17,12 +17,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sachinabhimay/doc-preview.git",
+    "url": "git+https://github.com/sachinabhimay/anypreview.git",
     "directory": "packages/core"
   },
   "homepage": "https://anypreview.pages.dev",
   "bugs": {
-    "url": "https://github.com/sachinabhimay/doc-preview/issues"
+    "url": "https://github.com/sachinabhimay/anypreview/issues"
   },
   "funding": {
     "type": "github",

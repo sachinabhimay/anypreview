@@ -1,5 +1,5 @@
 {
-  "name": "doc-preview-monorepo",
+  "name": "anypreview-monorepo",
   "private": true,
   "type": "module",
   "workspaces": [

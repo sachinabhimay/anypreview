@@ -165,7 +165,7 @@ export function buildSampleXlsx() {
   sum.cols.push([1, 1, 14], [2, 4, 15], [5, 5, 11], [6, 6, 4], [7, 7, 34]);
   sum.set('A1', 'Quarterly budget', title).merges.push('A1:E1');
   sum.rowProps.set(1, { ht: 36 });
-  sum.set('A2', 'All figures in USD · generated for the doc-preview demo', subtitle).merges.push('A2:E2');
+  sum.set('A2', 'All figures in USD · generated for the AnyPreview demo', subtitle).merges.push('A2:E2');
   ['Month', 'Revenue', 'Costs', 'Profit', 'Margin'].forEach((h, i) => sum.set(`${'ABCDE'[i]}3`, h, header));
   const data = [
     [serial(2026, 1, 1), 48200, 31750.5],

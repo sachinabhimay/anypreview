@@ -1,7 +1,7 @@
 # AnyPreview
 
 [![npm](https://img.shields.io/npm/v/@anypreview/react)](https://www.npmjs.com/package/@anypreview/react)
-[![CI](https://github.com/sachinabhimay/doc-preview/actions/workflows/ci.yml/badge.svg)](https://github.com/sachinabhimay/doc-preview/actions/workflows/ci.yml)
+[![CI](https://github.com/sachinabhimay/anypreview/actions/workflows/ci.yml/badge.svg)](https://github.com/sachinabhimay/anypreview/actions/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
 Open-source React library that previews documents entirely in the browser — no server, no uploads.

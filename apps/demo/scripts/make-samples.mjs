@@ -124,7 +124,7 @@ write('diagram.svg', `<svg xmlns="http://www.w3.org/2000/svg" width="640" height
   <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#4f7cff"/><stop offset="1" stop-color="#9b5cff"/></linearGradient></defs>
   <rect width="640" height="360" rx="24" fill="url(#g)"/>
   <g font-family="system-ui, sans-serif" fill="#fff">
-    <text x="40" y="80" font-size="34" font-weight="700">doc-preview</text>
+    <text x="40" y="80" font-size="34" font-weight="700">AnyPreview</text>
     <text x="40" y="118" font-size="18" opacity=".85">Vector images stay sharp at any zoom level.</text>
   </g>
   <g fill="none" stroke="#fff" stroke-width="3">
@@ -144,7 +144,7 @@ function makePdf() {
   const text = (x, y, size, font, s) => `BT /${font} ${size} Tf ${x} ${y} Td (${esc(s)}) Tj ET`;
   const page1 = [
     '0.18 0.44 0.87 rg 0 742 612 50 re f',
-    '1 1 1 rg', text(50, 760, 22, 'F2', 'doc-preview sample PDF'),
+    '1 1 1 rg', text(50, 760, 22, 'F2', 'AnyPreview sample PDF'),
     '0.1 0.12 0.18 rg',
     text(50, 700, 16, 'F2', '1. Rendered in your browser'),
     text(50, 676, 12, 'F1', 'This PDF is drawn with pdf.js running in a Web Worker. No server is involved.'),
@@ -184,7 +184,7 @@ function makePdf() {
   objs[7] = '<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>';
   objs[8] = `<< /Length ${Buffer.byteLength(page1)} >>\nstream\n${page1}\nendstream`;
   objs[9] = `<< /Length ${Buffer.byteLength(page2)} >>\nstream\n${page2}\nendstream`;
-  objs[10] = '<< /Title (doc-preview sample) /Producer (doc-preview make-samples) >>';
+  objs[10] = '<< /Title (AnyPreview sample) /Producer (AnyPreview make-samples) >>';
 
   let pdf = '%PDF-1.7\n%\xE2\xE3\xCF\xD3\n';
   const offsets = [];
@@ -255,7 +255,7 @@ function makeLongPdf(count = 500) {
 write('long.pdf', makeLongPdf());
 
 // ---------- text formats ----------
-write('README.md', `# doc-preview
+write('README.md', `# AnyPreview
 
 A React library that previews **documents in the browser** — no server, no uploads.
 
@@ -366,7 +366,7 @@ B-200\tDoohickey\t0\t7.25
 `);
 
 write('data.json', JSON.stringify({
-  name: 'doc-preview',
+  name: 'anypreview',
   version: '0.1.0',
   formats: { ready: ['pdf', 'image', 'csv', 'markdown', 'html', 'json', 'code'], next: ['docx', 'xlsx', 'pptx'] },
   features: [
@@ -381,7 +381,7 @@ write('data.json', JSON.stringify({
 write('feed.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
   <channel>
-    <title>doc-preview releases</title>
+    <title>AnyPreview releases</title>
     <link>https://example.com</link>
     <item>
       <title>0.1.0</title>
@@ -435,7 +435,7 @@ write('tone.wav', makeWav());
 
 // ---------- Office ----------
 const officeHtml = join(out, '.office-source.html');
-writeFileSync(officeHtml, `<html><body><h1>Quarterly report</h1><p>This document was generated for the doc-preview demo.</p>
+writeFileSync(officeHtml, `<html><body><h1>Quarterly report</h1><p>This document was generated for the AnyPreview demo.</p>
 <h2>Highlights</h2><ul><li><b>Revenue</b> grew 12%</li><li><i>Costs</i> fell 3%</li></ul>
 <table border="1"><tr><th>Region</th><th>Q1</th><th>Q2</th></tr><tr><td>North</td><td>120</td><td>140</td></tr><tr><td>South</td><td>98</td><td>101</td></tr></table>
 </body></html>`);

@@ -75,7 +75,7 @@ describe('parseDocx: styles', () => {
   it('reads run formatting', () => {
     const p = find(s1!.blocks, 'This report was generated');
     const style = (t: string) => (p.inlines.find((i) => i.type === 'text' && i.text === t) as { style: object }).style;
-    expect(style('doc-preview')).toMatchObject({ bold: true });
+    expect(style('AnyPreview')).toMatchObject({ bold: true });
     expect(style('italic')).toMatchObject({ italic: true });
     expect(style('underlined')).toMatchObject({ underline: 'single' });
     expect(style('struck')).toMatchObject({ strike: true });

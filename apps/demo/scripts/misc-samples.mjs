@@ -11,7 +11,7 @@ export function buildNotebook({ png }) {
     nbformat_minor: 5,
     metadata: { kernelspec: { name: 'python3', display_name: 'Python 3', language: 'python' }, language_info: { name: 'python' } },
     cells: [
-      { cell_type: 'markdown', id: 'intro', metadata: {}, source: lines('# Sales analysis\n\nA short notebook for the **doc-preview** demo: markdown, code, tables, a chart, and an error.\n\n- Outputs are shown as saved; nothing runs.\n- HTML outputs are sanitised.') },
+      { cell_type: 'markdown', id: 'intro', metadata: {}, source: lines('# Sales analysis\n\nA short notebook for the **AnyPreview** demo: markdown, code, tables, a chart, and an error.\n\n- Outputs are shown as saved; nothing runs.\n- HTML outputs are sanitised.') },
       { cell_type: 'code', id: 'load', metadata: {}, execution_count: 1, source: lines("import pandas as pd\n\nsales = pd.read_csv('sales.csv')\nprint(f'{len(sales)} rows loaded')"), outputs: [{ output_type: 'stream', name: 'stdout', text: ['6 rows loaded\n'] }] },
       {
         cell_type: 'code', id: 'table', metadata: {}, execution_count: 2, source: ['sales.groupby("region").sum()'],

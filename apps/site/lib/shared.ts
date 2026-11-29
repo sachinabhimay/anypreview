@@ -12,7 +12,7 @@ export const pkg = { react: '@anypreview/react', core: '@anypreview/core' } as c
 
 export const gitConfig = {
   user: 'sachinabhimay',
-  repo: 'doc-preview',
+  repo: 'anypreview',
   branch: 'main',
 };
 export const repoUrl = `https://github.com/${gitConfig.user}/${gitConfig.repo}`;

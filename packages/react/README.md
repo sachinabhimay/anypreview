@@ -2,7 +2,7 @@
 
 Open Word, Excel, PowerPoint, PDF, OpenDocument, CSV, Markdown, code, images, email and ZIP files inside your React app. Everything is drawn in the browser: files never leave the reader's device and there is no server to run.
 
-**[Docs](https://anypreview.pages.dev/docs) · [Playground](https://anypreview.pages.dev/playground) · [GitHub](https://github.com/sachinabhimay/doc-preview)**
+**[Docs](https://anypreview.pages.dev/docs) · [Playground](https://anypreview.pages.dev/playground) · [GitHub](https://github.com/sachinabhimay/anypreview)**
 
 ```bash
 npm i @anypreview/react

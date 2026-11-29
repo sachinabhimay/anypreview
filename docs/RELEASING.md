@@ -16,7 +16,7 @@ Trusted publishing is configured per package on npmjs.com, which needs the packa
 
 1. Create the `anypreview` organisation on npmjs.com (free for public packages), and turn on two-factor authentication for your account.
 2. Locally: `npm login`, then `npx changeset version` (turns the pending changeset into version 0.1.0 and a changelog), commit, then `npm run release`.
-3. On npmjs.com, for each package: Settings → Trusted publishing → GitHub Actions, repository `sachinabhimay/doc-preview`, workflow `release.yml`. Then set "Require two-factor authentication and disallow tokens".
+3. On npmjs.com, for each package: Settings → Trusted publishing → GitHub Actions, repository `sachinabhimay/anypreview`, workflow `release.yml`. Then set "Require two-factor authentication and disallow tokens".
 4. From then on, releases only come from the workflow.
 
 ### Before each release

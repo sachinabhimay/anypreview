@@ -20,7 +20,7 @@ function walk(dir: string): string[] {
 /** Serves pdf.js CMaps, standard fonts, WASM decoders and ICC profiles at /pdfjs/ (dev) and copies them into the build. */
 function pdfjsAssets(): Plugin {
   return {
-    name: 'doc-preview:pdfjs-assets',
+    name: 'anypreview:pdfjs-assets',
     configureServer(server) {
       server.middlewares.use('/pdfjs', (req, res, next) => {
         const path = decodeURIComponent((req.url ?? '').split('?')[0]!);
@@ -64,7 +64,7 @@ function corpusFiles(): Plugin {
       createReadStream(file).pipe(res);
     });
   };
-  return { name: 'doc-preview:corpus', configureServer: serve, configurePreviewServer: serve as never };
+  return { name: 'anypreview:corpus', configureServer: serve, configurePreviewServer: serve as never };
 }
 
 export default defineConfig({
