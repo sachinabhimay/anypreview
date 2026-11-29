@@ -1,0 +1,11 @@
+name: Format or feature request
+description: Ask for a file type or a feature.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What you need
+      description: The file type or feature, and what you would use it for.
+    validations:
+      required: true

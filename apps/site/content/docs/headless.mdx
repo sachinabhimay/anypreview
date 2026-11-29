@@ -1,0 +1,223 @@
+---
+title: Headless hooks
+description: Build your own toolbar, search, sidebar or whole viewer with useDocViewer. Full reference of the controller's state and commands, what each format supports, and live examples.
+---
+
+`<DocViewer>` is built from public pieces. `useDocViewer` gives you a **controller**: the document's state (loading progress, page, zoom, search results, outline) and commands (go to a page, zoom, search, print). `<DocumentSurface>` draws the document. Everything else, such as buttons, inputs, panels and layout, is yours. Use shadcn/ui, MUI, Mantine or your own design system.
+
+| You want | Use |
+| --- | --- |
+| A complete viewer | [`<DocViewer>`](/docs/usage) |
+| The stock viewer with one part replaced | [`slots`](#replacing-one-part-of-the-stock-viewer) |
+| Your own controls around the document | `useDocViewer` + `<DocumentSurface>` (this page) |
+
+## Quick start
+
+```tsx
+import { DocumentSurface, useDocViewer } from '@anypreview/react';
+import '@anypreview/react/styles.css';
+
+export function MyViewer({ file }: { file: File }) {
+  const viewer = useDocViewer({ source: file });
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: 600 }}>
+      <header>
+        <button onClick={viewer.prev}>Back</button>
+        {viewer.page} / {viewer.pageCount}
+        <button onClick={viewer.next}>Next</button>
+        <button onClick={viewer.zoomIn}>{Math.round(viewer.scale * 100)}%</button>
+      </header>
+      <DocumentSurface viewer={viewer} style={{ flex: 1, minHeight: 0 }} />
+    </div>
+  );
+}
+```
+
+Three rules:
+
+1. **Render `<DocumentSurface viewer={viewer}>` once.** It loads the right renderer and draws the document. Without it, the controller has nothing to control.
+2. **Give the surface a height.** It fills its box and scrolls inside it.
+3. **Read before you act.** Every format supports a different set of commands; `viewer.can` says which (see [What each format supports](#what-each-format-supports)). Commands that don't apply do nothing, so calling them is safe, but showing their buttons would confuse readers.
+
+`useDocViewer` takes the same options as `<DocViewer>` (`source`, `fileName`, `theme`, `defaultZoom`, `password`, `rememberPosition`, `messages`, `locale`, `pdf`, `html`, the `on…` callbacks and the rest; see [Usage](/docs/usage#props)), except the layout props `toolbar`, `className`, `style` and `slots`.
+
+## The life of a document
+
+`viewer.status` moves through these values. Each one is a chance to show your own UI.
+
+| `status` | What is happening | Useful state |
+| --- | --- | --- |
+| `'loading'` | Bytes are being read or downloaded. | `progress.loaded`, `progress.total` (when the server sends a length) |
+| `'locked'` | A password-protected Word, Excel or PowerPoint file is waiting for its password. The surface shows the password prompt; pass the `password` option to skip it. | `fileName`, `detection` |
+| `'ready'` | The file is identified and being drawn. Page, zoom, outline and the other state fill in as the renderer reports them. | everything |
+| `'error'` | The file could not be read or drawn. | `error.message` |
+
+Protected PDFs are different: they reach `'ready'` and pdf.js asks for the password inside the surface.
+
+<include meta='title="examples/headless/states.tsx"'>../../examples/headless/states.tsx</include>
+
+<HeadlessExample name="states" file="report.docx" height={420} />
+
+## State reference
+
+### The document
+
+<TypeTable
+  type={{
+    status: { type: "'loading' | 'locked' | 'ready' | 'error'", description: 'Where the document is in its life. See the table above.' },
+    progress: { type: '{ loaded: number; total?: number }', description: 'Bytes read so far and the total size when known. After loading, loaded is the file size.' },
+    error: { type: 'Error | undefined', description: "Why the file could not be opened, when status is 'error'." },
+    detection: { type: 'DetectionResult | undefined', description: "What the file is: kind ('pdf', 'docx', 'xlsx'…), ext, mime, confidence ('certain' | 'high' | 'low'), encrypted, macroEnabled. Set once the bytes are read." },
+    fileName: { type: 'string | undefined', description: 'From the fileName option, the File object, the Content-Disposition header or the URL.' },
+    renderer: { type: 'RendererDefinition | undefined', description: "The renderer chosen for the file. renderer.id is 'pdf', 'docx', 'xlsx', 'pptx', 'csv', 'code'… or your own." },
+  }}
+/>
+
+### Position and view
+
+<TypeTable
+  type={{
+    page: { type: 'number | undefined', description: 'The page, slide or sheet in view, starting at 1. Undefined for formats without pages and until the document is drawn.' },
+    pageCount: { type: 'number', description: 'How many pages, slides or sheets the document has. 0 for formats without pages (CSV, code, images…).' },
+    pageKind: { type: "'page' | 'slide' | 'sheet'", description: "What a page is called in this document, for labels such as 'Slide 3 of 12'." },
+    zoom: { type: "'auto' | 'fit-width' | 'fit-page' | 'actual' | number", description: 'The zoom you asked for. A number is a scale factor (1.5 = 150%).' },
+    scale: { type: 'number', description: "The scale actually shown, after resolving fit modes (1 = 100%). Show this in a zoom label: zoom can be 'fit-width' while scale is 0.83." },
+    rotation: { type: '0 | 90 | 180 | 270', description: 'Clockwise rotation in degrees. Only changes where can.rotate is true.' },
+  }}
+/>
+
+### What the open file supports
+
+`viewer.can` is recomputed for each file. Use it to show or hide controls.
+
+<TypeTable
+  type={{
+    'can.zoom': { type: 'boolean', description: 'zoomIn, zoomOut and numeric setZoom work.' },
+    'can.fit': { type: 'boolean', description: "The fit modes 'fit-width', 'fit-page' and 'actual' work (paged formats and images)." },
+    'can.rotate': { type: 'boolean', description: 'rotate() works (PDF, images, TIFF).' },
+    'can.search': { type: 'boolean', description: 'find and useDocumentSearch work. False for images, media and sandboxed HTML.' },
+    'can.print': { type: 'boolean', description: 'print() works: the document is ready and not locked.' },
+    'can.download': { type: 'boolean', description: 'download() works: the bytes are loaded.' },
+    'can.sidebar': { type: 'boolean', description: 'There are thumbnails or an outline to show.' },
+  }}
+/>
+
+### Navigation aids
+
+<TypeTable
+  type={{
+    outline: { type: 'OutlineItem[]', description: "The document's structure: PDF bookmarks, Word headings, slide titles, Markdown and notebook headings. Each item is { title, page?, items? }, nested. Empty when the format or file has none." },
+    thumbnails: { type: 'ThumbnailProvider | undefined', description: 'Page previews for PDF, Word, PowerPoint, OpenDocument text and slides, and multi-page TIFF: { count, aspect(i), render(i, el, width) }. Draw them with <Thumbnail>.' },
+  }}
+/>
+
+### Search
+
+<TypeTable
+  type={{
+    'search.query': { type: 'string', description: 'The text last searched for.' },
+    'search.options': { type: '{ matchCase?: boolean; wholeWord?: boolean }', description: 'The options last used.' },
+    'search.count': { type: 'number', description: 'Matches in the whole document, including pages, rows and lines not drawn yet.' },
+    'search.current': { type: 'number', description: 'Index of the highlighted match, starting at 0; -1 when there is none.' },
+    'search.open': { type: 'boolean', description: "Whether the stock search bar is open (only matters if you render <DocViewerSearchBar>)." },
+  }}
+/>
+
+### Interface
+
+<TypeTable
+  type={{
+    sidebar: { type: "{ open: boolean; tab: 'pages' | 'outline' }", description: 'The stock side panel state, if you render <DocViewerSidebar>.' },
+    printing: { type: 'boolean', description: 'True while print() prepares the printable copy. Disable your print button meanwhile.' },
+    theme: { type: "'light' | 'dark'", description: "The resolved theme (after 'auto')." },
+    i18n: { type: 'I18n', description: 'The viewer\'s messages, locale, direction and number formatting, for labels that match the viewer\'s language.' },
+  }}
+/>
+
+## Commands reference
+
+All commands are stable functions: safe in dependency arrays and as event handlers.
+
+<TypeTable
+  type={{
+    'goTo(page)': { type: '(page: number) => void', description: 'Go to a page, slide or sheet (1-based). Clamped to 1…pageCount; announced to screen readers. Does nothing for formats without pages.' },
+    'next()': { type: '() => void', description: 'Next page, slide or sheet.' },
+    'prev()': { type: '() => void', description: 'Previous page, slide or sheet.' },
+    'setZoom(zoom)': { type: "(zoom: Zoom) => void", description: "A scale factor (1.25) or, where can.fit, 'fit-width' | 'fit-page' | 'actual' | 'auto'." },
+    'zoomIn()': { type: '() => void', description: 'Next step up from the scale shown: 25%, 33%, 50%, 67%, 75%, 80%, 90%, 100%, 110%, 125%, 150%, 175%, 200%, 250%, 300%, 400%, 500% (exported as ZOOM_STEPS).' },
+    'zoomOut()': { type: '() => void', description: 'Next step down.' },
+    'rotate()': { type: '() => void', description: 'Rotate 90° clockwise, where can.rotate.' },
+    'find(query, options?)': { type: '(query: string, options?: SearchOptions) => number', description: 'Highlight every match, go to the first one at or after the current view (like browser find), and return the count. An empty query clears.' },
+    'findNext()': { type: '() => void', description: 'Go to the next match, wrapping round. Scrolls undrawn pages and rows into view.' },
+    'findPrev()': { type: '() => void', description: 'Go to the previous match.' },
+    'clearSearch()': { type: '() => void', description: 'Remove the highlights and reset search.' },
+    'goToOutline(item)': { type: '(item: OutlineItem) => void', description: 'Go to an outline entry, to the exact spot where the format allows (PDF destinations, headings).' },
+    'print()': { type: '() => Promise<void>', description: 'Open the print dialog for the document only, at its own page sizes. See Printing.' },
+    'download()': { type: '() => void', description: 'Save the original file. Protected files download in their protected form.' },
+    'toggleFullscreen()': { type: '() => void', description: 'Enter or leave full screen with the document (or the whole viewer, when rendered by <DocViewer>).' },
+    'setSearchOpen(open)': { type: '(open: boolean) => void', description: 'Open or close the stock search bar. Closing clears the highlights.' },
+    'toggleSidebar(open?, tab?)': { type: "(open?: boolean, tab?: 'pages' | 'outline') => void", description: 'Open, close or toggle the stock side panel.' },
+    'setSidebarTab(tab)': { type: "('pages' | 'outline') => void", description: 'Switch the stock side panel tab.' },
+    'onKeyDown(event)': { type: '(event: React.KeyboardEvent) => void', description: "The viewer's shortcuts (Ctrl/⌘+F, Ctrl/⌘+P, PgUp/PgDn, Home/End, Ctrl+plus/minus/0). Attach it to the element that wraps your UI so they work from your controls too. The surface handles them on its own." },
+  }}
+/>
+
+## Hooks and components
+
+<TypeTable
+  type={{
+    'useDocViewer(options)': { type: 'DocViewerController', description: 'The controller. Call it once per document.' },
+    '<DocumentSurface viewer />': { type: 'component', description: 'Draws the document, with its own keyboard shortcuts, theme and language. Takes className, style and BodySlots (loading, error).' },
+    'useDocumentSearch(viewer, query, options?)': { type: '{ count, current, next, prev, clear }', description: 'Searches as query changes, ideal for a controlled input. current is 0-based.' },
+    'useOutline(viewer)': { type: 'OutlineItem[]', description: 'The outline (same as viewer.outline).' },
+    'useThumbnails(viewer)': { type: 'ThumbnailProvider | undefined', description: 'The page previews (same as viewer.thumbnails).' },
+    '<Thumbnail viewer index width />': { type: 'component', description: 'One page preview, drawn when it scrolls into view. index is 0-based; width in CSS pixels (default 120).' },
+    '<DocViewerToolbar>, <DocViewerSearchBar>, <DocViewerSidebar>': { type: 'components', description: 'The stock parts, to mix with your own. Each takes viewer.' },
+    'useDocument(source, options?)': { type: 'UseDocumentResult', description: 'Load and detect only, without rendering: for upload checks or your own renderer.' },
+  }}
+/>
+
+## What each format supports
+
+What the controller reports for each format. ✓ means the matching `can` flag is true or the state is filled in.
+
+| Format | `pageKind` | `pageCount` counts | Zoom | Fit | Rotate | Search | Thumbnails | Outline from |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [PDF](/docs/formats/pdf#controller) | page | pages | ✓ | ✓ | ✓ | ✓ | ✓ | bookmarks |
+| [Word, ODT](/docs/formats/word#controller) | page | laid-out pages | ✓ | ✓ | | ✓ | ✓ | headings |
+| [PowerPoint, ODP](/docs/formats/powerpoint#controller) | slide | slides | ✓ | ✓ | | ✓ | ✓ | slide titles |
+| [Excel, ODS](/docs/formats/excel#controller) | sheet | visible sheets | ✓ | | | ✓ | | |
+| [CSV, TSV, JSON, XML](/docs/formats/data#controller) | | 0 | ✓ | | | ✓ | | |
+| [Code, text, logs](/docs/formats/text-and-code#controller) | | 0 | ✓ | | | ✓ | | |
+| [Markdown, notebooks](/docs/formats/text-and-code#controller) | | 0 | ✓ | | | ✓ | | headings |
+| [Images, SVG](/docs/formats/images#controller) | | 0 | ✓ | ✓ | ✓ | | | |
+| [TIFF](/docs/formats/images#controller) | page | pages | ✓ | ✓ | ✓ | | ✓ | |
+| [Email, ZIP](/docs/formats/email-and-archives#controller) | | 0 | | | | ✓ | | |
+| [HTML](/docs/formats/web-and-media#controller) | | 0 | ✓ | | | | | |
+| [Audio, video](/docs/formats/web-and-media#controller) | | 0 | | | | | | |
+
+Print and download work for every format once it is ready. Each format page has a live inspector of these values and a headless example built for it.
+
+## One toolbar for every format
+
+Drive your controls from `can`, `pageCount` and `pageKind`, and the same component suits every file:
+
+<include meta='title="examples/headless/adaptive.tsx"'>../../examples/headless/adaptive.tsx</include>
+
+<HeadlessExample name="adaptive" file="slides.pptx" />
+
+## Replacing one part of the stock viewer
+
+To swap one piece of `<DocViewer>`, use `slots` instead of going fully headless. Each slot gets the same controller:
+
+```tsx
+<DocViewer
+  source={file}
+  slots={{
+    toolbar: (viewer) => <MyToolbar viewer={viewer} />,
+    loading: (viewer) => <MySpinner percent={viewer.progress.total ? viewer.progress.loaded / viewer.progress.total : undefined} />,
+    sidebar: () => null, // no side panel
+  }}
+/>
+```

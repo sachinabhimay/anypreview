@@ -11,8 +11,11 @@ import type {
   TableElement,
   TextBody,
   TextParagraph,
-} from '@doc-preview/core';
+} from '@anypreview/core';
 import { fontFamily } from '../../fonts';
+import { CopyTab } from '../../CopyTab';
+import { ChartView } from '../../chart/ChartView';
+import { useI18n } from '../../messages';
 
 export interface SlideRenderContext {
   media: Map<string, string>;
@@ -24,7 +27,7 @@ export const SlideContext = createContext<SlideRenderContext>({ media: new Map()
 // ---------- fills ----------
 
 /** CSS background for a fill (slide backgrounds, table cells). */
-export function fillCss(fill: ShapeFill | undefined, media: Map<string, string>): CSSProperties {
+function fillCss(fill: ShapeFill | undefined, media: Map<string, string>): CSSProperties {
   if (!fill || fill.type === 'none') return {};
   if (fill.type === 'solid') return { backgroundColor: fill.color };
   if (fill.type === 'gradient') {
@@ -159,6 +162,7 @@ function Paragraph({ p, first }: { p: TextParagraph; first: boolean }) {
           }}
         >
           {p.bullet.text}
+          <CopyTab />
         </span>
       )}
       {p.runs.map((r, i) => (
@@ -169,7 +173,7 @@ function Paragraph({ p, first }: { p: TextParagraph; first: boolean }) {
   );
 }
 
-export function TextBodyView({ body, style }: { body: TextBody; style?: CSSProperties }) {
+function TextBodyView({ body, style }: { body: TextBody; style?: CSSProperties }) {
   const css: CSSProperties = {
     position: 'absolute',
     inset: 0,
@@ -286,8 +290,28 @@ function PictureView({ pic }: { pic: PictureElement }) {
           <path d={pic.path?.map((p) => p.d).join(' ') ?? `M0 0 H${pic.w} V${pic.h} H0 Z`} fill="none" stroke={pic.line.color} strokeWidth={pic.line.width} />
         </svg>
       )}
+      {pic.media && <MediaView media={pic.media} poster={url} label={pic.alt} />}
     </div>
   );
+}
+
+/**
+ * Embedded video or sound. Video plays in the picture's box (the picture is its poster); sound
+ * gets a compact player on top of its icon. Nothing autoplays.
+ */
+function MediaView({ media, poster, label }: { media: NonNullable<PictureElement['media']>; poster?: string; label?: string }) {
+  const ctx = useContext(SlideContext);
+  const { m } = useI18n();
+  const src = media.src ? ctx.media.get(media.src) : media.url;
+  if (!src) return null;
+  // Clicks on the controls must not advance the slideshow.
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  if (media.kind === 'video') {
+    return (
+      <video className="dp-slide__video" src={src} poster={poster} controls preload="metadata" playsInline aria-label={label || m.video} onClick={stop} onKeyDown={stop} />
+    );
+  }
+  return <audio className="dp-slide__audio" src={src} controls preload="metadata" aria-label={label || m.audio} onClick={stop} onKeyDown={stop} />;
 }
 
 function TableView({ table }: { table: TableElement }) {
@@ -346,6 +370,12 @@ export function ElementView({ el }: { el: SlideElement }): ReactNode {
           {el.children.map((c, i) => (
             <ElementView key={i} el={c} />
           ))}
+        </div>
+      );
+    case 'chart':
+      return (
+        <div className="dp-slide__el" style={boxCss(el)}>
+          <ChartView chart={el.chart} width={Math.max(1, el.w)} height={Math.max(1, el.h)} />
         </div>
       );
     case 'placeholder':

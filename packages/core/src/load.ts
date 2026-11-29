@@ -14,6 +14,28 @@ export interface LoadOptions {
   onProgress?: (loaded: number, total: number | undefined) => void;
   /** Refuse files larger than this many bytes. */
   maxBytes?: number;
+  /**
+   * For URL sources: first ask the server for just the start of the file. When it answers with a
+   * partial response, `accept` sees those bytes and decides whether to keep the file remote (the
+   * result then has `remote` and only the head bytes); otherwise the whole file is downloaded.
+   */
+  ranges?: RangeOptions;
+}
+
+export interface RangeOptions {
+  /** Bytes to read up front (default 64 KB). */
+  headBytes?: number;
+  /** Keep the file remote? Called with the head bytes, the total size and what is known of the name and type. */
+  accept: (head: Uint8Array, info: { length: number; fileName?: string; mimeType?: string }) => boolean;
+}
+
+/** A file left on its server, to be read in pieces with HTTP range requests. */
+export interface RemoteFile {
+  url: string;
+  headers?: HeadersInit;
+  credentials?: RequestCredentials;
+  /** Total size in bytes. */
+  length: number;
 }
 
 export interface LoadedFile {
@@ -22,6 +44,14 @@ export interface LoadedFile {
   fileName?: string;
   /** MIME type from the File object or the Content-Type header. */
   mimeType?: string;
+  /** Set when the file was left on its server (see `LoadOptions.ranges`); `bytes` then holds only its start. */
+  remote?: RemoteFile;
+}
+
+/** Total size from a `Content-Range: bytes 0-65535/123456` header, when the server sent one. */
+function totalFromContentRange(header: string | null): number | undefined {
+  const m = header && /^bytes\s+\d+-\d+\/(\d+)\s*$/i.exec(header);
+  return m ? Number(m[1]) : undefined;
 }
 
 function fileNameFromDisposition(header: string | null): string | undefined {
@@ -97,6 +127,37 @@ export async function loadSource(source: DocSource, options: LoadOptions = {}): 
   const req: { url: string | URL; headers?: HeadersInit; credentials?: RequestCredentials } =
     typeof source === 'string' || source instanceof URL ? { url: source } : (source as { url: string | URL });
   const url = String(req.url);
+  const describe = (response: Response) => ({
+    fileName: fileNameFromDisposition(response.headers.get('content-disposition')) ?? fileNameFromUrl(url),
+    mimeType: response.headers.get('content-type') ?? undefined,
+  });
+
+  if (options.ranges) {
+    const headBytes = options.ranges.headBytes ?? 64 * 1024;
+    const headers = new Headers(req.headers);
+    headers.set('Range', `bytes=0-${headBytes - 1}`);
+    const probe = await fetch(url, { headers, credentials: req.credentials, signal: options.signal });
+    if (!probe.ok) throw new Error(`Request failed: ${probe.status} ${probe.statusText}`);
+    // A server that ignores Range sends the whole file: read it as usual.
+    if (probe.status !== 206) return { bytes: await readStream(probe, options), ...describe(probe) };
+    // Cross-origin servers must expose Content-Range for the size to be readable; compressed
+    // ranges can't be stitched together. Either way, fall back to a full download.
+    const length = totalFromContentRange(probe.headers.get('content-range'));
+    const head = new Uint8Array(await probe.arrayBuffer());
+    const info = describe(probe);
+    if (length !== undefined && !probe.headers.get('content-encoding')) {
+      tooLarge(length, options.maxBytes);
+      if (head.length >= length) {
+        options.onProgress?.(head.length, length);
+        return { bytes: head, ...info };
+      }
+      if (options.ranges.accept(head, { length, ...info })) {
+        options.onProgress?.(length, length);
+        return { bytes: head, ...info, remote: { url, headers: req.headers, credentials: req.credentials, length } };
+      }
+    }
+  }
+
   const response = await fetch(url, {
     headers: req.headers,
     credentials: req.credentials,
@@ -104,9 +165,5 @@ export async function loadSource(source: DocSource, options: LoadOptions = {}): 
   });
   if (!response.ok) throw new Error(`Request failed: ${response.status} ${response.statusText}`);
   const bytes = await readStream(response, options);
-  return {
-    bytes,
-    fileName: fileNameFromDisposition(response.headers.get('content-disposition')) ?? fileNameFromUrl(url),
-    mimeType: response.headers.get('content-type') ?? undefined,
-  };
+  return { bytes, ...describe(response) };
 }

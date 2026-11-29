@@ -1,0 +1,59 @@
+---
+title: Word (DOCX)
+description: Show Word documents (DOCX, DOCM, DOTX) in React with real page layout, styles, tables, headers, footers, footnotes, comments and charts, entirely in the browser.
+---
+
+Word files are laid out into pages by our own parser and layout engine, so what the reader sees follows the document's page size, margins and sections.
+
+<LiveExample file="report.docx" />
+
+**File types:** `.docx`, `.docm` (macros are never run), `.dotx`. Password-protected files open after the reader enters the password, or with the `password` prop.
+
+## Supported
+
+- **Text:** paragraph and character styles, theme fonts and colours, lists and numbering, custom tab stops with leaders, links and bookmarks.
+- **Pages:** sections with their own page size and orientation, multi-column sections with column breaks and balanced columns, headers and footers with page numbers, footnotes at the bottom of their page.
+- **Flow:** paragraphs split across pages with widow and orphan control, and keep-with-next.
+- **Tables:** table styles with banding, merged cells, borders, and header rows repeated on each page.
+- **Pictures and drawings:** images with text wrapping, text boxes, charts, SmartArt (from its saved drawing), and EMF/WMF pictures.
+- **Review:** comments in a margin beside each page, with replies and resolved state.
+- **Navigation:** page thumbnails, an outline from headings, search across all pages, and printing at each section's paper size.
+
+## Tips
+
+- For line breaks that match Word, install the [Office fonts](/docs/installation#office-fonts-optional). Without Calibri or its metric twin Carlito, lines wrap a little differently.
+- Large files (512 KB and up) are parsed in a Web Worker, so the page stays responsive.
+
+## Controller
+
+| State | For a Word document |
+| --- | --- |
+| `pageKind`, `page`, `pageCount` | `'page'`, the laid-out page most in view, and the number of pages after layout. Page breaks follow the document's page sizes and margins. |
+| `zoom`, `scale` | Every zoom works, fit modes included. Layout is measured at 100%, so zooming never moves page breaks. |
+| `rotation` | Not supported (`can.rotate` is false). |
+| `outline` | The document's headings (Heading 1, 2, 3… and outline levels), nested, each with the page it falls on. |
+| `thumbnails` | One per laid-out page. |
+| `search.count` | Matches in the body, tables, headers and footers, footnotes and text boxes. |
+| `can` | zoom, fit, search, print, download, sidebar. |
+
+<ControllerInspector file="report.docx" query="budget" />
+
+Things to know:
+
+- `pageCount` is known once layout finishes, usually a moment after `status` becomes `'ready'`. Show `page` only when it is defined.
+- For layout that matches Word, install the [Office fonts](/docs/installation#office-fonts-optional); without them line breaks, and so `pageCount`, can differ slightly.
+- Comments show in the surface's margin; they are not part of the controller.
+- Protected documents give `status: 'locked'` until the password is entered.
+
+## Headless
+
+A reader with a table of contents built from the headings, "Page 3 of 12", whole-word search and printing:
+
+<include meta='title="examples/headless/word.tsx"'>../../../examples/headless/word.tsx</include>
+
+<HeadlessExample name="word" file="report.docx" height={540} />
+
+## Not yet
+
+- Viewing tracked changes. Documents show their current text.
+- Legacy Word 97–2003 `.doc` files are detected but not drawn yet. See [Coming later](/docs/formats/coming-later).

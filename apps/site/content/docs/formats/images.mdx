@@ -1,0 +1,46 @@
+---
+title: Images
+description: Show PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, SVG, TIFF, HEIC and EMF/WMF images in React, with zoom, rotation and multi-page TIFF scans.
+---
+
+<LiveExample file="photo.jpg" height={400} />
+
+| Format | How it is drawn |
+| --- | --- |
+| PNG, JPEG, GIF, WebP, AVIF, BMP, ICO | The browser's own decoders. |
+| SVG | As an image, so scripts inside the file never run. |
+| TIFF | Our own decoder, in every browser. |
+| HEIC, HEIF | Safari natively. Elsewhere our HEIF reader passes the tiles to the browser's HEVC decoder (WebCodecs), available in Chrome and Edge on systems with HEVC support; other browsers show a clear message. |
+| EMF, WMF | Our own metafile interpreter, converting to SVG. |
+
+## TIFF
+
+Strips and tiles; no compression, LZW, Deflate, PackBits, CCITT G3 and G4 fax and JPEG; predictors; 1 to 16 bits per sample; palette, CMYK, CIE L\*a\*b\* and alpha; planar data; BigTIFF and orientation. Multi-page files show as pages with thumbnails, and print at their scanned size when the file states a resolution.
+
+<LiveExample file="scan.tiff" height={420} />
+
+## EMF and WMF
+
+Shapes, paths, pens and brushes (hatches and patterns too), text with per-character spacing, Symbol-font maths, clipping, world transforms, gradients, bitmaps, and WMF embedded in EMF. The same interpreter draws metafile pictures inside Word, Excel and PowerPoint files. Pictures stored only as EMF+ (GDI+) are not drawn yet.
+
+## Controller
+
+| State | For images | For TIFF |
+| --- | --- | --- |
+| `page`, `pageCount` | No pages (`pageCount` 0). | `'page'`, the page in view and the number of pages. |
+| `zoom`, `scale` | Every zoom, fit modes included. `'actual'` is one image pixel per CSS pixel. | Same. |
+| `rotation` | 0, 90, 180 or 270. | Same, for every page. |
+| `thumbnails` | None. | One per page. |
+| `outline` | None. | None. |
+| `search` | Not searchable (`can.search` false). | Not searchable. |
+| `can` | zoom, fit, rotate, print, download. | zoom, fit, rotate, print, download, sidebar. |
+
+<ControllerInspector file="scan.tiff" />
+
+## Headless
+
+An image viewer with a zoom slider, fit and actual size, rotation, and page thumbnails that appear only for multi-page files:
+
+<include meta='title="examples/headless/images.tsx"'>../../../examples/headless/images.tsx</include>
+
+<HeadlessExample name="images" file="scan.tiff" height={520} />

@@ -14,7 +14,10 @@ export interface SampleGroup {
 export const SAMPLE_GROUPS: SampleGroup[] = [
   {
     title: 'PDF',
-    samples: [{ file: 'report.pdf', label: 'Two-page report', hint: 'pdf.js' }],
+    samples: [
+      { file: 'report.pdf', label: 'Two-page report', hint: 'pdf.js' },
+      { file: 'long.pdf', label: 'Long PDF', hint: '500 pages' },
+    ],
   },
   {
     title: 'Images',
@@ -25,24 +28,31 @@ export const SAMPLE_GROUPS: SampleGroup[] = [
       { file: 'diagram.svg', label: 'SVG', hint: 'script blocked' },
       { file: 'modern.avif', label: 'AVIF' },
       { file: 'bitmap.bmp', label: 'BMP' },
-      { file: 'iphone.heic', label: 'HEIC', hint: 'Safari only' },
-      { file: 'scan.tiff', label: 'TIFF', hint: 'Safari only' },
+      { file: 'iphone.heic', label: 'HEIC', hint: 'needs HEVC' },
+      { file: 'scan.tiff', label: 'TIFF', hint: 'own decoder' },
     ],
   },
   {
     title: 'Word',
     samples: [
       { file: 'report.docx', label: 'Word (DOCX)', hint: 'styles, lists, tables' },
+      { file: 'review.docx', label: 'Word: columns & comments', hint: 'SmartArt too' },
       { file: 'textutil.docx', label: 'DOCX from macOS', hint: 'textutil' },
     ],
   },
   {
     title: 'Presentations',
-    samples: [{ file: 'slides.pptx', label: 'PowerPoint (PPTX)', hint: 'shapes, tables, notes' }],
+    samples: [
+      { file: 'slides.pptx', label: 'PowerPoint (PPTX)', hint: 'shapes, tables, notes' },
+      { file: 'media.pptx', label: 'PPTX: media & transitions', hint: 'sound, shapes' },
+    ],
   },
   {
     title: 'Spreadsheets',
-    samples: [{ file: 'budget.xlsx', label: 'Excel (XLSX)', hint: '3 sheets, styles' }],
+    samples: [
+      { file: 'budget.xlsx', label: 'Excel (XLSX)', hint: '3 sheets, styles' },
+      { file: 'large.xlsx', label: 'Large workbook', hint: '100,000 rows' },
+    ],
   },
   {
     title: 'Data',
@@ -50,6 +60,7 @@ export const SAMPLE_GROUPS: SampleGroup[] = [
       { file: 'people.csv', label: 'CSV', hint: 'quotes, newlines' },
       { file: 'prices-semicolon.csv', label: 'CSV (semicolon)', hint: 'auto-detected' },
       { file: 'inventory.tsv', label: 'TSV' },
+      { file: 'large.csv', label: 'Large CSV', hint: '100,000 rows' },
       { file: 'data.json', label: 'JSON', hint: 'tree view' },
       { file: 'feed.xml', label: 'XML' },
     ],
@@ -61,6 +72,15 @@ export const SAMPLE_GROUPS: SampleGroup[] = [
       { file: 'app.ts', label: 'TypeScript' },
       { file: 'script.py', label: 'Python' },
       { file: 'notes.txt', label: 'Plain text', hint: 'Unicode' },
+      { file: 'large.log', label: 'Large log', hint: '100,000 lines' },
+    ],
+  },
+  {
+    title: 'Notebooks, archives & mail',
+    samples: [
+      { file: 'analysis.ipynb', label: 'Jupyter notebook', hint: 'outputs, plot' },
+      { file: 'archive.zip', label: 'ZIP archive', hint: 'preview inside' },
+      { file: 'message.eml', label: 'Email (EML)', hint: 'inline image, files' },
     ],
   },
   {
@@ -72,11 +92,18 @@ export const SAMPLE_GROUPS: SampleGroup[] = [
     samples: [{ file: 'tone.wav', label: 'WAV audio' }],
   },
   {
+    title: 'OpenDocument',
+    samples: [
+      { file: 'open.odt', label: 'Text (ODT)' },
+      { file: 'budget.ods', label: 'Spreadsheet (ODS)' },
+      { file: 'deck.odp', label: 'Presentation (ODP)' },
+    ],
+  },
+  {
     title: 'Office',
     status: 'next',
     samples: [
       { file: 'legacy.doc', label: 'Word 97 (DOC)' },
-      { file: 'open.odt', label: 'OpenDocument (ODT)' },
       { file: 'rich.rtf', label: 'RTF' },
     ],
   },

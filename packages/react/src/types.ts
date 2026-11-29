@@ -1,7 +1,74 @@
 import type { ComponentType } from 'react';
-import type { DetectionResult, DocKind } from '@doc-preview/core';
+import type { DetectionResult, DocKind, RemoteFile } from '@anypreview/core';
+import type { PrintJob } from './print';
 
 export type ThemeMode = 'light' | 'dark' | 'auto';
+
+/**
+ * Zoom: a fit mode, or an exact scale (1 = 100%).
+ * - `auto`: fit the width but never enlarge past 100% (the default)
+ * - `fit-width`, `fit-page`: fit the first page's width / whole page into the view
+ * - `actual`: 100%
+ */
+export type ZoomMode = 'auto' | 'fit-width' | 'fit-page' | 'actual';
+export type Zoom = ZoomMode | number;
+
+/** What the shell can ask a renderer to do. */
+export interface NavigationHandle {
+  /**
+   * Go to a page, slide or sheet (1-based). `offset` (0–1) is how far down that page the view
+   * starts, for renderers that scroll through pages.
+   */
+  goTo: (page: number, offset?: number) => void;
+  /** Where the view is: the page in view and how far down it (0–1). Used to remember position. */
+  getPosition?: () => { page: number; offset: number } | undefined;
+  /** Go to an outline destination the renderer created (e.g. a PDF named destination). */
+  goToDestination?: (dest: unknown) => void;
+}
+
+/** An entry in the document's outline (PDF bookmarks, headings, slide titles). */
+export interface OutlineItem {
+  title: string;
+  /** 1-based page, slide or sheet, when known. */
+  page?: number;
+  /**
+   * Where the entry points. A string is a CSS selector inside the viewer body; anything else is
+   * handed back to the renderer's `goToDestination`. Without one, `page` is used.
+   */
+  dest?: unknown;
+  items?: OutlineItem[];
+}
+
+/**
+ * Search text for a renderer that only keeps part of the document in the DOM. Units are pages
+ * (0-based). Each unit's text must match its rendered DOM text in order, with "\n" wherever the DOM
+ * has a block or line break, so matches line up once the unit is drawn.
+ */
+export interface SearchIndex {
+  units: number;
+  /** The unit's text, or undefined while it is still being read. */
+  text: (unit: number) => string | undefined;
+  /** The unit's element (always present, drawn or not). */
+  element: (unit: number) => Element | null;
+  /** Bring the unit into view so it gets drawn. */
+  reveal: (unit: number) => void;
+  /**
+   * For units whose text is drawn in parts that mount separately (spreadsheet cells in windowed
+   * columns): the unit's text part by part, in the same order as `text`, each with its element
+   * (null while not drawn) and a way to bring it into view. Parts are separated by line breaks in
+   * `text`, so no match spans two parts.
+   */
+  parts?: (unit: number) => Array<{ text: string; element: () => Element | null; reveal: () => void }>;
+}
+
+/** Draws small previews of pages for the sidebar. */
+export interface ThumbnailProvider {
+  count: number;
+  /** Height / width of page `index` (0-based), so placeholders have the right shape. */
+  aspect: (index: number) => number;
+  /** Draw page `index` into `container` at `width` CSS px. May return a cleanup function. */
+  render: (index: number, container: HTMLElement, width: number) => void | (() => void);
+}
 export type ResolvedTheme = 'light' | 'dark';
 
 export interface PdfOptions {
@@ -13,6 +80,14 @@ export interface PdfOptions {
   assetsUrl?: string;
   /** Supply your own pdf.js worker (for strict CSPs or custom bundlers). */
   createWorker?: () => Worker;
+  /**
+   * Open large PDFs from a URL in pieces with HTTP range requests, instead of downloading the whole
+   * file first (default true). Needs a server that supports ranges and, cross-origin, exposes
+   * `Content-Range` (and `Accept-Ranges`) through CORS; otherwise the file is downloaded as usual.
+   */
+  rangeRequests?: boolean;
+  /** Only PDFs at least this large are opened in pieces (default 1 MB). */
+  rangeMinBytes?: number;
 }
 
 export interface HtmlOptions {
@@ -25,25 +100,61 @@ export interface HtmlOptions {
 export interface ViewerOptions {
   pdf?: PdfOptions;
   html?: HtmlOptions;
+  /**
+   * Parse large Office, OpenDocument and CSV files, and highlight large code files, in Web Workers
+   * (default true). Turn off where workers are not allowed; the viewer also falls back by itself if
+   * a worker cannot start (code is then highlighted on the main thread, in short slices).
+   */
+  workers?: boolean;
+  /** Supply your own parse worker (strict CSPs, custom bundlers); it must run `parse.worker`. */
+  createParseWorker?: () => Worker;
+  /** Supply your own highlight worker (strict CSPs, custom bundlers); it must run `highlight.worker`. */
+  createHighlightWorker?: () => Worker;
+  /** Password for protected PDFs and Office files, tried before asking the user. */
+  password?: string;
 }
 
 /** Everything a renderer receives from the viewer shell. */
 export interface RendererProps {
+  /** The file's bytes; for a remote file (see `remote`), only its first part. */
   data: Uint8Array;
+  /** Set when the file stays on its server and is read in pieces (large PDFs from a URL). */
+  remote?: RemoteFile;
   detection: DetectionResult;
   fileName?: string;
-  /** 1 = 100%. Renderers with `zoom: 'native'` apply it themselves. */
-  zoom: number;
+  /**
+   * Requested zoom. Renderers with `zoom: 'native'` resolve fit modes themselves and report the
+   * resulting scale through `onInfo({ scale })`; `css` renderers always get a number.
+   */
+  zoom: Zoom;
   /** Degrees clockwise: 0, 90, 180 or 270. */
   rotation: number;
   theme: ResolvedTheme;
   options: ViewerOptions;
-  /** Report facts back to the shell (page count, etc.). */
+  /** Report facts back to the shell (page count, current page, effective scale...). */
   onInfo?: (info: RendererInfo) => void;
+  /** Paged renderers register how to jump to a page. */
+  registerNavigation?: (handle: NavigationHandle | null) => void;
 }
 
 export interface RendererInfo {
   pageCount?: number;
+  /** 1-based page / slide / sheet in view. */
+  currentPage?: number;
+  /** What a "page" is called in this document. */
+  pageLabel?: 'page' | 'slide' | 'sheet';
+  /** Effective scale after resolving fit modes (1 = 100%). */
+  scale?: number;
+  /** Bookmarks / headings / slide titles; an empty array means the document has none. */
+  outline?: OutlineItem[];
+  thumbnails?: ThumbnailProvider;
+  /**
+   * Text of every unit (PDF page) for search, when not all of them are in the DOM at once
+   * (virtualized renderers). Send a new object when more text becomes available.
+   */
+  searchIndex?: SearchIndex;
+  /** What to print. Without it the viewer prints a copy of what is on screen. */
+  print?: () => PrintJob | Promise<PrintJob>;
   [key: string]: unknown;
 }
 
@@ -58,6 +169,10 @@ export interface RendererDefinition {
   /** `native`: renderer handles zoom; `css`: the shell scales its output; `none`: no zoom controls. */
   zoom?: 'native' | 'css' | 'none';
   rotate?: boolean;
+  /** Supports fit-width / fit-page / actual-size zoom modes. */
+  fit?: boolean;
+  /** Text can be found with the search bar (default true). */
+  search?: boolean;
   /** Higher wins when several renderers match. Defaults to 0. */
   priority?: number;
 }

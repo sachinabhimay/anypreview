@@ -1,6 +1,7 @@
 // Builds a feature-rich PPTX by hand from ECMA-376 PresentationML / DrawingML.
 // Used for the demo sample and as a parser test fixture.
 import { strToU8, zipSync } from 'fflate';
+import { chartXml, CHART_CONTENT_TYPE } from './chart-sample.mjs';
 
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
@@ -36,7 +37,7 @@ function sp({ name, x, y, w, h, geom = 'rect', av = '', fill = '', ln = '', text
 }
 
 const phSp = (name, type, idx, text, pos) =>
-  sp({ name, ph: `<p:ph${type ? ` type="${type}"` : ''}${idx !== undefined ? ` idx="${idx}"` : ''}/>`, style: false, text, bodyPr: '<a:bodyPr/>', ...(pos ?? {}) });
+  sp({ name, ph: `<p:ph${type ? ` type="${type}"` : ''}${idx !== undefined ? ` idx="${idx}"` : ''}/>`, style: false, text, bodyPr: '<a:bodyPr/>', ...pos });
 
 const tree = (shapes) => `<p:cSld>BG<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${shapes.join('')}</p:spTree></p:cSld>`;
 
@@ -186,7 +187,7 @@ export function buildSamplePptx({ photoPng } = {}) {
   });
 
   const files = {
-    '[Content_Types].xml': `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/slideLayouts/slideLayout2.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>${slides.map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('')}<Override PartName="/ppt/notesSlides/notesSlide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"/></Types>`,
+    '[Content_Types].xml': `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/slideLayouts/slideLayout2.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>${slides.map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('')}<Override PartName="/ppt/notesSlides/notesSlide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"/><Override PartName="/ppt/charts/chart1.xml" ContentType="${CHART_CONTENT_TYPE}"/></Types>`,
     '_rels/.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="ppt/presentation.xml"/></Relationships>`,
     'ppt/presentation.xml': `${XML}<p:presentation ${NS}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rIdM"/></p:sldMasterIdLst><p:sldIdLst>${slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rIdS${i + 1}"/>`).join('')}</p:sldIdLst><p:sldSz cx="${pt(W)}" cy="${pt(H)}"/><p:notesSz cx="6858000" cy="9144000"/><p:defaultTextStyle><a:lvl1pPr marL="0" algn="l"><a:defRPr sz="1800"><a:solidFill>${scheme('tx1')}</a:solidFill><a:latin typeface="+mn-lt"/></a:defRPr></a:lvl1pPr></p:defaultTextStyle></p:presentation>`,
     'ppt/_rels/presentation.xml.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdM" Type="${REL}/slideMaster" Target="slideMasters/slideMaster1.xml"/><Relationship Id="rIdT" Type="${REL}/theme" Target="theme/theme1.xml"/>${slides.map((_, i) => `<Relationship Id="rIdS${i + 1}" Type="${REL}/slide" Target="slides/slide${i + 1}.xml"/>`).join('')}</Relationships>`,
@@ -206,13 +207,129 @@ export function buildSamplePptx({ photoPng } = {}) {
     if (i === 4) {
       rels.push(`<Relationship Id="rIdBack" Type="${REL}/slide" Target="slide1.xml"/>`);
       rels.push(`<Relationship Id="rIdNotes" Type="${REL}/notesSlide" Target="../notesSlides/notesSlide1.xml"/>`);
+      rels.push(`<Relationship Id="rIdChart" Type="${REL}/chart" Target="../charts/chart1.xml"/>`);
     }
     files[`ppt/slides/_rels/slide${i + 1}.xml.rels`] = `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`;
     if (s.notes) {
       files['ppt/notesSlides/notesSlide1.xml'] = `${XML}<p:notes ${NS}>${tree([phSp('Notes', 'body', 1, [para([r(s.notes)])])]).replace('BG', '')}</p:notes>`;
     }
   });
+  files['ppt/charts/chart1.xml'] = chartXml({
+    title: 'Documents opened vs. median open time',
+    categories: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+    plots: [
+      { type: 'bar', series: [{ name: 'Opened (k)', values: [12.4, 13.95, 15.1, 16.82, 18.3, 19.75], fmt: '0.0', labels: '0' }] },
+      { type: 'line', secondary: true, series: [{ name: 'Open time (s)', values: [1.9, 1.6, 1.1, 0.8, 0.7, 0.6], color: 'ED7D31', fmt: '0.0" s"' }] },
+    ],
+  });
   const out = Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)]));
   if (photoPng) out['ppt/media/photo.png'] = new Uint8Array(photoPng);
   return zipSync(out);
+}
+
+/**
+ * A second deck for media, transitions and the less common preset shapes. Uses the same master,
+ * layouts and theme as the main sample.
+ */
+export function buildMediaPptx({ posterPng, wav }) {
+  shapeId = 2;
+  const P14 = 'xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main"';
+  const MC = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"';
+  const withTransition = (xml, transition) => xml.replace('</p:clrMapOvr>', `</p:clrMapOvr>${transition}`);
+  const slides = [];
+
+  // 1. Title, a sound with its icon, fade transition.
+  const audio = `<p:pic><p:nvPicPr><p:cNvPr id="${shapeId++}" name="Tone"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr><a:audioFile r:link="rIdAudio"/><p:extLst><p:ext uri="{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}"><p14:media ${P14} r:embed="rIdMedia"/></p:ext></p:extLst></p:nvPr></p:nvPicPr><p:blipFill><a:blip r:embed="rIdImg"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm(W / 2 - 60, 380, 120, 75)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+  slides.push({
+    layout: 1,
+    media: true,
+    xml: withTransition(
+      slideXml([phSp('Title 1', 'ctrTitle', undefined, [para([r('Media, transitions and shapes')])]), phSp('Subtitle 2', 'subTitle', 1, [para([r('Press Present to see the transitions; the picture below plays a sound.')])]), audio]),
+      '<p:transition spd="med"><p:fade/></p:transition>',
+    ),
+  });
+
+  // 2. A gallery of preset shapes, push transition from the bottom.
+  const names = ['cloud', 'sun', 'moon', 'smileyFace', 'lightningBolt', 'noSmoking', 'gear6', 'gear9', 'irregularSeal1', 'star7', 'mathPlus', 'mathNotEqual', 'curvedRightArrow', 'uturnArrow', 'quadArrow', 'stripedRightArrow', 'cloudCallout', 'borderCallout2', 'wave', 'flowChartMagneticDisk', 'flowChartMultidocument', 'bracePair', 'foldedCorner', 'blockArc'];
+  const cols = 8;
+  const gallery = names.map((name, i) => {
+    const x = 40 + (i % cols) * 112;
+    const y = 120 + Math.floor(i / cols) * 130;
+    return sp({ name, x, y, w: 90, h: 80, geom: name, text: [para([r(name, ' sz="800">')], ' algn="ctr"/>')], bodyPr: '<a:bodyPr anchor="b" lIns="0" rIns="0" bIns="0"/>' });
+  });
+  slides.push({
+    layout: 2,
+    xml: withTransition(slideXml([phSp('Title 1', 'title', undefined, [para([r('More preset shapes')])]), ...gallery]), '<p:transition spd="fast"><p:push dir="u"/></p:transition>'),
+  });
+
+  // 3. A PowerPoint 2010 transition with its fallback for older readers.
+  slides.push({
+    layout: 2,
+    xml: withTransition(
+      slideXml([phSp('Title 1', 'title', undefined, [para([r('Wipe (fallback of a 2010 transition)')])]), phSp('Content 2', undefined, 1, [para([r('PowerPoint 2010 effects are stored with a classic fallback, which is what plays here.')])])]),
+      `<mc:AlternateContent ${MC}><mc:Choice ${P14} Requires="p14"><p:transition spd="slow" p14:dur="1600"><p14:prism/></p:transition></mc:Choice><mc:Fallback><p:transition spd="slow"><p:wipe dir="r"/></p:transition></mc:Fallback></mc:AlternateContent>`,
+    ),
+  });
+
+  const files = {
+    '[Content_Types].xml': `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="wav" ContentType="audio/wav"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/slideLayouts/slideLayout2.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>${slides.map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('')}</Types>`,
+    '_rels/.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="ppt/presentation.xml"/></Relationships>`,
+    'ppt/presentation.xml': `${XML}<p:presentation ${NS}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rIdM"/></p:sldMasterIdLst><p:sldIdLst>${slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rIdS${i + 1}"/>`).join('')}</p:sldIdLst><p:sldSz cx="${pt(W)}" cy="${pt(H)}"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`,
+    'ppt/_rels/presentation.xml.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdM" Type="${REL}/slideMaster" Target="slideMasters/slideMaster1.xml"/><Relationship Id="rIdT" Type="${REL}/theme" Target="theme/theme1.xml"/>${slides.map((_, i) => `<Relationship Id="rIdS${i + 1}" Type="${REL}/slide" Target="slides/slide${i + 1}.xml"/>`).join('')}</Relationships>`,
+    'ppt/slideMasters/slideMaster1.xml': MASTER,
+    'ppt/slideMasters/_rels/slideMaster1.xml.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="${REL}/slideLayout" Target="../slideLayouts/slideLayout2.xml"/><Relationship Id="rId3" Type="${REL}/theme" Target="../theme/theme1.xml"/></Relationships>`,
+    'ppt/slideLayouts/slideLayout1.xml': LAYOUT_TITLE,
+    'ppt/slideLayouts/slideLayout2.xml': LAYOUT_CONTENT,
+    'ppt/slideLayouts/_rels/slideLayout1.xml.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>`,
+    'ppt/slideLayouts/_rels/slideLayout2.xml.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>`,
+    'ppt/theme/theme1.xml': THEME,
+  };
+  slides.forEach((s, i) => {
+    files[`ppt/slides/slide${i + 1}.xml`] = s.xml;
+    const rels = [`<Relationship Id="rId1" Type="${REL}/slideLayout" Target="../slideLayouts/slideLayout${s.layout}.xml"/>`];
+    if (s.media) {
+      rels.push(`<Relationship Id="rIdImg" Type="${REL}/image" Target="../media/poster.png"/>`);
+      rels.push(`<Relationship Id="rIdAudio" Type="${REL}/audio" Target="../media/tone.wav"/>`);
+      rels.push(`<Relationship Id="rIdMedia" Type="http://schemas.microsoft.com/office/2007/relationships/media" Target="../media/tone.wav"/>`);
+    }
+    files[`ppt/slides/_rels/slide${i + 1}.xml.rels`] = `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`;
+  });
+  const out = Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)]));
+  out['ppt/media/poster.png'] = new Uint8Array(posterPng);
+  out['ppt/media/tone.wav'] = new Uint8Array(wav);
+  return zipSync(out);
+}
+
+/** A long deck (unmounting far slides): `count` title-and-content slides, a unique word on slide 150. */
+export function buildLongPptx(count = 200) {
+  shapeId = 2;
+  const slides = [];
+  for (let i = 1; i <= count; i++) {
+    const body = i === 150 ? 'The needle-capybara is on this slide.' : `Point ${i}.1 about the topic`;
+    slides.push({
+      layout: 2,
+      xml: slideXml([
+        phSp('Title 1', 'title', undefined, [para([r(`Section ${Math.ceil(i / 10)}, slide ${i}`)])]),
+        phSp('Content 2', undefined, 1, [para([r(body)]), para([r(`Point ${i}.2, with more detail`)], ' lvl="1"/>')]),
+      ]),
+    });
+  }
+  const files = {
+    '[Content_Types].xml': `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/slideLayouts/slideLayout2.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>${slides.map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('')}</Types>`,
+    '_rels/.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="ppt/presentation.xml"/></Relationships>`,
+    'ppt/presentation.xml': `${XML}<p:presentation ${NS}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rIdM"/></p:sldMasterIdLst><p:sldIdLst>${slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rIdS${i + 1}"/>`).join('')}</p:sldIdLst><p:sldSz cx="${pt(W)}" cy="${pt(H)}"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`,
+    'ppt/_rels/presentation.xml.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdM" Type="${REL}/slideMaster" Target="slideMasters/slideMaster1.xml"/><Relationship Id="rIdT" Type="${REL}/theme" Target="theme/theme1.xml"/>${slides.map((_, i) => `<Relationship Id="rIdS${i + 1}" Type="${REL}/slide" Target="slides/slide${i + 1}.xml"/>`).join('')}</Relationships>`,
+    'ppt/slideMasters/slideMaster1.xml': MASTER,
+    'ppt/slideMasters/_rels/slideMaster1.xml.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="${REL}/slideLayout" Target="../slideLayouts/slideLayout2.xml"/><Relationship Id="rId3" Type="${REL}/theme" Target="../theme/theme1.xml"/></Relationships>`,
+    'ppt/slideLayouts/slideLayout1.xml': LAYOUT_TITLE,
+    'ppt/slideLayouts/slideLayout2.xml': LAYOUT_CONTENT,
+    'ppt/slideLayouts/_rels/slideLayout1.xml.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>`,
+    'ppt/slideLayouts/_rels/slideLayout2.xml.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>`,
+    'ppt/theme/theme1.xml': THEME,
+  };
+  slides.forEach((s, i) => {
+    files[`ppt/slides/slide${i + 1}.xml`] = s.xml;
+    files[`ppt/slides/_rels/slide${i + 1}.xml.rels`] = `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/slideLayout" Target="../slideLayouts/slideLayout${s.layout}.xml"/></Relationships>`;
+  });
+  return zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])));
 }

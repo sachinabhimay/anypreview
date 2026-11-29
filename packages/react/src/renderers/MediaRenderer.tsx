@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import type { RendererProps } from '../types';
 import { useObjectUrl } from '../useObjectUrl';
+import { useI18n } from '../messages';
 
 export default function MediaRenderer({ data, detection }: RendererProps) {
   const url = useObjectUrl(data, detection.mime);
   const [failed, setFailed] = useState(false);
+  const { m } = useI18n();
   if (failed) {
     return (
       <div className="dp-message dp-message--error" role="alert">
-        <strong>This browser can't play {detection.ext.toUpperCase()} files.</strong>
+        <strong>{m.cantPlay(detection.ext.toUpperCase())}</strong>
       </div>
     );
   }

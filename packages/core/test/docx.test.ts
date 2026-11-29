@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { detect, parseDocx, type Block, type Inline, type Paragraph, type Table } from '../src';
 import { formatNumber, mapSymbolChar } from '../src/docx/numbering';
 // @ts-expect-error -- plain JS module without types
-import { buildSampleDocx } from '../../../apps/demo/scripts/docx-sample.mjs';
+import { buildReviewDocx, buildSampleDocx } from '../../../apps/demo/scripts/docx-sample.mjs';
 
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const bytes = buildSampleDocx({ chartPng: png, photoPng: png }) as Uint8Array;
@@ -75,7 +75,7 @@ describe('parseDocx: styles', () => {
   it('reads run formatting', () => {
     const p = find(s1!.blocks, 'This report was generated');
     const style = (t: string) => (p.inlines.find((i) => i.type === 'text' && i.text === t) as { style: object }).style;
-    expect(style('doc-preview')).toMatchObject({ bold: true });
+    expect(style('AnyPreview')).toMatchObject({ bold: true });
     expect(style('italic')).toMatchObject({ italic: true });
     expect(style('underlined')).toMatchObject({ underline: 'single' });
     expect(style('struck')).toMatchObject({ strike: true });
@@ -184,6 +184,26 @@ describe('parseDocx: inline content', () => {
   });
 });
 
+describe('parseDocx: robustness', () => {
+  it('flattens absurdly deep table nesting instead of overflowing the stack', async () => {
+    const { strToU8, zipSync } = await import('fflate');
+    const depth = 3000;
+    const inner = '<w:p><w:r><w:t>deepest</w:t></w:r></w:p>';
+    let body = inner;
+    for (let i = 0; i < depth; i++) body = `<w:tbl><w:tr><w:tc>${body}</w:tc></w:tr></w:tbl>`;
+    const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+    const file = zipSync({
+      '[Content_Types].xml': strToU8('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'),
+      '_rels/.rels': strToU8('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'),
+      'word/document.xml': strToU8(`<w:document ${W}><w:body>${body}</w:body></w:document>`),
+    });
+    const parsed = parseDocx(file);
+    expect(parsed.unsupported.some((u) => u.includes('nested'))).toBe(true);
+    const json = JSON.stringify(parsed.sections[0]!.blocks, (_k, v) => (v instanceof Map ? undefined : v));
+    expect(json).toContain('deepest');
+  });
+});
+
 describe('numbering helpers', () => {
   it.each([
     [4, 'upperRoman', 'IV'],
@@ -206,5 +226,60 @@ describe.skipIf(!existsSync(textutilDocx))('a DOCX written by macOS textutil', (
     expect(blocks[0]!.inlines[0]).toMatchObject({ style: { fontFamily: 'Times', size: 24, bold: true } });
     const bullet = blocks.find((p) => text(p.inlines).includes('Revenue'))!;
     expect(bullet.style).toMatchObject({ indentLeft: 48, firstLine: -48 });
+  });
+});
+
+describe('review sample: columns, comments, SmartArt', () => {
+  const review = parseDocx(buildReviewDocx() as Uint8Array);
+  const load = async () => review;
+
+  it('reads column settings per section', async () => {
+    const doc = await load();
+    const cols = doc.sections.map((s) => [s.page.columns, s.page.columnSeparator, Math.round(s.page.columnGap)]);
+    expect(cols).toEqual([
+      [1, false, 48],
+      [2, true, 48],
+      [3, false, 24],
+      [1, false, 48],
+    ]);
+    expect(doc.sections.slice(1).every((s) => !s.startsNewPage)).toBe(true);
+    expect(doc.unsupported).toEqual([]);
+  });
+
+  it('turns column breaks into column-break blocks', async () => {
+    const doc = await load();
+    const breaks = doc.sections[2]!.blocks.filter((b) => b.type === 'pageBreak');
+    expect(breaks).toEqual([
+      { type: 'pageBreak', column: true },
+      { type: 'pageBreak', column: true },
+    ]);
+  });
+
+  it('reads comments with replies and resolved state, and marks the commented text', async () => {
+    const doc = await load();
+    expect(doc.comments.map((c) => [c.id, c.author, c.parentId, !!c.done])).toEqual([
+      ['0', 'Sam Analyst', undefined, false],
+      ['1', 'Dana Reviewer', '0', false],
+      ['2', 'Lee Finance', undefined, false],
+      ['3', 'Sam Analyst', undefined, true],
+    ]);
+    const para = doc.sections[0]!.blocks[2] as Extract<(typeof doc.sections)[0]['blocks'][0], { type: 'paragraph' }>;
+    const tinted = para.inlines.filter((i) => i.type === 'text' && i.comments).map((i) => (i.type === 'text' ? [i.text, i.comments] : null));
+    expect(tinted).toEqual([
+      ['The launch date moved to early December', ['0', '1']],
+      ['Budget is unchanged.', ['2']],
+    ]);
+    expect(para.inlines.filter((i) => i.type === 'commentRef').map((i) => (i.type === 'commentRef' ? i.id : ''))).toEqual(['0', '1', '2']);
+  });
+
+  it('draws SmartArt from its stored drawing', async () => {
+    const doc = await load();
+    const para = doc.sections[0]!.blocks[3] as Extract<(typeof doc.sections)[0]['blocks'][0], { type: 'paragraph' }>;
+    const drawing = para.inlines.find((i) => i.type === 'drawing');
+    expect(drawing?.type).toBe('drawing');
+    if (drawing?.type !== 'drawing') return;
+    expect(drawing.elements).toHaveLength(5);
+    const texts = drawing.elements.map((e) => (e.type === 'shape' ? e.text?.paragraphs.map((p) => p.runs.map((r) => r.text).join('')).join('') : undefined));
+    expect(texts.filter(Boolean)).toEqual(['Draft', 'Review', 'Publish']);
   });
 });

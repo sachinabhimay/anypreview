@@ -1,22 +1,55 @@
 {
-  "name": "@doc-preview/core",
+  "name": "@anypreview/core",
   "version": "0.1.0",
-  "description": "Framework-agnostic file type detection and document parsers for doc-preview",
-  "type": "module",
+  "description": "Framework-agnostic file type detection, loading and parsing for Office, OpenDocument, PDF, images, email and more. Runs in the browser, Web Workers and Node.",
+  "keywords": [
+    "file-type",
+    "detect",
+    "mime",
+    "docx",
+    "xlsx",
+    "pptx",
+    "odt",
+    "parser",
+    "office",
+    "browser"
+  ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sachinabhimay/anypreview.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://anypreview.pages.dev",
+  "bugs": {
+    "url": "https://github.com/sachinabhimay/anypreview/issues"
+  },
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/sachinabhimay"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
   "sideEffects": false,
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "source": "./src/index.ts",
+      "@anypreview/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist"
   ],
   "scripts": {
-    "build": "vite build && tsc -p tsconfig.build.json",
+    "build": "vite build && tsc -p tsconfig.build.json && node ../../scripts/fix-dts-extensions.mjs dist",
     "test": "vitest run"
   },
   "dependencies": {

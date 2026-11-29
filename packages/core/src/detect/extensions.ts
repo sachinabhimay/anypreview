@@ -28,6 +28,8 @@ export const EXTENSIONS: Record<string, ExtInfo> = {
   tiff: { kind: 'image', mime: 'image/tiff' },
   jxl: { kind: 'image', mime: 'image/jxl' },
   svg: { kind: 'svg', mime: 'image/svg+xml' },
+  emf: { kind: 'image', mime: 'image/emf' },
+  wmf: { kind: 'image', mime: 'image/wmf' },
 
   docx: { kind: 'docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
   docm: { kind: 'docx', mime: 'application/vnd.ms-word.document.macroEnabled.12' },
@@ -48,6 +50,9 @@ export const EXTENSIONS: Record<string, ExtInfo> = {
   rtf: { kind: 'rtf', mime: 'application/rtf' },
   epub: { kind: 'epub', mime: 'application/epub+zip' },
   zip: { kind: 'zip', mime: 'application/zip' },
+  ipynb: { kind: 'notebook', mime: 'application/x-ipynb+json' },
+  eml: { kind: 'email', mime: 'message/rfc822' },
+  msg: { kind: 'email', mime: 'application/vnd.ms-outlook' },
 
   csv: { kind: 'csv', mime: 'text/csv' },
   tsv: { kind: 'tsv', mime: 'text/tab-separated-values' },

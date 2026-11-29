@@ -1,0 +1,9 @@
+# GitGuardian (https://docs.gitguardian.com/ggshield-docs/reference/gitguardian-yaml).
+version: 2
+secret:
+  ignored_paths:
+    # The test-file manifest and its checksums. The "passwords" in them open encrypted sample
+    # files from public test suites (e.g. Apache POI's test-data, where the password is in the
+    # file name); they protect nothing.
+    - corpus/manifest.json
+    - corpus/lock.json

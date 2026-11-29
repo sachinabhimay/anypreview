@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react';
-import { DocViewer, formatBytes, type DetectionResult, type DocKind, type DocSource, type ThemeMode } from '@doc-preview/react';
+import { CustomViewer } from './CustomViewer';
+import { DocViewer, formatBytes, type DetectionResult, type DocKind, type DocSource, type ThemeMode, pseudoMessages } from '@anypreview/react';
 import { SAMPLE_GROUPS } from './samples';
 
 const SAMPLE_BASE = `${import.meta.env.BASE_URL}samples/`;
@@ -28,6 +29,10 @@ export function App() {
   const [error, setError] = useState<string>();
   const [allowScripts, setAllowScripts] = useState(false);
   const [allowNetwork, setAllowNetwork] = useState(false);
+  const [remember, setRemember] = useState(true);
+  const [ui, setUi] = useState<'stock' | 'custom'>('stock');
+  const [language, setLanguage] = useState<'en' | 'pseudo' | 'pseudo-rtl'>('en');
+  const messages = useMemo(() => (language === 'en' ? undefined : pseudoMessages({ rtl: language === 'pseudo-rtl' })), [language]);
   const [override, setOverride] = useState<DocKind | ''>('');
   const [url, setUrl] = useState('');
   const [dragging, setDragging] = useState(false);
@@ -76,7 +81,7 @@ export function App() {
             ▤
           </span>
           <div>
-            <h1>doc-preview</h1>
+            <h1>AnyPreview</h1>
             <p>Open-source document viewer for React — everything renders in your browser.</p>
           </div>
         </div>
@@ -145,17 +150,36 @@ export function App() {
         </aside>
 
         <main className="demo__main">
-          <DocViewer
-            key={current.id}
-            source={current.source}
-            type={override || undefined}
-            theme={theme}
-            html={html}
-            pdf={pdf}
-            onLoad={setInfo}
-            onError={(e) => setError(e.message)}
-            className="demo__viewer"
-          />
+          {ui === 'custom' ? (
+            <CustomViewer
+              key={current.id}
+              source={current.source}
+              type={override || undefined}
+              theme={theme}
+              html={html}
+              pdf={pdf}
+              rememberPosition={remember}
+              messages={messages}
+              dir={language === 'pseudo-rtl' ? 'rtl' : undefined}
+              onLoad={setInfo}
+              onError={(e) => setError(e.message)}
+            />
+          ) : (
+            <DocViewer
+              key={current.id}
+              source={current.source}
+              type={override || undefined}
+              theme={theme}
+              html={html}
+              pdf={pdf}
+              rememberPosition={remember}
+              messages={messages}
+              dir={language === 'pseudo-rtl' ? 'rtl' : undefined}
+              onLoad={setInfo}
+              onError={(e) => setError(e.message)}
+              className="demo__viewer"
+            />
+          )}
         </main>
 
         <aside className="demo__inspector">
@@ -238,6 +262,25 @@ export function App() {
             <label className="demo__toggle">
               <input type="checkbox" checked={allowNetwork} onChange={(e) => setAllowNetwork(e.target.checked)} />
               <span>HTML: allow network</span>
+            </label>
+            <label className="demo__toggle">
+              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+              <span>Remember reading position</span>
+            </label>
+            <label className="demo__field">
+              <span>Viewer UI</span>
+              <select value={ui} onChange={(e) => setUi(e.target.value as typeof ui)}>
+                <option value="stock">Built-in</option>
+                <option value="custom">Custom (headless hooks)</option>
+              </select>
+            </label>
+            <label className="demo__field">
+              <span>Viewer language</span>
+              <select value={language} onChange={(e) => setLanguage(e.target.value as typeof language)}>
+                <option value="en">English</option>
+                <option value="pseudo">Pseudo (accented, longer)</option>
+                <option value="pseudo-rtl">Pseudo right-to-left</option>
+              </select>
             </label>
           </section>
         </aside>

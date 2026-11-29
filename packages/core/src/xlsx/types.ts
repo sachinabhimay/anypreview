@@ -5,18 +5,30 @@
 
 export interface Workbook {
   sheets: Sheet[];
+  /** Images used by sheet drawings, by package path. */
+  media: Map<string, { bytes: Uint8Array; mime: string }>;
   /** Resolved cell styles; `Cell.style` indexes into this. */
   styles: CellStyle[];
   date1904: boolean;
   /** Font of the Normal style, used for empty cells and default sizes. */
   defaultFont: FontStyle;
+  /** Differential formats applied by conditional formatting; `CfRule.dxf` indexes into this. */
+  dxfs: DiffStyle[];
+}
+
+/** A partial style laid over a cell's own (conditional formatting). */
+export interface DiffStyle {
+  font?: Partial<FontStyle>;
+  fill?: Fill;
+  border?: CellStyle['border'];
+  numFmt?: string;
 }
 
 export interface Sheet {
   name: string;
   state: 'visible' | 'hidden' | 'veryHidden';
-  /** Row index → column index → cell (both 0-based). */
-  cells: Map<number, Map<number, Cell>>;
+  /** The cells, packed; read one with `cellAt(sheet.cells, row, col)` (both 0-based). */
+  cells: import('./cells').CellStore;
   /** Number of rows / columns in the used range (0-based exclusive bounds). */
   rowCount: number;
   colCount: number;
@@ -35,6 +47,115 @@ export interface Sheet {
   rightToLeft: boolean;
   /** Things in the sheet this version does not render yet (charts, images, comments...). */
   unsupported: string[];
+  /** Charts and pictures floating over the grid. */
+  drawings: SheetDrawing[];
+  /** A chart sheet: a tab that holds only a chart (in `drawings`). */
+  isChartSheet: boolean;
+  /** Notes and threaded comments, in reading order. */
+  comments: SheetComment[];
+  /** Not read yet: a placeholder from `openXlsx` until `readSheet` reads this sheet. */
+  pending?: boolean;
+  /** Conditional formatting rules, as written in the file. */
+  conditionalFormats: ConditionalFormat[];
+  /** Per-cell outcome of the rules (row → column → result), computed once at parse time. */
+  conditional: Map<number, Map<number, CfResult>>;
+}
+
+export interface SheetComment {
+  row: number;
+  col: number;
+  /** A legacy note has one entry; a threaded comment has the opening comment and its replies. */
+  thread: CommentEntry[];
+  threaded: boolean;
+}
+
+export interface CommentEntry {
+  author?: string;
+  text: string;
+  runs?: TextRun[];
+  /** ISO date-time, for threaded comments. */
+  date?: string;
+}
+
+export interface ConditionalFormat {
+  ranges: MergeRange[];
+  rules: CfRule[];
+}
+
+/** A threshold for colour scales, data bars and icon sets. */
+export interface Cfvo {
+  type: 'min' | 'max' | 'num' | 'percent' | 'percentile' | 'formula' | 'autoMin' | 'autoMax';
+  value?: string;
+  /** Icon sets: the value must be >= the threshold (true) or > it (false). */
+  gte: boolean;
+}
+
+export interface CfRule {
+  type: string;
+  priority: number;
+  stopIfTrue: boolean;
+  dxf?: number;
+  operator?: string;
+  formulas: string[];
+  text?: string;
+  rank?: number;
+  percent?: boolean;
+  bottom?: boolean;
+  aboveAverage?: boolean;
+  equalAverage?: boolean;
+  stdDev?: number;
+  timePeriod?: string;
+  colorScale?: { cfvo: Cfvo[]; colors: string[] };
+  dataBar?: {
+    cfvo: Cfvo[];
+    color: string;
+    negativeColor?: string;
+    borderColor?: string;
+    gradient: boolean;
+    showValue: boolean;
+    minLength: number;
+    maxLength: number;
+  };
+  iconSet?: { set: string; cfvo: Cfvo[]; reverse: boolean; showValue: boolean };
+}
+
+/** What conditional formatting does to one cell. */
+export interface CfResult {
+  style?: DiffStyle;
+  /** Background from a colour scale. */
+  scaleColor?: string;
+  /** Bar from `start` to `end` as fractions of the cell width (start > 0 when there are negatives). */
+  dataBar?: { start: number; end: number; color: string; gradient: boolean; borderColor?: string; negative: boolean };
+  icon?: { set: string; index: number };
+  /** False when the data bar / icon set hides the value. */
+  showValue?: boolean;
+  /** Text re-formatted with the rule's number format, and that format's colour. */
+  text?: string;
+  textColor?: string;
+}
+
+/** Cell-relative position: column/row index plus an offset in px inside that cell. */
+export interface CellAnchor {
+  col: number;
+  row: number;
+  colOff: number;
+  rowOff: number;
+}
+
+export interface SheetDrawing {
+  /** twoCell: from + to; oneCell: from + size; absolute: position + size (px). */
+  from?: CellAnchor;
+  to?: CellAnchor;
+  size?: { w: number; h: number };
+  pos?: { x: number; y: number };
+  kind: 'chart' | 'image' | 'placeholder' | 'shapes';
+  /** Shapes / text boxes / groups, positioned inside `frame` (their own coordinates, px). */
+  elements?: import('../pptx/types').SlideElement[];
+  frame?: { x: number; y: number; w: number; h: number };
+  chart?: import('../chart/types').ChartModel;
+  /** Package path of the image; look it up in Workbook.media. */
+  src?: string;
+  name?: string;
 }
 
 export interface RowInfo {

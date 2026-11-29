@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AnnotationMode,
   getDocument,
   PasswordResponses,
   PDFWorker,
@@ -9,7 +10,13 @@ import {
   type PDFDocumentProxy,
   type RenderTask,
 } from 'pdfjs-dist';
-import type { PdfOptions, RendererProps } from '../../types';
+import type { NavigationHandle, OutlineItem, PdfOptions, RendererProps } from '../../types';
+import { useFitScale, usePageTracking } from '../../fit';
+import { PasswordForm } from '../../PasswordForm';
+import { RemoteRangeTransport } from './remote';
+import { useI18n } from '../../messages';
+import type { PrintJob } from '../../print';
+import { toError, warn } from '../../util';
 
 /** Above this the canvas gets too large on phones; text stays sharp enough. */
 const MAX_DEVICE_PIXEL_RATIO = 2;
@@ -47,19 +54,32 @@ interface PasswordRequest {
   incorrect: boolean;
 }
 
-export default function PdfRenderer({ data, zoom, rotation, options, onInfo }: RendererProps) {
+/** Remote PDFs are read in chunks of this size (pdf.js's default). */
+const RANGE_CHUNK = 64 * 1024;
+
+export default function PdfRenderer({ data, remote, zoom, rotation, options, onInfo, registerNavigation }: RendererProps) {
   const [doc, setDoc] = useState<PDFDocumentProxy>();
   const [error, setError] = useState<Error>();
   const [passwordRequest, setPasswordRequest] = useState<PasswordRequest>();
+  const { m } = useI18n();
   const assetsUrl = options.pdf?.assetsUrl;
-  const onInfoRef = useRef(onInfo);
-  onInfoRef.current = onInfo;
 
   useEffect(() => {
     setDoc(undefined);
     setError(undefined);
+    const common = { worker: getWorker(options.pdf), password: options.password, ...assetUrls(assetsUrl) };
     // pdf.js transfers the buffer to its worker; copy so the caller's bytes stay usable (e.g. for download).
-    const task = getDocument({ data: data.slice(), worker: getWorker(options.pdf), ...assetUrls(assetsUrl) });
+    // A remote file is read in pieces: pdf.js asks for byte ranges as pages need them, starting
+    // from the bytes already fetched, with no background download of the rest.
+    const task = remote
+      ? getDocument({
+          ...common,
+          range: new RemoteRangeTransport(remote, data.slice()),
+          rangeChunkSize: RANGE_CHUNK,
+          disableStream: true,
+          disableAutoFetch: true,
+        })
+      : getDocument({ ...common, data: data.slice() });
     let active = true;
     task.onPassword = (submit: (pw: string) => void, reason: number) => {
       if (active) setPasswordRequest({ submit, incorrect: reason === PasswordResponses.INCORRECT_PASSWORD });
@@ -69,11 +89,10 @@ export default function PdfRenderer({ data, zoom, rotation, options, onInfo }: R
         if (!active) return;
         setPasswordRequest(undefined);
         setDoc(d);
-        onInfoRef.current?.({ pageCount: d.numPages });
       },
       (err: unknown) => {
         // A destroyed task rejects with "Loading aborted"; that is expected after cleanup.
-        if (active) setError(err instanceof Error ? err : new Error(String(err)));
+        if (active) setError(toError(err));
       },
     );
     return () => {
@@ -82,13 +101,13 @@ export default function PdfRenderer({ data, zoom, rotation, options, onInfo }: R
     };
     // options.pdf.createWorker is only read once per page load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, assetsUrl]);
+  }, [data, remote, assetsUrl]);
 
-  if (passwordRequest && !doc) return <PasswordForm request={passwordRequest} />;
+  if (passwordRequest && !doc) return <PasswordForm title={m.pdfProtected} incorrect={passwordRequest.incorrect} onSubmit={passwordRequest.submit} />;
   if (error) {
     return (
       <div className="dp-message dp-message--error" role="alert">
-        <strong>The PDF could not be opened.</strong>
+        <strong>{m.readFailed('pdf')}</strong>
         <span>{error.message}</span>
       </div>
     );
@@ -97,29 +116,332 @@ export default function PdfRenderer({ data, zoom, rotation, options, onInfo }: R
     return (
       <div className="dp-message" role="status">
         <div className="dp-spinner" aria-hidden />
-        <span>Opening PDF…</span>
+        <span>{m.openingPdf}</span>
       </div>
     );
   }
+  return <PdfDocumentView doc={doc} remote={!!remote} zoom={zoom} rotation={rotation} onInfo={onInfo} registerNavigation={registerNavigation} />;
+}
+
+function PdfDocumentView({ doc, remote, zoom, rotation, onInfo, registerNavigation }: { doc: PDFDocumentProxy; remote: boolean } & Pick<RendererProps, 'zoom' | 'rotation' | 'onInfo' | 'registerNavigation'>) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const { m } = useI18n();
+  // Fit modes are computed from the first page's size at 100%.
+  const [natural, setNatural] = useState<{ w: number; h: number }>();
+  useEffect(() => {
+    let alive = true;
+    void doc.getPage(1).then((page) => {
+      if (!alive) return;
+      const vp = page.getViewport({ scale: PixelsPerInch.PDF_TO_CSS_UNITS, rotation: (page.rotate + rotation) % 360 });
+      setNatural({ w: vp.width, h: vp.height });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [doc, rotation]);
+  const scale = useFitScale(rootRef, zoom, natural, onInfo);
+
+  // Outline destinations scroll to the exact spot on the page, which needs the current scale.
+  const destRef = useRef<(dest: unknown) => void>(undefined);
+  destRef.current = (dest) => void goToPdfDestination(doc, dest, rootRef.current, scale, rotation);
+  const register = useCallback(
+    (h: NavigationHandle | null) => registerNavigation?.(h ? { ...h, goToDestination: (d) => destRef.current?.(d) } : null),
+    [registerNavigation],
+  );
+  usePageTracking(rootRef, '.dp-pdf__page', doc.numPages, onInfo, register, 'page');
+
+  // Bookmarks, with the page each one points to.
+  useEffect(() => {
+    let alive = true;
+    onInfo?.({ print: () => pdfPrintJob(doc) });
+    void pdfOutline(doc, m.untitledEntry)
+      .then((outline) => alive && onInfo?.({ outline }))
+      .catch((err: unknown) => warn('could not read the PDF outline', err));
+    return () => {
+      alive = false;
+    };
+  }, [doc, onInfo, m.untitledEntry]);
+
+  // Background passes read every page's size (placeholders get their real size) and text (search
+  // counts matches on pages that are not drawn). For a file read in pieces, reading all the text
+  // would download nearly all of it, so the text pass waits for the first search, and sizes are
+  // not read ahead at all.
+  const [pages, setPages] = useState<{ sizes: Array<{ w: number; h: number; rotate: number } | undefined>; texts: Array<string | undefined>; version: number }>({ sizes: [], texts: [], version: 0 });
+  const [wantText, setWantText] = useState(!remote);
+  const wantTextRef = useRef(wantText);
+  wantTextRef.current = wantText;
+  useEffect(() => {
+    setWantText(!remote);
+    setPages({ sizes: [], texts: [], version: 0 });
+  }, [doc, remote]);
+  useEffect(() => {
+    // A remote file's pages are often spread through the whole file, so reading every size would
+    // fetch most of it: undrawn pages keep page 1's size and take their own as they are drawn.
+    if (remote) return;
+    let alive = true;
+    const sizes: Array<{ w: number; h: number; rotate: number } | undefined> = [];
+    (async () => {
+      for (let n = 1; n <= doc.numPages && alive; n++) {
+        const page = await doc.getPage(n);
+        const vp = page.getViewport({ scale: PixelsPerInch.PDF_TO_CSS_UNITS, rotation: page.rotate });
+        sizes[n - 1] = { w: vp.width, h: vp.height, rotate: page.rotate };
+        if (n % 25 === 0 || n === doc.numPages) {
+          if (!alive) return;
+          setPages((p) => ({ ...p, sizes: [...sizes], version: p.version + 1 }));
+          await new Promise((r) => setTimeout(r, 0)); // let the page breathe on long documents
+        }
+      }
+    })().catch((err: unknown) => warn('could not read PDF page sizes', err));
+    return () => {
+      alive = false;
+    };
+  }, [doc, remote]);
+  useEffect(() => {
+    if (!wantText) return;
+    let alive = true;
+    const texts: Array<string | undefined> = [];
+    (async () => {
+      for (let n = 1; n <= doc.numPages && alive; n++) {
+        const page = await doc.getPage(n);
+        const content = await page.getTextContent();
+        // Same text, in the same order and line breaks, as pdf.js's text layer draws.
+        texts[n - 1] = content.items.map((it) => ('str' in it ? it.str + (it.hasEOL ? '\n' : '') : '')).join('');
+        if (n % 25 === 0 || n === doc.numPages) {
+          if (!alive) return;
+          setPages((p) => ({ ...p, texts: [...texts], version: p.version + 1 }));
+          await new Promise((r) => setTimeout(r, 0));
+        }
+      }
+    })().catch((err: unknown) => warn('could not read PDF page text', err));
+    return () => {
+      alive = false;
+    };
+  }, [doc, wantText]);
+
+  // Only pages near the view are drawn; the rest keep their size but release canvas and text.
+  const [active, setActive] = useState<Set<number>>(() => new Set([1, 2]));
+  useEffect(() => {
+    const root = rootRef.current;
+    const scroller = root?.closest<HTMLElement>('.dp-body') ?? null;
+    if (!root) return;
+    const io = new IntersectionObserver(
+      (entries) =>
+        setActive((prev) => {
+          const next = new Set(prev);
+          for (const e of entries) {
+            const n = Number((e.target as HTMLElement).dataset.pageNumber);
+            if (e.isIntersecting) next.add(n);
+            else next.delete(n);
+          }
+          return next;
+        }),
+      { root: scroller, rootMargin: '150% 0px' },
+    );
+    root.querySelectorAll('.dp-pdf__page').forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [doc]);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const element = (u: number) => root.querySelector(`.dp-pdf__page[data-page-number="${u + 1}"]`);
+    onInfo?.({
+      searchIndex: {
+        units: doc.numPages,
+        text: (u) => {
+          // The first search starts the text pass for a remote file.
+          if (!wantTextRef.current) setWantText(true);
+          return pages.texts[u];
+        },
+        element,
+        reveal: (u) => {
+          const el = element(u);
+          const scroller = root.closest<HTMLElement>('.dp-body');
+          if (el && scroller) scroller.scrollTop += el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8;
+        },
+      },
+    });
+  }, [doc, pages.version, onInfo]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Thumbnails read sizes as they arrive without re-creating the provider (which would redraw them).
+  const sizesRef = useRef(pages.sizes);
+  sizesRef.current = pages.sizes;
+  useEffect(() => {
+    if (!natural) return;
+    const fallback = natural.h / natural.w;
+    const aspect = (i: number) => {
+      const s = sizesRef.current[i];
+      if (!s) return fallback;
+      return rotation % 180 ? s.w / s.h : s.h / s.w;
+    };
+    onInfo?.({
+      thumbnails: {
+        count: doc.numPages,
+        aspect,
+        render: (i, container, width) => renderPdfThumbnail(doc, i + 1, rotation, container, width),
+      },
+    });
+  }, [doc, natural, rotation, onInfo]);
+
+  /** A page's size at 100% (CSS px, after rotation): known from the background pass, else page 1's. */
+  const estimate = (i: number) => {
+    const s = pages.sizes[i];
+    if (!s) return natural;
+    return rotation % 180 ? { w: s.h, h: s.w } : { w: s.w, h: s.h };
+  };
   return (
-    <div className="dp-pdf">
+    <div ref={rootRef} className="dp-pdf">
       {Array.from({ length: doc.numPages }, (_, i) => (
-        <PdfPage key={i + 1} doc={doc} pageNumber={i + 1} scale={zoom} rotation={rotation} />
+        <PdfPage key={i + 1} doc={doc} pageNumber={i + 1} scale={scale} rotation={rotation} active={active.has(i + 1)} estimate={estimate(i)} />
       ))}
     </div>
   );
 }
 
-function PdfPage({ doc, pageNumber, scale, rotation }: { doc: PDFDocumentProxy; pageNumber: number; scale: number; rotation: number }) {
+/** A PDF destination: a name, or an explicit array [pageRef, { name: 'XYZ' | 'FitH' | ... }, ...args]. */
+type PdfDest = string | unknown[];
+
+async function resolveDest(doc: PDFDocumentProxy, dest: PdfDest): Promise<{ page: number; explicit: unknown[] } | undefined> {
+  const explicit = typeof dest === 'string' ? await doc.getDestination(dest) : dest;
+  if (!Array.isArray(explicit)) return undefined;
+  const ref = explicit[0];
+  const index = typeof ref === 'number' ? ref : await doc.getPageIndex(ref as never);
+  return { page: index + 1, explicit };
+}
+
+async function pdfOutline(doc: PDFDocumentProxy, untitled: string): Promise<OutlineItem[]> {
+  const raw = await doc.getOutline();
+  if (!raw) return [];
+  type Raw = (typeof raw)[number];
+  const map = (items: Raw[]): Promise<OutlineItem[]> =>
+    Promise.all(
+      items.map(async (it) => {
+        let page: number | undefined;
+        if (it.dest) page = (await resolveDest(doc, it.dest as PdfDest).catch(() => undefined))?.page;
+        return {
+          title: it.title || untitled,
+          page,
+          dest: it.dest ? { pdf: it.dest } : undefined,
+          items: it.items?.length ? await map(it.items) : undefined,
+        };
+      }),
+    );
+  return map(raw);
+}
+
+async function goToPdfDestination(doc: PDFDocumentProxy, dest: unknown, root: HTMLElement | null, scale: number, rotation: number) {
+  const target = (dest as { pdf?: PdfDest } | undefined)?.pdf;
+  const scroller = root?.closest<HTMLElement>('.dp-body');
+  if (!target || !root || !scroller) return;
+  const resolved = await resolveDest(doc, target);
+  if (!resolved) return;
+  const el = root.querySelector<HTMLElement>(`.dp-pdf__page[data-page-number="${resolved.page}"]`);
+  if (!el) return;
+  // XYZ / FitH / FitBH carry a "top" in PDF units; convert it to a y offset inside the page.
+  let y = 0;
+  const kind = (resolved.explicit[1] as { name?: string } | undefined)?.name;
+  const top = kind === 'XYZ' ? resolved.explicit[3] : kind === 'FitH' || kind === 'FitBH' ? resolved.explicit[2] : undefined;
+  if (typeof top === 'number') {
+    const page = await doc.getPage(resolved.page);
+    const left = kind === 'XYZ' && typeof resolved.explicit[2] === 'number' ? resolved.explicit[2] : 0;
+    const vp = page.getViewport({ scale: scale * PixelsPerInch.PDF_TO_CSS_UNITS, rotation: (page.rotate + rotation) % 360 });
+    y = Math.max(0, vp.convertToViewportPoint(left, top)[1]!);
+  }
+  scroller.scrollTop += el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + y - 8;
+}
+
+/** Print resolution: about 2× CSS pixels (~190 dpi), capped so huge pages stay within canvas limits. */
+const PRINT_SCALE = 2;
+const MAX_PRINT_EDGE = 6000;
+
+/** Every page rendered at print resolution with pdf.js's print intent (form fields included). */
+async function pdfPrintJob(doc: PDFDocumentProxy): Promise<PrintJob> {
+  const urls: string[] = [];
+  const pages: PrintJob['pages'] = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const page = await doc.getPage(n);
+    const css = page.getViewport({ scale: PixelsPerInch.PDF_TO_CSS_UNITS, rotation: page.rotate });
+    const k = Math.min(PRINT_SCALE, MAX_PRINT_EDGE / Math.max(css.width, css.height));
+    const viewport = page.getViewport({ scale: PixelsPerInch.PDF_TO_CSS_UNITS * k, rotation: page.rotate });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.floor(viewport.width);
+    canvas.height = Math.floor(viewport.height);
+    await page.render({ canvas, viewport, intent: 'print', annotationMode: AnnotationMode.ENABLE_STORAGE }).promise;
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+    canvas.width = canvas.height = 0;
+    page.cleanup();
+    if (!blob) continue;
+    const url = URL.createObjectURL(blob);
+    urls.push(url);
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = '';
+    img.style.cssText = 'display:block;width:100%;height:100%';
+    pages.push({ node: img, width: css.width, height: css.height });
+  }
+  return { pages, cleanup: () => urls.forEach((u) => URL.revokeObjectURL(u)) };
+}
+
+function renderPdfThumbnail(doc: PDFDocumentProxy, pageNumber: number, rotation: number, container: HTMLElement, width: number) {
+  let cancelled = false;
+  let task: RenderTask | undefined;
+  void doc
+    .getPage(pageNumber)
+    .then((page) => {
+      if (cancelled) return;
+      const rot = (page.rotate + rotation) % 360;
+      const base = page.getViewport({ scale: 1, rotation: rot });
+      const viewport = page.getViewport({ scale: width / base.width, rotation: rot });
+      const dpr = Math.min(window.devicePixelRatio || 1, MAX_DEVICE_PIXEL_RATIO);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.floor(viewport.width * dpr);
+      canvas.height = Math.floor(viewport.height * dpr);
+      canvas.style.width = `${viewport.width}px`;
+      canvas.style.height = `${viewport.height}px`;
+      container.style.height = `${viewport.height}px`;
+      container.replaceChildren(canvas);
+      task = page.render({ canvas, viewport, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined });
+      return task.promise;
+    })
+    .catch((err: unknown) => {
+      if (!(err instanceof RenderingCancelledException) && !cancelled) warn(`thumbnail ${pageNumber} failed`, err);
+    });
+  return () => {
+    cancelled = true;
+    task?.cancel();
+    container.replaceChildren();
+  };
+}
+
+function PdfPage({ doc, pageNumber, scale, rotation, active, estimate }: { doc: PDFDocumentProxy; pageNumber: number; scale: number; rotation: number; active: boolean; estimate?: { w: number; h: number } }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number; scale: number }>();
+  const { m } = useI18n();
 
   useEffect(() => {
     let cancelled = false;
     let renderTask: RenderTask | undefined;
     let textLayer: TextLayer | undefined;
+    // `data-state` says whether the page is being drawn or has been ("drawing" / "drawn"), so apps
+    // and tests can wait for the bitmap: drawing into a canvas changes nothing else in the DOM.
+    const setState = (state?: 'drawing' | 'drawn') => {
+      const el = pageRef.current;
+      if (!el) return;
+      if (state) el.dataset.state = state;
+      else delete el.dataset.state;
+    };
+    if (!active) {
+      // Far from the view: free the bitmap and the text layer, keep the size.
+      const canvas = canvasRef.current;
+      if (canvas) canvas.width = canvas.height = 0;
+      textRef.current?.replaceChildren();
+      setState();
+      return;
+    }
 
+    setState('drawing');
     (async () => {
       const page = await doc.getPage(pageNumber);
       if (cancelled) return;
@@ -144,9 +466,11 @@ function PdfPage({ doc, pageNumber, scale, rotation }: { doc: PDFDocumentProxy; 
       textDiv.replaceChildren();
       textLayer = new TextLayer({ textContentSource: page.streamTextContent(), container: textDiv, viewport });
       await textLayer.render();
+      if (!cancelled) setState('drawn');
     })().catch((err: unknown) => {
       if (err instanceof RenderingCancelledException || cancelled) return;
-      console.error(`[doc-preview] PDF page ${pageNumber} failed to render`, err);
+      setState();
+      warn(`PDF page ${pageNumber} failed to render`, err);
     });
 
     return () => {
@@ -154,55 +478,31 @@ function PdfPage({ doc, pageNumber, scale, rotation }: { doc: PDFDocumentProxy; 
       renderTask?.cancel();
       textLayer?.cancel();
     };
-  }, [doc, pageNumber, scale, rotation]);
+  }, [doc, pageNumber, scale, rotation, active]);
 
+  // Until drawn at this scale, the page takes its estimated size.
+  const shown = size && size.scale === scale * PixelsPerInch.PDF_TO_CSS_UNITS ? size : estimate ? { w: estimate.w * scale, h: estimate.h * scale, scale: scale * PixelsPerInch.PDF_TO_CSS_UNITS } : size;
   return (
     <div
+      ref={pageRef}
       className="dp-pdf__page"
       data-page-number={pageNumber}
-      aria-label={`Page ${pageNumber}`}
+      role="group"
+      aria-label={m.pageImage(pageNumber)}
       style={
-        size
+        shown
           ? ({
-              width: size.w,
-              height: size.h,
-              '--total-scale-factor': size.scale,
+              width: shown.w,
+              height: shown.h,
+              '--total-scale-factor': shown.scale,
               '--scale-round-x': '1px',
               '--scale-round-y': '1px',
             } as React.CSSProperties)
           : undefined
       }
     >
-      <canvas ref={canvasRef} style={size ? { width: size.w, height: size.h } : undefined} />
+      <canvas ref={canvasRef} style={shown ? { width: shown.w, height: shown.h } : undefined} />
       <div ref={textRef} className="textLayer" />
     </div>
-  );
-}
-
-function PasswordForm({ request }: { request: PasswordRequest }) {
-  const [value, setValue] = useState('');
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    request.submit(value);
-  };
-  return (
-    <form className="dp-message" onSubmit={onSubmit}>
-      <strong>This PDF is password-protected.</strong>
-      {request.incorrect && <span className="dp-text-error">Incorrect password, try again.</span>}
-      <div className="dp-row">
-        <input
-          className="dp-input"
-          type="password"
-          autoFocus
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          aria-label="PDF password"
-          placeholder="Password"
-        />
-        <button className="dp-btn dp-btn--primary" type="submit">
-          Open
-        </button>
-      </div>
-    </form>
   );
 }

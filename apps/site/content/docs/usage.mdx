@@ -1,0 +1,89 @@
+---
+title: Usage
+description: Open files, bytes and URLs with DocViewer, set its options, react to its events and control it from your code.
+---
+
+## Sources
+
+`source` takes whatever you have. Keep the value stable between renders (`useMemo` or state), because a new value opens the file again.
+
+```tsx
+<DocViewer source={file} />                          // File or Blob, e.g. from <input type="file">
+<DocViewer source={bytes} fileName="report.docx" />  // ArrayBuffer or Uint8Array
+<DocViewer source="https://example.com/a.pdf" />      // URL; the server must allow CORS
+<DocViewer source={{ url, headers: { Authorization: `Bearer ${token}` }, credentials: 'include' }} />
+```
+
+The type is detected from the file's bytes, so a missing or wrong extension does not matter. Pass `fileName` or `mimeType` as hints when the bytes alone are ambiguous (plain text, for example), or `type` to skip detection. See [Detection](/docs/guides/detection).
+
+## Props
+
+<TypeTable
+  type={{
+    source: { type: 'DocSource', description: 'File, Blob, ArrayBuffer, Uint8Array, URL string, or { url, headers, credentials }.', required: true },
+    fileName: { type: 'string', description: 'Name used for detection hints, the title and downloads.' },
+    mimeType: { type: 'string', description: 'MIME type hint for detection.' },
+    type: { type: 'DocKind', description: 'Force a document kind and skip detection.' },
+    theme: { type: "'auto' | 'light' | 'dark'", default: "'auto'", description: 'Colour scheme. Override any --dp-* CSS variable to restyle.' },
+    toolbar: { type: 'boolean', default: 'true', description: 'Show the toolbar.' },
+    defaultZoom: { type: "'auto' | 'fit-width' | 'fit-page' | 'actual' | number", default: "'auto'", description: 'Zoom when a file opens. Numbers are scale factors (1 = 100%).' },
+    defaultSidebar: { type: "boolean | 'pages' | 'outline'", default: 'false', description: 'Open the side panel with thumbnails or the outline.' },
+    rememberPosition: { type: 'boolean | { key, storage, limit }', default: 'false', description: 'Reopen documents where the reader left off. See Remember position.' },
+    password: { type: 'string', description: 'Password for protected PDFs and Office files, tried before asking the reader.' },
+    maxBytes: { type: 'number', description: 'Refuse files larger than this.' },
+    workers: { type: 'boolean', default: 'true', description: 'Parse large Office, OpenDocument and CSV files, and highlight large code files, in Web Workers.' },
+    createParseWorker: { type: '() => Worker', description: 'Supply the parse worker yourself.' },
+    createHighlightWorker: { type: '() => Worker', description: 'Supply the code highlighting worker yourself.' },
+    pdf: { type: '{ assetsUrl?: string; createWorker?: () => Worker; rangeRequests?: boolean; rangeMinBytes?: number }', description: 'Where the pdf.js assets are served, an optional custom worker, and whether large PDFs from a URL are read in pieces (on by default, for files of 1 MB and up). See PDF.' },
+    html: { type: '{ allowScripts?: boolean; allowExternalResources?: boolean }', description: 'Loosen the HTML sandbox. Both are off by default.' },
+    messages: { type: 'Partial<Messages>', description: 'Translate or reword any of the viewer\'s own text.' },
+    locale: { type: 'string', description: 'BCP 47 locale for numbers, sizes and dates. Right-to-left locales mirror the UI.' },
+    dir: { type: "'ltr' | 'rtl'", description: 'UI direction, overriding the locale.' },
+    renderers: { type: 'RendererDefinition[]', description: 'Replace or extend the built-in renderers (defaultRenderers is exported).' },
+    slots: { type: 'DocViewerSlots', description: 'Replace parts of the stock UI: toolbar, searchBar, sidebar, loading, error.' },
+  }}
+/>
+
+## Events
+
+<TypeTable
+  type={{
+    onLoad: { type: '({ detection, byteLength, fileName }) => void', description: 'The file was read and identified.' },
+    onError: { type: '(error: Error) => void', description: 'Loading, detection or rendering failed.' },
+    onPageChange: { type: '(page, pageCount) => void', description: 'The page, slide or sheet in view changed.' },
+    onZoomChange: { type: '(zoom, scale) => void', description: 'The zoom changed.' },
+    onSearchResults: { type: '(count, current, query) => void', description: 'After each search.' },
+    onLinkClick: { type: '(href, event) => void', description: 'A link out of the document was clicked. Call event.preventDefault() to handle it yourself.' },
+  }}
+/>
+
+## Controlling the viewer from your code
+
+```tsx
+import { useRef } from 'react';
+import { DocViewer, type DocViewerHandle } from '@anypreview/react';
+
+function Reader({ file }: { file: File }) {
+  const viewer = useRef<DocViewerHandle>(null);
+  return (
+    <>
+      <button onClick={() => viewer.current?.goTo(1)}>First page</button>
+      <button onClick={() => viewer.current?.search('total')}>Find “total”</button>
+      <button onClick={() => void viewer.current?.print()}>Print</button>
+      <DocViewer ref={viewer} source={file} />
+    </>
+  );
+}
+```
+
+The handle has `goTo`, `next`, `prev`, `setZoom`, `zoomIn`, `zoomOut`, `rotate`, `download`, `print`, `search(query, { matchCase, wholeWord })` (returns the match count), `findNext`, `findPrev`, `clearSearch`, `toggleSidebar(open?, tab?)`, `goToOutline(item)` and `getState()`.
+
+## Keyboard
+
+| Keys | Action |
+| --- | --- |
+| Ctrl/⌘ + F | Search; Enter and Shift+Enter (or F3) move between matches, Esc closes |
+| Page Up / Page Down, Home / End | Previous or next page, first or last page |
+| Ctrl/⌘ + 0 | Reset zoom |
+| Ctrl/⌘ + P | Print the document, not the page around it |
+| Arrow keys | Scroll; in spreadsheets, move between cells |

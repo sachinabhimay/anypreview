@@ -1,5 +1,16 @@
-export { DocViewer } from './DocViewer';
-export type { DocViewerProps } from './DocViewer';
+export { DocViewer, ZOOM_STEPS } from './DocViewer';
+export type { DocViewerProps, DocViewerHandle, DocViewerSlots } from './DocViewer';
+// Headless API: build your own UI around the viewer.
+export { useDocViewer } from './controller';
+export type { DocViewerController, DocViewerOptions, BodySlots } from './controller';
+export { useDocument } from './useDocument';
+export type { DocumentState, UseDocumentOptions, UseDocumentResult } from './useDocument';
+export { DocumentSurface, DocViewerSearchBar, DocViewerSidebar, DocViewerToolbar, Thumbnail, useDocumentSearch, useOutline, useThumbnails } from './parts';
+export type { SearchOptions } from './search';
+export type { SearchState } from './SearchBar';
+export { printJob } from './print';
+export type { PrintJob, PrintPage } from './print';
+export { resolveScale } from './fit';
 export { defaultRenderers, fallbackRenderer, pickRenderer } from './registry';
 export type {
   RendererDefinition,
@@ -10,7 +21,19 @@ export type {
   HtmlOptions,
   ThemeMode,
   ResolvedTheme,
+  Zoom,
+  ZoomMode,
+  NavigationHandle,
+  OutlineItem,
+  ThumbnailProvider,
+  SearchIndex,
 } from './types';
+export type { SidebarTab } from './Sidebar';
+export { domOutline, domThumbnails } from './outline';
 export { formatBytes } from './util';
-export { detect } from '@doc-preview/core';
-export type { DetectionResult, DocKind, DocSource } from '@doc-preview/core';
+export { loadPosition, savePosition } from './position';
+export { en as englishMessages, localeDirection, pseudoMessages, useI18n } from './messages';
+export type { I18n, Messages, PageKind } from './messages';
+export type { PositionStorage, RememberPositionOptions, SavedPosition } from './position';
+export { detect } from '@anypreview/core';
+export type { DetectionResult, DocKind, DocSource } from '@anypreview/core';

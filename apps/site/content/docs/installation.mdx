@@ -1,0 +1,132 @@
+---
+title: Installation
+description: Install @anypreview/react, import its stylesheet and serve the pdf.js assets. Setup notes for Vite, Next.js and strict Content Security Policies.
+---
+
+<Steps>
+<Step>
+
+### Install the package
+
+```bash
+npm i @anypreview/react
+```
+
+React 18.3 or newer is required. The package is ESM-only and ships its own TypeScript types.
+
+</Step>
+<Step>
+
+### Import the stylesheet once
+
+```ts
+import '@anypreview/react/styles.css';
+```
+
+</Step>
+<Step>
+
+### Render a file
+
+The viewer fills its container, so give the container a height.
+
+```tsx
+import { DocViewer } from '@anypreview/react';
+
+export function Preview({ file }: { file: File }) {
+  return (
+    <div style={{ height: 640 }}>
+      <DocViewer source={file} />
+    </div>
+  );
+}
+```
+
+</Step>
+</Steps>
+
+## PDF assets (recommended)
+
+pdf.js needs a few support files for PDFs that use non-embedded fonts, Asian scripts (CMaps), JPEG 2000 or JBIG2 images, and colour profiles. Copy them from `pdfjs-dist` into your public folder and tell the viewer where they are:
+
+```bash
+mkdir -p public/pdfjs
+cp -r node_modules/pdfjs-dist/{cmaps,standard_fonts,wasm,iccs} public/pdfjs/
+```
+
+```tsx
+<DocViewer source={file} pdf={{ assetsUrl: '/pdfjs/' }} />
+```
+
+Without them most PDFs still render, but the ones that rely on these files may show missing glyphs or images.
+
+## Office fonts (optional)
+
+Word and Excel files often use Calibri and Cambria, which most non-Windows machines lack, so lines break differently. For layout that matches Word, install the metric-compatible open fonts and import them once:
+
+```bash
+npm i @fontsource/carlito @fontsource/caladea @fontsource/arimo @fontsource/tinos @fontsource/cousine
+```
+
+```ts
+import '@anypreview/react/office-fonts';
+```
+
+## Frameworks
+
+<Tabs items={['Vite', 'Next.js', 'Other bundlers']}>
+<Tab value="Vite">
+
+Works out of the box. Vite bundles the library's Web Workers automatically.
+
+</Tab>
+<Tab value="Next.js">
+
+The viewer reads files, canvases and workers, which only exist in the browser. Load it on the client:
+
+```tsx title="components/preview.tsx"
+'use client';
+import dynamic from 'next/dynamic';
+import '@anypreview/react/styles.css';
+
+const DocViewer = dynamic(() => import('@anypreview/react').then((m) => m.DocViewer), { ssr: false });
+
+export function Preview({ url }: { url: string }) {
+  return (
+    <div style={{ height: 640 }}>
+      <DocViewer source={url} pdf={{ assetsUrl: '/pdfjs/' }} />
+    </div>
+  );
+}
+```
+
+Turbopack and webpack both bundle the workers. This site is a Next.js static export built this way.
+
+</Tab>
+<Tab value="Other bundlers">
+
+The workers are created with the standard `new Worker(new URL('./worker.js', import.meta.url))` pattern, which webpack 5, Rspack, Parcel 2 and esbuild-based tools understand. If yours does not, supply the workers yourself:
+
+```tsx
+<DocViewer
+  source={file}
+  pdf={{ createWorker: () => new Worker('/workers/pdf.worker.js', { type: 'module' }) }}
+  createParseWorker={() => new Worker('/workers/parse.worker.js', { type: 'module' })}
+  createHighlightWorker={() => new Worker('/workers/highlight.worker.js', { type: 'module' })}
+/>
+```
+
+</Tab>
+</Tabs>
+
+## Content Security Policy
+
+The viewer runs no inline scripts. With a strict CSP, allow:
+
+- `worker-src 'self'` for the PDF, parse and code highlighting workers.
+- `img-src 'self' blob: data:` for pictures inside documents.
+- `media-src 'self' blob:` for audio, video and media in slides.
+- `connect-src` for every origin you load documents from by URL.
+- `style-src 'unsafe-inline'` if you print, or open HTML files and emails. Those use sandboxed `srcdoc` frames with a small inline stylesheet, and `srcdoc` frames inherit the page's policy.
+
+If a worker cannot start, the viewer parses on the main thread instead, so files still open.

@@ -1,6 +1,10 @@
 import { createContext, useContext, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
-import type { Block, BorderLine, Inline, Paragraph, ParagraphStyle, RunStyle, Table } from '@doc-preview/core';
+import type { Block, BorderLine, Inline, Paragraph, ParagraphStyle, RunStyle, Table } from '@anypreview/core';
 import { fontFamily, singleLineFactor } from '../../fonts';
+import { ChartView } from '../../chart/ChartView';
+import { ElementView, SlideContext } from '../pptx/slide';
+import { CopyTab } from '../../CopyTab';
+import { useI18n } from '../../messages';
 
 export interface DocxRenderContext {
   /** Package path → blob: URL. */
@@ -53,7 +57,7 @@ export function runCss(s: RunStyle): CSSProperties {
   return css;
 }
 
-export function borderCss(b: BorderLine | undefined): string | undefined {
+function borderCss(b: BorderLine | undefined): string | undefined {
   if (!b) return undefined;
   if (b.style === 'none') return 'none';
   return `${b.width}px ${b.style} ${b.color}`;
@@ -102,9 +106,30 @@ const floatCss = (wrap: 'inline' | 'left' | 'right' | 'block'): CSSProperties =>
 
 function InlineView({ inline }: { inline: Inline }): ReactNode {
   const ctx = useContext(DocxContext);
+  const { m } = useI18n();
   switch (inline.type) {
     case 'text':
-      return <span style={runCss(inline.style)}>{inline.text}</span>;
+      // Text covered by review comments is tinted; the comment cards sit in the margin.
+      return inline.comments ? (
+        <span className="dp-docx__commented" data-comments={inline.comments.join(' ')} style={runCss(inline.style)}>
+          {inline.text}
+        </span>
+      ) : (
+        <span style={runCss(inline.style)}>{inline.text}</span>
+      );
+    case 'commentRef':
+      return <span className="dp-docx__commentref" data-comment-ref={inline.id} aria-hidden />;
+    case 'drawing':
+      // Pre-drawn shapes (SmartArt), drawn with the PowerPoint shape renderer.
+      return (
+        <span className="dp-docx__drawing" role="group" aria-label={m.diagram} style={{ width: inline.width, height: inline.height, ...floatCss(inline.wrap), display: inline.wrap === 'block' ? 'block' : 'inline-block' }}>
+          <SlideContext.Provider value={{ media: ctx.media, onSlideLink: () => {} }}>
+            {inline.elements.map((el, i) => (
+              <ElementView key={i} el={el} />
+            ))}
+          </SlideContext.Provider>
+        </span>
+      );
     case 'tab':
       // Width is set by layoutTabs once the line is laid out.
       return (
@@ -155,6 +180,12 @@ function InlineView({ inline }: { inline: Inline }): ReactNode {
       return (
         <span className="dp-docx__placeholder" style={{ width: inline.width, height: inline.height, ...floatCss(inline.wrap), display: inline.wrap === 'block' ? 'flex' : 'inline-flex' }}>
           {inline.label}
+        </span>
+      );
+    case 'chart':
+      return (
+        <span className="dp-docx__chart" style={{ width: inline.width, height: inline.height, ...floatCss(inline.wrap), display: inline.wrap === 'block' ? 'block' : 'inline-block' }}>
+          <ChartView chart={inline.chart} width={inline.width} height={inline.height} />
         </span>
       );
     case 'textbox':
@@ -246,7 +277,7 @@ function layoutTabs(el: HTMLElement, style: ParagraphStyle, tabSize: number) {
   });
 }
 
-export function ParagraphView({ p }: { p: Paragraph }) {
+function ParagraphView({ p }: { p: Paragraph }) {
   const ctx = useContext(DocxContext);
   const ref = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
@@ -263,7 +294,7 @@ export function ParagraphView({ p }: { p: Paragraph }) {
       }}
     >
       {p.marker.text}
-      {p.marker.suffix === 'space' ? ' ' : ''}
+      {p.marker.suffix === 'space' ? ' ' : p.marker.suffix === 'tab' ? <CopyTab /> : null}
     </span>
   );
   const heading = p.headingLevel ? { role: 'heading', 'aria-level': p.headingLevel } : {};
@@ -330,7 +361,7 @@ export function TableView({ table, rowStart = 0, rowEnd = table.rows.length, rep
   );
 }
 
-export function BlockView({ block }: { block: Block }) {
+function BlockView({ block }: { block: Block }) {
   if (block.type === 'paragraph') return <ParagraphView p={block} />;
   if (block.type === 'table') return <TableView table={block} />;
   return null;

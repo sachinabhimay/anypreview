@@ -1,0 +1,86 @@
+---
+title: PDF
+description: Show PDF files in React with pdf.js in a Web Worker, selectable text, search, bookmarks, password prompts and smooth scrolling through 1,000-page documents.
+---
+
+PDFs are drawn by [pdf.js](https://mozilla.github.io/pdf.js/), the engine inside Firefox, running in a Web Worker.
+
+<LiveExample file="report.pdf" />
+
+## Supported
+
+- Selectable and searchable text, with search covering every page from a background index.
+- Bookmarks as the outline, page thumbnails, links inside and out of the document.
+- Encrypted files: the viewer asks for the password, or uses the `password` prop.
+- Zoom, fit to width or page, rotation, and printing every page at about 190 dpi, form fields included.
+
+## Long documents
+
+Only pages within about a screen of the view are drawn, and pages that scroll far away release their memory. Every page keeps its real size, so the scroll bar is accurate and jumping to any page is immediate.
+
+## Large PDFs from a URL
+
+A PDF of 1 MB or more opened from a URL is read in pieces: the viewer asks the server for the start of the file, and pdf.js then fetches only the parts it needs for the pages on screen. A 500-page file opens after a few small requests instead of a full download.
+
+- **Search** reads the rest of the text the first time someone searches.
+- **Download** fetches the whole file when asked.
+- **Print** fetches every page, since every page is printed.
+- **Remember position** keys on the URL and the file size.
+
+It needs a server that supports HTTP range requests (most static hosts and object stores do). For a file on another origin, the server must also expose the size through CORS:
+
+```http
+Access-Control-Allow-Origin: https://your.app
+Access-Control-Allow-Headers: Range
+Access-Control-Expose-Headers: Content-Range, Accept-Ranges, Content-Length
+```
+
+If ranges aren't available, the file is downloaded in full as usual. To turn this off, or change the size threshold:
+
+```tsx
+<DocViewer source={url} pdf={{ rangeRequests: false }} />
+<DocViewer source={url} pdf={{ rangeMinBytes: 5 * 1024 * 1024 }} />
+```
+
+PDFs whose pages are listed in one flat list (rare, but some generators write them) still need most of the file to open, because pdf.js reads every page entry to count them.
+
+<LiveExample file="long.pdf" height={420} caption="Live: a 500-page PDF." />
+
+## Setup
+
+Serve the pdf.js assets and pass `pdf={{ assetsUrl }}`. See [Installation](/docs/installation#pdf-assets-recommended). For strict CSPs or unusual bundlers, `pdf.createWorker` lets you supply the worker.
+
+## Controller
+
+What [`useDocViewer`](/docs/headless) reports while a PDF is open:
+
+| State | For a PDF |
+| --- | --- |
+| `pageKind`, `page`, `pageCount` | `'page'`, the page most in view, and the number of pages. |
+| `zoom`, `scale` | Every zoom works, fit modes included. `scale` is the size shown, so fit-width on a wide window may be 1.4. |
+| `rotation` | 0, 90, 180 or 270; rotates every page. |
+| `outline` | The PDF's bookmarks, nested as in the file. `goToOutline` jumps to the bookmark's exact position, not just its page. Empty when the PDF has none. |
+| `thumbnails` | One per page, drawn by pdf.js at thumbnail size. |
+| `search.count` | Matches across all pages, from a background text index, so pages not drawn yet are counted too. |
+| `can` | All true: zoom, fit, rotate, search, print, download, sidebar. |
+
+<ControllerInspector file="report.pdf" query="browser" />
+
+Things to know:
+
+- `goTo(n)` on a long PDF is immediate: every page keeps its real size, so the target page is scrolled to and drawn.
+- `findNext()` reaches matches on pages that are not drawn yet; they are drawn as it scrolls there.
+- `print()` re-renders every page for paper, so it can take a few seconds on long files: show `printing`.
+- Encrypted PDFs reach `status: 'ready'`, and pdf.js asks for the password inside the surface. Pass `password` to skip the prompt.
+
+## Headless
+
+A reader with a page box, zoom and fit, rotation, search, printing, and a side panel with thumbnails and bookmarks:
+
+<include meta='title="examples/headless/pdf.tsx"'>../../../examples/headless/pdf.tsx</include>
+
+<HeadlessExample name="pdf" file="report.pdf" height={560} />
+
+## Not yet
+
+- Filling in forms. Form fields are shown, not edited.

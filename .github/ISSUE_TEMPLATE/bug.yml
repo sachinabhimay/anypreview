@@ -1,0 +1,24 @@
+name: Bug
+description: Something does not work (errors, crashes, API behaviour).
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Steps to reproduce, what you expected and what happened. Include error messages.
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Code
+      description: The smallest component that shows the problem.
+      render: tsx
+  - type: input
+    id: env
+    attributes:
+      label: Versions
+      placeholder: "@anypreview/react 0.1.0, React 19.3, Next.js 16, Chrome 142"
+    validations:
+      required: true

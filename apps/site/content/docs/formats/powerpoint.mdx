@@ -1,0 +1,54 @@
+---
+title: PowerPoint (PPTX)
+description: Show PowerPoint decks (PPTX, PPTM, PPSX, POTX) in React with masters, layouts, all 187 preset shapes, tables, charts, speaker notes, media and a full-screen presenter.
+---
+
+Slides are drawn by our own renderer, following PowerPoint's master, layout and slide inheritance.
+
+<LiveExample file="slides.pptx" />
+
+**File types:** `.pptx`, `.pptm` (macros are never run), `.ppsx`, `.potx`.
+
+## Supported
+
+- **Design:** theme colours and fonts, style references, backgrounds, master and layout placeholders.
+- **Shapes:** all 187 preset shapes and custom geometry, gradients, shadows, arrowheads, groups.
+- **Content:** text with bullets and numbering, pictures with cropping, tables with table styles, charts, SmartArt (from its saved drawing), EMF/WMF pictures, links.
+- **Presenting:** a full-screen presenter with slide transitions, speaker notes, hidden slides skipped, embedded audio and video playback.
+- **Navigation:** slide thumbnails, an outline from slide titles, search, and printing one slide per sheet.
+- **Long decks:** decks of more than 30 slides draw only the slides near the view; thumbnails, search and printing still cover every slide.
+
+<LiveExample file="media.pptx" height={420} caption="Live: a deck with sound and transitions." />
+
+## Controller
+
+| State | For a presentation |
+| --- | --- |
+| `pageKind`, `page`, `pageCount` | `'slide'`, the slide most in view, and the number of slides. Hidden slides are shown, marked as hidden. |
+| `zoom`, `scale` | Every zoom works; `'fit-page'` shows one whole slide at a time. |
+| `rotation` | Not supported. |
+| `outline` | The slide titles, one entry per slide, when the slides have titles. |
+| `thumbnails` | One per slide, drawn from the slide itself. |
+| `search.count` | Matches in slide text, tables, SmartArt and shapes. |
+| `can` | zoom, fit, search, print, download, sidebar. |
+
+<ControllerInspector file="slides.pptx" query="slide" />
+
+Things to know:
+
+- `toggleFullscreen()` shows the deck full screen; with `'fit-page'` zoom each slide fills the screen, and `next()` and `prev()` move between slides.
+- Speaker notes, media playback and transitions are drawn in the surface.
+- `print()` prints one slide per sheet and skips hidden slides, as PowerPoint does.
+
+## Headless
+
+A deck with a thumbnail strip, arrow-key navigation and a Present button:
+
+<include meta='title="examples/headless/powerpoint.tsx"'>../../../examples/headless/powerpoint.tsx</include>
+
+<HeadlessExample name="powerpoint" file="slides.pptx" height={540} />
+
+## Not yet
+
+- Entrance and emphasis animations. Every object is shown in its final state.
+- Legacy `.ppt` files.

@@ -7,6 +7,8 @@ export interface DocxDocument {
   sections: DocxSection[];
   /** Footnote / endnote bodies in reference order. */
   notes: DocxNote[];
+  /** Review comments; anchored in the text by `commentRef` inlines and `TextInline.comments`. */
+  comments: DocxComment[];
   /** Embedded media by package path. */
   media: Map<string, { bytes: Uint8Array; mime: string }>;
   /** Default tab stop width (px). */
@@ -28,6 +30,13 @@ export interface PageSetup {
   headerDistance: number;
   footerDistance: number;
   columns: number;
+  /** Space between columns (px); with unequal columns, the space after each one. */
+  columnGap: number;
+  /** Widths of unequal columns (px); absent when all columns are equal. */
+  columnWidths?: number[];
+  columnGaps?: number[];
+  /** Draw a line between columns. */
+  columnSeparator: boolean;
 }
 
 export interface HeaderFooterSet {
@@ -57,6 +66,21 @@ export type Block = Paragraph | Table | PageBreak;
 
 export interface PageBreak {
   type: 'pageBreak';
+  /** A column break: continue in the next column (or page). */
+  column?: boolean;
+}
+
+/** A comment (Word "Review" comment) with its replies resolved through commentsExtended. */
+export interface DocxComment {
+  id: string;
+  author?: string;
+  initials?: string;
+  /** ISO date-time. */
+  date?: string;
+  blocks: Block[];
+  /** Id of the comment this one replies to. */
+  parentId?: string;
+  done?: boolean;
 }
 
 export interface BorderLine {
@@ -139,12 +163,35 @@ export interface Paragraph {
   anchors?: string[];
 }
 
-export type Inline = TextInline | LineBreak | TabStop | ImageInline | LinkInline | NoteRef | FieldInline | Placeholder | TextBox;
+export type Inline = TextInline | LineBreak | TabStop | ImageInline | LinkInline | NoteRef | FieldInline | Placeholder | TextBox | ChartInline | CommentRef | DrawingInline;
+
+/** Where a comment is anchored (Word's comment mark). */
+export interface CommentRef {
+  type: 'commentRef';
+  id: string;
+}
+
+/** Pre-drawn shapes, e.g. the stored drawing of a SmartArt diagram. */
+export interface DrawingInline extends Floating {
+  type: 'drawing';
+  width: number;
+  height: number;
+  elements: import('../pptx/types').SlideElement[];
+}
+
+export interface ChartInline extends Floating {
+  type: 'chart';
+  width: number;
+  height: number;
+  chart: import('../chart/types').ChartModel;
+}
 
 export interface TextInline {
   type: 'text';
   text: string;
   style: RunStyle;
+  /** Ids of the comments whose range covers this text. */
+  comments?: string[];
 }
 
 export interface LineBreak {

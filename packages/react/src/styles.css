@@ -1,4 +1,4 @@
-/* doc-preview viewer styles. Override any --dp-* variable on .dp-root to theme it. */
+/* AnyPreview viewer styles. Override any --dp-* variable on .dp-root to theme it. */
 
 .dp-root {
   --dp-bg: #ffffff;
@@ -9,6 +9,9 @@
   --dp-muted: #5c6575;
   --dp-accent: #2f6fde;
   --dp-accent-text: #ffffff;
+  /* Accent for text on tinted accent backgrounds, and saved-output prompts (both WCAG AA). */
+  --dp-accent-strong: #1d4fae;
+  --dp-out: #bf360c;
   --dp-error: #c0392b;
   --dp-hover: rgba(15, 23, 42, 0.06);
   --dp-page-shadow: 0 1px 3px rgba(15, 23, 42, 0.16), 0 4px 14px rgba(15, 23, 42, 0.08);
@@ -38,6 +41,8 @@
   --dp-muted: #9aa3b2;
   --dp-accent: #6ea0ff;
   --dp-accent-text: #0b1020;
+  --dp-accent-strong: #a9c6ff;
+  --dp-out: #ff8a65;
   --dp-error: #ff7b6e;
   --dp-hover: rgba(255, 255, 255, 0.07);
   --dp-page-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 4px 14px rgba(0, 0, 0, 0.35);
@@ -221,7 +226,7 @@
   grid-template-columns: auto auto;
   gap: 4px 12px;
   margin: 8px 0;
-  text-align: left;
+  text-align: start;
 }
 
 .dp-facts dt {
@@ -475,6 +480,9 @@
 
 .dp-code__body {
   padding: 8px 0 24px;
+  /* Blocks of lines are swapped as they mount and get highlighted; scroll anchoring on a line that
+     is replaced makes WebKit jump by a whole block, so the code view does without it. */
+  overflow-anchor: none;
 }
 
 .dp-code pre.shiki {
@@ -521,8 +529,10 @@
   min-width: 0;
 }
 
+/* Still inline-blocks (a block would turn the newline between lines into an empty line), one per row. */
 .dp-code[data-wrap] .line {
-  display: block;
+  width: 100%;
+  box-sizing: border-box;
   padding-left: 5em;
   text-indent: -5em;
 }
@@ -682,6 +692,8 @@
 
 .dp-table-scroll {
   flex: 1 1 auto;
+  /* Without this the box grows to its content and never scrolls (so the header can't stick). */
+  min-height: 0;
   overflow: auto;
 }
 
@@ -738,6 +750,12 @@
 
 /* ---------- json ---------- */
 
+.dp-json__tree,
+.dp-json .dp-markdown-source {
+  /* Rows mount and unmount in blocks; WebKit's scroll anchoring then jumps by whole blocks. */
+  overflow-anchor: none;
+}
+
 .dp-json__tree {
   padding: 12px 16px 32px;
   font-family: var(--dp-mono);
@@ -745,15 +763,21 @@
   line-height: 1.65;
 }
 
-.dp-json__children {
-  padding-left: 18px;
-  margin-left: 6px;
-  border-left: 1px solid var(--dp-border);
-}
-
+/* Rows are flat; each is indented by its depth (--d), with a guide line per level as nested
+   containers used to have. */
 .dp-json__line {
+  --dp-json-indent: 24px;
+  padding-left: calc(var(--d, 0) * var(--dp-json-indent));
+  background-image: repeating-linear-gradient(to right, transparent 0 6px, var(--dp-border) 6px 7px, transparent 7px var(--dp-json-indent));
+  background-size: calc(var(--d, 0) * var(--dp-json-indent)) 100%;
+  background-repeat: no-repeat;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* Raw view, windowed: each block of lines is a block box (placeholders keep their height). */
+.dp-json__rawblock {
+  display: block;
 }
 
 .dp-json__toggle {
@@ -818,6 +842,19 @@
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-height: 0;
+}
+
+/* Stands in for columns of a wide sheet that are not mounted. */
+.dp-xl__grid .dp-xl__colgap {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+/* A sheet being read when its tab is first opened. */
+.dp-xl__loading {
+  flex: 1;
   min-height: 0;
 }
 
@@ -1372,11 +1409,1196 @@
 
 .dp-presenter__count {
   position: absolute;
-  right: 16px;
+  inset-inline-end: 16px;
   bottom: 12px;
   padding: 2px 10px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.15);
   color: #ffffff;
   font: 12px system-ui, sans-serif;
+}
+
+.dp-xl__canvas {
+  position: relative;
+}
+
+.dp-xl__drawing {
+  z-index: 2;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+img.dp-xl__drawing {
+  box-shadow: none;
+  background: transparent;
+}
+
+.dp-xl__drawing--placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px dashed #9aa0a6;
+  color: #5c6575;
+  font: 12px system-ui, sans-serif;
+}
+
+.dp-xl__chartsheet {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: #ffffff;
+  overflow: auto;
+}
+
+.dp-docx__chart {
+  vertical-align: bottom;
+  text-indent: 0;
+}
+
+.dp-toolbar__pages {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.dp-toolbar__page-input {
+  width: 3.2em;
+  height: 28px;
+  padding: 0 6px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.dp-toolbar__zoom {
+  min-width: 76px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dp-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.dp-btn:disabled:hover {
+  background: transparent;
+}
+
+/* ---------- search ---------- */
+
+.dp-search {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  background: var(--dp-surface);
+  border-bottom: 1px solid var(--dp-border);
+  flex-wrap: wrap;
+}
+
+.dp-search__input {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 360px;
+}
+
+.dp-search__status {
+  min-width: 72px;
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--dp-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dp-search__toggle[aria-pressed='true'],
+.dp-btn[aria-pressed='true'] {
+  background: var(--dp-hover);
+  color: var(--dp-accent);
+  box-shadow: inset 0 0 0 1px var(--dp-accent);
+}
+
+/* Matches use the CSS Custom Highlight API: no DOM changes inside the document. */
+::highlight(dp-search) {
+  background-color: rgba(255, 200, 0, 0.45);
+  color: inherit;
+}
+
+::highlight(dp-search-current) {
+  background-color: rgba(255, 128, 0, 0.75);
+  color: inherit;
+}
+
+/* Column / row resize handles on the sheet headers. */
+.dp-xl__colhead,
+.dp-xl__rowhead {
+  overflow: visible;
+}
+
+.dp-xl__resize {
+  position: absolute;
+  z-index: 1;
+  touch-action: none;
+}
+
+.dp-xl__resize--col {
+  top: 0;
+  bottom: 0;
+  right: -3px;
+  width: 6px;
+  cursor: col-resize;
+}
+
+[dir='rtl'] .dp-xl__resize--col {
+  right: auto;
+  left: -3px;
+}
+
+.dp-xl__resize--row {
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 6px;
+  cursor: row-resize;
+}
+
+.dp-xl__resize:hover,
+.dp-xl__resize:active {
+  background: #107c41;
+  opacity: 0.6;
+}
+
+.dp-xl__sizeguide {
+  position: absolute;
+  z-index: 20;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #1f1f1f;
+  color: #ffffff;
+  font: 12px var(--dp-font);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.dp-xl__sizeguide[hidden] {
+  display: none;
+}
+
+/* Conditional formatting: data bars and icon sets. */
+.dp-xl__grid td.dp-xl__cfcell {
+  position: relative;
+}
+
+.dp-xl__databar {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  pointer-events: none;
+}
+
+.dp-xl__cficon {
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.dp-xl__cftext {
+  position: relative;
+}
+
+/* Comment indicators: a red corner for notes, purple for threaded comments (as in Excel). */
+.dp-xl__grid td.dp-xl__hasnote,
+.dp-xl__grid td.dp-xl__hasthread {
+  background-image: linear-gradient(225deg, var(--dp-note-color, #d0021b) 5px, transparent 5px);
+}
+
+.dp-xl__grid td.dp-xl__hasthread {
+  --dp-note-color: #8a3ffc;
+}
+
+.dp-xl__comment {
+  position: absolute;
+  z-index: 15;
+  max-width: 280px;
+  min-width: 140px;
+  padding: 6px 8px;
+  border: 1px solid #b8b8b8;
+  border-radius: 4px;
+  background: #fffde7;
+  color: #1f1f1f;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+  font: 12px/1.4 var(--dp-font);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dp-xl__comment--thread {
+  background: #ffffff;
+}
+
+.dp-xl__comment-entry + .dp-xl__comment-entry {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #e4e4e4;
+}
+
+.dp-xl__comment-head {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  margin-bottom: 2px;
+}
+
+.dp-xl__comment-head span {
+  color: #6b6b6b;
+  font-size: 11px;
+}
+
+/* ---------- Side panel: thumbnails and outline ---------- */
+.dp-main {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* The document area is a tab stop so keyboard users can scroll it; show where focus is. */
+.dp-body:focus-visible {
+  outline: 2px solid var(--dp-accent);
+  outline-offset: -2px;
+}
+
+.dp-main > .dp-body {
+  min-width: 0;
+}
+
+.dp-sidebar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  width: 184px;
+  min-height: 0;
+  border-inline-end: 1px solid var(--dp-border);
+  background: var(--dp-surface);
+  color: var(--dp-text);
+}
+
+/* Narrow viewers: the panel floats over the document instead of squeezing it. */
+@container dp-root (max-width: 560px) {
+  .dp-sidebar {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 30;
+    box-shadow: 4px 0 16px rgb(0 0 0 / 0.18);
+  }
+}
+
+.dp-root {
+  container: dp-root / inline-size;
+}
+
+.dp-sidebar__tabs {
+  margin: 8px 8px 4px;
+}
+
+.dp-sidebar__tabs .dp-segmented__item {
+  flex: 1 1 0;
+}
+
+.dp-sidebar__empty {
+  margin: 16px 12px;
+  color: var(--dp-muted);
+  font-size: 13px;
+}
+
+.dp-thumbs {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 8px 0 16px;
+  overflow: auto;
+  list-style: none;
+}
+
+.dp-thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--dp-muted);
+  font: 12px var(--dp-font);
+  cursor: pointer;
+}
+
+.dp-thumb__box {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px var(--dp-border), 0 1px 3px rgb(0 0 0 / 0.12);
+  pointer-events: none;
+}
+
+.dp-thumb:hover .dp-thumb__box {
+  box-shadow: 0 0 0 2px var(--dp-hover), 0 0 0 1px var(--dp-border);
+}
+
+.dp-thumb[aria-current='page'] .dp-thumb__box {
+  box-shadow: 0 0 0 3px var(--dp-accent);
+}
+
+.dp-thumb[aria-current='page'] .dp-thumb__label {
+  color: var(--dp-accent);
+  font-weight: 600;
+}
+
+.dp-thumb:focus-visible {
+  outline: 2px solid var(--dp-accent);
+  outline-offset: -2px;
+}
+
+.dp-thumb__clone {
+  overflow: hidden;
+  transform-origin: top left;
+}
+
+.dp-thumb__box canvas {
+  display: block;
+}
+
+.dp-outline {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 6px 4px 16px;
+  overflow: auto;
+  font: 13px/1.35 var(--dp-font);
+}
+
+.dp-outline__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dp-outline__row {
+  display: flex;
+  align-items: flex-start;
+}
+
+.dp-outline__toggle {
+  display: inline-flex;
+  flex: 0 0 18px;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dp-muted);
+  cursor: pointer;
+}
+
+.dp-outline__link {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.dp-outline__link:hover {
+  background: var(--dp-hover);
+}
+
+.dp-outline__link:focus-visible {
+  outline: 2px solid var(--dp-accent);
+  outline-offset: -2px;
+}
+
+.dp-outline__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.dp-outline__page {
+  flex: 0 0 auto;
+  color: var(--dp-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dp-outline__page[data-current] {
+  color: var(--dp-accent);
+  font-weight: 600;
+}
+
+/* DOCX multi-column sections */
+.dp-docx__columns {
+  display: flex;
+  align-items: stretch;
+}
+
+.dp-docx__column {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.dp-docx__colgap {
+  flex: 0 0 auto;
+}
+
+.dp-docx__colgap[data-sep] {
+  background: linear-gradient(#000000, #000000) center / 1px 100% no-repeat;
+}
+
+/* DOCX review comments: tinted ranges and cards in a margin beside each page. */
+.dp-docx__pagerow {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+}
+
+.dp-docx__commented {
+  background-color: rgb(255 214 102 / 0.45);
+}
+
+.dp-docx__commented--active {
+  background-color: rgb(255 184 0 / 0.75);
+}
+
+.dp-docx__commentref {
+  display: inline-block;
+  width: 0;
+}
+
+.dp-docx__comments {
+  position: relative;
+  flex: none;
+  color: #1f1f1f;
+}
+
+.dp-docx__comment {
+  position: absolute;
+  left: 0;
+  right: 0;
+  padding: 8px 10px;
+  border: 1px solid #d6d6d6;
+  border-left: 3px solid #e0a800;
+  border-radius: 4px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+  font: 12px/1.4 var(--dp-font);
+  transition: box-shadow 0.15s;
+}
+
+.dp-docx__comment:hover {
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.2);
+}
+
+.dp-docx__comment-entry + .dp-docx__comment-entry {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #ececec;
+}
+
+.dp-docx__comment-entry[data-done] {
+  opacity: 0.65;
+}
+
+.dp-docx__comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  align-items: baseline;
+  margin-bottom: 2px;
+}
+
+.dp-docx__comment-head span {
+  color: #6b6b6b;
+  font-size: 11px;
+}
+
+/* Comment bodies are short notes: drop the document's paragraph spacing and sizes. */
+.dp-docx__comment p {
+  margin: 0;
+}
+
+.dp-docx__drawing {
+  position: relative;
+}
+
+.dp-muted {
+  color: var(--dp-muted);
+  font-size: 12px;
+}
+
+/* ---------- Jupyter notebooks ---------- */
+.dp-nb__cells {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 16px 20px 40px;
+}
+
+.dp-nb__cell--md {
+  padding: 0 0 0 76px;
+}
+
+.dp-nb__cell--md.dp-markdown {
+  max-width: none;
+  margin: 0;
+}
+
+.dp-nb__raw {
+  margin: 0 0 0 76px;
+  padding: 8px 10px;
+  border: 1px dashed var(--dp-border);
+  border-radius: 4px;
+  font: 13px/1.5 var(--dp-mono);
+  white-space: pre-wrap;
+}
+
+.dp-nb__row {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dp-nb__row--out {
+  margin-top: 6px;
+}
+
+.dp-nb__prompt {
+  flex: 0 0 68px;
+  padding-top: 7px;
+  color: var(--dp-muted);
+  font: 12px/1.5 var(--dp-mono);
+  text-align: right;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.dp-nb__row--out .dp-nb__prompt {
+  color: var(--dp-out);
+}
+
+.dp-nb__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  border: 1px solid var(--dp-border);
+  border-radius: 4px;
+  background: var(--dp-surface);
+}
+
+.dp-nb__input pre,
+pre.dp-nb__input {
+  margin: 0;
+  padding: 7px 10px;
+  background: transparent !important;
+  font: 13px/1.5 var(--dp-mono);
+  white-space: pre;
+}
+
+.dp-nb__output {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.dp-nb__text {
+  margin: 0;
+  padding: 6px 0;
+  font: 13px/1.45 var(--dp-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dp-nb__stream--err {
+  margin: 2px 0;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: rgb(255 221 221 / 0.55);
+}
+
+.dp-nb__error {
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: rgb(255 221 221 / 0.35);
+}
+
+.dp-root[data-theme='dark'] .dp-nb__stream--err,
+.dp-root[data-theme='dark'] .dp-nb__error {
+  background: rgb(120 30 30 / 0.35);
+}
+
+/* Plots often have transparent backgrounds drawn for light pages. */
+.dp-nb__img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  background: #ffffff;
+}
+
+.dp-nb__html {
+  padding: 4px 0;
+  font-size: 13px;
+}
+
+.dp-nb__html table {
+  border-collapse: collapse;
+  font: 12px/1.4 var(--dp-mono);
+}
+
+.dp-nb__html th,
+.dp-nb__html td {
+  padding: 4px 10px;
+  border: 1px solid var(--dp-border);
+  text-align: right;
+}
+
+.dp-nb__html thead th {
+  background: var(--dp-surface);
+}
+
+.dp-nb__html tbody tr:nth-child(odd) {
+  background: var(--dp-surface);
+}
+
+/* ANSI colours in outputs and tracebacks. */
+.dp-ansi-red, .dp-ansi-bright-red { color: #c62828; }
+.dp-ansi-green, .dp-ansi-bright-green { color: #2e7d32; }
+.dp-ansi-yellow, .dp-ansi-bright-yellow { color: #a66b00; }
+.dp-ansi-blue, .dp-ansi-bright-blue { color: #1565c0; }
+.dp-ansi-magenta, .dp-ansi-bright-magenta { color: #8e24aa; }
+.dp-ansi-cyan, .dp-ansi-bright-cyan { color: #00838f; }
+.dp-ansi-black, .dp-ansi-bright-black { color: #5f6368; }
+.dp-root[data-theme='dark'] .dp-ansi-red, .dp-root[data-theme='dark'] .dp-ansi-bright-red { color: #ff8a80; }
+.dp-root[data-theme='dark'] .dp-ansi-green, .dp-root[data-theme='dark'] .dp-ansi-bright-green { color: #8bd88f; }
+.dp-root[data-theme='dark'] .dp-ansi-yellow, .dp-root[data-theme='dark'] .dp-ansi-bright-yellow { color: #ffd54f; }
+.dp-root[data-theme='dark'] .dp-ansi-blue, .dp-root[data-theme='dark'] .dp-ansi-bright-blue { color: #82b1ff; }
+.dp-root[data-theme='dark'] .dp-ansi-magenta, .dp-root[data-theme='dark'] .dp-ansi-bright-magenta { color: #ea80fc; }
+.dp-root[data-theme='dark'] .dp-ansi-cyan, .dp-root[data-theme='dark'] .dp-ansi-bright-cyan { color: #84ffff; }
+
+/* ---------- ZIP archives ---------- */
+.dp-zip {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.dp-zip__main {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.dp-zip__tree {
+  flex: 0 0 260px;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 0;
+  border-inline-end: 1px solid var(--dp-border);
+  background: var(--dp-surface);
+  font: 13px var(--dp-font);
+}
+
+.dp-zip__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dp-zip__item {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  padding: 4px 10px 4px 8px;
+  border: 0;
+  background: none;
+  color: var(--dp-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.dp-zip__item:hover {
+  background: var(--dp-hover);
+}
+
+.dp-zip__item:focus-visible {
+  outline: 2px solid var(--dp-accent);
+  outline-offset: -2px;
+}
+
+[aria-selected='true'] > .dp-zip__item {
+  background: color-mix(in srgb, var(--dp-accent) 16%, transparent);
+  color: var(--dp-accent-strong);
+}
+
+[aria-selected='true'] > .dp-zip__item .dp-zip__size {
+  color: var(--dp-text);
+}
+
+.dp-zip__item svg {
+  flex: none;
+  color: var(--dp-muted);
+}
+
+.dp-zip__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dp-zip__size {
+  flex: none;
+  color: var(--dp-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dp-zip__preview {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.dp-zip__head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--dp-border);
+  font: 13px var(--dp-font);
+}
+
+.dp-zip__path {
+  flex: 0 1 auto;
+  margin-inline-end: auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dp-root .dp-zip__viewer {
+  flex: 1 1 auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+@container dp-root (max-width: 560px) {
+  .dp-zip__main {
+    flex-direction: column;
+  }
+
+  .dp-zip__tree {
+    flex: 0 0 auto;
+    max-height: 40%;
+    border-right: 0;
+    border-bottom: 1px solid var(--dp-border);
+  }
+}
+
+/* ---------- Email ---------- */
+.dp-email {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 20px 20px 40px;
+  color: var(--dp-text);
+  font: 14px/1.5 var(--dp-font);
+}
+
+.dp-email__subject {
+  margin: 0 0 12px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.dp-email__fields {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 12px;
+}
+
+.dp-email__field {
+  display: flex;
+  gap: 10px;
+}
+
+.dp-email__field dt {
+  flex: 0 0 64px;
+  color: var(--dp-muted);
+}
+
+.dp-email__field dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dp-email__attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.dp-email__chip {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  max-width: 320px;
+  padding: 5px 10px;
+  border: 1px solid var(--dp-border);
+  border-radius: 999px;
+  background: var(--dp-surface);
+  color: var(--dp-text);
+  font: 13px var(--dp-font);
+  cursor: pointer;
+}
+
+.dp-email__chip[aria-pressed='true'] {
+  border-color: var(--dp-accent);
+  color: var(--dp-accent);
+}
+
+.dp-email__chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dp-email__preview {
+  display: flex;
+  flex-direction: column;
+  height: min(70vh, 640px);
+  margin: 0 0 16px;
+  overflow: hidden;
+  border: 1px solid var(--dp-border);
+  border-radius: 6px;
+}
+
+.dp-root .dp-email__viewer {
+  flex: 1 1 auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.dp-email__notice {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--dp-surface);
+  color: var(--dp-muted);
+  font-size: 13px;
+}
+
+.dp-email__body {
+  border-top: 1px solid var(--dp-border);
+  padding-top: 12px;
+}
+
+/* HTML mail is designed for a white page, also in dark mode. */
+.dp-email__frame {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--dp-border);
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.dp-email__text {
+  margin: 0;
+  font: 14px/1.55 var(--dp-font);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- TIFF pages ---------- */
+.dp-tiff__page {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: var(--dp-page-shadow);
+}
+
+.dp-tiff__page img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  max-width: none;
+  image-rendering: auto;
+}
+
+.dp-tiff__page > .dp-spinner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: -12px 0 0 -12px;
+}
+
+.dp-tiff__page > .dp-message {
+  position: absolute;
+  inset: 0;
+}
+
+/* PPTX media */
+.dp-slide__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000000;
+}
+
+.dp-slide__audio {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: max(100%, 260px);
+  transform: translate(-50%, calc(100% + 4px));
+}
+
+/* Slideshow transitions: the new slide animates in over the previous one. */
+.dp-presenter__stage {
+  position: relative;
+  overflow: hidden;
+}
+
+.dp-presenter__layer {
+  position: absolute;
+  inset: 0;
+}
+
+.dp-trans {
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+
+.dp-trans--fade { animation-name: dp-trans-fade; }
+.dp-trans--zoom { animation-name: dp-trans-zoom; }
+.dp-trans--push { animation-name: dp-trans-from-right; }
+.dp-trans--push[data-dir='r'] { animation-name: dp-trans-from-left; }
+.dp-trans--push[data-dir='u'] { animation-name: dp-trans-from-bottom; }
+.dp-trans--push[data-dir='d'] { animation-name: dp-trans-from-top; }
+.dp-trans--wipe { animation-name: dp-trans-wipe-left; }
+.dp-trans--wipe[data-dir='r'] { animation-name: dp-trans-wipe-right; }
+.dp-trans--wipe[data-dir='u'] { animation-name: dp-trans-wipe-up; }
+.dp-trans--wipe[data-dir='d'] { animation-name: dp-trans-wipe-down; }
+.dp-trans--split { animation-name: dp-trans-split; }
+
+@keyframes dp-trans-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dp-trans-zoom { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+@keyframes dp-trans-from-right { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes dp-trans-from-left { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes dp-trans-from-bottom { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes dp-trans-from-top { from { transform: translateY(-100%); } to { transform: none; } }
+@keyframes dp-trans-wipe-left { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+@keyframes dp-trans-wipe-right { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes dp-trans-wipe-up { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+@keyframes dp-trans-wipe-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes dp-trans-split { from { clip-path: inset(0 50%); } to { clip-path: inset(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-trans { animation-duration: 1ms !important; }
+}
+
+.dp-xl__shapes {
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Spreadsheet range selection */
+.dp-xl__grid {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dp-xl__grid:focus {
+  outline: none;
+}
+
+.dp-xl__grid:focus-visible td.dp-xl__sel {
+  outline-width: 3px;
+}
+
+.dp-xl__grid td.dp-xl__inrange:not([style*='sticky']) {
+  position: relative;
+}
+
+.dp-xl__grid td.dp-xl__inrange::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(16, 124, 65, 0.12);
+  pointer-events: none;
+}
+
+.dp-xl__range {
+  position: absolute;
+  border: 2px solid #107c41;
+  pointer-events: none;
+  z-index: 2;
+  box-sizing: border-box;
+}
+
+.dp-xl__colhead,
+.dp-xl__rowhead {
+  cursor: pointer;
+}
+
+/* Viewer chrome never ends up in copied text: only the document's own content is selectable. */
+.dp-root :is(
+    .dp-toolbar,
+    .dp-sidebar,
+    .dp-subbar,
+    .dp-segmented,
+    .dp-btn,
+    .dp-check,
+    .dp-badge,
+    .dp-table__rownum,
+    .dp-table__corner,
+    .dp-json__toggle,
+    .dp-pptx__caption,
+    .dp-presenter__count,
+    .dp-xl__formula .dp-xl__ref,
+    .dp-xl__fx,
+    .dp-xl__tabs,
+    .dp-xl__notice,
+    .dp-email__notice,
+    .dp-docx__comment-head,
+    .dp-image__info
+  ) {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dp-root :is(input, textarea) {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.dp-copytab {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: pre;
+}
+
+/* Text for screen readers only. */
+.dp-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Right-to-left UI ----------
+ * The root's `dir` sets the UI direction; documents keep their own (the document area is ltr and
+ * each renderer applies the document's direction). The viewer's own bars and messages inside the
+ * document area follow the UI.
+ */
+.dp-root[dir='rtl'] .dp-body :is(
+    .dp-subbar,
+    .dp-message,
+    .dp-xl__formula,
+    .dp-xl__tabs,
+    .dp-xl__notice,
+    .dp-docx__notice,
+    .dp-email__head,
+    .dp-email__notice,
+    .dp-zip__tree,
+    .dp-zip__head
+  ) {
+  direction: rtl;
+}
+
+/* Arrows that mean "previous / next" point the other way in right-to-left reading. */
+.dp-root[dir='rtl'] .dp-toolbar__pages svg {
+  transform: scaleX(-1);
+}
+
+@container dp-root (max-width: 560px) {
+  .dp-root[dir='rtl'] .dp-sidebar {
+    box-shadow: -4px 0 16px rgb(0 0 0 / 0.18);
+  }
+}
+
+.dp-root[dir='rtl'] .dp-outline__toggle[aria-expanded='false'] svg {
+  transform: scaleX(-1);
+}
+
+/* Windowed code / text: blocks of lines, placeholders hold their height. */
+.dp-code__block {
+  display: block;
+}
+
+/* Windowed CSV: fixed column widths; long cells clip instead of widening the column. */
+.dp-table[data-virtual] td,
+.dp-table[data-virtual] th {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dp-table-scroll:focus-visible {
+  outline: 2px solid var(--dp-accent);
+  outline-offset: -2px;
+}
+
+/* Windowed sheets: rows far from the view are one blank spacer per block. */
+.dp-xl__grid td.dp-xl__placeholder {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: default;
 }

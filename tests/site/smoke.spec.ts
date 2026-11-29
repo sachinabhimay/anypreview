@@ -1,0 +1,71 @@
+import { expect, test } from '@playwright/test';
+
+/** Each sample must open in the Next.js-built site, through the library's workers. */
+const CASES: [file: string, text: RegExp][] = [
+  ['report.pdf', /Rendered in your browser/],
+  ['long.pdf', /page 1 of 500/],
+  ['report.docx', /Project Phoenix/],
+  ['large.xlsx', /Customer/],
+  ['large.csv', /100,000 rows/],
+  ['slides.pptx', /./],
+];
+
+for (const [file, text] of CASES) {
+  test(`playground opens ${file}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`/playground?sample=${file}`);
+    const viewer = page.locator('.dp-root');
+    await expect(viewer).toContainText(text, { timeout: 30_000 });
+    await expect(viewer.locator('[role="alert"]')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('home page shows the live viewer and links to the docs', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('h1')).toBeVisible();
+  await expect(page.locator('.dp-root')).toContainText('Project Phoenix', { timeout: 30_000 });
+  await page.getByRole('radio', { name: 'PDF' }).click();
+  await expect(page.locator('.dp-root')).toContainText('Rendered in your browser', { timeout: 30_000 });
+});
+
+test('docs pages render with their live examples', async ({ page }) => {
+  await page.goto('/docs/formats/excel');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Excel (XLSX)');
+  await expect(page.locator('.dp-root').first()).toContainText('Quarterly budget', { timeout: 30_000 });
+});
+
+test('sitemap and robots are published', async ({ request }) => {
+  expect((await request.get('/sitemap.xml')).ok()).toBe(true);
+  expect(await (await request.get('/robots.txt')).text()).toContain('Sitemap:');
+});
+
+/** Every format page carries a live controller inspector and a headless example; both must load. */
+const FORMAT_PAGES = ['pdf', 'word', 'powerpoint', 'excel', 'opendocument', 'data', 'text-and-code', 'images', 'email-and-archives', 'web-and-media'];
+for (const name of FORMAT_PAGES) {
+  test(`format page ${name}: inspector and headless example run`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`/docs/formats/${name}`);
+    const inspector = page.locator('aside').filter({ hasText: 'Commands' });
+    await inspector.scrollIntoViewIfNeeded();
+    await expect(inspector).toContainText("status'ready'", { timeout: 30_000 });
+    const example = page.locator('figure').filter({ hasText: 'built only with the public hooks' });
+    await example.scrollIntoViewIfNeeded();
+    await expect(example.locator('.dp-root').first()).toBeVisible({ timeout: 30_000 });
+    expect(errors).toEqual([]);
+  });
+}
+
+test('headless page: examples and reference render', async ({ page }) => {
+  await page.goto('/docs/headless');
+  await expect(page.getByRole('heading', { name: 'State reference' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Commands reference' })).toBeVisible();
+  const examples = page.locator('figure').filter({ hasText: 'built only with the public hooks' });
+  await expect(examples).toHaveCount(2);
+  for (const ex of await examples.all()) {
+    await ex.scrollIntoViewIfNeeded();
+    await expect(ex.locator('.dp-root').first()).toBeVisible({ timeout: 30_000 });
+  }
+});

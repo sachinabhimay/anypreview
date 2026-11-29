@@ -1,0 +1,17 @@
+---
+title: Printing
+description: Print just the document from AnyPreview, at its own page sizes, with Ctrl+P, the toolbar or print().
+---
+
+The toolbar's print button, Ctrl/⌘ + P while the viewer has focus, or `ref.current.print()` print the document, never your page or the viewer's controls. The printable copy is built in a hidden frame, so your app needs no print styles.
+
+| Format | On paper |
+| --- | --- |
+| PDF | Every page re-rendered for print at about 190 dpi, form fields included, at its own size |
+| Word, ODT | One sheet per page at each section's paper size; landscape sections stay landscape |
+| PowerPoint, ODP | One sheet per slide; hidden slides skipped |
+| Excel, ODS, CSV | The sheet on screen, scaled to the page width, and to one page when it nearly fits |
+| TIFF | Each page at its scanned size when the file states a resolution |
+| Images | The picture fitted to the paper |
+| HTML, email | The page or message in a script-free sandbox |
+| Text, code, Markdown, JSON, notebooks | The content, wrapped and paginated by the browser |

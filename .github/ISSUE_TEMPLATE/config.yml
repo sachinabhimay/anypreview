@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea
+    url: https://github.com/sachinabhimay/anypreview/discussions
+    about: Ask how to do something, or suggest a feature.
+  - name: Security vulnerability
+    url: https://github.com/sachinabhimay/anypreview/security/advisories/new
+    about: Report privately, not in a public issue.

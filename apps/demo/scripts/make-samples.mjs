@@ -1,14 +1,19 @@
 // Generates the demo's sample files into public/samples.
-// Pure Node for most formats; macOS `sips` / `textutil` (when present) add JPEG, GIF, TIFF, HEIC, AVIF, BMP, DOCX, DOC, ODT, RTF.
+// Pure Node for most formats. JPEG, GIF, TIFF, HEIC, AVIF, BMP and the textutil DOCX, DOC, ODT, RTF are
+// copied from scripts/converted/ so every machine (and CI's Linux) tests the same files; run with
+// --convert on macOS to regenerate them with `sips` / `textutil` and refresh scripts/converted/.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 import { strToU8, zipSync } from 'fflate';
 import { buildSampleXlsx } from './xlsx-sample.mjs';
-import { buildSampleDocx } from './docx-sample.mjs';
-import { buildSamplePptx } from './pptx-sample.mjs';
+import { buildReviewDocx, buildSampleDocx } from './docx-sample.mjs';
+import { buildLongPptx, buildMediaPptx, buildSamplePptx } from './pptx-sample.mjs';
+import { buildArchive, buildEml, buildNotebook } from './misc-samples.mjs';
+import { buildOdp, buildOds } from './odf-sample.mjs';
+import { readFileSync } from 'node:fs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const out = join(root, 'public', 'samples');
@@ -92,7 +97,11 @@ function makeChartPng(w, h) {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), pngChunk('IHDR', ihdr), pngChunk('IDAT', deflateSync(raw)), pngChunk('IEND', Buffer.alloc(0))]);
 }
 
-if (has('sips')) {
+const CONVERT = process.argv.includes('--convert');
+const convertedDir = join(dirname(fileURLToPath(import.meta.url)), 'converted');
+const CONVERTED = ['photo.jpg', 'animation-frame.gif', 'scan.tiff', 'iphone.heic', 'modern.avif', 'bitmap.bmp', 'textutil.docx', 'legacy.doc', 'open.odt', 'rich.rtf'];
+
+if (CONVERT && has('sips')) {
   const src = join(out, 'landscape.png');
   const conv = (fmt, name, width) => {
     try {
@@ -115,7 +124,7 @@ write('diagram.svg', `<svg xmlns="http://www.w3.org/2000/svg" width="640" height
   <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#4f7cff"/><stop offset="1" stop-color="#9b5cff"/></linearGradient></defs>
   <rect width="640" height="360" rx="24" fill="url(#g)"/>
   <g font-family="system-ui, sans-serif" fill="#fff">
-    <text x="40" y="80" font-size="34" font-weight="700">doc-preview</text>
+    <text x="40" y="80" font-size="34" font-weight="700">AnyPreview</text>
     <text x="40" y="118" font-size="18" opacity=".85">Vector images stay sharp at any zoom level.</text>
   </g>
   <g fill="none" stroke="#fff" stroke-width="3">
@@ -135,7 +144,7 @@ function makePdf() {
   const text = (x, y, size, font, s) => `BT /${font} ${size} Tf ${x} ${y} Td (${esc(s)}) Tj ET`;
   const page1 = [
     '0.18 0.44 0.87 rg 0 742 612 50 re f',
-    '1 1 1 rg', text(50, 760, 22, 'F2', 'doc-preview sample PDF'),
+    '1 1 1 rg', text(50, 760, 22, 'F2', 'AnyPreview sample PDF'),
     '0.1 0.12 0.18 rg',
     text(50, 700, 16, 'F2', '1. Rendered in your browser'),
     text(50, 676, 12, 'F1', 'This PDF is drawn with pdf.js running in a Web Worker. No server is involved.'),
@@ -175,7 +184,7 @@ function makePdf() {
   objs[7] = '<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>';
   objs[8] = `<< /Length ${Buffer.byteLength(page1)} >>\nstream\n${page1}\nendstream`;
   objs[9] = `<< /Length ${Buffer.byteLength(page2)} >>\nstream\n${page2}\nendstream`;
-  objs[10] = '<< /Title (doc-preview sample) /Producer (doc-preview make-samples) >>';
+  objs[10] = '<< /Title (AnyPreview sample) /Producer (AnyPreview make-samples) >>';
 
   let pdf = '%PDF-1.7\n%\xE2\xE3\xCF\xD3\n';
   const offsets = [];
@@ -191,8 +200,62 @@ function makePdf() {
 }
 write('report.pdf', makePdf());
 
+// ---------- long PDF (virtualization): 500 pages, every 50th landscape, one rare word ----------
+function makeLongPdf(count = 500) {
+  const esc = (s) => s.replace(/[\\()]/g, (c) => '\\' + c);
+  const text = (x, y, size, font, s) => `BT /${font} ${size} Tf ${x} ${y} Td (${esc(s)}) Tj ET`;
+  const objs = [];
+  objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+  objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+  objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  const res = '<< /Font << /F1 3 0 R /F2 4 0 R >> >>';
+  // A balanced page tree (groups of 25 under the root), as most PDF writers make: with one flat
+  // list of 500 pages, pdf.js reads every page object to count them, which defeats range loading.
+  const GROUP = 25;
+  const groups = Math.ceil(count / GROUP);
+  const firstGroupId = 5 + 2 * count;
+  const groupKids = Array.from({ length: groups }, () => []);
+  for (let n = 1; n <= count; n++) {
+    const landscape = n % 50 === 0;
+    const [w, h] = landscape ? [792, 612] : [612, 792];
+    const lines = [
+      `0.18 0.44 0.87 rg 0 ${h - 50} ${w} 50 re f`,
+      '1 1 1 rg', text(50, h - 32, 18, 'F2', `Long document, page ${n} of ${count}`),
+      '0.1 0.12 0.18 rg',
+    ];
+    for (let l = 0; l < 30; l++) {
+      lines.push(text(50, h - 90 - l * 20, 11, 'F1', `Section ${n}.${l + 1}: virtualized pages are drawn only near the view, so long files stay fast.`));
+    }
+    if (n === 437) lines.push(text(50, 80, 12, 'F2', 'The word zanzibarite appears only on this page.'));
+    lines.push(text(50, 40, 10, 'F1', `Page ${n} of ${count}${landscape ? ' (landscape)' : ''}`));
+    const stream = lines.join('\n');
+    const pageId = objs.length;
+    const contentId = pageId + 1;
+    const group = Math.floor((n - 1) / GROUP);
+    objs[pageId] = `<< /Type /Page /Parent ${firstGroupId + group} 0 R /MediaBox [0 0 ${w} ${h}] /Resources ${res} /Contents ${contentId} 0 R >>`;
+    objs[contentId] = `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`;
+    groupKids[group].push(`${pageId} 0 R`);
+  }
+  groupKids.forEach((kids, g) => {
+    objs[firstGroupId + g] = `<< /Type /Pages /Parent 2 0 R /Kids [${kids.join(' ')}] /Count ${kids.length} >>`;
+  });
+  objs[2] = `<< /Type /Pages /Kids [${groupKids.map((_, g) => `${firstGroupId + g} 0 R`).join(' ')}] /Count ${count} >>`;
+  let pdf = '%PDF-1.7\n%\xE2\xE3\xCF\xD3\n';
+  const offsets = [];
+  for (let i = 1; i < objs.length; i++) {
+    offsets[i] = Buffer.byteLength(pdf, 'latin1');
+    pdf += `${i} 0 obj\n${objs[i]}\nendobj\n`;
+  }
+  const xref = Buffer.byteLength(pdf, 'latin1');
+  pdf += `xref\n0 ${objs.length}\n0000000000 65535 f \n`;
+  for (let i = 1; i < objs.length; i++) pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+  pdf += `trailer\n<< /Size ${objs.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf, 'latin1');
+}
+write('long.pdf', makeLongPdf());
+
 // ---------- text formats ----------
-write('README.md', `# doc-preview
+write('README.md', `# AnyPreview
 
 A React library that previews **documents in the browser** — no server, no uploads.
 
@@ -208,8 +271,8 @@ A React library that previews **documents in the browser** — no server, no upl
 ## Example
 
 \`\`\`tsx
-import { DocViewer } from '@doc-preview/react';
-import '@doc-preview/react/styles.css';
+import { DocViewer } from '@anypreview/react';
+import '@anypreview/react/styles.css';
 
 export function Preview({ file }: { file: File }) {
   return <DocViewer source={file} />;
@@ -303,7 +366,7 @@ B-200\tDoohickey\t0\t7.25
 `);
 
 write('data.json', JSON.stringify({
-  name: 'doc-preview',
+  name: 'anypreview',
   version: '0.1.0',
   formats: { ready: ['pdf', 'image', 'csv', 'markdown', 'html', 'json', 'code'], next: ['docx', 'xlsx', 'pptx'] },
   features: [
@@ -318,7 +381,7 @@ write('data.json', JSON.stringify({
 write('feed.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
   <channel>
-    <title>doc-preview releases</title>
+    <title>AnyPreview releases</title>
     <link>https://example.com</link>
     <item>
       <title>0.1.0</title>
@@ -372,25 +435,240 @@ write('tone.wav', makeWav());
 
 // ---------- Office ----------
 const officeHtml = join(out, '.office-source.html');
-writeFileSync(officeHtml, `<html><body><h1>Quarterly report</h1><p>This document was generated for the doc-preview demo.</p>
+writeFileSync(officeHtml, `<html><body><h1>Quarterly report</h1><p>This document was generated for the AnyPreview demo.</p>
 <h2>Highlights</h2><ul><li><b>Revenue</b> grew 12%</li><li><i>Costs</i> fell 3%</li></ul>
 <table border="1"><tr><th>Region</th><th>Q1</th><th>Q2</th></tr><tr><td>North</td><td>120</td><td>140</td></tr><tr><td>South</td><td>98</td><td>101</td></tr></table>
 </body></html>`);
-if (has('textutil')) {
+if (CONVERT && has('textutil')) {
   for (const [fmt, name] of [['docx', 'textutil.docx'], ['doc', 'legacy.doc'], ['odt', 'open.odt'], ['rtf', 'rich.rtf']]) {
     execFileSync('textutil', ['-convert', fmt, officeHtml, '-output', join(out, name)]);
   }
 }
 rmSync(officeHtml);
 
+// Converted samples: refresh the stored copies after --convert, otherwise use them.
+mkdirSync(convertedDir, { recursive: true });
+for (const name of CONVERTED) {
+  if (CONVERT && existsSync(join(out, name))) copyFileSync(join(out, name), join(convertedDir, name));
+  else if (existsSync(join(convertedDir, name))) copyFileSync(join(convertedDir, name), join(out, name));
+}
+
 // Feature-rich DOCX built from the WordprocessingML spec (see docx-sample.mjs).
 write('report.docx', buildSampleDocx({ chartPng: makeChartPng(600, 300), photoPng: makePng(480, 300) }));
+write('review.docx', buildReviewDocx());
 
 // Feature-rich XLSX built from the SpreadsheetML spec (see xlsx-sample.mjs).
 write('budget.xlsx', buildSampleXlsx());
 
 // Feature-rich PPTX built from the PresentationML spec (see pptx-sample.mjs).
 write('slides.pptx', buildSamplePptx({ photoPng: makePng(800, 500) }));
+// A 200-slide deck: far slides are unmounted (see PptxRenderer).
+write('long.pptx', buildLongPptx(200));
+write('media.pptx', buildMediaPptx({ posterPng: makePng(240, 150), wav: makeWav() }));
 
 console.log(`Samples written to ${out}`);
-console.log(existsSync(join(out, 'photo.jpg')) ? 'Image conversions: yes' : 'Image conversions skipped (no sips)');
+console.log(CONVERT ? 'Converted samples regenerated with sips / textutil' : 'Converted samples copied from scripts/converted/');
+
+// ---------- notebook, archive, email ----------
+const chartPng = makeChartPng(640, 320);
+write('analysis.ipynb', buildNotebook({ png: chartPng }));
+const salesCsv = 'month,region,revenue,units\nJan,East,14000,100\nFeb,North,12500,90\nMar,West,9100,65\nApr,East,15000,110\nMay,North,13000,95\nJun,West,9000,70\n';
+write('message.eml', buildEml({ png: chartPng, csv: salesCsv }));
+write('archive.zip', buildArchive({
+  'README.md': readFileSync(join(out, 'README.md')),
+  'data/people.csv': readFileSync(join(out, 'people.csv')),
+  'data/sales.csv': salesCsv,
+  'images/landscape.png': readFileSync(join(out, 'landscape.png')),
+  'images/diagram.svg': readFileSync(join(out, 'diagram.svg')),
+  'reports/report.pdf': readFileSync(join(out, 'report.pdf')),
+  'reports/budget.xlsx': readFileSync(join(out, 'budget.xlsx')),
+  'src/app.ts': readFileSync(join(out, 'app.ts')),
+}));
+
+// ---------- OpenDocument ----------
+write('budget.ods', buildOds());
+write('deck.odp', buildOdp());
+
+// ---------- large files (virtualization): a 100,000-line log and a 100,000-row CSV ----------
+{
+  const levels = ['INFO', 'DEBUG', 'WARN', 'INFO', 'ERROR'];
+  const lines = [];
+  for (let i = 1; i <= 100_000; i++) {
+    const t = new Date(Date.UTC(2026, 10, 1) + i * 997).toISOString();
+    const msg = i === 77_777 ? 'checksum mismatch on shard quokka-17, retrying' : `request ${i} served in ${(i * 37) % 900} ms`;
+    lines.push(`${t} ${levels[i % levels.length].padEnd(5)} worker-${i % 8} ${msg}`);
+  }
+  write('large.log', lines.join('\n') + '\n');
+}
+{
+  const cities = ['London', 'Paris', 'Berlin', 'Madrid', 'Rome', 'Lisbon', 'Vienna', 'Prague', 'Oslo', 'Dublin'];
+  const rows = ['id,customer,city,amount,date,status'];
+  for (let i = 1; i <= 100_000; i++) {
+    const name = i === 64_321 ? 'Quentin Quokka' : `Customer ${i}`;
+    rows.push(`${i},${name},${cities[i % cities.length]},${((i * 7919) % 100000) / 100},2026-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 28) + 1).padStart(2, '0')},${i % 3 ? 'paid' : 'open'}`);
+  }
+  write('large.csv', rows.join('\n') + '\n');
+}
+
+// ---------- large XLSX (virtualization): 100,000 rows × 8 columns, frozen header, merges ----------
+{
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const col = (c) => String.fromCharCode(65 + c);
+  const cities = ['London', 'Paris', 'Berlin', 'Madrid', 'Rome', 'Lisbon', 'Vienna', 'Prague'];
+  const header = ['Order', 'Customer', 'City', 'Units', 'Price', 'Total', 'Shipped', 'Note'];
+  const rows = [`<row r="1">${header.map((h, c) => `<c r="${col(c)}1" t="inlineStr" s="1"><is><t>${h}</t></is></c>`).join('')}</row>`];
+  const merges = [];
+  for (let i = 1; i <= 100_000; i++) {
+    const r = i + 1;
+    const units = (i * 13) % 97 + 1;
+    const price = ((i * 7919) % 10000) / 100;
+    const name = i === 87_654 ? 'Wilhelmina Wombat' : `Customer ${i}`;
+    let note = '';
+    if (i % 5000 === 0) {
+      note = `Checkpoint ${i / 5000}`;
+      merges.push(`<mergeCell ref="G${r}:H${r}"/>`);
+    }
+    rows.push(
+      `<row r="${r}">` +
+        `<c r="A${r}"><v>${i}</v></c>` +
+        `<c r="B${r}" t="inlineStr"><is><t>${esc(name)}</t></is></c>` +
+        `<c r="C${r}" t="inlineStr"><is><t>${cities[i % cities.length]}</t></is></c>` +
+        `<c r="D${r}"><v>${units}</v></c>` +
+        `<c r="E${r}" s="2"><v>${price}</v></c>` +
+        `<c r="F${r}" s="2"><f>D${r}*E${r}</f><v>${(units * price).toFixed(2)}</v></c>` +
+        (note
+          ? `<c r="G${r}" t="inlineStr" s="3"><is><t>${note}</t></is></c>`
+          : `<c r="G${r}" t="inlineStr"><is><t>${i % 3 ? 'yes' : 'no'}</t></is></c>`) +
+        `</row>`,
+    );
+  }
+  const sheet =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+    '<cols><col min="1" max="1" width="9" customWidth="1"/><col min="2" max="2" width="22" customWidth="1"/><col min="3" max="3" width="12" customWidth="1"/><col min="7" max="8" width="12" customWidth="1"/></cols>' +
+    `<sheetData>${rows.join('')}</sheetData>` +
+    `<mergeCells count="${merges.length}">${merges.join('')}</mergeCells>` +
+    '</worksheet>';
+  const styles =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts>' +
+    '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
+    '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDE7F7"/></patternFill></fill></fills>' +
+    '<borders count="1"><border/></borders>' +
+    '<cellStyleXfs count="1"><xf/></cellStyleXfs>' +
+    '<cellXfs count="4"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"><alignment horizontal="center"/></xf></cellXfs>' +
+    '</styleSheet>';
+  const files = {
+    '[Content_Types].xml': strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'),
+    '_rels/.rels': strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
+    'xl/workbook.xml': strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Orders" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+    'xl/_rels/workbook.xml.rels': strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'),
+    'xl/worksheets/sheet1.xml': strToU8(sheet),
+    'xl/styles.xml': strToU8(styles),
+  };
+  write('large.xlsx', zipSync(files, { level: 6 }));
+}
+
+// ---------- multi-sheet XLSX (sheets read on demand): a summary, then two 50,000-row sheets ----------
+{
+  const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const str = (ref, t) => `<c r="${ref}" t="inlineStr"><is><t>${t}</t></is></c>`;
+  const ordersSheet = (year, needleRow, needle, tab) => {
+    const rows = [`<row r="1">${['Order', 'Customer', 'Units', 'Price'].map((h, c) => str(`${'ABCD'[c]}1`, h)).join('')}</row>`];
+    for (let i = 1; i <= 50_000; i++) {
+      const r = i + 1;
+      rows.push(`<row r="${r}"><c r="A${r}"><v>${year * 100_000 + i}</v></c>${str(`B${r}`, i === needleRow ? needle : `Customer ${i}`)}<c r="C${r}"><v>${(i * 13) % 97}</v></c><c r="D${r}"><v>${((i * 7919) % 10000) / 100}</v></c></row>`);
+    }
+    return `${XML}<worksheet ${NS}><sheetPr><tabColor rgb="${tab}"/></sheetPr><sheetData>${rows.join('')}</sheetData></worksheet>`;
+  };
+  const summary = `${XML}<worksheet ${NS}><sheetData><row r="1">${str('A1', 'Orders by year')}</row><row r="2">${str('A2', '2025')}<c r="B2"><v>50000</v></c></row><row r="3">${str('A3', '2026')}<c r="B3"><v>50000</v></c></row></sheetData></worksheet>`;
+  const names = ['Summary', 'Orders 2025', 'Orders 2026'];
+  const sheets = [summary, ordersSheet(2025, 12_345, 'Yolanda Yak', 'FFC00000'), ordersSheet(2026, 43_210, 'Zelda Zebra', 'FF70AD47')];
+  const files = {
+    '[Content_Types].xml': strToU8(`${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`),
+    '_rels/.rels': strToU8(`${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
+    'xl/workbook.xml': strToU8(`${XML}<workbook ${NS}><sheets>${names.map((n, i) => `<sheet name="${n}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`),
+    'xl/_rels/workbook.xml.rels': strToU8(`${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}</Relationships>`),
+    ...Object.fromEntries(sheets.map((x, i) => [`xl/worksheets/sheet${i + 1}.xml`, strToU8(x)])),
+  };
+  write('sheets.xlsx', zipSync(files, { level: 6 }));
+}
+
+// ---------- wide XLSX (column windowing): 3,000 columns × 60 rows, frozen first column ----------
+{
+  const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const letters = (i) => {
+    let s = '';
+    for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+    return s;
+  };
+  const str = (ref, t) => `<c r="${ref}" t="inlineStr"><is><t>${t}</t></is></c>`;
+  const COLS = 3000;
+  const rows = [];
+  // Header: "Item" then a day number per column.
+  rows.push(`<row r="1">${str('A1', 'Item')}${Array.from({ length: COLS - 1 }, (_, k) => str(`${letters(k + 1)}1`, `Day ${k + 1}`)).join('')}</row>`);
+  for (let r = 2; r <= 60; r++) {
+    let cells = str(`A${r}`, `Item ${r - 1}`);
+    for (let c = 1; c < COLS; c++) {
+      const ref = `${letters(c)}${r}`;
+      cells += r === 40 && c === 2800 ? str(ref, 'Xavier Xylophone') : `<c r="${ref}"><v>${(r * 31 + c * 7) % 1000}</v></c>`;
+    }
+    rows.push(`<row r="${r}">${cells}</row>`);
+  }
+  const sheet = `${XML}<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="14" customWidth="1"/></cols><sheetData>${rows.join('')}</sheetData><mergeCells count="1"><mergeCell ref="${letters(1500)}5:${letters(1503)}6"/></mergeCells></worksheet>`;
+  const files = {
+    '[Content_Types].xml': strToU8(`${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`),
+    '_rels/.rels': strToU8(`${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
+    'xl/workbook.xml': strToU8(`${XML}<workbook ${NS}><sheets><sheet name="Wide" sheetId="1" r:id="rId1"/></sheets></workbook>`),
+    'xl/_rels/workbook.xml.rels': strToU8(`${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`),
+    'xl/worksheets/sheet1.xml': strToU8(sheet),
+  };
+  write('wide.xlsx', zipSync(files, { level: 6 }));
+}
+
+// ---------- large JSON (flat tree, parsed in the worker): 50,000 records ----------
+{
+  const records = [];
+  for (let i = 0; i < 50_000; i++) {
+    records.push({
+      id: i,
+      name: i === 43_210 ? 'needle-okapi' : `Record ${i}`,
+      active: i % 3 !== 0,
+      score: Math.round(((i * 7919) % 10000) / 7) / 10,
+      tags: [`t${i % 7}`, `g${i % 11}`],
+      owner: { team: `team-${i % 13}`, since: 2000 + (i % 25) },
+      note: i % 1000 === 0 ? null : undefined,
+    });
+  }
+  write('large.json', JSON.stringify(records, null, 1));
+}
+
+// ---------- large TypeScript (highlighted block by block in a worker): 30,000 lines ----------
+{
+  const out = ['// Generated sample: a long TypeScript module.'];
+  let n = 0;
+  let spanned = false;
+  while (out.length < 30_000) {
+    // A block comment that spans the boundary between the first two 500-line blocks,
+    // so highlighting must carry the grammar state across blocks.
+    if (!spanned && out.length >= 494) {
+      spanned = true;
+      out.push('/* This comment starts in the first block', ' * and goes on', ' * across the block boundary', ' * into the second', ' * still a comment', ' */');
+      continue;
+    }
+    n++;
+    out.push(
+      `export function item${n}(value: number): string {`,
+      `  const label = \`Item ${n}: \${value * ${n % 7}}\`; // a comment`,
+      n === 1234 ? `  return 'needle-pangolin' + label;` : `  return label.padStart(${n % 40});`,
+      '}',
+      '',
+    );
+  }
+  // Whole functions only, so the file is valid TypeScript.
+  write('large.ts', out.join('\n') + '\n');
+}

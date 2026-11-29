@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { customGeometry, detect, parsePptx, parseXml, presetGeometry, resolveDrawingColor, type ShapeElement, type SlideElement } from '../src';
 import { autoNumber } from '../src/pptx/text';
 // @ts-expect-error -- plain JS module without types
-import { buildSamplePptx } from '../../../apps/demo/scripts/pptx-sample.mjs';
+import { buildMediaPptx, buildSamplePptx } from '../../../apps/demo/scripts/pptx-sample.mjs';
 
 const bytes = buildSamplePptx({ photoPng: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) }) as Uint8Array;
 const pres = parsePptx(bytes);
@@ -97,9 +97,9 @@ describe('parsePptx: shapes', () => {
     ]);
   });
 
-  it('keeps charts as placeholders', () => {
-    expect(slide(5).elements.find((e) => e.type === 'placeholder')).toMatchObject({ label: 'Chart' });
-    expect(pres.unsupported).toContain('charts');
+  it('reads charts', () => {
+    expect(slide(5).elements.find((e) => e.type === 'chart')).toMatchObject({ type: 'chart' });
+    expect(pres.unsupported).not.toContain('charts');
   });
 });
 
@@ -166,4 +166,37 @@ describe('auto numbering', () => {
     ['romanUcPeriod', 4, 'IV.'],
     ['alphaUcParenBoth', 27, '(AA)'],
   ])('%s #%d → %s', (scheme, n, expected) => expect(autoNumber(scheme, n)).toBe(expected));
+});
+
+describe('slide titles', () => {
+  it('takes each slide title from its title placeholder', () => {
+    const titles = pres.slides.map((s) => s.title);
+    expect(titles[0]).toBe('Project Phoenix');
+    expect(titles[1]).toBe('What we shipped');
+    expect(titles.every((t) => t === undefined || !/\s{2,}|\n/.test(t))).toBe(true);
+  });
+});
+
+describe('media and transitions', () => {
+  const wav = new Uint8Array([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4]);
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const deck = parsePptx(buildMediaPptx({ posterPng: png, wav }) as Uint8Array);
+  const loadDeck = async () => deck;
+
+  it('reads transitions, preferring a known 2010 effect or else its fallback', async () => {
+    const deck = await loadDeck();
+    expect(deck.slides.map((s) => s.transition)).toEqual([
+      { type: 'fade', dir: undefined, durationMs: 750 },
+      { type: 'push', dir: 'u', durationMs: 500 },
+      { type: 'wipe', dir: 'r', durationMs: 1000 },
+    ]);
+  });
+
+  it('attaches embedded audio to its picture', async () => {
+    const deck = await loadDeck();
+    const pic = deck.slides[0]!.elements.find((e) => e.type === 'picture');
+    expect(pic?.type === 'picture' && pic.media).toEqual({ kind: 'audio', src: 'ppt/media/tone.wav', mime: 'audio/wav' });
+    expect(deck.media.get('ppt/media/tone.wav')?.bytes).toEqual(wav);
+    expect(deck.unsupported).toEqual([]);
+  });
 });

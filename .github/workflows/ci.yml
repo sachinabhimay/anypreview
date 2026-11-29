@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      update_snapshots:
+        description: 'Regenerate Linux screenshot baselines (uploaded as an artifact to review and commit)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, typecheck, unit tests, build, audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Cache corpus
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: corpus/files
+          key: corpus-${{ hashFiles('corpus/manifest.json', 'corpus/lock.json') }}
+      - run: npm run corpus:fetch
+      - run: node apps/demo/scripts/make-samples.mjs
+      - name: Playwright image matches the installed Playwright
+        run: |
+          v=$(node -p "require('@playwright/test/package.json').version")
+          grep -q "playwright:v$v-noble" .github/workflows/ci.yml || { echo "Update the playwright:v…-noble image tags in ci.yml to v$v"; exit 1; }
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:site
+      - name: Check the published packages
+        run: |
+          npx --yes publint@0.3.25 packages/core
+          npx --yes publint@0.3.25 packages/react
+          npx --yes @arethetypeswrong/cli@0.18.5 --pack packages/core --profile esm-only
+          npx --yes @arethetypeswrong/cli@0.18.5 --pack packages/react --profile esm-only --exclude-entrypoints styles.css
+      - run: npm audit --audit-level=high
+
+  visual:
+    name: Visual tests (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    # The same image as scripts/docker-test.sh, so local Docker runs match CI exactly.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --ipc=host
+    env:
+      HOME: /root
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: npm ci
+      - name: Cache corpus
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: corpus/files
+          key: corpus-${{ hashFiles('corpus/manifest.json', 'corpus/lock.json') }}
+      - run: npm run corpus:fetch
+      - name: Run visual tests
+        run: npx playwright test --project=${{ matrix.browser }} ${{ inputs.update_snapshots && '--update-snapshots' || '' }}
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: |
+            playwright-report
+            test-results
+          retention-days: 14
+      - name: Upload new baselines
+        if: inputs.update_snapshots
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: baselines-linux-${{ matrix.browser }}
+          path: tests/visual/__screenshots__/${{ matrix.browser }}/linux
+
+  site:
+    name: Docs site smoke tests
+    runs-on: ubuntu-latest
+    # The same image as scripts/docker-test.sh, so local Docker runs match CI exactly.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --ipc=host
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: npm ci
+      - run: node apps/demo/scripts/make-samples.mjs
+      - run: npm run build -w @anypreview/core && npm run build -w @anypreview/react
+      - run: npm run build:site
+      - run: npx playwright test -c playwright.site.config.ts

@@ -124,7 +124,7 @@ export function buildSampleDocx({ chartPng, photoPng } = {}) {
     styled('Heading1', `<w:bookmarkStart w:id="1" w:name="summary"/>` + run('Summary') + `<w:bookmarkEnd w:id="1"/>`),
     p(
       run('This report was generated for the ') +
-        run('doc-preview', '<w:b/>') +
+        run('AnyPreview', '<w:b/>') +
         run(' demo. It exercises ') +
         run('italic', '<w:i/>') + run(', ') +
         run('underlined', '<w:u w:val="single"/>') + run(', ') +
@@ -215,4 +215,82 @@ export function buildSampleDocx({ chartPng, photoPng } = {}) {
   if (chartPng) out['word/media/chart.png'] = new Uint8Array(chartPng);
   if (photoPng) out['word/media/photo.png'] = new Uint8Array(photoPng);
   return zipSync(out);
+}
+
+/**
+ * A second sample for review features: multi-column sections (balanced, separated, with a column
+ * break), comments with a reply and a resolved one, and a SmartArt diagram with its stored drawing.
+ */
+export function buildReviewDocx() {
+  const W14 = 'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"';
+  const pgSetup = '<w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080" w:header="720" w:footer="720" w:gutter="0"/>';
+  const sect = (cols, type = 'continuous') => `<w:p><w:pPr><w:sectPr><w:type w:val="${type}"/>${pgSetup}${cols}</w:sectPr></w:pPr></w:p>`;
+  const commented = (ids, text) =>
+    ids.map((id) => `<w:commentRangeStart w:id="${id}"/>`).join('') + run(text) + ids.map((id) => `<w:commentRangeEnd w:id="${id}"/><w:r><w:commentReference w:id="${id}"/></w:r>`).join('');
+
+  // SmartArt: a three-step process. Word reads dgm:relIds; the stored drawing holds the shapes.
+  const smartArt = `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="5943600" cy="1371600"/><wp:docPr id="40" name="Process diagram"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/diagram"><dgm:relIds xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" r:dm="rIdDgmData" r:lo="rIdDgmLayout" r:qs="rIdDgmStyle" r:cs="rIdDgmColors"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+  const step = (i, label) => {
+    const x = i * 2148840;
+    return `<dsp:sp modelId="{0000000${i}-0000-0000-0000-000000000000}"><dsp:nvSpPr><dsp:cNvPr id="${i + 1}" name=""/><dsp:cNvSpPr/></dsp:nvSpPr><dsp:spPr><a:xfrm><a:off x="${x}" y="228600"/><a:ext cx="1645920" cy="914400"/></a:xfrm><a:prstGeom prst="roundRect"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent1"><a:hueOff val="${i * 120000}"/></a:schemeClr></a:solidFill><a:ln w="12700"><a:solidFill><a:schemeClr val="lt1"/></a:solidFill></a:ln></dsp:spPr><dsp:txBody><a:bodyPr spcFirstLastPara="0" vert="horz" wrap="square" lIns="64008" tIns="64008" rIns="64008" bIns="64008" anchor="ctr" anchorCtr="0"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="en-US" sz="1800" kern="1200"><a:solidFill><a:schemeClr val="lt1"/></a:solidFill></a:rPr><a:t>${label}</a:t></a:r></a:p></dsp:txBody><dsp:txXfrm><a:off x="${x}" y="228600"/><a:ext cx="1645920" cy="914400"/></dsp:txXfrm></dsp:sp>`
+      + (i < 2 ? `<dsp:sp modelId="{1000000${i}-0000-0000-0000-000000000000}"><dsp:nvSpPr><dsp:cNvPr id="${i + 10}" name=""/><dsp:cNvSpPr/></dsp:nvSpPr><dsp:spPr><a:xfrm><a:off x="${x + 1737360}" y="480060"/><a:ext cx="320040" cy="411480"/></a:xfrm><a:prstGeom prst="rightArrow"><a:avLst><a:gd name="adj1" fmla="val 60000"/><a:gd name="adj2" fmla="val 50000"/></a:avLst></a:prstGeom><a:solidFill><a:schemeClr val="accent1"><a:tint val="60000"/></a:schemeClr></a:solidFill></dsp:spPr></dsp:sp>` : '');
+  };
+  const dgmDrawing = `${XML}<dsp:drawing xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" xmlns:dsp="http://schemas.microsoft.com/office/drawing/2008/diagram" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><dsp:spTree><dsp:nvGrpSpPr><dsp:cNvPr id="0" name=""/><dsp:cNvGrpSpPr/></dsp:nvGrpSpPr><dsp:grpSpPr/>${['Draft', 'Review', 'Publish'].map((l, i) => step(i, l)).join('')}</dsp:spTree></dsp:drawing>`;
+  const dgmData = `${XML}<dgm:dataModel xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><dgm:ptLst><dgm:pt modelId="{00000000-0000-0000-0000-0000000000AA}" type="doc"><dgm:prSet/><dgm:spPr/><dgm:t><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="en-US"/></a:p></dgm:t></dgm:pt></dgm:ptLst><dgm:cxnLst/><dgm:bg/><dgm:whole/><dgm:extLst><a:ext uri="http://schemas.microsoft.com/office/drawing/2008/diagram"><dsp:dataModelExt xmlns:dsp="http://schemas.microsoft.com/office/drawing/2008/diagram" relId="rIdDgmDrawing" minVer="http://schemas.openxmlformats.org/drawingml/2006/diagram"/></a:ext></dgm:extLst></dgm:dataModel>`;
+
+  const body = [
+    styled('Title', run('Team newsletter')),
+    styled('Subtitle', run('November 2026 · columns, comments and SmartArt')),
+    p(run('Reviewers left notes on this page. ') + commented(['0', '1'], 'The launch date moved to early December') + run(' because the translations need another pass. ') + commented(['2'], 'Budget is unchanged.')),
+    p(smartArt, '<w:jc w:val="center"/>'),
+    sect('<w:cols w:space="720"/>', 'nextPage'),
+    styled('Heading2', run('Around the team')),
+    ...LOREM.map((l) => p(run(l), '<w:jc w:val="both"/>')),
+    styled('Heading2', run('Coming up')),
+    p(run(LOREM[2]), '<w:jc w:val="both"/>'),
+    sect('<w:cols w:num="2" w:space="720" w:sep="1"/>'),
+    p(run('Three columns, with column breaks choosing where each one ends.', '<w:b/>')),
+    p(run(LOREM[0]) + '<w:r><w:br w:type="column"/></w:r>'),
+    p(run('The second column starts here because of the column break.')),
+    p(run(LOREM[1]) + '<w:r><w:br w:type="column"/></w:r>'),
+    p(run('Third column, after a second column break.', '<w:b/>') + run(' ' + LOREM[2])),
+    sect('<w:cols w:num="3" w:space="360"/>'),
+    p(run('Back to a single column for the end of the newsletter. ') + commented(['3'], 'This sentence has a resolved comment.')),
+  ].join('');
+  const document = `${XML}<w:document ${W} ${W14}><w:body>${body}<w:sectPr><w:type w:val="continuous"/>${pgSetup}<w:cols w:space="720"/></w:sectPr></w:body></w:document>`;
+
+  const comment = (id, author, date, paraId, text) =>
+    `<w:comment w:id="${id}" w:author="${author}" w:date="${date}" w:initials="${author.split(' ').map((s) => s[0]).join('')}"><w:p w14:paraId="${paraId}">${run(text)}</w:p></w:comment>`;
+  const comments = `${XML}<w:comments ${W} ${W14}>${[
+    comment(0, 'Sam Analyst', '2026-11-20T09:30:00Z', '00000001', 'Is early December confirmed with the translators?'),
+    comment(1, 'Dana Reviewer', '2026-11-20T10:05:00Z', '00000002', 'Yes, they confirmed on Friday.'),
+    comment(2, 'Lee Finance', '2026-11-21T14:00:00Z', '00000003', 'Matches the Q4 plan.'),
+    comment(3, 'Sam Analyst', '2026-11-21T16:45:00Z', '00000004', 'Fixed the wording, resolving.'),
+  ].join('')}</w:comments>`;
+  const commentsEx = `${XML}<w15:commentsEx xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml"><w15:commentEx w15:paraId="00000001" w15:done="0"/><w15:commentEx w15:paraId="00000002" w15:paraIdParent="00000001" w15:done="0"/><w15:commentEx w15:paraId="00000003" w15:done="0"/><w15:commentEx w15:paraId="00000004" w15:done="1"/></w15:commentsEx>`;
+
+  const OFFICE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const rels = [
+    ['rIdStyles', `${OFFICE}/styles`, 'styles.xml'],
+    ['rIdNumbering', `${OFFICE}/numbering`, 'numbering.xml'],
+    ['rIdTheme', `${OFFICE}/theme`, 'theme/theme1.xml'],
+    ['rIdComments', `${OFFICE}/comments`, 'comments.xml'],
+    ['rIdCommentsEx', 'http://schemas.microsoft.com/office/2011/relationships/commentsExtended', 'commentsExtended.xml'],
+    ['rIdDgmData', `${OFFICE}/diagramData`, 'diagrams/data1.xml'],
+    ['rIdDgmDrawing', 'http://schemas.microsoft.com/office/2007/relationships/diagramDrawing', 'diagrams/drawing1.xml'],
+  ];
+  const files = {
+    '[Content_Types].xml': `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/word/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/><Override PartName="/word/commentsExtended.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml"/><Override PartName="/word/diagrams/data1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.diagramData+xml"/><Override PartName="/word/diagrams/drawing1.xml" ContentType="application/vnd.ms-office.drawingml.diagramDrawing+xml"/></Types>`,
+    '_rels/.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${OFFICE}/officeDocument" Target="word/document.xml"/></Relationships>`,
+    'word/document.xml': document,
+    'word/_rels/document.xml.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.map(([id, type, target]) => `<Relationship Id="${id}" Type="${type}" Target="${target}"/>`).join('')}</Relationships>`,
+    'word/styles.xml': STYLES,
+    'word/numbering.xml': NUMBERING,
+    'word/theme/theme1.xml': THEME,
+    'word/comments.xml': comments,
+    'word/commentsExtended.xml': commentsEx,
+    'word/diagrams/data1.xml': dgmData,
+    'word/diagrams/drawing1.xml': dgmDrawing,
+  };
+  return zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])));
 }

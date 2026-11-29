@@ -1,0 +1,53 @@
+---
+title: Markdown, code and notebooks
+description: Show Markdown, source code in 200+ languages, plain text, huge logs and Jupyter notebooks in React, with highlighting, search and printing.
+---
+
+## Markdown
+
+Rendered with [markdown-it](https://github.com/markdown-it/markdown-it), with raw HTML off and the output sanitised by DOMPurify. Tables, task lists and highlighted code blocks are supported, and headings form the outline.
+
+<LiveExample file="README.md" height={420} />
+
+## Code and text
+
+Highlighted by [Shiki](https://shiki.style) with its JavaScript regex engine, loading only the grammar the file needs. The language comes from the file name, and from a shebang line when there is no extension. Colours meet WCAG AA contrast in light and dark themes.
+
+<LiveExample file="app.ts" height={380} />
+
+### Long files
+
+Files over 3,000 lines, such as logs, dumps and generated code, are windowed by blocks of lines. Line numbers, search and printing still cover the whole file.
+
+Code files over 64 KB are highlighted in a Web Worker, 500 lines at a time, so the page stays responsive. Blocks show plain until their colours arrive, and each block continues from where the previous one ended, so a comment or string that spans two blocks is coloured correctly. Without workers (the `workers` option, or a worker blocked by a Content-Security-Policy), the same blocks are highlighted on the main thread in short slices.
+
+<LiveExample file="large.log" height={380} caption="Live: a 100,000-line log." />
+
+<LiveExample file="large.ts" height={380} caption="Live: 30,000 lines of TypeScript, highlighted in a worker." />
+
+## Jupyter notebooks
+
+Our own nbformat 3 and 4 reader shows Markdown cells (with attachments), highlighted code with In and Out prompts, and saved outputs: sanitised HTML tables, PNG, JPEG and SVG plots, text, and ANSI-coloured tracebacks. Headings form the outline. Nothing is executed.
+
+<LiveExample file="analysis.ipynb" height={420} />
+
+## Controller
+
+| State | For code, text, Markdown and notebooks |
+| --- | --- |
+| `page`, `pageCount` | No pages: `pageCount` is 0. |
+| `zoom`, `scale` | Number zooms make the text larger or smaller; fit modes do not apply. |
+| `outline` | Markdown and notebooks: their headings, nested. Code and plain text: none. |
+| `thumbnails` | None. |
+| `search.count` | Matches in the whole file, including lines not drawn yet in long logs. `matchCase` and `wholeWord` are supported. |
+| `can` | zoom, search, print, download; sidebar for Markdown and notebooks with headings. |
+
+<ControllerInspector file="README.md" query="viewer" />
+
+## Headless
+
+A text viewer with search options and a table of contents that appears only when the file has headings:
+
+<include meta='title="examples/headless/text-and-code.tsx"'>../../../examples/headless/text-and-code.tsx</include>
+
+<HeadlessExample name="text-and-code" file="README.md" height={520} />

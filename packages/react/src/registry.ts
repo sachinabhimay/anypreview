@@ -1,18 +1,20 @@
-import type { DetectionResult } from '@doc-preview/core';
+import type { DetectionResult } from '@anypreview/core';
 import type { RendererDefinition } from './types';
 
 /** Built-in renderers. Each one is code-split and only downloaded when a matching file opens. */
 export const defaultRenderers: RendererDefinition[] = [
-  { id: 'pdf', kinds: ['pdf'], load: () => import('./renderers/pdf/PdfRenderer'), zoom: 'native', rotate: true },
-  { id: 'image', kinds: ['image', 'svg'], load: () => import('./renderers/ImageRenderer'), zoom: 'native', rotate: true },
+  { id: 'pdf', kinds: ['pdf'], load: () => import('./renderers/pdf/PdfRenderer'), zoom: 'native', rotate: true, fit: true },
+  // TIFF: our own decoder (all browsers, multi-page, fax), shown as pages.
+  { id: 'tiff', kinds: ['image'], test: (d) => d.mime === 'image/tiff', priority: 1, load: () => import('./renderers/TiffRenderer'), zoom: 'native', rotate: true, fit: true, search: false },
+  { id: 'image', kinds: ['image', 'svg'], load: () => import('./renderers/ImageRenderer'), zoom: 'native', rotate: true, fit: true, search: false },
   { id: 'code', kinds: ['code', 'text', 'xml'], load: () => import('./renderers/CodeRenderer'), zoom: 'css' },
   { id: 'markdown', kinds: ['markdown'], load: () => import('./renderers/MarkdownRenderer'), zoom: 'css' },
-  { id: 'html', kinds: ['html'], load: () => import('./renderers/HtmlRenderer'), zoom: 'native' },
+  { id: 'html', kinds: ['html'], load: () => import('./renderers/HtmlRenderer'), zoom: 'native', search: false },
   { id: 'csv', kinds: ['csv', 'tsv'], load: () => import('./renderers/CsvRenderer'), zoom: 'css' },
   { id: 'json', kinds: ['json'], load: () => import('./renderers/JsonRenderer'), zoom: 'css' },
   {
     id: 'xlsx',
-    kinds: ['xlsx'],
+    kinds: ['xlsx', 'ods'],
     // XLSB is a binary format; it falls through to the unsupported view for now.
     test: (d) => d.ext !== 'xlsb' && !d.encrypted,
     load: () => import('./renderers/xlsx/XlsxRenderer'),
@@ -21,20 +23,26 @@ export const defaultRenderers: RendererDefinition[] = [
   },
   {
     id: 'docx',
-    kinds: ['docx'],
+    kinds: ['docx', 'odt'],
     test: (d) => !d.encrypted,
     load: () => import('./renderers/docx/DocxRenderer'),
     // Zoom scales the pages; layout is measured at 100% so page breaks don't move.
     zoom: 'native',
+    fit: true,
   },
   {
     id: 'pptx',
-    kinds: ['pptx'],
+    kinds: ['pptx', 'odp'],
     test: (d) => !d.encrypted,
     load: () => import('./renderers/pptx/PptxRenderer'),
     zoom: 'native',
+    fit: true,
   },
-  { id: 'media', kinds: ['video', 'audio'], load: () => import('./renderers/MediaRenderer'), zoom: 'none' },
+  { id: 'media', kinds: ['video', 'audio'], load: () => import('./renderers/MediaRenderer'), zoom: 'none', search: false },
+  { id: 'notebook', kinds: ['notebook'], load: () => import('./renderers/NotebookRenderer'), zoom: 'css' },
+  // Archives and mail show the files inside in nested viewers of their own.
+  { id: 'zip', kinds: ['zip'], load: () => import('./renderers/ZipRenderer'), zoom: 'none' },
+  { id: 'email', kinds: ['email'], load: () => import('./renderers/EmailRenderer'), zoom: 'none' },
 ];
 
 export const fallbackRenderer: RendererDefinition = {
@@ -42,6 +50,7 @@ export const fallbackRenderer: RendererDefinition = {
   kinds: [],
   load: () => import('./renderers/UnsupportedRenderer'),
   zoom: 'none',
+  search: false,
 };
 
 export function pickRenderer(renderers: RendererDefinition[], detection: DetectionResult): RendererDefinition {

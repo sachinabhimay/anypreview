@@ -5,7 +5,7 @@ import type { BorderLine, Borders, LineSpacing, ParagraphStyle, RunStyle, TabSto
 // ---------- units ----------
 
 /** 1/20 pt → px. */
-export const twips = (v: number | undefined) => (v === undefined ? undefined : v / 15);
+const twips = (v: number | undefined) => (v === undefined ? undefined : v / 15);
 /** EMU → px. */
 export const emu = (v: number | undefined) => (v === undefined ? undefined : v / 9525);
 

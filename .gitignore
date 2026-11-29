@@ -9,3 +9,11 @@ coverage
 .vite
 # Local editor / assistant tooling
 .claude/
+corpus/files/
+test-results/
+playwright-report/
+# Screenshot baselines are per OS. Only the Linux ones (from CI) are committed; macOS/Windows ones are local.
+tests/visual/__screenshots__/*/darwin/
+tests/visual/__screenshots__/*/win32/
+# Local-only notes and backups (never committed).
+private/

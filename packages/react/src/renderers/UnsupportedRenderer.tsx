@@ -1,40 +1,31 @@
 import type { RendererProps } from '../types';
-import { formatBytes } from '../util';
+import { useI18n } from '../messages';
 
-const PLANNED: Partial<Record<string, string>> = {
-  xlsx: 'Excel binary workbooks (XLSB)',
-  ods: 'OpenDocument spreadsheets',
-  odt: 'OpenDocument text',
-  odp: 'OpenDocument presentations',
-  doc: 'legacy Word documents',
-  xls: 'legacy Excel spreadsheets',
-  ppt: 'legacy PowerPoint presentations',
-  rtf: 'RTF documents',
-  epub: 'EPUB books',
-};
+const PLANNED = { xlsx: 'xlsb', doc: 'doc', xls: 'xls', ppt: 'ppt', rtf: 'rtf', epub: 'epub' } as const;
 
 export default function UnsupportedRenderer({ data, detection, fileName }: RendererProps) {
-  const planned = PLANNED[detection.kind];
+  const { m, bytes } = useI18n();
+  const planned = (PLANNED as Partial<Record<string, (typeof PLANNED)[keyof typeof PLANNED]>>)[detection.kind];
   return (
     <div className="dp-message">
       <strong>
         {detection.encrypted
-          ? 'This file is password-protected.'
+          ? m.protectedFile
           : planned
-            ? `Previews for ${planned} are coming soon.`
-            : 'No preview is available for this file type.'}
+            ? m.comingSoon(planned)
+            : m.noPreview}
       </strong>
       <dl className="dp-facts">
-        <dt>File</dt>
+        <dt>{m.fileLabel}</dt>
         <dd>{fileName ?? '—'}</dd>
-        <dt>Detected</dt>
+        <dt>{m.detectedLabel}</dt>
         <dd>
           {detection.ext.toUpperCase()} · {detection.mime}
         </dd>
-        <dt>Size</dt>
-        <dd>{formatBytes(data.length)}</dd>
+        <dt>{m.sizeLabel}</dt>
+        <dd>{bytes(data.length)}</dd>
       </dl>
-      <span>Use the download button to open it in another app.</span>
+      <span>{m.useDownload}</span>
     </div>
   );
 }

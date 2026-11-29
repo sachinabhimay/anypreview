@@ -1,5 +1,5 @@
 {
-  "name": "@doc-preview/demo",
+  "name": "@anypreview/demo",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -12,8 +12,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@doc-preview/core": "^0.1.0",
-    "@doc-preview/react": "^0.1.0",
+    "@anypreview/core": "*",
+    "@anypreview/react": "*",
     "@fontsource/arimo": "^5.3.0",
     "@fontsource/caladea": "^5.3.0",
     "@fontsource/carlito": "^5.3.0",

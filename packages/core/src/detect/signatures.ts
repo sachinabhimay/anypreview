@@ -16,7 +16,7 @@ export function startsWith(bytes: Uint8Array, sig: readonly number[], offset = 0
   return true;
 }
 
-export function readAscii(bytes: Uint8Array, start: number, length: number): string {
+function readAscii(bytes: Uint8Array, start: number, length: number): string {
   let s = '';
   const end = Math.min(bytes.length, start + length);
   for (let i = start; i < end; i++) s += String.fromCharCode(bytes[i]!);
@@ -73,6 +73,9 @@ function findPdfHeader(bytes: Uint8Array): boolean {
 
 /** Identify a file from its leading bytes. Returns undefined for text and unknown data. */
 export function matchMagic(bytes: Uint8Array): MagicHit | undefined {
+  // Windows metafiles (checked before PDF: Mac EMFs carry a PDF copy in a comment record): placeable WMF key, or an EMF header record with its " EMF" signature.
+  if (startsWith(bytes, [0xd7, 0xcd, 0xc6, 0x9a])) return { kind: 'image', mime: 'image/wmf', ext: 'wmf' };
+  if (startsWith(bytes, [1, 0, 0, 0]) && startsWith(bytes, ascii(' EMF'), 40)) return { kind: 'image', mime: 'image/emf', ext: 'emf' };
   if (findPdfHeader(bytes)) return { kind: 'pdf', mime: 'application/pdf', ext: 'pdf' };
   if (startsWith(bytes, PNG)) return { kind: 'image', mime: 'image/png', ext: 'png' };
   if (startsWith(bytes, [0xff, 0xd8, 0xff])) return { kind: 'image', mime: 'image/jpeg', ext: 'jpg' };

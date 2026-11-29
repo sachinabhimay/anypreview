@@ -1,5 +1,5 @@
 {
-  "name": "doc-preview-monorepo",
+  "name": "anypreview-monorepo",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -7,17 +7,37 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @doc-preview/demo",
-    "build": "npm run build -w @doc-preview/core && npm run build -w @doc-preview/react && npm run build -w @doc-preview/demo",
-    "test": "npm run test -w @doc-preview/core",
-    "typecheck": "tsc -p packages/core && tsc -p packages/react && tsc -p apps/demo"
+    "dev": "npm run dev -w @anypreview/demo",
+    "build": "npm run build -w @anypreview/core && npm run build -w @anypreview/react && npm run build -w @anypreview/demo",
+    "test": "npm run test -w @anypreview/core -w @anypreview/react",
+    "typecheck": "tsc -p packages/core && tsc -p packages/react && tsc -p apps/demo && tsc -p tests/visual",
+    "lint": "oxlint --deny-warnings --report-unused-disable-directives packages apps/demo/src apps/demo/scripts apps/site/app apps/site/components apps/site/lib tests scripts",
+    "corpus:fetch": "node scripts/corpus.mjs fetch",
+    "corpus:verify": "node scripts/corpus.mjs verify",
+    "corpus:list": "node scripts/corpus.mjs list",
+    "test:visual": "playwright test",
+    "test:visual:update": "playwright test --update-snapshots",
+    "test:visual:chromium": "playwright test --project=chromium",
+    "build:site": "npm run build -w @anypreview/site",
+    "dev:site": "npm run dev -w @anypreview/site",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "npm run build -w @anypreview/core && npm run build -w @anypreview/react && changeset publish",
+    "test:docker": "scripts/docker-test.sh visual",
+    "test:docker:update": "scripts/docker-test.sh update",
+    "test:docker:site": "scripts/docker-test.sh site"
   },
   "license": "MIT",
   "devDependencies": {
+    "@changesets/changelog-github": "^1.0.1",
+    "@changesets/cli": "^3.0.3",
+    "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "axe-core": "^4.14.1",
+    "oxlint": "1.95.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.0.2",

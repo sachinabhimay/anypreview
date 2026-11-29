@@ -1,0 +1,62 @@
+---
+title: Excel (XLSX)
+description: Show Excel workbooks (XLSX, XLSM, XLTX) in React with sheet tabs, formatting, merges, frozen panes, charts, comments and conditional formatting. Windowed for 100,000-row sheets.
+---
+
+Workbooks are read by our own parser and drawn as an accessible grid that looks and moves like Excel.
+
+<LiveExample file="budget.xlsx" />
+
+**File types:** `.xlsx`, `.xlsm` (macros are never run), `.xltx`. Password-protected workbooks open after the reader enters the password.
+
+## Supported
+
+- **Sheets:** sheet tabs, chart sheets, hidden sheets, column widths and row heights, frozen panes.
+- **Cells:** number formats (dates, currency, percentages, custom codes), fonts, fills, borders, alignment, rich text, merges, links. Numbers too wide for a column shorten or show `####`, as in Excel.
+- **Formulas:** shown in the formula bar with their saved results.
+- **Conditional formatting:** highlight rules (values, text, blanks, errors, duplicates, top and bottom, above average, dates, formulas through a built-in evaluator), colour scales, data bars and every icon set.
+- **Objects:** charts, pictures, shapes and text boxes on sheets.
+- **Comments:** notes and threaded comments, with a corner marker and a card on hover, click or keyboard focus.
+- **Interaction:** select by dragging, Shift+click, row and column headers or the keyboard; Ctrl+Arrow jumps to the edge of the data; drag a column or row edge to resize, double-click to fit. Copy pastes into Excel and Google Sheets as cells.
+
+## Large workbooks
+
+Sheets over 2,000 rows are windowed: rows are drawn in blocks near the view, frozen rows stay put, and keyboard, search and copy still cover the whole sheet. Parsing streams the sheet's XML instead of building a tree, which in our tests kept a 100,000-row workbook under 200 MB of browser memory, against over 500 MB before.
+
+<LiveExample file="large.xlsx" height={420} caption="Live: a 100,000-row workbook." />
+
+## Controller
+
+In a workbook, a "page" is a **sheet**.
+
+| State | For a workbook |
+| --- | --- |
+| `pageKind`, `page`, `pageCount` | `'sheet'`, the active sheet (1-based among visible sheets), and the number of visible sheets. Chart sheets count. |
+| `goTo(n)`, `next()`, `prev()` | Switch sheet, like clicking its tab. |
+| `zoom`, `scale` | Number zooms scale the grid only; the formula bar and sheet tabs keep their size. Fit modes do not apply (`can.fit` is false). |
+| `rotation` | Not supported. |
+| `outline`, `thumbnails` | None (`can.sidebar` is false). Sheet tabs are drawn inside the surface. |
+| `search.count` | Matches in the active sheet's cells, including rows not drawn yet in large sheets. |
+| `can` | zoom, search, print, download. |
+
+<ControllerInspector file="budget.xlsx" query="total" />
+
+Things to know:
+
+- Sheet names appear on the tabs inside the surface; the controller gives you the index and count, so your own sheet switcher can label them "Sheet 2 of 3".
+- Cell selection, copying, Ctrl+Arrow and column resizing are handled inside the grid.
+- `print()` prints the active sheet, scaled to the page width.
+
+## Headless
+
+A workbook viewer with sheet navigation, a zoom menu, search and printing:
+
+<include meta='title="examples/headless/excel.tsx"'>../../../examples/headless/excel.tsx</include>
+
+<HeadlessExample name="excel" file="budget.xlsx" height={540} />
+
+## Not yet
+
+- Recalculating formulas. Cells show the values Excel saved.
+- Office 2016 chart types (waterfall, funnel, treemap and similar).
+- Legacy `.xls` and binary `.xlsb` files.

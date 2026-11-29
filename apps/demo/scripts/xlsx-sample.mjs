@@ -1,6 +1,7 @@
 // Builds a feature-rich XLSX by hand, straight from ECMA-376 SpreadsheetML.
 // Used for the demo sample and as a test fixture for the parser.
 import { strToU8, zipSync } from 'fflate';
+import { chartXml, CHART_CONTENT_TYPE } from './chart-sample.mjs';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
@@ -15,6 +16,8 @@ class Styles {
   fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>'];
   borders = ['<border><left/><right/><top/><bottom/><diagonal/></border>'];
   xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
+  /** Differential formats for conditional formatting. */
+  dxfs = [];
   #cache = new Map();
 
   #add(list, xml) {
@@ -47,9 +50,14 @@ class Styles {
     return id;
   }
 
+  dxf(xml) {
+    this.dxfs.push(xml);
+    return this.dxfs.length - 1;
+  }
+
   xml() {
     const nf = this.numFmts.length ? `<numFmts count="${this.numFmts.length}">${this.numFmts.map((f) => `<numFmt numFmtId="${f.id}" formatCode="${esc(f.code)}"/>`).join('')}</numFmts>` : '';
-    return `${XML}<styleSheet ${NS}>${nf}<fonts count="${this.fonts.length}">${this.fonts.join('')}</fonts><fills count="${this.fills.length}">${this.fills.join('')}</fills><borders count="${this.borders.length}">${this.borders.join('')}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${this.xfs.length}">${this.xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    return `${XML}<styleSheet ${NS}>${nf}<fonts count="${this.fonts.length}">${this.fonts.join('')}</fonts><fills count="${this.fills.length}">${this.fills.join('')}</fills><borders count="${this.borders.length}">${this.borders.join('')}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${this.xfs.length}">${this.xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>${this.dxfs.length ? `<dxfs count="${this.dxfs.length}">${this.dxfs.map((d) => `<dxf>${d}</dxf>`).join('')}</dxfs>` : ''}</styleSheet>`;
   }
 }
 
@@ -157,7 +165,7 @@ export function buildSampleXlsx() {
   sum.cols.push([1, 1, 14], [2, 4, 15], [5, 5, 11], [6, 6, 4], [7, 7, 34]);
   sum.set('A1', 'Quarterly budget', title).merges.push('A1:E1');
   sum.rowProps.set(1, { ht: 36 });
-  sum.set('A2', 'All figures in USD · generated for the doc-preview demo', subtitle).merges.push('A2:E2');
+  sum.set('A2', 'All figures in USD · generated for the AnyPreview demo', subtitle).merges.push('A2:E2');
   ['Month', 'Revenue', 'Costs', 'Profit', 'Margin'].forEach((h, i) => sum.set(`${'ABCDE'[i]}3`, h, header));
   const data = [
     [serial(2026, 1, 1), 48200, 31750.5],
@@ -247,6 +255,47 @@ export function buildSampleXlsx() {
     fmt.set(`A${r}`, c, code).set(`B${r}`, v, 0).set(`C${r}`, v, typeof v === 'string' ? st.style({ numFmt: c }) : st.style({ numFmt: c }));
   });
 
+  // ---------- Rules: conditional formatting, comments, numbers too wide for their column ----------
+  const rules = new SheetBuilder(ss);
+  rules.cols.push([1, 1, 12], [2, 2, 16], [3, 3, 11], [4, 4, 9], [5, 5, 14], [6, 6, 11], [7, 7, 6]);
+  ['Region', 'Sales', 'Growth', 'Score', 'Status', 'Change', 'Narrow'].forEach((h, i) => rules.set(`${'ABCDEFG'[i]}1`, h, dh));
+  const regions = [
+    ['North', 12400, 0.12, 91, 'On track', 340],
+    ['South', 8300, -0.04, 64, 'Late', -120],
+    ['East', 15100, 0.21, 78, 'On track', 1250],
+    ['West', 5600, 0.01, 42, 'Late (blocked)', -560],
+    ['Central', 9900, -0.09, 55, 'Done', 80],
+    ['North', 11200, 0.06, 87, 'Done', 1720],
+  ];
+  const growthFmt = st.style({ numFmt: '0%' });
+  const changeFmt = st.style({ numFmt: '#,##0' });
+  regions.forEach(([region, sales, growth, score, status, change], i) => {
+    const r = i + 2;
+    rules.set(`A${r}`, region).set(`B${r}`, sales, plainMoney).set(`C${r}`, growth, growthFmt).set(`D${r}`, score);
+    rules.set(`E${r}`, status).set(`F${r}`, change, changeFmt);
+  });
+  rules.set('G2', 1234567.891).set('G3', 3.14159265358979).set('G4', serial(2026, 11, 21), plainDate).set('G5', 7);
+  rules.set('A9', 'Hover the red and purple corners for a note and a comment thread.');
+  const red = st.dxf('<font><color rgb="FF9C0006"/></font><fill><patternFill><bgColor rgb="FFFFC7CE"/></patternFill></fill>');
+  const greenBold = st.dxf('<font><b/><color rgb="FF006100"/></font><fill><patternFill><bgColor rgb="FFC6EFCE"/></patternFill></fill>');
+  const dupe = st.dxf('<font><i/><color rgb="FF9C5700"/></font><fill><patternFill><bgColor rgb="FFFFEB9C"/></patternFill></fill>');
+  const topBorder = st.dxf('<border><left style="thin"><color rgb="FF4472C4"/></left><right style="thin"><color rgb="FF4472C4"/></right><top style="thin"><color rgb="FF4472C4"/></top><bottom style="thin"><color rgb="FF4472C4"/></bottom></border>');
+  const X14 = 'xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main"';
+  const cf = [
+    '<conditionalFormatting sqref="A2:A7"><cfRule type="duplicateValues" dxfId="' + dupe + '" priority="7"/></conditionalFormatting>',
+    '<conditionalFormatting sqref="B2:B7"><cfRule type="dataBar" priority="1"><dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="FF638EC6"/></dataBar><extLst><ext uri="{B025F937-C7B1-47D3-B67F-A62EFF666E3E}" ' + X14 + '><x14:id>{00000000-0000-0000-0000-000000000001}</x14:id></ext></extLst></cfRule><cfRule type="top10" dxfId="' + topBorder + '" priority="6" rank="1"/></conditionalFormatting>',
+    '<conditionalFormatting sqref="C2:C7"><cfRule type="iconSet" priority="2"><iconSet iconSet="3Arrows"><cfvo type="percent" val="0"/><cfvo type="num" val="0"/><cfvo type="num" val="0.1"/></iconSet></cfRule></conditionalFormatting>',
+    '<conditionalFormatting sqref="D2:D7"><cfRule type="colorScale" priority="3"><colorScale><cfvo type="min"/><cfvo type="percentile" val="50"/><cfvo type="max"/><color rgb="FFF8696B"/><color rgb="FFFFEB84"/><color rgb="FF63BE7B"/></colorScale></cfRule></conditionalFormatting>',
+    '<conditionalFormatting sqref="E2:E7"><cfRule type="containsText" dxfId="' + red + '" priority="4" operator="containsText" text="late"><formula>NOT(ISERROR(SEARCH("late",E2)))</formula></cfRule></conditionalFormatting>',
+    '<conditionalFormatting sqref="F2:F7"><cfRule type="cellIs" dxfId="' + greenBold + '" priority="5" operator="greaterThan"><formula>1000</formula></cfRule><cfRule type="dataBar" priority="8"><dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="FF63BE7B"/></dataBar><extLst><ext uri="{B025F937-C7B1-47D3-B67F-A62EFF666E3E}" ' + X14 + '><x14:id>{00000000-0000-0000-0000-000000000002}</x14:id></ext></extLst></cfRule></conditionalFormatting>',
+    '<conditionalFormatting sqref="A2:F7"><cfRule type="expression" dxfId="' + st.dxf('<font><b/></font>') + '" priority="9"><formula>$D2&gt;=85</formula></cfRule></conditionalFormatting>',
+  ].join('');
+  const x14bar = (id, extra) => `<x14:cfRule type="dataBar" id="{00000000-0000-0000-0000-00000000000${id}}"><x14:dataBar minLength="0" maxLength="100" ${extra}><x14:cfvo type="autoMin"/><x14:cfvo type="autoMax"/><x14:negativeFillColor rgb="FFFF0000"/><x14:axisColor rgb="FF000000"/></x14:dataBar></x14:cfRule>`;
+  const ext = `<extLst><ext uri="{78C0D931-6437-407d-A8EE-F0AAD7539E65}" ${X14}><x14:conditionalFormattings>`
+    + `<x14:conditionalFormatting xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main">${x14bar(1, 'gradient="0"')}<xm:sqref>B2:B7</xm:sqref></x14:conditionalFormatting>`
+    + `<x14:conditionalFormatting xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main">${x14bar(2, 'border="1"').replace('<x14:negativeFillColor', '<x14:borderColor rgb="FF63BE7B"/><x14:negativeFillColor')}<xm:sqref>F2:F7</xm:sqref></x14:conditionalFormatting>`
+    + `</x14:conditionalFormattings></ext></extLst>`;
+
   const hidden = new SheetBuilder(ss);
   hidden.set('A1', 'This sheet is hidden and should not appear as a tab.');
 
@@ -254,20 +303,59 @@ export function buildSampleXlsx() {
     ['Summary', sum.xml({ frozen: { rows: 3, topLeft: 'A4' }, tabColor: 'theme="4"' }), '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.com/" TargetMode="External"/>'],
     ['Data', dataSheet.xml({ frozen: { rows: 1, cols: 1, topLeft: 'B2' }, tabColor: 'rgb="FF70AD47"' })],
     ['Formats', fmt.xml({ gridLines: false })],
+    ['Rules', rules.xml({ extra: cf + ext }), '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="../comments1.xml"/><Relationship Id="rId2" Type="http://schemas.microsoft.com/office/2017/10/relationships/threadedComment" Target="../threadedComments/threadedComment1.xml"/>'],
     ['Secret', hidden.xml(), null, 'hidden'],
   ];
+  // The Summary sheet gets a drawing with a line chart below the table.
+  sheets[0][1] = sheets[0][1].replace('</worksheet>', '<drawing r:id="rIdDraw"/></worksheet>');
+  sheets[0][2] += `<Relationship Id="rIdDraw" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>`;
 
   const files = {
-    '[Content_Types].xml': `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>`,
+    '[Content_Types].xml': `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/><Override PartName="/xl/drawings/drawing2.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/><Override PartName="/xl/charts/chart1.xml" ContentType="${CHART_CONTENT_TYPE}"/><Override PartName="/xl/charts/chart2.xml" ContentType="${CHART_CONTENT_TYPE}"/><Override PartName="/xl/chartsheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.chartsheet+xml"/><Override PartName="/xl/comments1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml"/><Override PartName="/xl/threadedComments/threadedComment1.xml" ContentType="application/vnd.ms-excel.threadedcomments+xml"/><Override PartName="/xl/persons/person.xml" ContentType="application/vnd.ms-excel.person+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>`,
     '_rels/.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-    'xl/workbook.xml': `${XML}<workbook ${NS}><workbookPr defaultThemeVersion="166925"/><bookViews><workbookView activeTab="0"/></bookViews><sheets>${sheets.map(([name, , , state], i) => `<sheet name="${esc(name)}" sheetId="${i + 1}"${state ? ` state="${state}"` : ''} r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`,
-    'xl/_rels/workbook.xml.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId90" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/><Relationship Id="rId91" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId92" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>`,
+    'xl/workbook.xml': `${XML}<workbook ${NS}><workbookPr defaultThemeVersion="166925"/><bookViews><workbookView activeTab="0"/></bookViews><sheets>${sheets.map(([name, , , state], i) => `<sheet name="${esc(name)}" sheetId="${i + 1}"${state ? ` state="${state}"` : ''} r:id="rId${i + 1}"/>`).join('')}<sheet name="Cost mix" sheetId="${sheets.length + 1}" r:id="rIdCS"/></sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rIdCS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chartsheet" Target="chartsheets/sheet1.xml"/><Relationship Id="rId90" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/><Relationship Id="rId91" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId92" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/><Relationship Id="rId93" Type="http://schemas.microsoft.com/office/2017/10/relationships/person" Target="persons/person.xml"/></Relationships>`,
     'xl/theme/theme1.xml': THEME,
   };
   sheets.forEach(([, xml, rels], i) => {
     files[`xl/worksheets/sheet${i + 1}.xml`] = xml;
     if (rels) files[`xl/worksheets/_rels/sheet${i + 1}.xml.rels`] = `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels}</Relationships>`;
   });
+  // Drawings: a line chart anchored on Summary (A18:F34) and a pie chart filling the chart sheet.
+  const XDR = 'xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"';
+  const frame = (name) => `<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="${name}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame>`;
+  const drawRels = (chart) => `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/${chart}"/></Relationships>`;
+  files['xl/drawings/drawing1.xml'] = `${XML}<xdr:wsDr ${XDR}><xdr:twoCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>17</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>5</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>34</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>${frame('Revenue chart')}<xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>`;
+  files['xl/drawings/_rels/drawing1.xml.rels'] = drawRels('chart1.xml');
+  files['xl/drawings/drawing2.xml'] = `${XML}<xdr:wsDr ${XDR}><xdr:absoluteAnchor><xdr:pos x="0" y="0"/><xdr:ext cx="8661400" cy="6286500"/>${frame('Cost mix')}<xdr:clientData/></xdr:absoluteAnchor></xdr:wsDr>`;
+  files['xl/drawings/_rels/drawing2.xml.rels'] = drawRels('chart2.xml');
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
+  files['xl/charts/chart1.xml'] = chartXml({
+    title: 'Revenue and costs',
+    categories: months,
+    plots: [{ type: 'line', series: [{ name: 'Revenue', values: data.map((d) => d[1]), fmt: '"$"#,##0' }, { name: 'Costs', values: data.map((d) => d[2]), fmt: '"$"#,##0', color: 'ED7D31' }] }],
+  });
+  files['xl/charts/chart2.xml'] = chartXml({
+    title: 'Cost mix (H1)',
+    categories: ['Salaries', 'Infrastructure', 'Licences', 'Travel', 'Other'],
+    plots: [{ type: 'doughnut', series: [{ name: 'Cost', values: [118000, 54000, 21000, 9800, 14010], fmt: '"$"#,##0', labels: '"$"#,##0,"k"' }] }],
+    legend: 'r',
+  });
+  files['xl/chartsheets/sheet1.xml'] = `${XML}<chartsheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr/><sheetViews><sheetView workbookViewId="0"/></sheetViews><drawing r:id="rId1"/></chartsheet>`;
+  files['xl/chartsheets/_rels/sheet1.xml.rels'] = `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing2.xml"/></Relationships>`;
+
+  // A legacy note on A1 and a threaded comment with a reply on B1 (Excel also writes a placeholder note for it).
+  files['xl/comments1.xml'] = `${XML}<comments ${NS}><authors><author>Dana Reviewer</author><author>tc={B1}</author></authors><commentList>`
+    + `<comment ref="A1" authorId="0"><text><r><rPr><b/><sz val="9"/><color indexed="81"/><rFont val="Tahoma"/></rPr><t xml:space="preserve">Dana Reviewer:</t></r><r><rPr><sz val="9"/><color indexed="81"/><rFont val="Tahoma"/></rPr><t xml:space="preserve">
+Regions repeat on purpose: duplicates are highlighted.</t></r></text></comment>`
+    + `<comment ref="B1" authorId="1"><text><t>[Threaded comment] Your version of Excel allows you to read this threaded comment.</t></text></comment>`
+    + `</commentList></comments>`;
+  files['xl/threadedComments/threadedComment1.xml'] = `${XML}<ThreadedComments xmlns="http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments">`
+    + `<threadedComment ref="B1" dT="2026-11-20T09:30:00.00" personId="{11111111-0000-0000-0000-000000000001}" id="{22222222-0000-0000-0000-000000000001}"><text>Should the bars start at zero?</text></threadedComment>`
+    + `<threadedComment ref="B1" dT="2026-11-20T10:05:00.00" personId="{11111111-0000-0000-0000-000000000002}" id="{22222222-0000-0000-0000-000000000002}" parentId="{22222222-0000-0000-0000-000000000001}"><text>Yes, they use the min and max of the range here.</text></threadedComment>`
+    + `</ThreadedComments>`;
+  files['xl/persons/person.xml'] = `${XML}<personList xmlns="http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments"><person displayName="Sam Analyst" id="{11111111-0000-0000-0000-000000000001}" userId="sam" providerId="None"/><person displayName="Dana Reviewer" id="{11111111-0000-0000-0000-000000000002}" userId="dana" providerId="None"/></personList>`;
+
   // Strings and styles are complete only after every sheet has been built.
   files['xl/styles.xml'] = st.xml();
   files['xl/sharedStrings.xml'] = ss.xml();

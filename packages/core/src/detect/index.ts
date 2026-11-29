@@ -7,7 +7,7 @@ import { classifyText } from './text';
 import { decodeText, looksBinary } from '../text/decode';
 
 /** Kinds whose content is text, where the extension may refine a content guess. */
-const TEXT_KINDS = new Set<DocKind>(['csv', 'tsv', 'html', 'markdown', 'json', 'xml', 'text', 'code', 'svg', 'rtf']);
+const TEXT_KINDS = new Set<DocKind>(['csv', 'tsv', 'html', 'markdown', 'json', 'xml', 'text', 'code', 'svg', 'rtf', 'notebook', 'email']);
 const OOXML_KINDS = new Set<DocKind>(['docx', 'xlsx', 'pptx']);
 
 function defaultsFor(kind: DocKind): { mime: string; ext: string } {

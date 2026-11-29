@@ -1,0 +1,149 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+@import 'tw-animate-css';
+@import './shadcn.css';
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * One set of tokens for the docs (Fumadocs) and the playground (shadcn/ui), so both read as one site.
+ * Paper and ink from the documents we show; blue pencil for actions; highlighter yellow only where
+ * something has been found (search matches, the format strip's current pick).
+ */
+:root {
+  --paper: #f6f7f9;
+  --sheet: #ffffff;
+  --ink: #172033;
+  --ink-soft: #4a5468;
+  --rule: #d9dde5;
+  --pencil: #2b50d8;
+  --highlighter: #ffe45c;
+
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--sheet);
+  --card-foreground: var(--ink);
+  --popover: var(--sheet);
+  --popover-foreground: var(--ink);
+  --primary: var(--pencil);
+  --primary-foreground: #ffffff;
+  --secondary: #eceff4;
+  --secondary-foreground: var(--ink);
+  --muted: #eceff4;
+  --muted-foreground: var(--ink-soft);
+  --accent: #e3e8f7;
+  --accent-foreground: var(--ink);
+  --destructive: #c4321f;
+  --border: var(--rule);
+  --input: var(--rule);
+  --ring: var(--pencil);
+  --radius: 0.5rem;
+}
+
+.dark {
+  --paper: #121826;
+  --sheet: #182033;
+  --ink: #e7eaf0;
+  --ink-soft: #a5aec0;
+  --rule: #2a3346;
+  --pencil: #8aa4ff;
+  --highlighter: #e8cc3a;
+
+  --primary-foreground: #0d1220;
+  --secondary: #1f2940;
+  --muted: #1f2940;
+  --accent: #23305a;
+  --destructive: #ff8a78;
+}
+
+/* Fumadocs reads its own --color-fd-* names; point them at the shared tokens. */
+:root,
+.dark {
+  --color-fd-background: var(--background);
+  --color-fd-foreground: var(--foreground);
+  --color-fd-muted: var(--muted);
+  --color-fd-muted-foreground: var(--muted-foreground);
+  --color-fd-popover: var(--popover);
+  --color-fd-popover-foreground: var(--popover-foreground);
+  --color-fd-card: var(--card);
+  --color-fd-card-foreground: var(--card-foreground);
+  --color-fd-border: var(--border);
+  --color-fd-primary: var(--primary);
+  --color-fd-primary-foreground: var(--primary-foreground);
+  --color-fd-secondary: var(--secondary);
+  --color-fd-secondary-foreground: var(--secondary-foreground);
+  --color-fd-accent: var(--accent);
+  --color-fd-accent-foreground: var(--accent-foreground);
+  --color-fd-ring: var(--ring);
+}
+
+@theme inline {
+  --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-highlighter: var(--highlighter);
+  --color-rule: var(--rule);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0px !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: 'kern', 'liga', 'tnum' 0;
+  }
+  html {
+    @apply font-sans;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--highlighter) 70%, transparent);
+    color: var(--ink);
+  }
+}
+
+/* The viewer wears the site's tokens: same type, same blue pencil, same rules. */
+.dp-root {
+  --dp-font: var(--font-public-sans), system-ui, sans-serif;
+  --dp-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --dp-accent: var(--pencil);
+  --dp-border: var(--rule);
+}
+.dp-root[data-theme='dark'] {
+  --dp-bg: #182033;
+  --dp-surface: #1f2940;
+  --dp-canvas: #0e1320;
+  --dp-accent-text: #0d1220;
+}

@@ -1,6 +1,11 @@
 import { OpcPackage } from '../ooxml/package';
 import { attr, boolAttr, element, elements, localName, numAttr, textContent, relId, type XmlElement } from '../xml/parse';
+import { safeHref } from '../links';
 import { Numbering, mapSymbolChar } from './numbering';
+import { parseChartPart } from '../chart/parse';
+import { DEFAULT_CLR_MAP } from '../drawingml/color';
+import { readShapeTree } from '../pptx/parse';
+import { isMetafileMime, metafileToSvgBytes } from '../metafile';
 import {
   colorFrom,
   emu,
@@ -23,6 +28,7 @@ import type {
   Block,
   BorderLine,
   Borders,
+  DocxComment,
   DocxDocument,
   DocxNote,
   DocxSection,
@@ -67,6 +73,9 @@ interface CellContext {
   rPr: Partial<RunStyle>;
 }
 
+/** Word itself won't nest tables much deeper than this. */
+const MAX_TABLE_DEPTH = 32;
+
 const DEFAULT_PAGE: PageSetup = {
   width: 816, // 8.5in
   height: 1056, // 11in
@@ -77,6 +86,8 @@ const DEFAULT_PAGE: PageSetup = {
   headerDistance: 48,
   footerDistance: 48,
   columns: 1,
+  columnGap: 48,
+  columnSeparator: false,
 };
 
 export interface ParseDocxOptions {
@@ -96,9 +107,16 @@ class DocxParser {
   private readonly media = new Map<string, { bytes: Uint8Array; mime: string }>();
   private readonly unsupported = new Set<string>();
   private readonly notes: DocxNote[] = [];
+  private readonly comments = new Map<string, DocxComment>();
+  /** Comments whose range is open at the current point of the body. */
+  private readonly activeComments = new Set<string>();
+  /** Paragraph segments that start after a column break (the rest start after a page break). */
+  private readonly columnSegments = new WeakSet<Inline[]>();
   private readonly noteLabels = new Map<string, string>();
   private readonly hfCache = new Map<string, Block[]>();
   private fields: OpenField[] = [];
+  /** Current table nesting depth; deeper tables are flattened (see MAX_TABLE_DEPTH). */
+  private tableDepth = 0;
   /** Label printed by <w:footnoteRef/> while parsing a note body. */
   private currentNoteLabel?: string;
 
@@ -124,7 +142,7 @@ class DocxParser {
     const settingsRel = this.pkg.relOfType(this.main, 'settings');
     const settings = settingsRel ? this.pkg.xml(settingsRel.target) : undefined;
     const tabStop = numAttr(element(settings, 'defaultTabStop'), 'val') ?? 720;
-    if (this.pkg.relOfType(this.main, 'comments')) this.unsupported.add('comments');
+    this.readComments();
 
     const sections: DocxSection[] = [];
     let blocks: Block[] = [];
@@ -155,6 +173,7 @@ class DocxParser {
     return {
       sections,
       notes: this.notes,
+      comments: [...this.comments.values()],
       media: this.media,
       defaultTabStop: tabStop / 15,
       background: colorFrom(element(doc, 'background'), this.sheet.theme, 'color'),
@@ -172,8 +191,11 @@ class DocxParser {
       return v === undefined ? fallback : Math.abs(v) / 15;
     };
     const base = prev?.page ?? DEFAULT_PAGE;
-    const columns = numAttr(element(sectPr, 'cols'), 'num') ?? 1;
-    if (columns > 1) this.unsupported.add('multiple columns');
+    // Columns: equal ones from num/space, or explicit widths when equalWidth="0".
+    const cols = element(sectPr, 'cols');
+    const colEls = elements(cols, 'col');
+    const unequal = colEls.length > 1 && !boolAttr(cols, 'equalWidth', true);
+    const columns = unequal ? colEls.length : Math.max(1, Math.min(numAttr(cols, 'num') ?? 1, 45));
     const page: PageSetup = {
       width: px(pgSz, 'w', base.width),
       height: px(pgSz, 'h', base.height),
@@ -184,6 +206,10 @@ class DocxParser {
       headerDistance: px(pgMar, 'header', base.headerDistance),
       footerDistance: px(pgMar, 'footer', base.footerDistance),
       columns,
+      columnGap: px(cols, 'space', 48),
+      columnWidths: unequal ? colEls.map((c) => px(c, 'w', 0)) : undefined,
+      columnGaps: unequal ? colEls.map((c) => px(c, 'space', 0)) : undefined,
+      columnSeparator: boolAttr(cols, 'sep'),
     };
     // Headers and footers carry over from the previous section unless redefined.
     const headers: HeaderFooterSet = { ...prev?.headers };
@@ -226,10 +252,21 @@ class DocxParser {
     switch (localName(el.name)) {
       case 'p':
         return this.paragraph(el, part, cell);
-      case 'tbl':
-        return [this.table(el, part)];
+      case 'tbl': {
+        if (this.tableDepth >= MAX_TABLE_DEPTH) return this.flattenTable(el, part, cell);
+        this.tableDepth++;
+        try {
+          return [this.table(el, part)];
+        } finally {
+          this.tableDepth--;
+        }
+      }
       case 'sdt':
         return elements(element(el, 'sdtContent')).flatMap((c) => this.block(c, part, cell));
+      case 'commentRangeStart':
+      case 'commentRangeEnd':
+        this.commentMark(el);
+        return [];
       case 'customXml':
       case 'ins':
       case 'moveTo':
@@ -241,6 +278,26 @@ class DocxParser {
       default:
         return [];
     }
+  }
+
+  /**
+   * Pathologically nested tables (thousands deep in malformed or generated files) would overflow the
+   * stack. Past MAX_TABLE_DEPTH, keep the text: collect the paragraphs with an explicit stack.
+   */
+  private flattenTable(tbl: XmlElement, part: string, cell: CellContext | undefined): Block[] {
+    this.unsupported.add('tables nested more than 32 deep (shown as plain paragraphs)');
+    const out: Block[] = [];
+    const stack: XmlElement[] = [tbl];
+    while (stack.length) {
+      const el = stack.pop()!;
+      if (localName(el.name) === 'p') {
+        out.push(...this.paragraph(el, part, cell));
+        continue;
+      }
+      const kids = elements(el);
+      for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]!);
+    }
+    return out;
   }
 
   private paragraph(p: XmlElement, part: string, cell: CellContext | undefined): Block[] {
@@ -286,7 +343,7 @@ class DocxParser {
     const style = finalizeParagraph(merged);
     const blocks: Block[] = [];
     segments.forEach((inlines, i) => {
-      if (i > 0) blocks.push({ type: 'pageBreak' });
+      if (i > 0) blocks.push(this.columnSegments.has(inlines) ? { type: 'pageBreak', column: true } : { type: 'pageBreak' });
       // A paragraph that only holds a page break leaves nothing on the next page.
       if (i > 0 && !inlines.length && i === segments.length - 1) return;
       if (i === 0 && !inlines.length && segments.length > 1 && !marker) return;
@@ -310,6 +367,7 @@ class DocxParser {
   // ---------- inline content ----------
 
   private emit(segments: Inline[][], inline: Inline) {
+    if (inline.type === 'text' && this.activeComments.size) inline = { ...inline, comments: [...this.activeComments] };
     const top = this.fields[this.fields.length - 1];
     if (top) {
       if (top.phase === 'result') top.result.push(inline);
@@ -332,7 +390,7 @@ class DocxParser {
           this.fields = saved;
           const rel = this.pkg.rels(part).get(relId(c) ?? '');
           const anchor = attr(c, 'anchor');
-          const href = rel?.external ? rel.target + (anchor ? `#${anchor}` : '') : anchor ? `#${anchor}` : undefined;
+          const href = safeHref(rel?.external ? rel.target + (anchor ? `#${anchor}` : '') : anchor ? `#${anchor}` : undefined);
           const flat = inner.flat();
           if (href) this.emit(segments, { type: 'link', href, children: flat });
           else for (const i of flat) this.emit(segments, i);
@@ -344,6 +402,10 @@ class DocxParser {
           this.closeField(segments, base);
           break;
         }
+        case 'commentRangeStart':
+        case 'commentRangeEnd':
+          this.commentMark(c);
+          break;
         case 'bookmarkStart': {
           const name = attr(c, 'name');
           if (name && name !== '_GoBack') anchors.push(name);
@@ -390,7 +452,7 @@ class DocxParser {
     else if (code === 'HYPERLINK') {
       const url = /"([^"]+)"/.exec(instr)?.[1];
       const local = /\\l\s+"([^"]+)"/.exec(instr)?.[1];
-      const href = local ? `#${local}` : url;
+      const href = safeHref(local ? `#${local}` : url);
       if (href) this.emit(segments, { type: 'link', href, children: f.result });
       else for (const i of f.result) this.emit(segments, i);
     } else for (const i of f.result) this.emit(segments, i);
@@ -435,8 +497,12 @@ class DocxParser {
         case 'br':
         case 'cr': {
           flush();
-          if (attr(c, 'type') === 'page' && !this.fields.length) segments.push([]);
-          else this.emit(segments, { type: 'break' });
+          const kind = attr(c, 'type');
+          if ((kind === 'page' || kind === 'column') && !this.fields.length) {
+            const seg: Inline[] = [];
+            if (kind === 'column') this.columnSegments.add(seg);
+            segments.push(seg);
+          } else this.emit(segments, { type: 'break' });
           break;
         }
         case 'noBreakHyphen':
@@ -451,6 +517,12 @@ class DocxParser {
             if (code < 0xf000) code += 0xf000;
             text += mapSymbolChar(String.fromCharCode(code));
           }
+          break;
+        }
+        case 'commentReference': {
+          flush();
+          const id = attr(c, 'id') ?? '';
+          if (this.comments.has(id)) this.emit(segments, { type: 'commentRef', id });
           break;
         }
         case 'footnoteReference':
@@ -566,24 +638,113 @@ class DocxParser {
         this.emit(segments, { type: 'placeholder', label: 'Shape', width, height, ...wrap });
       }
     } else if (uri.endsWith('/chart')) {
-      this.unsupported.add('charts');
+      const rel = this.pkg.rels(part).get(relId(findDeep(graphicData, 'chart')) ?? '');
+      try {
+        if (!rel) throw new Error('missing chart part');
+        const chart = parseChartPart(this.pkg, rel.target, { scheme: this.sheet.theme.colors, clrMap: DEFAULT_CLR_MAP });
+        for (const u of chart.unsupported) this.unsupported.add(u);
+        this.emit(segments, { type: 'chart', width, height, chart, ...wrap });
+      } catch {
+        this.unsupported.add('some charts');
+        this.emit(segments, { type: 'placeholder', label: 'Chart', width, height, ...wrap });
+      }
+    } else if (uri.includes('chartex')) {
+      this.unsupported.add('Office 2016 chart types (waterfall, treemap, ...)');
       this.emit(segments, { type: 'placeholder', label: 'Chart', width, height, ...wrap });
     } else if (uri.endsWith('/diagram')) {
-      this.unsupported.add('SmartArt');
-      this.emit(segments, { type: 'placeholder', label: 'SmartArt', width, height, ...wrap });
+      const drawn = this.smartArt(graphicData, part);
+      if (drawn) this.emit(segments, { type: 'drawing', width, height, elements: drawn, ...wrap });
+      else {
+        this.unsupported.add('SmartArt without a stored drawing');
+        this.emit(segments, { type: 'placeholder', label: 'SmartArt', width, height, ...wrap });
+      }
     } else {
       this.emit(segments, { type: 'placeholder', label: 'Embedded object', width, height, ...wrap });
     }
   }
 
+  /**
+   * SmartArt: Word saves a pre-drawn copy of the diagram (a DrawingML shape tree) next to the data
+   * model; the data part's dataModelExt names it. Its shapes are read with the PowerPoint shape code.
+   */
+  private smartArt(graphicData: XmlElement | undefined, part: string) {
+    const relIds = findDeep(graphicData, 'relIds');
+    const rels = this.pkg.rels(part);
+    const dataRel = rels.get(attr(relIds, 'dm') ?? '');
+    const dataDoc = dataRel ? this.pkg.xml(dataRel.target) : undefined;
+    const ext = dataDoc ? findDeep(dataDoc, 'dataModelExt') : undefined;
+    const drawingRel = rels.get(attr(ext, 'relId') ?? '');
+    const tree = drawingRel ? element(this.pkg.xml(drawingRel.target), 'spTree') : undefined;
+    if (!drawingRel || !tree) return undefined;
+    const themePath = this.pkg.relOfType(this.main, 'theme')?.target;
+    const out = readShapeTree(this.pkg, tree, drawingRel.target, themePath);
+    for (const [path, m] of out.media) this.media.set(path, m);
+    for (const u of out.unsupported) this.unsupported.add(u);
+    return out.elements;
+  }
+
+  // ---------- comments ----------
+
+  private commentMark(el: XmlElement) {
+    const id = attr(el, 'id');
+    if (id === undefined || !this.comments.has(id)) return;
+    if (localName(el.name) === 'commentRangeStart') this.activeComments.add(id);
+    else this.activeComments.delete(id);
+  }
+
+  /** comments.xml, with reply threads and "resolved" from commentsExtended.xml (Word 2013+). */
+  private readComments() {
+    const rel = this.pkg.relOfType(this.main, 'comments');
+    const doc = rel ? this.pkg.xml(rel.target) : undefined;
+    if (!rel || !doc) return;
+    const byParaId = new Map<string, DocxComment>();
+    for (const c of elements(doc, 'comment')) {
+      const id = attr(c, 'id');
+      if (id === undefined) continue;
+      const paras = elements(c, 'p');
+      const comment: DocxComment = {
+        id,
+        author: attr(c, 'author') || undefined,
+        initials: attr(c, 'initials') || undefined,
+        date: attr(c, 'date') || undefined,
+        blocks: elements(c).flatMap((child) => this.block(child, rel.target, undefined)),
+      };
+      this.comments.set(id, comment);
+      // The last paragraph's paraId identifies the comment in commentsExtended.
+      const paraId = attr(paras[paras.length - 1], 'paraId');
+      if (paraId) byParaId.set(paraId, comment);
+    }
+    const extRel = [...this.pkg.rels(this.main).values()].find((r) => r.type.endsWith('/commentsExtended'));
+    const ext = extRel ? this.pkg.xml(extRel.target) : undefined;
+    for (const ex of elements(ext, 'commentEx')) {
+      const comment = byParaId.get(attr(ex, 'paraId') ?? '');
+      if (!comment) continue;
+      const parent = byParaId.get(attr(ex, 'paraIdParent') ?? '');
+      if (parent && parent !== comment) comment.parentId = parent.id;
+      if (attr(ex, 'done') === '1') comment.done = true;
+    }
+  }
+
   private image(part: string, relId: string | undefined, width: number, height: number, alt: string | undefined, wrap: Floating, segments: Inline[][]) {
-    const src = this.loadMedia(part, relId);
-    const mime = src ? this.media.get(src)?.mime : undefined;
+    let src = this.loadMedia(part, relId);
+    let mime = src ? this.media.get(src)?.mime : undefined;
+    // EMF / WMF: drawn as SVG converted from the metafile.
+    if (src && isMetafileMime(mime)) {
+      const svgPath = `${src}#svg`;
+      if (!this.media.has(svgPath)) {
+        const svg = metafileToSvgBytes(this.media.get(src)!.bytes);
+        if (svg) this.media.set(svgPath, { bytes: svg, mime: 'image/svg+xml' });
+      }
+      if (this.media.has(svgPath)) {
+        src = svgPath;
+        mime = 'image/svg+xml';
+      }
+    }
     if (src && mime && BROWSER_IMAGE.test(mime)) {
       this.emit(segments, { type: 'image', src, width, height, alt, ...wrap });
     } else {
       const label = mime === 'image/emf' || mime === 'image/wmf' ? `${mime.slice(6).toUpperCase()} image` : 'Image';
-      if (mime === 'image/emf' || mime === 'image/wmf') this.unsupported.add('EMF/WMF images');
+      if (mime === 'image/emf' || mime === 'image/wmf') this.unsupported.add('some EMF/WMF images (EMF+ only)');
       this.emit(segments, { type: 'placeholder', label, width, height, ...wrap });
     }
   }

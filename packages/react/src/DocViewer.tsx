@@ -1,266 +1,115 @@
-import {
-  Component,
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentType,
-  type CSSProperties,
-  type LazyExoticComponent,
-  type ReactNode,
-} from 'react';
-import { detect, loadSource, type DetectionResult, type DocKind, type DocSource } from '@doc-preview/core';
-import { defaultRenderers, pickRenderer } from './registry';
-import { Toolbar } from './Toolbar';
-import { useResolvedTheme } from './useResolvedTheme';
-import { formatBytes } from './util';
-import type { RendererDefinition, RendererInfo, RendererProps, ThemeMode, ViewerOptions } from './types';
+import { forwardRef, useImperativeHandle, type CSSProperties, type ReactNode } from 'react';
+import { rootProps, useDocViewer, ViewerBody, type DocViewerController, type DocViewerOptions } from './controller';
+import { I18nContext } from './messages';
+import { DocViewerSearchBar, DocViewerSidebar, DocViewerToolbar } from './parts';
+import type { SidebarTab } from './Sidebar';
+import type { SearchOptions } from './search';
+import type { OutlineItem, Zoom } from './types';
 
-export interface DocViewerProps extends ViewerOptions {
-  /** URL, `{ url, headers }`, File, Blob, ArrayBuffer or Uint8Array. Keep it stable between renders. */
-  source: DocSource;
-  /** Helps detection when the source has no name (Blob, ArrayBuffer). */
-  fileName?: string;
-  mimeType?: string;
-  /** Skip detection and force a document kind. */
-  type?: DocKind;
-  theme?: ThemeMode;
-  /** Replace or extend the built-in renderers. */
-  renderers?: RendererDefinition[];
+export { ZOOM_STEPS } from './controller';
+
+/** Replace parts of the stock UI; each gets the viewer's controller. Return `null` to drop a part. */
+export interface DocViewerSlots {
+  toolbar?: (viewer: DocViewerController) => ReactNode;
+  searchBar?: (viewer: DocViewerController) => ReactNode;
+  sidebar?: (viewer: DocViewerController) => ReactNode;
+  loading?: (viewer: DocViewerController) => ReactNode;
+  error?: (viewer: DocViewerController) => ReactNode;
+}
+
+export interface DocViewerProps extends DocViewerOptions {
+  /** Show the toolbar (default true). */
   toolbar?: boolean;
-  /** Refuse files bigger than this (bytes). */
-  maxBytes?: number;
   className?: string;
   style?: CSSProperties;
-  onLoad?: (info: { detection: DetectionResult; byteLength: number; fileName?: string }) => void;
-  onError?: (error: Error) => void;
+  slots?: DocViewerSlots;
 }
 
-type State =
-  | { status: 'loading'; loaded: number; total?: number }
-  | { status: 'ready'; data: Uint8Array; detection: DetectionResult; fileName?: string }
-  | { status: 'error'; error: Error };
-
-const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
-
-// One lazy component per renderer definition, so React keeps component identity stable.
-const lazyCache = new WeakMap<RendererDefinition, LazyExoticComponent<ComponentType<RendererProps>>>();
-function lazyFor(def: RendererDefinition) {
-  let c = lazyCache.get(def);
-  if (!c) {
-    c = lazy(def.load);
-    lazyCache.set(def, c);
-  }
-  return c;
-}
-
-class RendererBoundary extends Component<{ children: ReactNode; onError?: (e: Error) => void }, { error?: Error }> {
-  override state: { error?: Error } = {};
-  static getDerivedStateFromError(error: Error) {
-    return { error };
-  }
-  override componentDidCatch(error: Error) {
-    this.props.onError?.(error);
-  }
-  override render() {
-    if (this.state.error) {
-      return (
-        <div className="dp-message dp-message--error" role="alert">
-          <strong>This document could not be displayed.</strong>
-          <span>{this.state.error.message}</span>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
-
-function sourceKey(source: DocSource): unknown {
-  if (typeof source === 'string') return source;
-  if (source instanceof URL) return source.href;
-  return source;
-}
-
-export function DocViewer(props: DocViewerProps) {
-  const {
-    source,
-    fileName,
-    mimeType,
-    type,
-    theme = 'auto',
-    renderers = defaultRenderers,
-    toolbar = true,
-    maxBytes,
-    className,
-    style,
-    onLoad,
-    onError,
-    pdf,
-    html,
-  } = props;
-
-  const [state, setState] = useState<State>({ status: 'loading', loaded: 0 });
-  const [zoom, setZoom] = useState(1);
-  const [rotation, setRotation] = useState(0);
-  const [info, setInfo] = useState<RendererInfo>({});
-  const rootRef = useRef<HTMLDivElement>(null);
-  const resolvedTheme = useResolvedTheme(theme);
-
-  // Keep callbacks out of the effect's dependencies.
-  const callbacks = useRef({ onLoad, onError });
-  callbacks.current = { onLoad, onError };
-
-  const key = sourceKey(source);
-  useEffect(() => {
-    const controller = new AbortController();
-    setState({ status: 'loading', loaded: 0 });
-    setZoom(1);
-    setRotation(0);
-    setInfo({});
-    (async () => {
-      const file = await loadSource(source, {
-        signal: controller.signal,
-        maxBytes,
-        onProgress: (loaded, total) => {
-          if (!controller.signal.aborted) setState({ status: 'loading', loaded, total });
-        },
-      });
-      const name = fileName ?? file.fileName;
-      const detection = detect({ bytes: file.bytes, fileName: name, mimeType: mimeType ?? file.mimeType, override: type });
-      if (controller.signal.aborted) return;
-      setState({ status: 'ready', data: file.bytes, detection, fileName: name });
-      callbacks.current.onLoad?.({ detection, byteLength: file.bytes.length, fileName: name });
-    })().catch((err: unknown) => {
-      if (controller.signal.aborted) return;
-      const error = err instanceof Error ? err : new Error(String(err));
-      setState({ status: 'error', error });
-      callbacks.current.onError?.(error);
-    });
-    return () => controller.abort();
-    // `source` is tracked through `key` so equal URL strings don't refetch.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, fileName, mimeType, type, maxBytes]);
-
-  const renderer = state.status === 'ready' ? pickRenderer(renderers, state.detection) : undefined;
-  const Renderer = renderer ? lazyFor(renderer) : undefined;
-  const zoomMode = renderer?.zoom ?? 'none';
-  const options = useMemo<ViewerOptions>(() => ({ pdf, html }), [pdf, html]);
-
-  const stepZoom = useCallback((dir: 1 | -1) => {
-    setZoom((z) => {
-      const next = dir > 0 ? ZOOM_STEPS.find((s) => s > z + 1e-6) : [...ZOOM_STEPS].reverse().find((s) => s < z - 1e-6);
-      return next ?? z;
-    });
-  }, []);
-
-  const download = useCallback(() => {
-    if (state.status !== 'ready') return;
-    const blob = new Blob([state.data as BlobPart], { type: state.detection.mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = state.fileName ?? `document.${state.detection.ext}`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }, [state]);
-
-  const fullscreen = useCallback(() => {
-    const el = rootRef.current;
-    if (!el) return;
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void el.requestFullscreen?.();
-  }, []);
-
-  // Keyboard shortcuts while focus is inside the viewer.
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (!(e.ctrlKey || e.metaKey) || zoomMode === 'none') return;
-    if (e.key === '=' || e.key === '+') {
-      e.preventDefault();
-      stepZoom(1);
-    } else if (e.key === '-') {
-      e.preventDefault();
-      stepZoom(-1);
-    } else if (e.key === '0') {
-      e.preventDefault();
-      setZoom(1);
-    }
+/** Imperative controls, for apps that drive the stock viewer from outside. */
+export interface DocViewerHandle {
+  goTo: (page: number) => void;
+  next: () => void;
+  prev: () => void;
+  setZoom: (zoom: Zoom) => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
+  rotate: () => void;
+  download: () => void;
+  /** Print the document (opens the browser's print dialog). */
+  print: () => Promise<void>;
+  /** Find text; returns the number of matches and highlights them. */
+  search: (query: string, options?: SearchOptions) => number;
+  findNext: () => void;
+  findPrev: () => void;
+  clearSearch: () => void;
+  /** Open or close the side panel (thumbnails / outline); toggles without an argument. */
+  toggleSidebar: (open?: boolean, tab?: SidebarTab) => void;
+  /** Go to an outline entry from `getState().outline`. */
+  goToOutline: (item: OutlineItem) => void;
+  getState: () => {
+    page?: number;
+    pageCount?: number;
+    zoom: Zoom;
+    scale?: number;
+    rotation: number;
+    search: { query: string; count: number; current: number };
+    sidebar: { open: boolean; tab: SidebarTab };
+    outline: OutlineItem[];
   };
-
-  let body: ReactNode;
-  if (state.status === 'loading') {
-    const pct = state.total ? Math.round((state.loaded / state.total) * 100) : undefined;
-    body = (
-      <div className="dp-message" role="status" aria-live="polite">
-        <div className="dp-spinner" aria-hidden />
-        <span>Loading{pct !== undefined ? ` ${pct}%` : state.loaded ? ` ${formatBytes(state.loaded)}` : '…'}</span>
-      </div>
-    );
-  } else if (state.status === 'error') {
-    body = (
-      <div className="dp-message dp-message--error" role="alert">
-        <strong>Could not open the file.</strong>
-        <span>{state.error.message}</span>
-      </div>
-    );
-  } else if (Renderer) {
-    const content = (
-      <Renderer
-        data={state.data}
-        detection={state.detection}
-        fileName={state.fileName}
-        zoom={zoomMode === 'native' ? zoom : 1}
-        rotation={rotation}
-        theme={resolvedTheme}
-        options={options}
-        onInfo={setInfo}
-      />
-    );
-    body = (
-      <RendererBoundary key={String(key)} onError={onError}>
-        <Suspense
-          fallback={
-            <div className="dp-message" role="status">
-              <div className="dp-spinner" aria-hidden />
-              <span>Preparing viewer…</span>
-            </div>
-          }
-        >
-          {zoomMode === 'css' ? <div className="dp-css-zoom" style={{ zoom }}>{content}</div> : content}
-        </Suspense>
-      </RendererBoundary>
-    );
-  }
-
-  return (
-    <div
-      ref={rootRef}
-      className={['dp-root', className].filter(Boolean).join(' ')}
-      data-theme={resolvedTheme}
-      style={style}
-      onKeyDown={onKeyDown}
-    >
-      {toolbar && (
-        <Toolbar
-          fileName={state.status === 'ready' ? state.fileName : undefined}
-          detection={state.status === 'ready' ? state.detection : undefined}
-          pageCount={info.pageCount}
-          zoom={zoom}
-          canZoom={zoomMode !== 'none'}
-          canRotate={!!renderer?.rotate}
-          onZoomIn={() => stepZoom(1)}
-          onZoomOut={() => stepZoom(-1)}
-          onZoomReset={() => setZoom(1)}
-          onRotate={() => setRotation((r) => (r + 90) % 360)}
-          onDownload={state.status === 'ready' ? download : undefined}
-          onFullscreen={fullscreen}
-        />
-      )}
-      <div className="dp-body" tabIndex={-1}>
-        {body}
-      </div>
-    </div>
-  );
 }
+
+/** The complete viewer: toolbar, search bar, side panel and document, built on `useDocViewer`. */
+export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function DocViewer({ toolbar = true, className, style, slots, ...options }, ref) {
+  const viewer = useDocViewer(options);
+  const v = viewer;
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      goTo: v.goTo,
+      next: v.next,
+      prev: v.prev,
+      setZoom: v.setZoom,
+      zoomIn: v.zoomIn,
+      zoomOut: v.zoomOut,
+      rotate: v.rotate,
+      download: v.download,
+      print: v.print,
+      search: (query, opts) => {
+        if (!v.can.search) return 0;
+        v.setSearchOpen(!!query);
+        return v.find(query, opts);
+      },
+      findNext: v.findNext,
+      findPrev: v.findPrev,
+      clearSearch: v.clearSearch,
+      toggleSidebar: v.toggleSidebar,
+      goToOutline: v.goToOutline,
+      getState: () => ({
+        page: v.page,
+        pageCount: v.pageCount || undefined,
+        zoom: v.zoom,
+        scale: v.scale,
+        rotation: v.rotation,
+        search: { query: v.search.query, count: v.search.count, current: v.search.current },
+        sidebar: v.sidebar,
+        outline: v.outline,
+      }),
+    }),
+    [v],
+  );
+
+  const part = (name: 'toolbar' | 'searchBar' | 'sidebar', stock: ReactNode) => (slots?.[name] ? slots[name]!(viewer) : stock);
+  return (
+    <I18nContext.Provider value={viewer.i18n}>
+      <div {...rootProps(viewer, className)} style={style}>
+        {toolbar && part('toolbar', <DocViewerToolbar viewer={viewer} />)}
+        {part('searchBar', <DocViewerSearchBar viewer={viewer} />)}
+        <div className="dp-main">
+          {part('sidebar', <DocViewerSidebar viewer={viewer} />)}
+          <ViewerBody viewer={viewer} slots={slots} />
+        </div>
+      </div>
+    </I18nContext.Provider>
+  );
+});

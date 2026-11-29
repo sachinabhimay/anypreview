@@ -1,5 +1,6 @@
 import { attr, element, elements, localName, numAttr, type XmlElement } from '../xml/parse';
 import type { GeometryPath } from '../pptx/types';
+import { MORE_PRESETS } from './presets-more';
 
 /**
  * DrawingML shape geometry → SVG path data in the shape's own box.
@@ -232,7 +233,7 @@ const PRESETS: Record<string, Preset> = {
 };
 
 export function presetNames(): string[] {
-  return Object.keys(PRESETS);
+  return [...Object.keys(PRESETS), ...Object.keys(MORE_PRESETS)];
 }
 
 /** Adjust values from a:avLst (`<a:gd name="adj" fmla="val 50000"/>`). */
@@ -246,7 +247,7 @@ function readAdjustments(avLst: XmlElement | undefined): Record<string, number> 
 }
 
 export function presetGeometry(name: string, w: number, h: number, avLst?: XmlElement): GeometryPath[] | undefined {
-  const preset = PRESETS[name];
+  const preset = PRESETS[name] ?? MORE_PRESETS[name];
   if (!preset) return undefined;
   const adj = readAdjustments(avLst);
   return preset(w, h, (n, def) => adj[n] ?? (n === 'adj1' ? adj.adj : undefined) ?? def);

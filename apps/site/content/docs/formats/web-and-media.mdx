@@ -1,0 +1,42 @@
+---
+title: HTML, audio and video
+description: Show HTML pages safely in a sandboxed frame, and play audio and video files, inside the AnyPreview React viewer.
+---
+
+## HTML
+
+HTML files show in a sandboxed `<iframe srcdoc>` with an opaque origin, and a Content Security Policy blocks network requests. The page cannot reach your app, its cookies or the network.
+
+Two options loosen this when you trust the files:
+
+```tsx
+<DocViewer source={file} html={{ allowScripts: true, allowExternalResources: true }} />
+```
+
+<LiveExample file="page.html" height={400} />
+
+## Audio and video
+
+Played with the browser's own `<audio>` and `<video>` elements, so the formats are whatever the browser supports: MP3, AAC, WAV, Ogg and FLAC for audio, and MP4 (H.264), WebM and often HEVC for video.
+
+<LiveExample file="tone.wav" height={200} />
+
+## Controller
+
+| State | For HTML | For audio and video |
+| --- | --- | --- |
+| `page`, `pageCount` | No pages. | No pages. |
+| `zoom`, `scale` | Number zooms scale the page inside its sandbox. | Not supported. |
+| `search` | Not searchable: the page runs in an isolated, sandboxed frame. | Not searchable. |
+| `print()` | Prints the page in a script-free sandbox. | Available, but prints only the player. |
+| `can` | zoom, print, download. | print, download. |
+
+<ControllerInspector file="page.html" />
+
+## Headless
+
+One wrapper for HTML and media, showing zoom only when it applies:
+
+<include meta='title="examples/headless/web-and-media.tsx"'>../../../examples/headless/web-and-media.tsx</include>
+
+<HeadlessExample name="web-and-media" file="page.html" height={460} />
