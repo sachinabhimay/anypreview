@@ -112,11 +112,27 @@ export function readZip(bytes: Uint8Array): ZipArchive {
   return { entries, comment };
 }
 
+/**
+ * Real files compress at most about 75:1 (the most in our corpus is 74:1); deflate allows about
+ * 1,000:1. Entries larger than ZIP_BOMB_MIN_SIZE that claim more than ZIP_BOMB_RATIO are refused:
+ * they would take far more memory than the file suggests.
+ */
+export const ZIP_BOMB_RATIO = 200;
+export const ZIP_BOMB_MIN_SIZE = 16 * 1024 * 1024;
+
+/** An archive that would unpack to far more than its size suggests (a "zip bomb"). */
+export class ZipBombError extends Error {
+  override name = 'ZipBombError';
+}
+
 /** Decompress one entry. `maxBytes` refuses entries that claim to be larger. */
 export function readZipEntry(bytes: Uint8Array, entry: ZipEntry, maxBytes = 512 * 1024 * 1024): Uint8Array {
   if (entry.isDirectory) return new Uint8Array(0);
   if (entry.encrypted) throw new Error('This file inside the archive is encrypted.');
   if (entry.size > maxBytes) throw new Error(`This file is too large to preview (${entry.size} bytes).`);
+  if (entry.method !== 0 && entry.size > ZIP_BOMB_MIN_SIZE && entry.size > Math.max(1, entry.compressedSize) * ZIP_BOMB_RATIO) {
+    throw new ZipBombError(`${entry.path} would unpack to ${entry.size} bytes from ${entry.compressedSize}, far more than real files do, so it is not opened.`);
+  }
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (entry.offset + 30 > bytes.length || v.getUint32(entry.offset, true) !== LOCAL) throw new Error('Damaged ZIP entry.');
   const start = entry.offset + 30 + v.getUint16(entry.offset + 26, true) + v.getUint16(entry.offset + 28, true);

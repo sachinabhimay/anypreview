@@ -1,5 +1,6 @@
 import { OpcPackage, type Relationship } from '../ooxml/package';
 import { attr, boolAttr, element, elements, localName, numAttr, parseXml, path, textContent, relId, type XmlElement } from '../xml/parse';
+import { safeHref } from '../links';
 import { scanSheetData, splitSheetData, type RawCell } from './sheetData';
 import { emptyCells, packCells } from './cells';
 import { readIndexedPalette, readThemeColors, type ColorContext } from './colors';
@@ -465,7 +466,7 @@ function readSheetXml(doc: XmlElement, sheetData: string | undefined, name: stri
     if (!range) continue;
     const rel = sheetRels.get(relId(h) ?? '');
     const location = attr(h, 'location');
-    const target = rel?.external ? rel.target + (location ? `#${location}` : '') : location ? `#${location}` : undefined;
+    const target = safeHref(rel?.external ? rel.target + (location ? `#${location}` : '') : location ? `#${location}` : undefined);
     if (!target) continue;
     for (let r = range.r1; r <= range.r2; r++) {
       for (let col = range.c1; col <= range.c2; col++) {

@@ -2,6 +2,7 @@
  * OpenDocument text (.odt) → our DocxDocument model, so the Word page layout renders it.
  */
 import { attr, element, elements, localName, type XmlElement } from '../xml/parse';
+import { safeHref } from '../links';
 import { formatNumber } from '../docx/numbering';
 import type { Block, BorderLine, Borders, DocxComment, DocxDocument, DocxNote, DocxSection, Inline, LineSpacing, PageSetup, Paragraph, ParagraphStyle, RunStyle, TabStopDef, Table, TableCell, TableRow } from '../docx/types';
 import { border, color, lengthPx, odfText, OdfPackage, OdfStyles, sizePt, type StyleProps } from './common';
@@ -198,8 +199,9 @@ export function parseOdt(bytes: Uint8Array): DocxDocument {
         case 'a': {
           const kids: Inline[] = [];
           inlines(c, base, kids, anchors);
-          const href = attr(c, 'href') ?? '';
-          out.push({ type: 'link', href: href.startsWith('#') ? href : href, children: kids });
+          const href = safeHref(attr(c, 'href'));
+          if (href) out.push({ type: 'link', href, children: kids });
+          else out.push(...kids);
           break;
         }
         case 'bookmark':

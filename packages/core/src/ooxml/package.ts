@@ -1,5 +1,5 @@
 import { unzipSync } from 'fflate';
-import { readZip, readZipEntry, readZipEntryHead, type ZipEntry } from '../zip/archive';
+import { readZip, readZipEntry, readZipEntryHead, ZIP_BOMB_RATIO, ZipBombError, type ZipEntry } from '../zip/archive';
 import { attr, elements, parseXml, type XmlElement } from '../xml/parse';
 
 export interface Relationship {
@@ -24,14 +24,21 @@ export function resolvePartPath(fromPart: string, target: string): string {
 }
 
 /** An Open Packaging Conventions (OPC) package: the ZIP container behind DOCX, XLSX and PPTX. */
+/** All parts together may unpack to at most this, or ZIP_BOMB_RATIO × the file's size if larger. */
+const MIN_UNPACK_BUDGET = 64 * 1024 * 1024;
+
 export class OpcPackage {
   /** Entries from the central directory; each is inflated the first time it is read. */
   private readonly entries = new Map<string, ZipEntry>();
   private readonly files = new Map<string, Uint8Array>();
   private readonly lowerIndex = new Map<string, string>();
   private readonly xmlCache = new Map<string, XmlElement | undefined>();
+  /** Bytes unpacked so far, against the budget (a small file must not unpack to gigabytes). */
+  private unpacked = 0;
+  private readonly budget: number;
 
   constructor(private readonly zip: Uint8Array) {
+    this.budget = Math.max(MIN_UNPACK_BUDGET, zip.length * ZIP_BOMB_RATIO);
     let entries: ZipEntry[] | undefined;
     try {
       entries = readZip(zip).entries.filter((e) => !e.isDirectory);
@@ -39,7 +46,18 @@ export class OpcPackage {
       // A damaged central directory: let fflate try the whole archive.
     }
     if (entries) for (const e of entries) this.entries.set(e.path, e);
-    else for (const [name, data] of Object.entries(unzipSync(zip))) this.files.set(name, data);
+    else {
+      // Without a directory everything is unpacked now, still within the budget.
+      let total = 0;
+      const files = unzipSync(zip, {
+        filter: (f) => {
+          total += f.originalSize;
+          if (total > this.budget) throw new ZipBombError('This file would unpack to far more than real files do, so it is not opened.');
+          return true;
+        },
+      });
+      for (const [name, data] of Object.entries(files)) this.files.set(name, data);
+    }
     for (const name of [...this.entries.keys(), ...this.files.keys()]) this.lowerIndex.set(name.toLowerCase(), name);
   }
 
@@ -69,12 +87,18 @@ export class OpcPackage {
     if (cached) return cached;
     const entry = this.entries.get(name);
     if (!entry) return undefined;
+    if (this.unpacked + entry.size > this.budget) {
+      throw new ZipBombError(`This file would unpack to more than ${Math.round(this.budget / 1048576)} MB, far more than real files do, so it is not opened.`);
+    }
     let data: Uint8Array;
     try {
       data = readZipEntry(this.zip, entry);
-    } catch {
+    } catch (err) {
+      // A damaged part counts as missing; a part that would unpack to too much stops the file.
+      if (err instanceof ZipBombError) throw err;
       return undefined;
     }
+    this.unpacked += data.length;
     if (keep) this.files.set(name, data);
     return data;
   }

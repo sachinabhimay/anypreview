@@ -2,6 +2,7 @@
  * OpenDocument presentations (.odp) → our Presentation model, so the slide renderer draws them.
  */
 import { presetGeometry } from '../drawingml/geometry';
+import { safeHref } from '../links';
 import type { GeometryPath, Line, Presentation, ShapeElement, ShapeFill, Slide, SlideElement, SlideTableCell, SlideTextRun, TableElement, TextBody, TextParagraph } from '../pptx/types';
 import { attr, element, elements, localName, type XmlElement } from '../xml/parse';
 import { color, lengthPx, odfText, OdfPackage, OdfStyles, sizePt, type StyleProps } from './common';
@@ -131,7 +132,7 @@ export function parseOdp(bytes: Uint8Array): Presentation {
           }
           const n = localName(c.name);
           if (n === 'span') walk(c, runOf(st.props(attr(c, 'style-name'), 'text').text, style as SlideTextRun), link);
-          else if (n === 'a') walk(c, style, attr(c, 'href'));
+          else if (n === 'a') walk(c, style, safeHref(attr(c, 'href')));
           else if (n === 'line-break') runs.push({ ...style, text: '', isBreak: true });
           else if (n === 's') runs.push({ ...style, text: ' '.repeat(Number(attr(c, 'c') ?? 1)), link });
           else if (n === 'tab') runs.push({ ...style, text: '\t', link });

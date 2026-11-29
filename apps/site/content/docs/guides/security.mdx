@@ -9,7 +9,8 @@ Viewers open files from strangers, so the defaults assume the file is hostile.
 - **HTML is sandboxed.** HTML files and email bodies show in a sandboxed frame with an opaque origin and a policy that blocks network requests. Scripts and external resources are opt-in.
 - **Markdown and notebook HTML are sanitised** with DOMPurify, and raw HTML in Markdown is off.
 - **Emails don't phone home.** Remote images are blocked until the reader asks for them.
-- **Archives are bounded.** ZIP entries are decompressed only on demand and never past their declared size.
+- **Links are checked.** Hyperlinks in Word, Excel, PowerPoint and OpenDocument files keep only `http`, `https`, `mailto` and `tel` links, links within the document and relative links. `javascript:`, `data:`, `file:` and other schemes are dropped while the file is read, whatever React version you use. `safeHref` from `@anypreview/core` applies the same rule to links you build yourself.
+- **Archives are bounded.** ZIP entries are decompressed only on demand and never past their declared size. An entry over 16 MB that would expand more than 200 times is refused, and an Office file may unpack to at most 64 MB or 200 times its own size, whichever is larger, so a small "zip bomb" cannot exhaust memory. These cases raise `ZipBombError`.
 - **No uploads.** Files are read in the browser. Nothing is sent anywhere unless you load it from a URL yourself.
 - **Passwords stay local.** Office decryption uses Web Crypto in the browser.
 

@@ -1,5 +1,6 @@
 import { OpcPackage } from '../ooxml/package';
 import { attr, boolAttr, element, elements, localName, numAttr, textContent, relId, type XmlElement } from '../xml/parse';
+import { safeHref } from '../links';
 import { Numbering, mapSymbolChar } from './numbering';
 import { parseChartPart } from '../chart/parse';
 import { DEFAULT_CLR_MAP } from '../drawingml/color';
@@ -389,7 +390,7 @@ class DocxParser {
           this.fields = saved;
           const rel = this.pkg.rels(part).get(relId(c) ?? '');
           const anchor = attr(c, 'anchor');
-          const href = rel?.external ? rel.target + (anchor ? `#${anchor}` : '') : anchor ? `#${anchor}` : undefined;
+          const href = safeHref(rel?.external ? rel.target + (anchor ? `#${anchor}` : '') : anchor ? `#${anchor}` : undefined);
           const flat = inner.flat();
           if (href) this.emit(segments, { type: 'link', href, children: flat });
           else for (const i of flat) this.emit(segments, i);
@@ -451,7 +452,7 @@ class DocxParser {
     else if (code === 'HYPERLINK') {
       const url = /"([^"]+)"/.exec(instr)?.[1];
       const local = /\\l\s+"([^"]+)"/.exec(instr)?.[1];
-      const href = local ? `#${local}` : url;
+      const href = safeHref(local ? `#${local}` : url);
       if (href) this.emit(segments, { type: 'link', href, children: f.result });
       else for (const i of f.result) this.emit(segments, i);
     } else for (const i of f.result) this.emit(segments, i);

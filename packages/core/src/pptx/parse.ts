@@ -1,5 +1,6 @@
 import { OpcPackage } from '../ooxml/package';
 import { isMetafileMime, metafileToSvgBytes } from '../metafile';
+import { safeHref } from '../links';
 import { attr, element, elements, localName, numAttr, relId, type XmlElement } from '../xml/parse';
 import { DEFAULT_CLR_MAP, readClrMap, readColorScheme, resolveColor, type ColorContext } from '../drawingml/color';
 import { emuPx, fillElement, readFill, readLine, readShadow } from '../drawingml/fill';
@@ -354,7 +355,7 @@ class PptxParser {
   private link(part: string, relId: string, slidePaths: string[]): string | undefined {
     const rel = this.pkg.rels(part).get(relId);
     if (!rel) return undefined;
-    if (rel.external) return rel.target;
+    if (rel.external) return safeHref(rel.target);
     const i = slidePaths.indexOf(rel.target);
     return i >= 0 ? `#slide-${i + 1}` : undefined;
   }

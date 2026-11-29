@@ -67,7 +67,8 @@ export function inspectZip(bytes: Uint8Array): ContainerHit {
     files = unzipSync(bytes, {
       filter: (f) => {
         names.push(f.name);
-        return f.name === '[Content_Types].xml' || f.name === 'mimetype';
+        // Both are small; a huge one is not unpacked (it could be a "zip bomb").
+        return (f.name === '[Content_Types].xml' || f.name === 'mimetype') && f.originalSize <= 16 * 1024 * 1024;
       },
     });
   } catch (err) {
