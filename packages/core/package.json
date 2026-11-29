@@ -1,6 +1,6 @@
 {
   "name": "@anypreview/core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Framework-agnostic file type detection, loading and parsing for Office, OpenDocument, PDF, images, email and more. Runs in the browser, Web Workers and Node.",
   "keywords": [
     "file-type",
