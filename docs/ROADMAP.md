@@ -7,19 +7,20 @@ Where the project stands and what comes next, in the order agreed:
 Sizes are rough: **S** ≈ a day, **M** ≈ a few days, **L** ≈ a week or more.
 Every item ships with sample files in the demo, parser tests, and a browser check.
 
-## Pending now (updated 28 Nov 2026)
+## Pending now (updated 30 Nov 2026)
 
-Published: `@anypreview/core` and `@anypreview/react` 0.1.0 on npm; docs and playground at https://anypreview.pages.dev.
+Published: `@anypreview/core` and `@anypreview/react` 0.1.0 on npm; docs and playground at https://anypreview.pages.dev. Next release: 0.2.0 (changesets pending on PR #2).
 
-### 1. CI and release follow-ups (now)
+### 1. Release follow-ups (now)
 | Item | State |
 | --- | --- |
-| CI green on PR #2 | In progress: Linux baselines being generated in Docker; samples made identical on every OS; WebKit fixes (arrow-key scrolling, search race) done |
-| Tests in CI's container locally (`npm run test:docker`) | ✅ Added; CI browser jobs run in the same Playwright image |
-| Merge PR #2 into `main` | After CI passes |
-| Make the GitHub repository public | Needed for working npm links and provenance |
-| npm trusted publishing for both packages (`release.yml`) | Configure on npmjs.com after the merge |
-| GitHub settings: Discussions, branch protection, Sponsors, topics | To do |
+| Tests in CI's container locally (`npm run test:docker`) | ✅ Runs on a snapshot, several at once |
+| Security hardening (link schemes, zip bombs) and refactor audit (`docs/REFACTOR-AUDIT.md`) | ✅ |
+| GitHub settings: description, website, topics, Discussions, Dependabot alerts and security updates, SHA-pinned actions required, Actions may open the release PR, CODEOWNERS | ✅ |
+| Merge PR #2 into `main` (then close PR #1, which it contains) | After CI passes |
+| Make the GitHub repository public | Waiting: decide whether to rewrite commit emails first |
+| After it is public: branch ruleset for `main`, secret scanning with push protection, private vulnerability reporting, CodeQL | To do |
+| npm trusted publishing for both packages (`release.yml`) | Configure on npmjs.com, then merge the "Version packages" PR |
 | Delete the old `openpreview` Cloudflare Pages project | To do (needs your OK) |
 | Custom domain for the docs site | Optional |
 
