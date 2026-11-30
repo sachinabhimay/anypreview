@@ -19,8 +19,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Which jobs this change needs (scripts/ci-changes.sh). Pull requests that touch only text skip
+  # the heavy jobs, and docs-site changes skip the visual tests; pushes to main and manual runs
+  # always run everything. If the file list cannot be read, everything runs.
+  changes:
+    name: Changed files
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      checks: ${{ steps.pick.outputs.checks }}
+      site: ${{ steps.pick.outputs.site }}
+      visual: ${{ steps.pick.outputs.visual }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/ci-changes.sh
+          sparse-checkout-cone-mode: false
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ] && files=$(gh api --paginate "repos/${{ github.repository }}/pulls/$PR/files" --jq '.[].filename'); then
+            printf '%s\n' "$files" | scripts/ci-changes.sh | tee -a "$GITHUB_OUTPUT"
+          else
+            printf 'checks=true\nsite=true\nvisual=true\n' | tee -a "$GITHUB_OUTPUT"
+          fi
+
   checks:
     name: Lint, typecheck, unit tests, build, audit
+    needs: changes
+    if: needs.changes.outputs.checks == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -55,6 +86,8 @@ jobs:
 
   visual:
     name: Visual tests (${{ matrix.browser }})
+    needs: changes
+    if: needs.changes.outputs.visual == 'true'
     runs-on: ubuntu-latest
     # The same image as scripts/docker-test.sh, so local Docker runs match CI exactly.
     container:
@@ -95,6 +128,8 @@ jobs:
 
   site:
     name: Docs site smoke tests
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
     runs-on: ubuntu-latest
     # The same image as scripts/docker-test.sh, so local Docker runs match CI exactly.
     container:
@@ -109,3 +144,20 @@ jobs:
       - run: npm run build -w @anypreview/core && npm run build -w @anypreview/react
       - run: npm run build:site
       - run: npx playwright test -c playwright.site.config.ts
+
+  # The one check branch protection requires: green when every job that ran passed (jobs this
+  # change did not need are skipped, which counts as passing). Skipped matrix jobs report under
+  # an unexpanded name, so requiring them one by one would block pull requests that skip them.
+  result:
+    name: CI passed
+    if: always()
+    needs: [changes, checks, visual, site]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for r in $RESULTS; do
+            case "$r" in success | skipped) ;; *) echo "A job did not pass ($r)."; exit 1 ;; esac
+          done

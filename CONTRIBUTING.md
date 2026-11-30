@@ -25,6 +25,9 @@ npm run test:docker  # the same tests in CI's Linux container, on a snapshot: ru
 
 ## Pull requests
 
+CI runs only what a change needs: pull requests that touch only text (`docs/`, Markdown, changesets) skip the builds and browser tests, and changes to the docs site (`apps/site/`) skip the visual tests. Everything runs on `main` and for any change to the library, tests, demo, dependencies or workflows. The rules are in `scripts/ci-changes.sh`; the "CI passed" check sums up the jobs that ran.
+
+
 1. Branch from `main` and keep each pull request to one change.
 2. Add or update tests. Rendering fixes need a sample file and a visual test. If the rendering changes on purpose, refresh the Linux baselines with `npm run test:docker:update` and commit them.
 3. Run `npx changeset` and describe the change for the changelog, unless it only touches docs, tests or the apps.

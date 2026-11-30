@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Decide which CI jobs a change needs, from the list of changed files on stdin (one per line).
+# Prints `checks=…`, `site=…` and `visual=…` lines (true/false) for $GITHUB_OUTPUT.
+#
+#   text only (docs/, *.md, changesets, licence and community files)  → nothing heavy
+#   the docs site (apps/site/)                                         → checks + site
+#   anything else (library, tests, demo, lockfile, workflows, …)       → everything
+set -euo pipefail
+
+checks=false site=false visual=false
+while IFS= read -r f; do
+  [ -z "$f" ] && continue
+  case "$f" in
+    docs/* | *.md | .changeset/* | LICENSE | packages/*/LICENSE | .editorconfig | .gitguardian.yaml \
+      | .github/ISSUE_TEMPLATE/* | .github/CODEOWNERS | .github/FUNDING.yml | .github/pull_request_template.md) ;;
+    apps/site/*) checks=true site=true ;;
+    *) checks=true site=true visual=true ;;
+  esac
+done
+
+echo "checks=$checks"
+echo "site=$site"
+echo "visual=$visual"
