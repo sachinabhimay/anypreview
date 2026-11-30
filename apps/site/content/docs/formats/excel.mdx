@@ -1,6 +1,6 @@
 ---
 title: Excel (XLSX)
-description: Show Excel workbooks (XLSX, XLSM, XLTX) in React with sheet tabs, formatting, merges, frozen panes, charts, comments and conditional formatting. Windowed for 100,000-row sheets.
+description: Show Excel workbooks (XLSX, XLSM, XLTX) in React with sheet tabs, formatting, merges, frozen panes, charts, comments and conditional formatting. Windowed for 100,000-row and 16,384-column sheets.
 ---
 
 Workbooks are read by our own parser and drawn as an accessible grid that looks and moves like Excel.
@@ -21,9 +21,19 @@ Workbooks are read by our own parser and drawn as an accessible grid that looks 
 
 ## Large workbooks
 
-Sheets over 2,000 rows are windowed: rows are drawn in blocks near the view, frozen rows stay put, and keyboard, search and copy still cover the whole sheet. Parsing streams the sheet's XML instead of building a tree, which in our tests kept a 100,000-row workbook under 200 MB of browser memory, against over 500 MB before.
+Large workbooks open on their first sheet: each other sheet is read, in the parse worker, when its tab is first opened. Cells are kept packed in typed arrays, which copies a 100,000-row sheet from the worker in 28 ms and keeps it in about 41 MB of browser memory.
+
+Sheets over 2,000 rows are windowed: rows are drawn in blocks near the view, frozen rows stay put, and keyboard, search and copy still cover the whole sheet. Parsing streams the sheet's XML instead of building a tree.
 
 <LiveExample file="large.xlsx" height={420} caption="Live: a 100,000-row workbook." />
+
+Sheets with more than 64 columns are windowed sideways too, up to Excel's 16,384 columns: only columns near the view are drawn (frozen columns always are), merges are never split, and keyboard moves, links and search scroll to columns that are not drawn.
+
+<LiveExample file="wide.xlsx" height={420} caption="Live: a sheet 3,000 columns wide." />
+
+### Reading workbooks yourself
+
+`@anypreview/core` reads a workbook whole with `parseXlsx(bytes)`, or sheet by sheet with `openXlsx(bytes)`, whose `readSheet(index)` reads one sheet on request. A sheet's cells are a packed `CellStore`: read one with `cellAt(sheet.cells, row, col)`, its shown text with `textAt(...)`, or all of them with `allCells(...)`.
 
 ## Controller
 
