@@ -1,0 +1,60 @@
+name: Deploy docs site
+
+# Builds the docs and playground from main and deploys them to Cloudflare Pages
+# (https://anypreview.pages.dev), then smoke-tests the live site. Runs when something the site is
+# built from changes on main, or by hand. Needs the CLOUDFLARE_API_TOKEN secret (a token with
+# "Cloudflare Pages: Edit") and the CLOUDFLARE_ACCOUNT_ID variable; see docs/RELEASING.md.
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/site/**
+      - apps/demo/scripts/**
+      - packages/core/src/**
+      - packages/react/src/**
+      - packages/*/package.json
+      - packages/*/vite.config.ts
+      - scripts/fix-dts-extensions.mjs
+      - package.json
+      - package-lock.json
+      - .github/workflows/deploy-site.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer push waits rather than cancelling one that is uploading.
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy to Cloudflare Pages
+    runs-on: ubuntu-latest
+    # The Playwright image, so the live smoke tests can run in the same job.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --ipc=host
+    env:
+      HOME: /root
+    environment:
+      name: docs
+      url: https://anypreview.pages.dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: npm ci
+      - run: node apps/demo/scripts/make-samples.mjs
+      - run: npm run build -w @anypreview/core && npm run build -w @anypreview/react
+      - run: npm run build:site
+        env:
+          NEXT_PUBLIC_SITE_URL: https://anypreview.pages.dev
+      - name: Deploy
+        run: npx --yes wrangler@4.169.1 pages deploy apps/site/out --project-name anypreview --branch main --commit-hash "$GITHUB_SHA" --commit-dirty=true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Smoke-test the live site
+        run: npx playwright test -c playwright.site.config.ts
+        env:
+          SITE_URL: https://anypreview.pages.dev

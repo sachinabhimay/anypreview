@@ -47,6 +47,17 @@ SITE_URL=https://anypreview.pages.dev npx playwright test -c playwright.site.con
 
 Cloudflare dashboard → Workers & Pages → `anypreview` → Custom domains. Then rebuild with `NEXT_PUBLIC_SITE_URL` set to the new domain, redeploy, and update `homepage` in both package.json files and the links in the READMEs.
 
-### Deploying from CI (optional)
+### Deploying from CI
 
-Direct-upload projects cannot later be connected to Git, so deploy from GitHub Actions instead: create a Cloudflare API token with the "Cloudflare Pages: Edit" permission, store it and your account id as repository secrets, and run the commands above in a workflow on pushes to `main`.
+`.github/workflows/deploy-site.yml` deploys the site whenever something it is built from changes on `main` (the site, the library sources, the sample builders, the lockfile), and on demand from the Actions tab. It builds the packages and the site, uploads `apps/site/out` with wrangler, then runs the site smoke tests against https://anypreview.pages.dev.
+
+The job runs in the `docs` environment, which only `main` may use. It needs:
+
+- `CLOUDFLARE_ACCOUNT_ID`: an environment variable (already set).
+- `CLOUDFLARE_API_TOKEN`: an environment secret. Create a token in the Cloudflare dashboard → My Profile → API Tokens → Create Token → Custom token, with the permission **Account → Cloudflare Pages → Edit** for your account only, then store it:
+
+```bash
+gh secret set CLOUDFLARE_API_TOKEN -R sachinabhimay/anypreview --env docs
+```
+
+`gh` asks for the value, so it never lands in your shell history. To deploy by hand, run the commands under "Deploying".
