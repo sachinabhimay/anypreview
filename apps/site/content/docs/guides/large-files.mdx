@@ -1,17 +1,27 @@
 ---
 title: Large files
-description: How AnyPreview keeps 500-page PDFs, 100,000-row spreadsheets, million-row CSVs and huge logs fast, with workers and windowed rendering.
+description: How AnyPreview keeps 500-page PDFs, 100,000-row and 3,000-column spreadsheets, million-row CSVs, 200-slide decks, huge code files and large JSON fast, with workers, range requests and windowed rendering.
 ---
 
 | What | How |
 | --- | --- |
-| Office, OpenDocument and CSV files of 512 KB and up | Parsed in a Web Worker (`workers`, on by default), so the page stays responsive while they load. If the worker cannot start, parsing falls back to the main thread. |
-| PDF | Only pages near the view are drawn; far pages release their memory. Search uses a background text index. |
+| Office, OpenDocument, CSV and JSON files of 512 KB and up | Parsed in a Web Worker (`workers`, on by default), so the page stays responsive while they load. If the worker cannot start, parsing falls back to the main thread. Office files are unzipped part by part, only as parts are needed. |
+| PDF | Only pages near the view are drawn; far pages release their memory. Search uses a background text index. PDFs of 1 MB and up loaded from a URL are read in pieces with HTTP range requests, so opening page 400 of a 500-page file downloads a fraction of it. |
+| Excel workbooks | Each sheet is read when its tab is first opened (the first visible sheet comes with the workbook), and cells are packed into typed arrays. |
 | Excel sheets over 2,000 rows | Rows are windowed in blocks that never split a merge; sheet XML is streamed instead of built into a tree. |
+| Excel sheets over 64 columns | Columns are windowed too (up to Excel's 16,384); frozen columns stay mounted, and keyboard moves, links and search reach columns that are not drawn. |
 | CSV over 1,000 rows | Windowed rows with fixed column widths, up to a million rows. |
-| Text over 3,000 lines | Windowed blocks of lines, with line numbers, search and print over the whole file. |
-| Word and PowerPoint | Pages and slides off screen skip layout and paint (`content-visibility`). |
+| Text and code over 3,000 lines | Windowed blocks of lines, with line numbers, search and print over the whole file. Code over 64 KB is highlighted in a worker, 500 lines at a time. |
+| JSON | A flat tree of rows, windowed; every node can be expanded and searched. |
+| PowerPoint over 30 slides | Only slides near the view are drawn; thumbnails, search and printing still cover every slide. |
+| Word | Pages off screen skip layout and paint (`content-visibility`). |
 
-Measured on the samples in our repository (a 100,000-row workbook): browser memory went from 521 MB to 188 MB with streaming, and the longest main-thread task from 0.79 s to 0.23 s with the worker.
+Measured on the samples in our repository:
+
+- A 100,000-row workbook: browser memory from 521 MB to 41 MB (streaming, then packed cells), the copy from the worker from 148 ms to 28 ms, and the longest main-thread task from 0.79 s to 0.23 s.
+- A three-sheet workbook with two 50,000-row sheets: first sheet on screen in 0.5 s instead of 0.94 s.
+- A 3,000-column sheet: under 200 columns in the page at a time.
+- A 250 KB code file: colours in 0.6 s instead of 1.4 s, with no main-thread freeze over 50 ms.
+- A 200-slide deck: 765 elements in the page instead of 6,841; heap 8 MB instead of 23 MB.
 
 Use `maxBytes` to refuse files you do not want to open at all.
