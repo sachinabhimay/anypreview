@@ -18,11 +18,23 @@ export interface ZipEntry {
   method: number;
   /** Offset of the local file header. */
   offset: number;
+  /** General-purpose flags (bit 0 encrypted, bit 3 data descriptor, bit 11 UTF-8 name). */
+  flags: number;
+  /** CRC-32 of the uncompressed data, as stored. */
+  crc32: number;
+  /** Offset of this entry's central directory record. */
+  centralOffset: number;
+  /** Sizes or the offset are stored in a ZIP64 extra field. */
+  zip64: boolean;
 }
 
 export interface ZipArchive {
   entries: ZipEntry[];
   comment?: string;
+  /** Where the central directory starts (the end of the last entry's data). */
+  centralDirectoryOffset: number;
+  /** Where the end-of-central-directory record starts. */
+  endOffset: number;
 }
 
 const EOCD = 0x06054b50;
@@ -84,6 +96,8 @@ export function readZip(bytes: Uint8Array): ZipArchive {
     const extraLen = v.getUint16(p + 30, true);
     const commentLen = v.getUint16(p + 32, true);
     let offset = v.getUint32(p + 42, true);
+    const crc = v.getUint32(p + 16, true);
+    const zip64 = size === 0xffffffff || compressedSize === 0xffffffff || offset === 0xffffffff;
     const nameBytes = bytes.subarray(p + 46, p + 46 + nameLen);
     // Bit 11: UTF-8 names. Older archivers used the DOS code page; ASCII is the common case.
     const path = (flags & 0x800 ? new TextDecoder().decode(nameBytes) : latin1(nameBytes)).replace(/\\/g, '/');
@@ -106,10 +120,10 @@ export function readZip(bytes: Uint8Array): ZipArchive {
       }
       e += 4 + len;
     }
-    entries.push({ path, isDirectory: path.endsWith('/'), size, compressedSize, modified: dosDate(date, time), encrypted: !!(flags & 1), method, offset });
+    entries.push({ path, isDirectory: path.endsWith('/'), size, compressedSize, modified: dosDate(date, time), encrypted: !!(flags & 1), method, offset, flags, crc32: crc, centralOffset: p, zip64 });
     p = extraEnd + commentLen;
   }
-  return { entries, comment };
+  return { entries, comment, centralDirectoryOffset: cdOffset, endOffset: eocd };
 }
 
 /**

@@ -155,7 +155,6 @@ export interface RendererInfo {
   searchIndex?: SearchIndex;
   /** What to print. Without it the viewer prints a copy of what is on screen. */
   print?: () => PrintJob | Promise<PrintJob>;
-  [key: string]: unknown;
 }
 
 export interface RendererDefinition {

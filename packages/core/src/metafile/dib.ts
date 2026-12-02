@@ -4,23 +4,9 @@
  * passes embedded JPEG/PNG through. Our own small PNG encoder (fflate for zlib).
  */
 import { zlibSync } from 'fflate';
+import { crc32 } from '../util/crc32';
 
 const MAX_PIXELS = 40_000_000;
-
-let crcTable: Uint32Array | undefined;
-function crc32(data: Uint8Array): number {
-  if (!crcTable) {
-    crcTable = new Uint32Array(256);
-    for (let n = 0; n < 256; n++) {
-      let c = n;
-      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-      crcTable[n] = c >>> 0;
-    }
-  }
-  let c = ~0;
-  for (let i = 0; i < data.length; i++) c = crcTable[(c ^ data[i]!) & 0xff]! ^ (c >>> 8);
-  return ~c >>> 0;
-}
 
 /** RGBA pixels (row-major, top-down) → PNG bytes. */
 function encodePng(width: number, height: number, rgba: Uint8Array): Uint8Array {

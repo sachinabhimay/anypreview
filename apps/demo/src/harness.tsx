@@ -1,6 +1,6 @@
 // Bare viewer used by the visual regression tests: renders one file full-window and reports status.
 //   /harness.html?file=/corpus/poi/sample.docx&theme=light&toolbar=0[&password=...][&remember=1][&lang=pseudo|pseudo-rtl][&locale=ar]
-//   [&ui=custom][&slot=toolbar][&links=intercept][&workers=0|broken]
+//   [&ui=custom][&slot=toolbar][&toolbar=custom][&links=intercept][&workers=0|broken]
 import { createRoot } from 'react-dom/client';
 import '@anypreview/react/styles.css';
 import '@anypreview/react/office-fonts';
@@ -28,7 +28,11 @@ createRoot(document.getElementById('root')!).render(
     source={file}
     theme={theme}
     password={params.get('password') ?? undefined}
-    toolbar={params.get('toolbar') === '1'}
+    toolbar={
+      params.get('toolbar') === 'custom'
+        ? { start: ['fileName'], center: [], end: ['zoom', 'separator', { id: 'hello', render: () => <button className="dp-btn test-item">Hi</button> }] }
+        : params.get('toolbar') === '1'
+    }
     rememberPosition={params.get('remember') === '1'}
     // Worker checks: off, or ones that fail to load (the viewer must fall back).
     workers={params.get('workers') !== '0'}

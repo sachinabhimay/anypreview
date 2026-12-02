@@ -14,7 +14,7 @@ export {
 export { decodeText, detectEncoding, looksBinary, readBom } from './text/decode';
 export type { DecodedText, TextEncodingName } from './text/decode';
 export { parseCsv, detectDelimiter, scoreDelimiters, CSV_DELIMITERS } from './csv/parse';
-export type { CsvParseOptions, CsvParseResult, DelimiterScore } from './csv/parse';
+export type { CsvParseOptions, CsvParseResult, CsvSource, DelimiterScore } from './csv/parse';
 export { loadSource } from './load';
 export type { DocSource, LoadOptions, LoadedFile, RangeOptions, RemoteFile } from './load';
 export { parseXml, element, elements, attr, numAttr, boolAttr, textContent, localName, path as xmlPath, decodeEntities } from './xml/parse';

@@ -5,6 +5,7 @@ import { DocViewerSearchBar, DocViewerSidebar, DocViewerToolbar } from './parts'
 import type { SidebarTab } from './Sidebar';
 import type { SearchOptions } from './search';
 import type { OutlineItem, Zoom } from './types';
+import type { ToolbarLayout } from './Toolbar';
 
 export { ZOOM_STEPS } from './controller';
 
@@ -18,8 +19,11 @@ export interface DocViewerSlots {
 }
 
 export interface DocViewerProps extends DocViewerOptions {
-  /** Show the toolbar (default true). */
-  toolbar?: boolean;
+  /**
+   * Show the toolbar (default true), or choose and order its items: built-ins by id, separators and
+   * your own `{ id, render }` items, in `start`, `center` and `end` regions. See `DEFAULT_TOOLBAR`.
+   */
+  toolbar?: boolean | ToolbarLayout;
   className?: string;
   style?: CSSProperties;
   slots?: DocViewerSlots;
@@ -103,7 +107,7 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
   return (
     <I18nContext.Provider value={viewer.i18n}>
       <div {...rootProps(viewer, className)} style={style}>
-        {toolbar && part('toolbar', <DocViewerToolbar viewer={viewer} />)}
+        {toolbar !== false && part('toolbar', <DocViewerToolbar viewer={viewer} layout={toolbar === true ? undefined : toolbar} />)}
         {part('searchBar', <DocViewerSearchBar viewer={viewer} />)}
         <div className="dp-main">
           {part('sidebar', <DocViewerSidebar viewer={viewer} />)}
