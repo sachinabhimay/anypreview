@@ -25,7 +25,7 @@ The type is detected from the file's bytes, so a missing or wrong extension does
     mimeType: { type: 'string', description: 'MIME type hint for detection.' },
     type: { type: 'DocKind', description: 'Force a document kind and skip detection.' },
     theme: { type: "'auto' | 'light' | 'dark'", default: "'auto'", description: 'Colour scheme. Override any --dp-* CSS variable to restyle.' },
-    toolbar: { type: 'boolean', default: 'true', description: 'Show the toolbar.' },
+    toolbar: { type: 'boolean | ToolbarLayout', default: 'true', description: 'Show the toolbar, or choose and order its items. See Toolbar layout.' },
     defaultZoom: { type: "'auto' | 'fit-width' | 'fit-page' | 'actual' | number", default: "'auto'", description: 'Zoom when a file opens. Numbers are scale factors (1 = 100%).' },
     defaultSidebar: { type: "boolean | 'pages' | 'outline'", default: 'false', description: 'Open the side panel with thumbnails or the outline.' },
     rememberPosition: { type: 'boolean | { key, storage, limit }', default: 'false', description: 'Reopen documents where the reader left off. See Remember position.' },
@@ -41,6 +41,7 @@ The type is detected from the file's bytes, so a missing or wrong extension does
     dir: { type: "'ltr' | 'rtl'", description: 'UI direction, overriding the locale.' },
     renderers: { type: 'RendererDefinition[]', description: 'Replace or extend the built-in renderers (defaultRenderers is exported).' },
     slots: { type: 'DocViewerSlots', description: 'Replace parts of the stock UI: toolbar, searchBar, sidebar, loading, error.' },
+    shortcuts: { type: 'Partial<Record<CommandId, Shortcut[] | false>>', description: 'Rebind or turn off keyboard shortcuts (experimental). See Keyboard.' },
   }}
 />
 
@@ -87,3 +88,40 @@ The handle has `goTo`, `next`, `prev`, `setZoom`, `zoomIn`, `zoomOut`, `rotate`,
 | Ctrl/⌘ + 0 | Reset zoom |
 | Ctrl/⌘ + P | Print the document, not the page around it |
 | Arrow keys | Scroll; in spreadsheets, move between cells |
+
+Shortcuts only work while focus is inside the viewer. To change them, pass `shortcuts` with new key
+combinations for a command, or `false` to turn its keys off. `mod` means Ctrl, or ⌘ on Apple devices:
+
+```tsx
+<DocViewer
+  source={file}
+  shortcuts={{
+    print: false, // leave Ctrl/⌘+P to the browser
+    findNext: [{ key: 'F3' }, { key: 'g', mod: true }],
+  }}
+/>
+```
+
+Commands: `print`, `find`, `findNext`, `findPrevious`, `nextPage`, `previousPage`, `firstPage`,
+`lastPage`, `zoomIn`, `zoomOut`, `zoomReset`.
+
+## Toolbar layout
+
+Pass `toolbar` a layout to choose which items show, in which order, in three regions. Built-in
+items are named by id; items a document does not support are skipped. Add your own with
+`{ id, render }`; they join the toolbar's arrow-key navigation.
+
+```tsx
+<DocViewer
+  source={file}
+  toolbar={{
+    start: ['sidebar', 'fileName'],
+    center: ['pages'],
+    end: ['search', 'zoom', 'separator', 'print', { id: 'share', render: () => <ShareButton /> }],
+  }}
+/>
+```
+
+Built-in items: `sidebar`, `fileName`, `pages`, `search`, `zoom`, `rotate`, `download`, `print`,
+`fullscreen`, `separator`. The default is exported as `DEFAULT_TOOLBAR`. Regions you leave out keep
+their default items; pass `[]` to empty one.

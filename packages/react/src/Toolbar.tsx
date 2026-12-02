@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import type { DetectionResult } from '@anypreview/core';
 import { DownloadIcon, FileIcon, FullscreenIcon, PrintIcon, RotateIcon, ZoomInIcon, ZoomOutIcon } from './icons';
 import type { Zoom } from './types';
@@ -99,41 +99,72 @@ function PageBox({ page, pageCount, label, onGoTo }: { page: number; pageCount: 
   );
 }
 
-export function Toolbar(p: ToolbarProps) {
+/** Built-in toolbar items. */
+export type ToolbarItemId = 'sidebar' | 'fileName' | 'pages' | 'search' | 'zoom' | 'rotate' | 'download' | 'print' | 'fullscreen' | 'separator';
+
+/** An item of the app's own, drawn in the toolbar's flow (and its arrow-key order). */
+export interface CustomToolbarItem {
+  id: string;
+  render: () => ReactNode;
+}
+
+export type ToolbarItem = ToolbarItemId | CustomToolbarItem;
+
+/** What the toolbar shows, in three regions. Items the document does not support are skipped. */
+export interface ToolbarLayout {
+  start?: ToolbarItem[];
+  center?: ToolbarItem[];
+  end?: ToolbarItem[];
+}
+
+export const DEFAULT_TOOLBAR: Required<ToolbarLayout> = {
+  start: ['sidebar', 'fileName'],
+  center: ['pages'],
+  end: ['search', 'zoom', 'rotate', 'download', 'print', 'fullscreen'],
+};
+
+export function Toolbar({ layout, ...p }: ToolbarProps & { layout?: ToolbarLayout }) {
   // Viewers without fit modes treat any mode as 100%.
   const zoomValue = typeof p.zoom === 'number' ? String(p.zoom) : p.canFit ? p.zoom : '1';
   const { m, pct } = useI18n();
   const presetMatch = typeof p.zoom === 'number' && PRESETS.some((v) => Math.abs(v - (p.zoom as number)) < 1e-6);
-  return (
-    <div className="dp-toolbar" role="toolbar" aria-label={m.documentControls} onKeyDown={onToolbarKeyDown}>
-      <div className="dp-toolbar__title">
-        {p.canSidebar ? (
-          <button type="button" className="dp-btn" onClick={p.onToggleSidebar} aria-label={m.toggleSidePanel} aria-pressed={p.sidebarOpen} title={m.sidePanelTitle}>
+
+  const builtIn = (id: ToolbarItemId, key: string): ReactNode => {
+    switch (id) {
+      case 'sidebar':
+        return p.canSidebar ? (
+          <button key={key} type="button" className="dp-btn" onClick={p.onToggleSidebar} aria-label={m.toggleSidePanel} aria-pressed={p.sidebarOpen} title={m.sidePanelTitle}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
               <rect x="2" y="2.5" width="12" height="11" rx="1.5" />
               <path d="M6 2.5v11" />
             </svg>
           </button>
         ) : (
-          <FileIcon />
-        )}
-        <span className="dp-toolbar__name" title={p.fileName}>
-          {p.fileName ?? m.untitled}
-        </span>
-        {p.detection && <span className="dp-badge">{p.detection.ext.toUpperCase()}</span>}
-      </div>
-      {p.page !== undefined && p.pageCount !== undefined && p.pageCount > 1 && <PageBox page={p.page} pageCount={p.pageCount} label={p.pageLabel} onGoTo={p.onGoTo} />}
-      <div className="dp-toolbar__actions">
-        {p.canSearch && (
-          <button type="button" className="dp-btn" onClick={p.onToggleSearch} aria-label={m.find} aria-pressed={p.searchOpen} title={m.findShortcut}>
+          <FileIcon key={key} />
+        );
+      case 'fileName':
+        return (
+          <Fragment key={key}>
+            <span className="dp-toolbar__name" title={p.fileName}>
+              {p.fileName ?? m.untitled}
+            </span>
+            {p.detection && <span className="dp-badge">{p.detection.ext.toUpperCase()}</span>}
+          </Fragment>
+        );
+      case 'pages':
+        return p.page !== undefined && p.pageCount !== undefined && p.pageCount > 1 ? <PageBox key={key} page={p.page} pageCount={p.pageCount} label={p.pageLabel} onGoTo={p.onGoTo} /> : null;
+      case 'search':
+        return p.canSearch ? (
+          <button key={key} type="button" className="dp-btn" onClick={p.onToggleSearch} aria-label={m.find} aria-pressed={p.searchOpen} title={m.findShortcut}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
               <circle cx="7" cy="7" r="4.5" />
               <path d="M10.5 10.5 14 14" strokeLinecap="round" />
             </svg>
           </button>
-        )}
-        {p.canZoom && (
-          <>
+        ) : null;
+      case 'zoom':
+        return p.canZoom ? (
+          <Fragment key={key}>
             <button type="button" className="dp-btn" onClick={p.onZoomOut} aria-label={m.zoomOut} title={`${m.zoomOut} (Ctrl −)`}>
               <ZoomOutIcon />
             </button>
@@ -163,27 +194,44 @@ export function Toolbar(p: ToolbarProps) {
             <button type="button" className="dp-btn" onClick={p.onZoomIn} aria-label={m.zoomIn} title={`${m.zoomIn} (Ctrl +)`}>
               <ZoomInIcon />
             </button>
-          </>
-        )}
-        {p.canRotate && (
-          <button type="button" className="dp-btn" onClick={p.onRotate} aria-label={m.rotate} title={m.rotate}>
+          </Fragment>
+        ) : null;
+      case 'rotate':
+        return p.canRotate ? (
+          <button key={key} type="button" className="dp-btn" onClick={p.onRotate} aria-label={m.rotate} title={m.rotate}>
             <RotateIcon />
           </button>
-        )}
-        {p.onDownload && (
-          <button type="button" className="dp-btn" onClick={p.onDownload} aria-label={m.download} title={m.download}>
+        ) : null;
+      case 'download':
+        return p.onDownload ? (
+          <button key={key} type="button" className="dp-btn" onClick={p.onDownload} aria-label={m.download} title={m.download}>
             <DownloadIcon />
           </button>
-        )}
-        {p.onPrint && (
-          <button type="button" className="dp-btn" onClick={p.onPrint} disabled={p.printing} aria-busy={p.printing || undefined} aria-label={m.print} title={m.printShortcut}>
+        ) : null;
+      case 'print':
+        return p.onPrint ? (
+          <button key={key} type="button" className="dp-btn" onClick={p.onPrint} disabled={p.printing} aria-busy={p.printing || undefined} aria-label={m.print} title={m.printShortcut}>
             <PrintIcon />
           </button>
-        )}
-        <button type="button" className="dp-btn" onClick={p.onFullscreen} aria-label={m.fullScreen} title={m.fullScreen}>
-          <FullscreenIcon />
-        </button>
-      </div>
+        ) : null;
+      case 'fullscreen':
+        return (
+          <button key={key} type="button" className="dp-btn" onClick={p.onFullscreen} aria-label={m.fullScreen} title={m.fullScreen}>
+            <FullscreenIcon />
+          </button>
+        );
+      case 'separator':
+        return <span key={key} className="dp-toolbar__sep" role="separator" aria-orientation="vertical" />;
+    }
+  };
+  const items = (list: ToolbarItem[]) => list.map((item, i) => (typeof item === 'string' ? builtIn(item, `${item}-${i}`) : <Fragment key={`${item.id}-${i}`}>{item.render()}</Fragment>));
+  const { start, center, end } = { ...DEFAULT_TOOLBAR, ...layout };
+
+  return (
+    <div className="dp-toolbar" role="toolbar" aria-label={m.documentControls} onKeyDown={onToolbarKeyDown}>
+      <div className="dp-toolbar__title">{items(start)}</div>
+      {items(center)}
+      <div className="dp-toolbar__actions">{items(end)}</div>
     </div>
   );
 }

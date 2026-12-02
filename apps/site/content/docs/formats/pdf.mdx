@@ -10,7 +10,8 @@ PDFs are drawn by [pdf.js](https://mozilla.github.io/pdf.js/), the engine inside
 ## Supported
 
 - Selectable and searchable text, with search covering every page from a background index.
-- Bookmarks as the outline, page thumbnails, links inside and out of the document.
+- Bookmarks as the outline, page thumbnails.
+- Links on the page: web links open in a new tab (reported through `onLinkClick`, and only `http`, `https`, `mailto` and `tel` links), and links within the document jump to their target. Notes show their text when clicked; their icon is built in, so nothing is fetched for it.
 - Encrypted files: the viewer asks for the password, or uses the `password` prop.
 - Zoom, fit to width or page, rotation, and printing every page at about 190 dpi, form fields included.
 

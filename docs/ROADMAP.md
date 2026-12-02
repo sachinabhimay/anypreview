@@ -35,6 +35,9 @@ Published: `@anypreview/core` and `@anypreview/react` 0.1.0 on npm; docs and pla
 | ✅ PowerPoint: unmount far slides in very long decks (200 slides: 765 elements instead of 6,841, heap 8 MB instead of 23 MB) | S |
 | ✅ JSON: flat, windowed tree, parsed in a worker (every node expandable and searchable; 43 MB file: heap 34 MB instead of 47 MB, first rows 0.4 s later) | M |
 
+### Editing (proposal)
+Opt-in editing with lossless saving: PDF forms and annotations, CSV cells, XLSX cell values, DOCX text. Architecture, ADRs, UX spec and phased plan (refactors R1–R8, then E0–E5) in [editing/](editing/README.md). Waiting for decisions before any code.
+
 ### 3. Phase 4: benchmarks and optimisation
 | Item | Size |
 | --- | --- |

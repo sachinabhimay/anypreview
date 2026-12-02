@@ -41,3 +41,33 @@ describe('detectDelimiter', () => {
     expect(detectDelimiter(input)).toBe(expected);
   });
 });
+
+describe('parseCsv sources', () => {
+  const slice = (text: string, r: ReturnType<typeof parseCsv>, i: number) => text.slice(r.source!.rowStarts[i], r.source!.rowEnds[i]);
+
+  it('records each row span, excluding line endings, including quoted newlines', () => {
+    const text = 'a,b\r\n"x\ny",2\r\n\r\nlast,1';
+    const r = parseCsv(text, { sources: true });
+    expect(r.rows).toEqual([['a', 'b'], ['x\ny', '2'], [''], ['last', '1']]);
+    expect([0, 1, 2, 3].map((i) => slice(text, r, i))).toEqual(['a,b', '"x\ny",2', '', 'last,1']);
+    expect(r.source).toMatchObject({ lineEnding: '\r\n', trailingNewline: false, quoting: 'minimal' });
+  });
+
+  it('detects the line ending, trailing newline and quote-everything style', () => {
+    expect(parseCsv('"a","b"\n"1","2"\n', { sources: true }).source).toMatchObject({ lineEnding: '\n', trailingNewline: true, quoting: 'all' });
+    expect(parseCsv('a\rb\r', { sources: true }).source).toMatchObject({ lineEnding: '\r', trailingNewline: true });
+    expect(parseCsv('only', { sources: true }).source).toMatchObject({ lineEnding: '\r\n', trailingNewline: false });
+  });
+
+  it('rebuilds the original text exactly from the spans', () => {
+    const text = 'h1;h2\n"q;1";2\nx;"y ""z"""\n';
+    const r = parseCsv(text, { sources: true });
+    const s = r.source!;
+    const rebuilt = r.rows.map((_, i) => text.slice(s.rowStarts[i], s.rowEnds[i])).join(s.lineEnding) + (s.trailingNewline ? s.lineEnding : '');
+    expect(rebuilt).toBe(text);
+  });
+
+  it('leaves the result unchanged without the option', () => {
+    expect(parseCsv('a,b\n1,2').source).toBeUndefined();
+  });
+});

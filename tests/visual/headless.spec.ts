@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 /**
@@ -6,7 +8,8 @@ import { expect, test, type Page } from '@playwright/test';
  */
 
 async function open(page: Page, file: string, query = '') {
-  await page.goto(`/harness.html?file=${encodeURIComponent(`/samples/${file}`)}&theme=light${query}`);
+  const url = file.startsWith('/') ? file : `/samples/${file}`;
+  await page.goto(`/harness.html?file=${encodeURIComponent(url)}&theme=light${query}`);
   await page.waitForFunction(() => window.__dp?.status === 'loaded', null, { timeout: 25_000 });
   await page.waitForFunction(() => !document.querySelector('.dp-spinner'), null, { timeout: 25_000 });
   await page.waitForTimeout(800);
@@ -69,4 +72,37 @@ test('onLinkClick reports outbound links and can take them over', async ({ page 
   await page.locator('.dp-docx__page a[href^="http"]').first().click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __link?: string }).__link)).toMatch(/^https?:\/\/example\.com/);
   expect(await popup).toBeUndefined();
+});
+
+test('the toolbar can be laid out with built-in, separator and custom items', async ({ page }) => {
+  await open(page, 'report.pdf', '&toolbar=custom');
+  const bar = page.getByRole('toolbar');
+  await expect(bar.locator('.dp-toolbar__name')).toHaveText('report.pdf');
+  await expect(bar.getByRole('button', { name: 'Zoom in' })).toBeVisible();
+  await expect(bar.getByRole('separator')).toHaveCount(1);
+  await expect(bar.locator('.test-item')).toHaveText('Hi');
+  // Left out: page box, search, print, full screen.
+  await expect(bar.getByRole('button', { name: 'Print' })).toHaveCount(0);
+  await expect(bar.locator('.dp-toolbar__pages')).toHaveCount(0);
+  // Arrow keys move through custom items too.
+  await bar.getByRole('button', { name: 'Zoom in' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(bar.locator('.test-item')).toBeFocused();
+});
+
+const linkPdf = 'pdf.js/annotation-link-text-popup.pdf';
+test('links inside PDFs are clickable and reported through onLinkClick', async ({ page }) => {
+  test.skip(!existsSync(join(import.meta.dirname, '../../corpus/files', linkPdf)), 'corpus not downloaded');
+  await open(page, `/corpus/${linkPdf}`, '&links=intercept');
+  const link = page.locator('.annotationLayer .linkAnnotation a[href^="http"]');
+  await expect(link).toHaveAttribute('href', 'http://www.mozilla.org/');
+  await expect(link).toHaveAttribute('rel', /noopener/);
+  const popup = page.waitForEvent('popup', { timeout: 1500 }).catch(() => undefined);
+  await link.click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __link?: string }).__link)).toBe('http://www.mozilla.org/');
+  expect(await popup).toBeUndefined();
+  // The note's icon is drawn inline: nothing is fetched for it.
+  const icon = page.locator('.annotationLayer .textAnnotation img');
+  await expect(icon).toHaveAttribute('src', /^data:image\/svg\+xml,.*#annotation-/);
+  expect(await icon.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
 });

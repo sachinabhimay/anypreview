@@ -7,7 +7,7 @@ import { rootProps, ViewerBody, type BodySlots, type DocViewerController } from 
 import { I18nContext } from './messages';
 import { SearchBar } from './SearchBar';
 import { Sidebar } from './Sidebar';
-import { Toolbar } from './Toolbar';
+import { Toolbar, type ToolbarLayout } from './Toolbar';
 import type { SearchOptions } from './search';
 import type { OutlineItem, ThumbnailProvider } from './types';
 
@@ -29,11 +29,12 @@ export function DocumentSurface({ viewer, className, style, children, slots }: {
 }
 
 /** The stock toolbar for a controller. */
-export function DocViewerToolbar({ viewer }: { viewer: DocViewerController }) {
+export function DocViewerToolbar({ viewer, layout }: { viewer: DocViewerController; layout?: ToolbarLayout }) {
   const v = viewer;
   return (
     <I18nContext.Provider value={v.i18n}>
       <Toolbar
+        layout={layout}
         fileName={v.fileName}
         detection={v.detection}
         page={v.page}

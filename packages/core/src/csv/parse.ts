@@ -3,6 +3,25 @@ export interface CsvParseOptions {
   delimiter?: string;
   /** Stop after this many rows (the rest is reported as truncated). */
   maxRows?: number;
+  /**
+   * Also record where each row is in the text and how the file is written (line endings,
+   * quoting), so an editor can write it back changing only edited rows. Off by default.
+   */
+  sources?: boolean;
+}
+
+/** Where each row sits in the source text, and the file's writing style. */
+export interface CsvSource {
+  /** Text offset where row `i` starts. */
+  rowStarts: number[];
+  /** Text offset where row `i` ends, before its line ending. */
+  rowEnds: number[];
+  /** The most common line ending; `'\r\n'` when the file has a single line. */
+  lineEnding: '\r\n' | '\n' | '\r';
+  /** Whether the last row ends with a line ending. */
+  trailingNewline: boolean;
+  /** `'all'` when every field is quoted, otherwise `'minimal'` (only when needed). */
+  quoting: 'all' | 'minimal';
 }
 
 export interface CsvParseResult {
@@ -11,6 +30,8 @@ export interface CsvParseResult {
   truncated: boolean;
   /** Width of the widest row. */
   columnCount: number;
+  /** With `sources: true`. */
+  source?: CsvSource;
 }
 
 export const CSV_DELIMITERS = [',', '\t', ';', '|'] as const;
@@ -29,8 +50,20 @@ export function parseCsv(text: string, options: CsvParseOptions = {}): CsvParseR
   let fieldStart = true;
   let truncated = false;
   let columnCount = 0;
+  const sources = options.sources === true;
+  const rowStarts: number[] = [];
+  const rowEnds: number[] = [];
+  const endings = { '\r\n': 0, '\n': 0, '\r': 0 };
+  let fields = 0;
+  let quotedFields = 0;
+  let rowStart = 0;
 
-  const endRow = () => {
+  const endRow = (end: number) => {
+    if (sources) {
+      rowStarts.push(rowStart);
+      rowEnds.push(end);
+      fields += row.length + 1;
+    }
     row.push(field);
     rows.push(row);
     if (row.length > columnCount) columnCount = row.length;
@@ -59,13 +92,17 @@ export function parseCsv(text: string, options: CsvParseOptions = {}): CsvParseR
     if (c === '"' && fieldStart) {
       inQuotes = true;
       fieldStart = false;
+      quotedFields++;
     } else if (c === delimiter) {
       row.push(field);
       field = '';
       fieldStart = true;
     } else if (c === '\n' || c === '\r') {
+      const end = i;
       if (c === '\r' && text[i + 1] === '\n') i++;
-      endRow();
+      if (sources) endings[i > end ? '\r\n' : (c as '\n' | '\r')]++;
+      endRow(end);
+      rowStart = i + 1;
       if (rows.length >= maxRows) {
         truncated = i + 1 < n;
         break;
@@ -76,9 +113,13 @@ export function parseCsv(text: string, options: CsvParseOptions = {}): CsvParseR
     }
   }
   // Last row without a trailing newline.
-  if (!truncated && (field !== '' || row.length > 0)) endRow();
+  const unterminated = !truncated && (field !== '' || row.length > 0);
+  if (unterminated) endRow(n);
 
-  return { rows, delimiter, truncated, columnCount };
+  if (!sources) return { rows, delimiter, truncated, columnCount };
+  const lineEnding = (Object.keys(endings) as Array<keyof typeof endings>).reduce((a, b) => (endings[b] > endings[a] ? b : a), '\r\n');
+  const quoting = fields > 0 && quotedFields === fields ? 'all' : 'minimal';
+  return { rows, delimiter, truncated, columnCount, source: { rowStarts, rowEnds, lineEnding, trailingNewline: !unterminated && rows.length > 0, quoting } };
 }
 
 /** Count fields per line for a candidate delimiter, honouring quotes. */

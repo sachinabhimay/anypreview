@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AnnotationLayer,
   AnnotationMode,
   getDocument,
   PasswordResponses,
@@ -17,6 +18,7 @@ import { RemoteRangeTransport } from './remote';
 import { useI18n } from '../../messages';
 import type { PrintJob } from '../../print';
 import { toError, warn } from '../../util';
+import { createLinkService, NOTE_ICON_PATH, type ViewerLinkService } from './links';
 
 /** Above this the canvas gets too large on phones; text stays sharp enough. */
 const MAX_DEVICE_PIXEL_RATIO = 2;
@@ -149,6 +151,25 @@ function PdfDocumentView({ doc, remote, zoom, rotation, onInfo, registerNavigati
     [registerNavigation],
   );
   usePageTracking(rootRef, '.dp-pdf__page', doc.numPages, onInfo, register, 'page');
+
+  // Links inside the PDF: in-document jumps use the destination code above.
+  const links = useMemo(
+    () =>
+      createLinkService({
+        goToDestination: (d) => destRef.current?.(d),
+        goToPage: (to) => {
+          const root = rootRef.current;
+          if (!root) return;
+          const pages = [...root.querySelectorAll<HTMLElement>('.dp-pdf__page')];
+          // The page in view: the last one whose top has scrolled past the top of the view.
+          const top = root.closest('.dp-body')?.getBoundingClientRect().top ?? 0;
+          const current = Math.max(1, pages.filter((el) => el.getBoundingClientRect().top <= top + 1).length);
+          const n = Math.min(Math.max(1, typeof to === 'number' ? to : to(current, pages.length)), pages.length);
+          pages[n - 1]?.scrollIntoView({ block: 'start' });
+        },
+      }),
+    [],
+  );
 
   // Bookmarks, with the page each one points to.
   useEffect(() => {
@@ -292,7 +313,7 @@ function PdfDocumentView({ doc, remote, zoom, rotation, onInfo, registerNavigati
   return (
     <div ref={rootRef} className="dp-pdf">
       {Array.from({ length: doc.numPages }, (_, i) => (
-        <PdfPage key={i + 1} doc={doc} pageNumber={i + 1} scale={scale} rotation={rotation} active={active.has(i + 1)} estimate={estimate(i)} />
+        <PdfPage key={i + 1} doc={doc} pageNumber={i + 1} scale={scale} rotation={rotation} active={active.has(i + 1)} estimate={estimate(i)} links={links} />
       ))}
     </div>
   );
@@ -413,9 +434,26 @@ function renderPdfThumbnail(doc: PDFDocumentProxy, pageNumber: number, rotation:
   };
 }
 
-function PdfPage({ doc, pageNumber, scale, rotation, active, estimate }: { doc: PDFDocumentProxy; pageNumber: number; scale: number; rotation: number; active: boolean; estimate?: { w: number; h: number } }) {
+function PdfPage({
+  doc,
+  pageNumber,
+  scale,
+  rotation,
+  active,
+  estimate,
+  links,
+}: {
+  doc: PDFDocumentProxy;
+  pageNumber: number;
+  scale: number;
+  rotation: number;
+  active: boolean;
+  estimate?: { w: number; h: number };
+  links: ViewerLinkService;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
+  const annotationRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number; scale: number }>();
   const { m } = useI18n();
@@ -437,6 +475,7 @@ function PdfPage({ doc, pageNumber, scale, rotation, active, estimate }: { doc: 
       const canvas = canvasRef.current;
       if (canvas) canvas.width = canvas.height = 0;
       textRef.current?.replaceChildren();
+      annotationRef.current?.replaceChildren();
       setState();
       return;
     }
@@ -466,6 +505,19 @@ function PdfPage({ doc, pageNumber, scale, rotation, active, estimate }: { doc: 
       textDiv.replaceChildren();
       textLayer = new TextLayer({ textContentSource: page.streamTextContent(), container: textDiv, viewport });
       await textLayer.render();
+      if (cancelled) return;
+
+      // Links and notes over the page (form fields are still drawn into the canvas).
+      const annotationDiv = annotationRef.current;
+      if (annotationDiv) {
+        annotationDiv.replaceChildren();
+        const annotations = await page.getAnnotations({ intent: 'display' });
+        if (cancelled) return;
+        if (annotations.length) {
+          const layer = new AnnotationLayer({ div: annotationDiv, page, viewport, linkService: links as never, annotationStorage: doc.annotationStorage, accessibilityManager: undefined, annotationCanvasMap: undefined, annotationEditorUIManager: undefined, structTreeLayer: undefined, commentManager: undefined });
+          await layer.render({ viewport: viewport.clone({ dontFlip: true }), div: annotationDiv, annotations, page, linkService: links as never, annotationStorage: doc.annotationStorage, renderForms: false, enableScripting: false, imageResourcesPath: NOTE_ICON_PATH });
+        }
+      }
       if (!cancelled) setState('drawn');
     })().catch((err: unknown) => {
       if (err instanceof RenderingCancelledException || cancelled) return;
@@ -478,7 +530,7 @@ function PdfPage({ doc, pageNumber, scale, rotation, active, estimate }: { doc: 
       renderTask?.cancel();
       textLayer?.cancel();
     };
-  }, [doc, pageNumber, scale, rotation, active]);
+  }, [doc, pageNumber, scale, rotation, active, links]);
 
   // Until drawn at this scale, the page takes its estimated size.
   const shown = size && size.scale === scale * PixelsPerInch.PDF_TO_CSS_UNITS ? size : estimate ? { w: estimate.w * scale, h: estimate.h * scale, scale: scale * PixelsPerInch.PDF_TO_CSS_UNITS } : size;
@@ -503,6 +555,7 @@ function PdfPage({ doc, pageNumber, scale, rotation, active, estimate }: { doc: 
     >
       <canvas ref={canvasRef} style={shown ? { width: shown.w, height: shown.h } : undefined} />
       <div ref={textRef} className="textLayer" />
+      <div ref={annotationRef} className="annotationLayer" />
     </div>
   );
 }
