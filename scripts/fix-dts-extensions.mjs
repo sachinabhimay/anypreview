@@ -10,7 +10,9 @@ import { dirname, join, resolve } from 'node:path';
 
 const root = resolve(process.argv[2] ?? 'dist');
 const files = (dir) => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? files(join(dir, n)) : [join(dir, n)]));
-const SPEC = /(\bfrom\s+|\bimport\s*\(\s*|\bimport\s+)(['"])(\.{1,2}\/[^'"]*)\2/g;
+// Relative specifiers, including a bare `.` or `..` (TypeScript writes `import("..")` for types it
+// infers from the package's own index).
+const SPEC = /(\bfrom\s+|\bimport\s*\(\s*|\bimport\s+)(['"])(\.{1,2}(?:\/[^'"]*)?)\2/g;
 
 let changed = 0;
 for (const file of files(root).filter((f) => f.endsWith('.d.ts'))) {
