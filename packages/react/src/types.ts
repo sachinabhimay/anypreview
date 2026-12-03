@@ -149,6 +149,8 @@ export interface RendererEditing {
   mode: EditMode;
   /** Pass to `createEditSession` (author, history limit). */
   sessionOptions: EditSessionOptions;
+  /** Tables: what Enter does on a selected cell. */
+  enterBehavior: 'edit' | 'moveDown';
 }
 
 /** An editable renderer's session, reported through `onInfo({ editor })`. */

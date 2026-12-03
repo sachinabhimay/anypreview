@@ -11,6 +11,8 @@ Our own RFC 4180 parser handles quoted fields, embedded newlines and the delimit
 
 <LiveExample file="large.csv" height={380} caption="Live: 100,000 rows." />
 
+With `edit` on, cells, rows and columns can be edited like a spreadsheet and saved back in the file's own style, changing only the rows that were edited. See [Editing](/docs/guides/editing#csv-and-tsv).
+
 ## JSON
 
 A collapsible tree of objects and arrays. Search finds keys and values. Files of 512 KB and up are parsed in a Web Worker into a compact flat tree, and only the rows near the view are in the page, so every node of a large file can be expanded and searched. The raw view shows the document pretty-printed.

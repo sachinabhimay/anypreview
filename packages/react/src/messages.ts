@@ -72,6 +72,14 @@ export interface Messages {
   saveFailed: string;
   retry: string;
   dismiss: string;
+  insertRowAbove: string;
+  insertRowBelow: string;
+  deleteRows: string;
+  insertColumnLeft: string;
+  insertColumnRight: string;
+  deleteColumns: string;
+  cellEditor: (address: string) => string;
+  tableGrid: string;
 
   // ---- search ----
   searchPlaceholder: string;
@@ -282,6 +290,14 @@ export const en: Messages = {
   saveFailed: "Couldn't save your changes.",
   retry: 'Retry',
   dismiss: 'Dismiss',
+  insertRowAbove: 'Insert row above',
+  insertRowBelow: 'Insert row below',
+  deleteRows: 'Delete rows',
+  insertColumnLeft: 'Insert column left',
+  insertColumnRight: 'Insert column right',
+  deleteColumns: 'Delete columns',
+  cellEditor: (address) => `Cell ${address}`,
+  tableGrid: 'Table',
 
   searchPlaceholder: 'Find in document',
   searchStatus: (c, n) => `${c} of ${n}`,

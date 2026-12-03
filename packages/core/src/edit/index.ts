@@ -6,3 +6,6 @@ export { createEditSession } from './session';
 export type { BaseOp, ChangeSource, EditSession, EditSessionOptions, FormatDriver, SessionEvent, SessionState } from './session';
 export { patchZip } from '../zip/patch';
 export type { PatchZipOptions, ZipChange } from '../zip/patch';
+export { csvFromParsed, openCsv } from './csv';
+export type { CsvFile, CsvModel, CsvOp } from './csv';
+export { encodeText, EncodingError } from '../text/encode';

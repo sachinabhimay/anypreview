@@ -3091,3 +3091,60 @@ pre.dp-nb__input {
   flex: 1;
   min-width: 0;
 }
+
+/* ---------- editable tables ---------- */
+
+.dp-table-scroll:has(> table[role='grid']) {
+  /* Sticky header row and row numbers never hide the active cell. */
+  scroll-padding: 32px 0 0 48px;
+}
+
+.dp-table[role='grid'] {
+  outline: none;
+}
+
+.dp-table[role='grid'] td {
+  cursor: cell;
+  user-select: none;
+}
+
+.dp-table[role='grid'] td[data-selected] {
+  background: color-mix(in srgb, var(--dp-accent) 14%, transparent);
+}
+
+.dp-table[role='grid'] td[data-active] {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--dp-accent) 55%, transparent);
+}
+
+.dp-table[role='grid']:focus-visible td[data-active],
+.dp-table[role='grid']:focus td[data-active] {
+  box-shadow: inset 0 0 0 2px var(--dp-accent);
+}
+
+.dp-table td:has(> .dp-cell-editor) {
+  padding: 0;
+  overflow: visible;
+  box-shadow: inset 0 0 0 2px var(--dp-accent);
+}
+
+.dp-cell-editor {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 100%;
+  margin: 0;
+  padding: 4px 10px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: var(--dp-bg);
+  color: var(--dp-text);
+  font: inherit;
+  line-height: inherit;
+  white-space: pre;
+}
+
+.dp-csv-tools {
+  justify-content: flex-start;
+  gap: 2px;
+}

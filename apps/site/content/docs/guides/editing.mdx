@@ -8,7 +8,8 @@ Editing is being added format by format (see the [plan](https://github.com/sachi
 | Format | What can be edited |
 | --- | --- |
 | PDF | Form fields: text, check boxes, radio buttons, lists. Saved as an incremental update. |
-| Others | Coming: CSV cells, PDF annotations and signatures, Excel cell values, Word text. A [custom renderer](/docs/guides/custom-renderers) can use the same API, as shown below. |
+| CSV, TSV | Cells, rows and columns. Saved in the file's own style; untouched rows are kept byte for byte. |
+| Others | Coming: PDF annotations and signatures, Excel cell values, Word text. A [custom renderer](/docs/guides/custom-renderers) can use the same API, as shown below. |
 
 ## Turning it on
 
@@ -33,12 +34,35 @@ Nothing is stored or sent anywhere unless you handle `onSave`. Without it, Save 
 | `autoSave` | `'off'` (default), `'debounced'` (after `autoSaveDelay`, 2 s) or `'immediate'`. Failed saves are retried after 2 s, 4 s … up to a minute. Pending changes are saved when the page is hidden. |
 | `confirmLeave` | Ask before the page is closed or reloaded while there are unsaved changes. Off by default: apps with routers usually guard navigation themselves. |
 | `historyLimit` | Undo steps kept (100). |
+| `enterBehavior` | Tables: Enter on a selected cell starts editing it (`'edit'`, default, as in Google Sheets) or moves down (`'moveDown'`, as in Excel). |
 
 | Event | Meaning |
 | --- | --- |
 | `onSave(bytes, { fileName, mime })` | Store the edited file. Return a promise; reject it to report a failed save. |
 | `onChange({ source, ops })` | Every edit, undo and redo, as JSON operations. |
 | `onSaveStateChange(status)` | `'clean'`, `'unsaved'`, `'saving'`, `'saved'` or `'error'`. |
+
+## CSV and TSV
+
+In Editing mode the table works like a spreadsheet:
+
+| Keys | Action |
+| --- | --- |
+| Arrows, Home / End, Page Up / Page Down | Move; with Shift, select a range; with Ctrl/⌘, jump to the edge |
+| Typing | Replaces the cell; arrows then commit and move |
+| Enter, F2, double-click | Edit inside the cell (arrows move the caret) |
+| Enter / Shift+Enter, Tab / Shift+Tab | Commit and move down / up, right / left |
+| Alt/⌥ + Enter | Line break inside the cell |
+| Escape | Cancel the edit |
+| Delete / Backspace | Clear the selection / clear the cell and type |
+| Ctrl/⌘ + C, X, V | Copy and cut as tab-separated text and an HTML table; paste fills from the active cell, and a single value fills the whole selection |
+| Ctrl/⌘ + A | Select the whole table |
+
+Buttons above the table insert and delete rows and columns. Each commit, paste or clear is one undo step.
+
+Saving keeps the file as it was wherever it was not edited: untouched rows and their line breaks are copied byte for byte, edited rows are written with the file's delimiter, quoting style and line ending, and the file keeps its encoding (UTF-8, UTF-16 or Windows-1252) and byte-order mark. Values are stored exactly as typed (no number or date conversion). A character the file's encoding cannot hold stops the save with a message, keeping the changes. Files read only in part (over a million rows) cannot be edited, and the delimiter is fixed while editing.
+
+In Viewing mode the table can still be moved through, selected and copied.
 
 ## PDF forms
 

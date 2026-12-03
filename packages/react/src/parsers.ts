@@ -12,7 +12,8 @@ export const PARSERS = {
   pptx: (bytes: Uint8Array) => parsePptx(bytes),
   odp: (bytes: Uint8Array) => parseOdp(bytes),
   json: (bytes: Uint8Array, args: { encoding?: string }) => parseJsonTree(decodeText(bytes, args.encoding).text),
-  csv: (bytes: Uint8Array, args: { encoding?: string; delimiter?: string; maxRows?: number }) => parseCsv(decodeText(bytes, args.encoding).text, { delimiter: args.delimiter, maxRows: args.maxRows }),
+  csv: (bytes: Uint8Array, args: { encoding?: string; delimiter?: string; maxRows?: number; sources?: boolean }) =>
+    parseCsv(decodeText(bytes, args.encoding).text, { delimiter: args.delimiter, maxRows: args.maxRows, sources: args.sources }),
 };
 
 export type ParseKind = keyof typeof PARSERS;

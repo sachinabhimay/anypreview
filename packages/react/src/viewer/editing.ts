@@ -24,6 +24,8 @@ export interface EditOptions {
   confirmLeave?: boolean;
   /** Undo steps kept (default 100). */
   historyLimit?: number;
+  /** Tables: Enter on a cell starts editing it (default, as in Google Sheets) or moves down (as in Excel). */
+  enterBehavior?: 'edit' | 'moveDown';
 }
 
 export interface EditChange {
@@ -84,8 +86,9 @@ export function useRendererEditing(edit: boolean | EditOptions | undefined, mode
   const opts = editOptions(edit);
   const author = opts?.author;
   const historyLimit = opts?.historyLimit;
+  const enterBehavior = opts?.enterBehavior ?? 'edit';
   const sessionOptions = useMemo<EditSessionOptions>(() => ({ author, historyLimit }), [author, historyLimit]);
-  return useMemo(() => (opts ? { mode, sessionOptions } : undefined), [!!opts, mode, sessionOptions]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useMemo(() => (opts ? { mode, sessionOptions, enterBehavior } : undefined), [!!opts, mode, sessionOptions, enterBehavior]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 export function useEditMode(edit: boolean | EditOptions | undefined, resetKey: unknown) {
