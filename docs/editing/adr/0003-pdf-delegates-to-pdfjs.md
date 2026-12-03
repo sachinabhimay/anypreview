@@ -18,6 +18,13 @@ picks between wiring `AnnotationEditorUIManager` into our renderer and using pdf
 in edit mode; the result is recorded by amending this ADR. Saving uses `saveDocument()`;
 "Export flattened" is a separate action.
 
+**Amendment (E1a, December 2026):** pdf.js has no undo history for form fields (only its
+annotation editors have one), so form filling uses the session's own history: `renderers/pdf/forms.ts`
+records what pdf.js stores in `annotationStorage` before and after each change the reader makes
+(as an opaque `pdf.field` operation), writes the model back into the storage on undo and redo,
+and redraws the page. Saving still uses `saveDocument()`. Delegating history to pdf.js remains the
+plan for the annotation tools (E1b).
+
 ## Alternatives Considered
 - **Our own PDF writer and annotation model** — full control; months of work and a second PDF
   engine to secure.

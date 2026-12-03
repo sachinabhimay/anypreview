@@ -200,6 +200,58 @@ function makePdf() {
 }
 write('report.pdf', makePdf());
 
+// ---------- PDF form (AcroForm: text field, checkbox, radio group, drop-down) ----------
+function makeFormPdf() {
+  const esc = (s) => s.replace(/[\\()]/g, (c) => '\\' + c);
+  const text = (x, y, size, font, s) => `BT /${font} ${size} Tf ${x} ${y} Td (${esc(s)}) Tj ET`;
+  const content = [
+    '0.1 0.12 0.18 rg',
+    text(50, 740, 20, 'F2', 'Registration form'),
+    text(50, 696, 12, 'F1', 'Name'),
+    text(50, 654, 12, 'F1', 'I agree to the terms'),
+    text(50, 614, 12, 'F1', 'Size'),
+    text(170, 614, 12, 'F1', 'S'), text(230, 614, 12, 'F1', 'M'), text(290, 614, 12, 'F1', 'L'),
+    text(50, 566, 12, 'F1', 'Country'),
+  ].join('\n');
+  const on = '0 g 3 3 10 10 re f';
+  // A round dot (four Bezier quarters) for the radio buttons' "on" look.
+  const dot = '0 g 12 8 m 12 10.21 10.21 12 8 12 c 5.79 12 4 10.21 4 8 c 4 5.79 5.79 4 8 4 c 10.21 4 12 5.79 12 8 c f';
+  const objs = [];
+  objs[1] = '<< /Type /Catalog /Pages 2 0 R /AcroForm 7 0 R >>';
+  objs[2] = '<< /Type /Pages /Kids [3 0 R] /Count 1 >>';
+  objs[3] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R /Annots [9 0 R 10 0 R 12 0 R 13 0 R 14 0 R 15 0 R] >>';
+  objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+  objs[5] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  objs[6] = `<< /Length ${Buffer.byteLength(content)} >>\nstream\n${content}\nendstream`;
+  objs[7] = '<< /Fields [9 0 R 10 0 R 11 0 R 15 0 R] /DA (/Helv 0 Tf 0 g) /DR << /Font << /Helv 4 0 R >> >> /NeedAppearances true >>';
+  objs[8] = '<< /Title (AnyPreview form sample) /Producer (AnyPreview make-samples) >>';
+  const widget = '/Type /Annot /Subtype /Widget /F 4 /P 3 0 R';
+  objs[9] = `<< ${widget} /FT /Tx /T (name) /TU (Name) /Rect [170 688 450 712] /DA (/Helv 12 Tf 0 g) /V (Ada Lovelace) /MK << /BC [0.6 0.6 0.6] >> >>`;
+  objs[10] = `<< ${widget} /FT /Btn /T (agree) /TU (I agree to the terms) /Rect [190 650 206 666] /V /Off /AS /Off /MK << /BC [0 0 0] >> /AP << /N << /Yes 16 0 R /Off 17 0 R >> >> >>`;
+  objs[11] = '<< /FT /Btn /Ff 49152 /T (size) /V /M /Kids [12 0 R 13 0 R 14 0 R] >>';
+  ['S', 'M', 'L'].forEach((v, i) => {
+    const x = 150 + i * 60;
+    objs[12 + i] = `<< ${widget} /Parent 11 0 R /TU (Size ${v}) /Rect [${x} 610 ${x + 16} 626] /AS /${v === 'M' ? 'M' : 'Off'} /MK << /BC [0 0 0] >> /AP << /N << /${v} 18 0 R /Off 17 0 R >> >> >>`;
+  });
+  objs[15] = `<< ${widget} /FT /Ch /Ff 131072 /T (country) /TU (Country) /Rect [170 560 330 582] /DA (/Helv 12 Tf 0 g) /Opt [(India) (Germany) (Japan)] /V (Germany) /MK << /BC [0.6 0.6 0.6] >> >>`;
+  objs[16] = `<< /Type /XObject /Subtype /Form /BBox [0 0 16 16] /Length ${on.length} >>\nstream\n${on}\nendstream`;
+  objs[17] = '<< /Type /XObject /Subtype /Form /BBox [0 0 16 16] /Length 0 >>\nstream\n\nendstream';
+  objs[18] = `<< /Type /XObject /Subtype /Form /BBox [0 0 16 16] /Length ${dot.length} >>\nstream\n${dot}\nendstream`;
+
+  let pdf = '%PDF-1.7\n%\xE2\xE3\xCF\xD3\n';
+  const offsets = [];
+  for (let i = 1; i < objs.length; i++) {
+    offsets[i] = Buffer.byteLength(pdf, 'latin1');
+    pdf += `${i} 0 obj\n${objs[i]}\nendobj\n`;
+  }
+  const xref = Buffer.byteLength(pdf, 'latin1');
+  pdf += `xref\n0 ${objs.length}\n0000000000 65535 f \n`;
+  for (let i = 1; i < objs.length; i++) pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+  pdf += `trailer\n<< /Size ${objs.length} /Root 1 0 R /Info 8 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf, 'latin1');
+}
+write('form.pdf', makeFormPdf());
+
 // ---------- long PDF (virtualization): 500 pages, every 50th landscape, one rare word ----------
 function makeLongPdf(count = 500) {
   const esc = (s) => s.replace(/[\\()]/g, (c) => '\\' + c);
