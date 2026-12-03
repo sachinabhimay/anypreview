@@ -58,6 +58,11 @@
       "types": "./dist/office-fonts.d.ts",
       "import": "./dist/office-fonts.js"
     },
+    "./drafts-indexeddb": {
+      "@anypreview/source": "./src/drafts-indexeddb.ts",
+      "types": "./dist/drafts-indexeddb.d.ts",
+      "import": "./dist/drafts-indexeddb.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

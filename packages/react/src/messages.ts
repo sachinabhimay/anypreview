@@ -80,6 +80,9 @@ export interface Messages {
   deleteColumns: string;
   cellEditor: (address: string) => string;
   tableGrid: string;
+  draftFound: (when: string) => string;
+  draftRestore: string;
+  draftDiscard: string;
 
   // ---- search ----
   searchPlaceholder: string;
@@ -298,6 +301,9 @@ export const en: Messages = {
   deleteColumns: 'Delete columns',
   cellEditor: (address) => `Cell ${address}`,
   tableGrid: 'Table',
+  draftFound: (when) => `You have unsaved changes from ${when}.`,
+  draftRestore: 'Restore',
+  draftDiscard: 'Discard',
 
   searchPlaceholder: 'Find in document',
   searchStatus: (c, n) => `${c} of ${n}`,

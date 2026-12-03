@@ -34,6 +34,7 @@ Nothing is stored or sent anywhere unless you handle `onSave`. Without it, Save 
 | `autoSave` | `'off'` (default), `'debounced'` (after `autoSaveDelay`, 2 s) or `'immediate'`. Failed saves are retried after 2 s, 4 s … up to a minute. Pending changes are saved when the page is hidden. |
 | `confirmLeave` | Ask before the page is closed or reloaded while there are unsaved changes. Off by default: apps with routers usually guard navigation themselves. |
 | `historyLimit` | Undo steps kept (100). |
+| `drafts` | Keep unsaved changes so they survive a reload or a crash. See Drafts. |
 | `enterBehavior` | Tables: Enter on a selected cell starts editing it (`'edit'`, default, as in Google Sheets) or moves down (`'moveDown'`, as in Excel). |
 
 | Event | Meaning |
@@ -71,6 +72,31 @@ With editing on, a PDF with fillable fields (AcroForm) shows them as inputs that
 Saving writes the values with pdf.js as an **incremental update**: the original file's bytes come first, unchanged, and the new values are appended. Signatures over the original stay valid, and saving with every change undone returns the original file. Printing includes the values filled in.
 
 Not supported: XFA-only forms, and PDFs opened in pieces from a URL (large files read with range requests). Scripts in forms never run.
+
+## Drafts
+
+Unsaved changes can be kept as a draft, so a reload, a crash or a closed tab does not lose them. Drafts hold document content, so they are **off** until you give the viewer a store:
+
+```tsx
+import { indexedDbDraftStore } from '@anypreview/react/drafts-indexeddb';
+
+const drafts = indexedDbDraftStore({ name: `drafts-${userId}` });
+
+<DocViewer source={file} edit={{ drafts: { store: drafts, documentId: file.id } }} onSave={upload} />;
+```
+
+- A draft is written a second after the last change (`delay`), and when the page is hidden. It is removed when the changes are saved, discarded or all undone.
+- When the same file is opened again, a bar under the toolbar says *You have unsaved changes from …* with **Restore** and **Discard**. Drafts are never applied without asking, and are only offered for the exact same file (the key is `documentId` plus a fingerprint of the file's bytes).
+- Drafts expire after `ttl` (7 days).
+- The draft holds the changes as JSON operations, not a copy of the file, so it stays small.
+
+| Store | Where | Notes |
+| --- | --- | --- |
+| `indexedDbDraftStore({ name, ttl })` | This browser's IndexedDB, from `@anypreview/react/drafts-indexeddb` | Survives reloads. The browser may evict it under storage pressure, and Safari removes site data after seven days without a visit. Any script on your page can read it; call `clear()` when a user signs out. |
+| `memoryDraftStore()` | Memory, from `@anypreview/core/edit` | Survives the viewer unmounting (for example switching documents in a single-page app), not a reload. |
+| Your own | Anything with `get`, `put`, `delete` | For example, your server, or storage encrypted with a key of yours. |
+
+The headless controller exposes a waiting draft as `editing.draft` (`savedAt`, `restore()`, `discard()`).
 
 ## Keyboard
 

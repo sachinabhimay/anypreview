@@ -4,9 +4,9 @@
  * `onSave` gets the bytes; without it, saving downloads the file.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type { BaseOp, ChangeSource, EditSession, EditSessionOptions, SessionState } from '@anypreview/core/edit';
+import { DRAFT_SCHEMA, draftKey, usableDraft, type BaseOp, type ChangeSource, type DraftStore, type EditSession, type EditSessionOptions, type SessionState } from '@anypreview/core/edit';
 import type { EditMode, EditorHandle, RendererEditing } from '../types';
-import { downloadBytes, toError } from '../util';
+import { downloadBytes, toError, warn } from '../util';
 
 export type SaveStatus = 'clean' | 'unsaved' | 'saving' | 'saved' | 'error';
 
@@ -26,6 +26,29 @@ export interface EditOptions {
   historyLimit?: number;
   /** Tables: Enter on a cell starts editing it (default, as in Google Sheets) or moves down (as in Excel). */
   enterBehavior?: 'edit' | 'moveDown';
+  /**
+   * Keep unsaved changes as a draft so they survive a reload or a crash (off by default: drafts hold
+   * document content). On opening the same file again, the reader is offered to restore them.
+   */
+  drafts?: DraftOptions;
+}
+
+export interface DraftOptions {
+  /** Where drafts are kept: `memoryDraftStore()`, `indexedDbDraftStore()` or your own. */
+  store: DraftStore;
+  /** Identifies the document in your app (default: the file name). The file's fingerprint is added. */
+  documentId?: string;
+  /** How long a draft is kept (default 7 days). */
+  ttl?: number;
+  /** Quiet spell before a draft is written (default 1000 ms). */
+  delay?: number;
+}
+
+/** A draft found for this file, waiting for the reader to restore or discard it. */
+export interface DraftOffer {
+  savedAt: number;
+  restore: () => void;
+  discard: () => void;
 }
 
 export interface EditChange {
@@ -61,6 +84,8 @@ export interface EditingState {
   applyChanges: (ops: BaseOp[]) => void;
   /** The session itself, for custom editing UIs. */
   session: EditSession<unknown, BaseOp>;
+  /** Set while a draft from earlier is waiting to be restored or discarded. */
+  draft?: DraftOffer;
 }
 
 export interface EditingDeps {
@@ -72,6 +97,8 @@ export interface EditingDeps {
   onSave?: (bytes: Uint8Array, info: SaveInfo) => void | Promise<void>;
   onChange?: (change: EditChange) => void;
   onSaveStateChange?: (status: SaveStatus) => void;
+  /** Fingerprint of the original bytes (needed for drafts). */
+  fingerprint?: () => string;
 }
 
 const NO_STATE: SessionState<unknown> = { model: undefined, revision: 0, dirty: false, canUndo: false, canRedo: false };
@@ -193,6 +220,59 @@ export function useEditing(d: EditingDeps & { mode: EditMode; setMode: (m: EditM
     return () => window.removeEventListener('beforeunload', onLeave);
   }, [session, confirmLeave, state.dirty]);
 
+  // ---- drafts ----
+  const drafts = opts?.drafts;
+  const store = drafts?.store;
+  const key = useMemo(
+    () => (session && store && d.fingerprint ? draftKey(drafts?.documentId ?? d.fileName ?? 'document', d.fingerprint()) : undefined),
+    [session, store, drafts?.documentId, d.fileName], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const [offer, setOffer] = useState<{ savedAt: number; ops: BaseOp[] }>();
+  // Look for a draft when a document opens for editing.
+  useEffect(() => {
+    setOffer(undefined);
+    if (!session || !store || !key) return;
+    let alive = true;
+    Promise.resolve(store.get(key))
+      .then((draft) => {
+        if (!alive || !draft) return;
+        if (usableDraft(draft, key.slice(key.lastIndexOf('#') + 1), session.format)) setOffer({ savedAt: draft.savedAt, ops: draft.ops });
+        else void Promise.resolve(store.delete(key)).catch(() => undefined);
+      })
+      .catch((err: unknown) => warn('could not read the draft', err));
+    return () => {
+      alive = false;
+    };
+  }, [session, store, key]);
+  // Write the draft after a quiet spell while there are unsaved changes; remove it once there are
+  // none. Nothing is written while an earlier draft waits for the reader's decision.
+  const writeDraft = useCallback(() => {
+    if (!session || !store || !key) return;
+    const s = session.getState();
+    const now = Date.now();
+    const job = s.dirty
+      ? store.put(key, { schema: DRAFT_SCHEMA, fingerprint: key.slice(key.lastIndexOf('#') + 1), format: session.format, ops: session.exportChanges(), savedAt: now, expiresAt: now + (drafts?.ttl ?? 7 * 24 * 60 * 60 * 1000) })
+      : store.delete(key);
+    Promise.resolve(job).catch((err: unknown) => warn('could not keep the draft', err));
+  }, [session, store, key, drafts?.ttl]);
+  useEffect(() => {
+    if (!session || !store || !key || offer) return;
+    const timer = setTimeout(writeDraft, state.dirty ? (drafts?.delay ?? 1000) : 0);
+    return () => clearTimeout(timer);
+  }, [session, store, key, offer, state.revision, state.dirty, writeDraft, drafts?.delay]);
+  useEffect(() => {
+    if (!session || !store || !key || offer) return;
+    const flush = () => {
+      if (document.visibilityState === 'hidden') writeDraft();
+    };
+    window.addEventListener('pagehide', writeDraft);
+    document.addEventListener('visibilitychange', flush);
+    return () => {
+      window.removeEventListener('pagehide', writeDraft);
+      document.removeEventListener('visibilitychange', flush);
+    };
+  }, [session, store, key, offer, writeDraft]);
+
   if (!session || !d.editor) return undefined;
   return {
     mode: d.mode,
@@ -210,5 +290,22 @@ export function useEditing(d: EditingDeps & { mode: EditMode; setMode: (m: EditM
     exportChanges: () => session.exportChanges(),
     applyChanges: (ops) => session.applyChanges(ops),
     session,
+    draft: offer && {
+      savedAt: offer.savedAt,
+      restore: () => {
+        setOffer(undefined);
+        try {
+          session.applyChanges(offer.ops);
+        } catch (err) {
+          // The draft no longer fits this document (a different library version): drop it.
+          warn('could not restore the draft', err);
+          if (store && key) void Promise.resolve(store.delete(key)).catch(() => undefined);
+        }
+      },
+      discard: () => {
+        setOffer(undefined);
+        if (store && key) void Promise.resolve(store.delete(key)).catch(() => undefined);
+      },
+    },
   };
 }

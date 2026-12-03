@@ -3148,3 +3148,7 @@ pre.dp-nb__input {
   justify-content: flex-start;
   gap: 2px;
 }
+
+.dp-banner--info {
+  color: var(--dp-text);
+}

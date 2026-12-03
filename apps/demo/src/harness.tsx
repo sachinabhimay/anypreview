@@ -1,12 +1,13 @@
 // Bare viewer used by the visual regression tests: renders one file full-window and reports status.
 //   /harness.html?file=/corpus/poi/sample.docx&theme=light&toolbar=0[&password=...][&remember=1][&lang=pseudo|pseudo-rtl][&locale=ar]
 //   [&ui=custom][&slot=toolbar][&toolbar=custom][&links=intercept][&workers=0|broken]
-//   [&edit=1|lines][&mode=edit][&save=ok|fail|download][&autosave=debounced|immediate][&leave=1]
+//   [&edit=1|lines][&mode=edit][&save=ok|fail|download][&autosave=debounced|immediate][&leave=1][&drafts=idb][&docid=…]
 import { createRoot } from 'react-dom/client';
 import '@anypreview/react/styles.css';
 import '@anypreview/react/office-fonts';
 import { defaultRenderers, DocViewer, pseudoMessages, type DocViewerController, type ThemeMode } from '@anypreview/react';
 import { linesRenderer } from './LinesEditor';
+import { indexedDbDraftStore } from '@anypreview/react/drafts-indexeddb';
 import { CustomViewer } from './CustomViewer';
 
 /** A worker that fails to load, to check the viewer's fallbacks. */
@@ -39,6 +40,7 @@ const editParams = params.get('edit')
         autoSave: (params.get('autosave') ?? 'off') as 'off' | 'debounced' | 'immediate',
         autoSaveDelay: 300,
         confirmLeave: params.get('leave') === '1',
+        drafts: params.get('drafts') === 'idb' ? { store: indexedDbDraftStore({ name: 'anypreview-test-drafts' }), documentId: params.get('docid') ?? undefined, delay: 200 } : undefined,
       },
       onSave:
         params.get('save') === 'download'

@@ -115,6 +115,28 @@ export function DocViewerEditBanner({ viewer }: { viewer: DocViewerController })
   );
 }
 
+/**
+ * Shown under the toolbar when a draft from earlier was found for this file: restore it or discard
+ * it. Never applied without asking.
+ */
+export function DocViewerDraftBar({ viewer }: { viewer: DocViewerController }) {
+  const offer = viewer.editing?.draft;
+  if (!offer) return null;
+  const { m, locale } = viewer.i18n;
+  const when = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(offer.savedAt);
+  return (
+    <div className="dp-banner dp-banner--info" role="status">
+      <span className="dp-banner__text">{m.draftFound(when)}</span>
+      <button type="button" className="dp-btn dp-btn--primary" onClick={offer.restore}>
+        {m.draftRestore}
+      </button>
+      <button type="button" className="dp-btn" onClick={offer.discard}>
+        {m.draftDiscard}
+      </button>
+    </div>
+  );
+}
+
 /** The stock search bar; shows while the controller's search is open. */
 export function DocViewerSearchBar({ viewer }: { viewer: DocViewerController }) {
   if (!viewer.search.open) return null;

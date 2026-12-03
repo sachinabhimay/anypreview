@@ -26,7 +26,7 @@ import { useEditing, useEditMode, useRendererEditing, type EditChange, type Edit
 
 export { ZOOM_STEPS } from './viewer/view';
 export type { Command, CommandId, Shortcut, ShortcutOverrides } from './viewer/commands';
-export type { EditChange, EditingState, EditOptions, SaveInfo, SaveStatus } from './viewer/editing';
+export type { DraftOffer, DraftOptions, EditChange, EditingState, EditOptions, SaveInfo, SaveStatus } from './viewer/editing';
 export { ViewerBody, rootProps, type BodySlots } from './viewer/body';
 
 /** Everything that configures a viewer (all `<DocViewer>` props except its layout and look). */
@@ -311,6 +311,7 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
     onSave: options.onSave,
     onChange: (c) => callbacks.current.onChange?.(c),
     onSaveStateChange: (st) => callbacks.current.onSaveStateChange?.(st),
+    fingerprint: ready && !doc.remote ? () => fingerprint(doc.bytes) : undefined,
   });
   const editable = !!editing && editing.mode !== 'view';
 

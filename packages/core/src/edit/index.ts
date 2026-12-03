@@ -9,3 +9,5 @@ export type { PatchZipOptions, ZipChange } from '../zip/patch';
 export { csvFromParsed, openCsv } from './csv';
 export type { CsvFile, CsvModel, CsvOp } from './csv';
 export { encodeText, EncodingError } from '../text/encode';
+export { DRAFT_SCHEMA, draftKey, memoryDraftStore, usableDraft } from './drafts';
+export type { Draft, DraftStore } from './drafts';
