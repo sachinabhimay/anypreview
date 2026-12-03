@@ -7,7 +7,7 @@ Change a decision with a new ADR that supersedes the old one; do not rewrite acc
 | --- | --- | --- |
 | [0001](0001-document-session-owns-the-model.md) | A framework-free `EditSession` owns the model; renderers only draw it | Proposed |
 | [0002](0002-operations-and-history.md) | Edits are serialisable operations with inverses; history is an op log | Proposed |
-| [0003](0003-pdf-delegates-to-pdfjs.md) | PDF editing delegates to pdf.js behind one bridge module | Proposed |
+| [0003](0003-pdf-delegates-to-pdfjs.md) | PDF editing delegates to pdf.js behind one bridge module | Accepted |
 | [0004](0004-patch-not-rewrite.md) | Writers patch the original bytes; a ZIP patcher copies untouched entries raw | Proposed |
 | [0005](0005-pluggable-draft-store.md) | Drafts go through an optional, app-supplied `DraftStore` | Proposed |
 | [0006](0006-saving-and-autosave.md) | Saving is host-owned (`onSave`); autosave and save status in the library | Proposed |

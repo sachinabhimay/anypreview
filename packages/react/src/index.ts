@@ -21,6 +21,7 @@ export type {
   RendererEditing,
   EditMode,
   EditorHandle,
+  EditTool,
   ViewerOptions,
   PdfOptions,
   HtmlOptions,

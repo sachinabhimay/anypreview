@@ -83,6 +83,13 @@ export interface Messages {
   draftFound: (when: string) => string;
   draftRestore: string;
   draftDiscard: string;
+  editTools: string;
+  toolSelect: string;
+  toolHighlight: string;
+  toolFreeText: string;
+  toolInk: string;
+  toolStamp: string;
+  toolSignature: string;
 
   // ---- search ----
   searchPlaceholder: string;
@@ -304,6 +311,13 @@ export const en: Messages = {
   draftFound: (when) => `You have unsaved changes from ${when}.`,
   draftRestore: 'Restore',
   draftDiscard: 'Discard',
+  editTools: 'Editing tools',
+  toolSelect: 'Select',
+  toolHighlight: 'Highlight',
+  toolFreeText: 'Text',
+  toolInk: 'Draw',
+  toolStamp: 'Image',
+  toolSignature: 'Signature',
 
   searchPlaceholder: 'Find in document',
   searchStatus: (c, n) => `${c} of ${n}`,

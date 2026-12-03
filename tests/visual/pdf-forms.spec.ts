@@ -33,9 +33,10 @@ test('without editing, form fields stay part of the page image', async ({ page }
   await expect(page.getByRole('combobox', { name: 'Mode' })).toHaveCount(0);
 });
 
-test('a PDF without a form is not editable', async ({ page }) => {
+test('a PDF without a form can still be edited (annotations), with no fields to fill', async ({ page }) => {
   await open(page, 'report.pdf', '&edit=1');
-  await expect(page.getByRole('combobox', { name: 'Mode' })).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'Mode' })).toHaveValue('view');
+  await expect(page.locator('.annotationLayer input')).toHaveCount(0);
 });
 
 test('fields can be filled in Viewing mode; each change is one undo step', async ({ page }) => {

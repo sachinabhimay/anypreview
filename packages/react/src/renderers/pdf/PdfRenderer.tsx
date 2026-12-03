@@ -21,8 +21,13 @@ import { useI18n } from '../../messages';
 import type { PrintJob } from '../../print';
 import { toError, warn } from '../../util';
 import { createLinkService, NOTE_ICON_PATH, type ViewerLinkService } from './links';
-import { createEditSession, type BaseOp, type EditSession } from '@anypreview/core/edit';
-import { bindForms, formDriver, hasFormFields, type FieldOp, type FormModel } from './forms';
+import type { BaseOp, EditSession } from '@anypreview/core/edit';
+import type { PdfEditing, PdfTool } from './editing';
+import type { PdfEditors } from './editors';
+import type { EditTool } from '../../types';
+
+/** Tools offered in Editing mode (signatures need their own dialog first). */
+const PDF_TOOL_LIST: EditTool[] = ['select', 'highlight', 'freeText', 'ink', 'stamp'];
 
 /** Above this the canvas gets too large on phones; text stays sharp enough. */
 const MAX_DEVICE_PIXEL_RATIO = 2;
@@ -141,33 +146,52 @@ function PdfDocumentView({
 }: { doc: PDFDocumentProxy; data: Uint8Array; remote: boolean } & Pick<RendererProps, 'zoom' | 'rotation' | 'onInfo' | 'registerNavigation' | 'editing'>) {
   const rootRef = useRef<HTMLDivElement>(null);
 
-  // Form filling (E1a): with editing on, a PDF with AcroForm fields gets an edit session; its
-  // fields become fillable in every mode, as in Acrobat and Preview. PDFs read in pieces from a
-  // URL are not editable (the original bytes are not all here).
-  const [forms, setForms] = useState<EditSession<FormModel, FieldOp>>();
+  // Editing (E1a forms, E1b annotations): loaded only when editing is on. Every PDF can then be
+  // annotated, and form fields are fillable in every mode, as in Acrobat and Preview. PDFs read in
+  // pieces from a URL are not editable (the original bytes are not all here).
+  const [pdfEditing, setPdfEditing] = useState<PdfEditing>();
   const [formsVersion, setFormsVersion] = useState(0);
-  const sessionOptions = editing?.sessionOptions;
-  useEffect(() => {
-    if (!sessionOptions || remote) return;
-    let alive = true;
-    void hasFormFields(doc)
-      .then((has) => alive && has && setForms(createEditSession(formDriver(doc), data, {}, sessionOptions)))
-      .catch((err: unknown) => warn('could not read the PDF form', err));
-    return () => {
-      alive = false;
-      setForms(undefined);
-    };
-  }, [doc, data, remote, sessionOptions]);
+  const [tool, setToolState] = useState<EditTool>('select');
+  const editingOn = !!editing && !remote;
   useEffect(() => {
     const root = rootRef.current;
-    if (!forms || !root) return;
-    const unbind = bindForms(doc, forms, root, () => setFormsVersion((v) => v + 1));
-    onInfo?.({ editor: { session: forms as unknown as EditSession<unknown, BaseOp>, modes: ['view', 'edit'] } });
+    const scroller = root?.closest<HTMLElement>('.dp-body');
+    if (!editingOn || !root || !scroller) return;
+    let alive = true;
+    let made: PdfEditing | undefined;
+    import('./editing')
+      .then(({ createPdfEditing }) => {
+        if (!alive) return;
+        made = createPdfEditing(doc, data, root, scroller, () => setFormsVersion((v) => v + 1));
+        setPdfEditing(made);
+      })
+      .catch((err: unknown) => warn('PDF editing could not start', err));
     return () => {
-      unbind();
-      onInfo?.({ editor: undefined });
+      alive = false;
+      made?.destroy();
+      setPdfEditing(undefined);
+      setToolState('select');
     };
-  }, [doc, forms, onInfo]);
+  }, [doc, data, editingOn]);
+  const writable = !!editing && editing.mode !== 'view';
+  const setTool = useCallback(
+    (next: EditTool) => {
+      if (!pdfEditing) return;
+      setToolState(next);
+      void pdfEditing.editors.setTool(next as PdfTool);
+    },
+    [pdfEditing],
+  );
+  // Leaving Editing mode goes back to selecting.
+  useEffect(() => {
+    if (!writable && tool !== 'select') setTool('select');
+  }, [writable]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!pdfEditing) return;
+    onInfo?.({ editor: { session: pdfEditing.session as unknown as EditSession<unknown, BaseOp>, modes: ['view', 'edit'], tools: PDF_TOOL_LIST, tool, setTool } });
+  }, [pdfEditing, tool, setTool, onInfo]);
+  useEffect(() => () => onInfo?.({ editor: undefined }), [pdfEditing, onInfo]);
+
   const { m } = useI18n();
   // Fit modes are computed from the first page's size at 100%.
   const [natural, setNatural] = useState<{ w: number; h: number }>();
@@ -183,6 +207,8 @@ function PdfDocumentView({
     };
   }, [doc, rotation]);
   const scale = useFitScale(rootRef, zoom, natural, onInfo);
+  // Editors size and place themselves from the zoom.
+  useEffect(() => pdfEditing?.editors.setScale(scale), [pdfEditing, scale]);
 
   // Outline destinations scroll to the exact spot on the page, which needs the current scale.
   const destRef = useRef<(dest: unknown) => void>(undefined);
@@ -354,7 +380,7 @@ function PdfDocumentView({
   return (
     <div ref={rootRef} className="dp-pdf">
       {Array.from({ length: doc.numPages }, (_, i) => (
-        <PdfPage key={i + 1} doc={doc} pageNumber={i + 1} scale={scale} rotation={rotation} active={active.has(i + 1)} estimate={estimate(i)} links={links} forms={!!forms} formsVersion={formsVersion} />
+        <PdfPage key={i + 1} doc={doc} pageNumber={i + 1} scale={scale} rotation={rotation} active={active.has(i + 1)} estimate={estimate(i)} links={links} forms={!!pdfEditing} formsVersion={formsVersion} editors={pdfEditing?.editors} />
       ))}
     </div>
   );
@@ -485,6 +511,7 @@ function PdfPage({
   links,
   forms,
   formsVersion,
+  editors,
 }: {
   doc: PDFDocumentProxy;
   pageNumber: number;
@@ -497,6 +524,8 @@ function PdfPage({
   forms: boolean;
   /** Bumped when form values changed underneath the fields (undo, redo): redraw them. */
   formsVersion: number;
+  /** Annotation editors, while editing: each drawn page gets its editor layer. */
+  editors?: PdfEditors;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
@@ -512,9 +541,10 @@ function PdfPage({
     const annotations = await page.getAnnotations({ intent: 'display' });
     if (isCancelled()) return;
     div.replaceChildren();
-    if (!annotations.length) return;
+    if (!annotations.length) return undefined;
     const layer = new AnnotationLayer({ div, page, viewport, linkService: links as never, annotationStorage: doc.annotationStorage, accessibilityManager: undefined, annotationCanvasMap: canvases, annotationEditorUIManager: undefined, structTreeLayer: undefined, commentManager: undefined });
     await layer.render({ viewport: viewport.clone({ dontFlip: true }), div, annotations, page, linkService: links as never, annotationStorage: doc.annotationStorage, renderForms: forms, enableScripting: false, imageResourcesPath: NOTE_ICON_PATH });
+    return layer;
   };
   const [size, setSize] = useState<{ w: number; h: number; scale: number }>();
   const { m } = useI18n();
@@ -577,7 +607,10 @@ function PdfPage({
 
       // Links, notes and (when fillable) form fields over the page.
       drawnRef.current = { page, viewport, canvases };
-      await drawAnnotations(() => cancelled);
+      const annotationLayer = await drawAnnotations(() => cancelled);
+      if (cancelled) return;
+      // Annotation editors on this page (kept across redraws; updated to the new viewport).
+      if (editors && pageRef.current) await editors.attachPage(pageNumber - 1, { pageDiv: pageRef.current, textLayerDiv: textDiv, annotationLayer, viewport });
       if (!cancelled) setState('drawn');
     })().catch((err: unknown) => {
       if (err instanceof RenderingCancelledException || cancelled) return;
@@ -592,7 +625,7 @@ function PdfPage({
     };
     // `formsVersion`: form values changed underneath the fields (undo, redo). The whole page is
     // drawn again, because check boxes and radio buttons take their looks from the page render.
-  }, [doc, pageNumber, scale, rotation, active, links, forms, formsVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [doc, pageNumber, scale, rotation, active, links, forms, formsVersion, editors]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Until drawn at this scale, the page takes its estimated size.
   const shown = size && size.scale === scale * PixelsPerInch.PDF_TO_CSS_UNITS ? size : estimate ? { w: estimate.w * scale, h: estimate.h * scale, scale: scale * PixelsPerInch.PDF_TO_CSS_UNITS } : size;
@@ -615,7 +648,10 @@ function PdfPage({
           : undefined
       }
     >
-      <canvas ref={canvasRef} style={shown ? { width: shown.w, height: shown.h } : undefined} />
+      {/* pdf.js's draw layer (highlights, drawings) goes in here, over the bitmap. */}
+      <div className="canvasWrapper">
+        <canvas ref={canvasRef} style={shown ? { width: shown.w, height: shown.h } : undefined} />
+      </div>
       <div ref={textRef} className="textLayer" />
       <div ref={annotationRef} className="annotationLayer" />
     </div>

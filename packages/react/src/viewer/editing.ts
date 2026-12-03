@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { DRAFT_SCHEMA, draftKey, usableDraft, type BaseOp, type ChangeSource, type DraftStore, type EditSession, type EditSessionOptions, type SessionState } from '@anypreview/core/edit';
-import type { EditMode, EditorHandle, RendererEditing } from '../types';
+import type { EditMode, EditorHandle, EditTool, RendererEditing } from '../types';
 import { downloadBytes, toError, warn } from '../util';
 
 export type SaveStatus = 'clean' | 'unsaved' | 'saving' | 'saved' | 'error';
@@ -66,6 +66,10 @@ export interface EditingState {
   mode: EditMode;
   modes: EditMode[];
   setMode: (mode: EditMode) => void;
+  /** Tools for this format (empty when it has none), the active one, and a way to choose. */
+  tools: EditTool[];
+  tool: EditTool;
+  setTool: (tool: EditTool) => void;
   dirty: boolean;
   canUndo: boolean;
   canRedo: boolean;
@@ -278,6 +282,9 @@ export function useEditing(d: EditingDeps & { mode: EditMode; setMode: (m: EditM
     mode: d.mode,
     modes: d.editor.modes ?? ['view', 'edit'],
     setMode: d.setMode,
+    tools: d.editor.tools ?? [],
+    tool: d.editor.tool ?? 'select',
+    setTool: (tool) => d.editor?.setTool?.(tool),
     dirty: state.dirty,
     canUndo: state.canUndo,
     canRedo: state.canRedo,

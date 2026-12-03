@@ -1,6 +1,6 @@
 # Editing: delivery plan
 
-Status: R done (0.3.0); E0, E1a, E2 and E5 built (December 2026). Architecture in [`architecture.md`](architecture.md), decisions
+Status: R done (0.3.0); E0, E1a, E1b (without signatures), E2 and E5 built (December 2026). Architecture in [`architecture.md`](architecture.md), decisions
 in [`adr/`](adr/), UX in [`ux.md`](ux.md). Sizes: S ≤ 2 days, M ≤ 1 week, L ≤ 2 weeks, XL > 2 weeks.
 
 Every phase is a set of small PRs; each merges green (CI, Docker visual snapshots) and leaves the

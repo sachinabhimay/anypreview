@@ -7,9 +7,9 @@ Editing is being added format by format (see the [plan](https://github.com/sachi
 
 | Format | What can be edited |
 | --- | --- |
-| PDF | Form fields: text, check boxes, radio buttons, lists. Saved as an incremental update. |
+| PDF | Annotations (highlight, text, drawing, image) and form fields. Saved as an incremental update. |
 | CSV, TSV | Cells, rows and columns. Saved in the file's own style; untouched rows are kept byte for byte. |
-| Others | Coming: PDF annotations and signatures, Excel cell values, Word text. A [custom renderer](/docs/guides/custom-renderers) can use the same API, as shown below. |
+| Others | Coming: PDF signatures, Excel cell values, Word text. A [custom renderer](/docs/guides/custom-renderers) can use the same API, as shown below. |
 
 ## Turning it on
 
@@ -65,9 +65,21 @@ Saving keeps the file as it was wherever it was not edited: untouched rows and t
 
 In Viewing mode the table can still be moved through, selected and copied.
 
-## PDF forms
+## PDF
 
-With editing on, a PDF with fillable fields (AcroForm) shows them as inputs that can be filled in Viewing mode too, as in Acrobat and Preview. Each change (typing in a field, ticking a box, choosing a radio button or list entry) is one undo step.
+With editing on, every PDF can be annotated, and fillable fields (AcroForm) become inputs that can be filled in Viewing mode too, as in Acrobat and Preview.
+
+In Editing mode the toolbar has the annotation tools, drawn by pdf.js's own editors:
+
+| Tool | How |
+| --- | --- |
+| Select | Select, move, resize and delete annotations (the default) |
+| Highlight | Select text to highlight it; pick the colour on the highlight |
+| Text | Click on the page and type |
+| Draw | Draw with the mouse, pen or a finger |
+| Image | Add a picture from a file |
+
+Form changes and annotations share one undo history, newest first. Each form change (typing in a field, ticking a box, choosing a radio button or list entry) is one step; a drawing is two (the strokes, then the finished drawing), as in pdf.js. Annotations are saved as real PDF annotations, so they can be changed in Acrobat or Preview afterwards. Drafts keep form values; annotations are not part of drafts yet. Signatures are coming next.
 
 Saving writes the values with pdf.js as an **incremental update**: the original file's bytes come first, unchanged, and the new values are appended. Signatures over the original stay valid, and saving with every change undone returns the original file. Printing includes the values filled in.
 

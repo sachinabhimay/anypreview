@@ -3152,3 +3152,16 @@ pre.dp-nb__input {
 .dp-banner--info {
   color: var(--dp-text);
 }
+
+.dp-toolbar__tools {
+  display: flex;
+  gap: 2px;
+  padding-inline-end: 6px;
+  margin-inline-end: 4px;
+  border-inline-end: 1px solid var(--dp-border);
+}
+
+.dp-toolbar__tools [aria-checked='true'] {
+  background: color-mix(in srgb, var(--dp-accent) 18%, transparent);
+  color: var(--dp-accent);
+}

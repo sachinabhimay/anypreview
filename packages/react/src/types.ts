@@ -158,7 +158,15 @@ export interface EditorHandle {
   session: EditSession<unknown, BaseOp>;
   /** Modes this format offers (default view and edit). */
   modes?: EditMode[];
+  /** Tools this format offers in Editing mode (e.g. PDF: select, highlight, text, draw, image). */
+  tools?: EditTool[];
+  /** The active tool. */
+  tool?: EditTool;
+  setTool?: (tool: EditTool) => void;
 }
+
+/** Editing tools; `select` is the default one. */
+export type EditTool = 'select' | 'highlight' | 'freeText' | 'ink' | 'stamp' | 'signature';
 
 export interface RendererInfo {
   pageCount?: number;

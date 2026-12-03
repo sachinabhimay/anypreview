@@ -87,6 +87,9 @@ function toolbarEditing(v: DocViewerController): ToolbarEditing | undefined {
     status: e.saveStatus,
     onSave: () => void e.save().catch(() => undefined),
     titles: { undo: title(m.undo, 'undo'), redo: title(m.redo, 'redo'), save: title(m.save, 'save') },
+    tools: e.tools,
+    tool: e.tool,
+    onTool: e.setTool,
   };
 }
 

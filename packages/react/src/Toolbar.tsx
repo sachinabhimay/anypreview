@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import type { DetectionResult } from '@anypreview/core';
 import { DownloadIcon, FileIcon, FullscreenIcon, PrintIcon, RotateIcon, ZoomInIcon, ZoomOutIcon } from './icons';
-import type { EditMode, Zoom } from './types';
+import type { EditMode, EditTool, Zoom } from './types';
 import type { SaveStatus } from './viewer/editing';
 import { onToolbarKeyDown } from './a11y';
 import { useI18n, type Messages } from './messages';
@@ -53,7 +53,20 @@ export interface ToolbarEditing {
   onSave: () => void;
   /** Tooltips with the current shortcuts. */
   titles: { undo: string; redo: string; save: string };
+  tools: EditTool[];
+  tool: EditTool;
+  onTool: (tool: EditTool) => void;
 }
+
+/** Outline icons for the editing tools (16px, stroke = currentColor). */
+const TOOL_ICONS: Record<EditTool, string> = {
+  select: 'M4 2.5v10l3-3 2 4.5 1.8-.8-2-4.5H13z',
+  highlight: 'M3 13.5h10M5 11l1.5-4.5L11 2l3 3-4.5 4.5L5 11z',
+  freeText: 'M3 3.5h10M8 3.5v10M6 13.5h4',
+  ink: 'M2.5 12c2-4 4-1 5.5-3.5S10 3 13.5 4',
+  stamp: 'M2.5 3.5h11v9h-11zM2.5 10.5l3-3 3 3 2-2 3 3M10.5 6.5a.5.5 0 1 0 0-.01',
+  signature: 'M2.5 11c1.5-3 3-5 4-4s-1 4 1 3 2-3 3-2 1 2 3 1M2.5 13.5h11',
+};
 
 const PRESETS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 const MODES: Array<[Zoom, keyof Messages]> = [
@@ -129,6 +142,7 @@ export type ToolbarItemId =
   | 'download'
   | 'print'
   | 'fullscreen'
+  | 'tools'
   | 'undo'
   | 'redo'
   | 'mode'
@@ -154,7 +168,7 @@ export const DEFAULT_TOOLBAR: Required<ToolbarLayout> = {
   start: ['sidebar', 'fileName', 'saveStatus'],
   center: ['pages'],
   // Undo/redo, the mode and Save only appear while a document can be edited.
-  end: ['undo', 'redo', 'search', 'zoom', 'rotate', 'download', 'print', 'fullscreen', 'mode', 'save'],
+  end: ['tools', 'undo', 'redo', 'search', 'zoom', 'rotate', 'download', 'print', 'fullscreen', 'mode', 'save'],
 };
 
 export function Toolbar({ layout, ...p }: ToolbarProps & { layout?: ToolbarLayout }) {
@@ -262,6 +276,22 @@ export function Toolbar({ layout, ...p }: ToolbarProps & { layout?: ToolbarLayou
           <span key={key} className="dp-toolbar__status" data-status={e.status} role="status" aria-live="polite">
             {text}
           </span>
+        );
+      }
+      case 'tools': {
+        const e = p.editing;
+        if (!e || e.mode === 'view' || e.tools.length < 2) return null;
+        const names: Record<EditTool, string> = { select: m.toolSelect, highlight: m.toolHighlight, freeText: m.toolFreeText, ink: m.toolInk, stamp: m.toolStamp, signature: m.toolSignature };
+        return (
+          <div key={key} className="dp-toolbar__tools" role="radiogroup" aria-label={m.editTools}>
+            {e.tools.map((t) => (
+              <button key={t} type="button" className="dp-btn" role="radio" aria-checked={e.tool === t} aria-label={names[t]} title={names[t]} onClick={() => e.onTool(t)}>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d={TOOL_ICONS[t]} />
+                </svg>
+              </button>
+            ))}
+          </div>
         );
       }
       case 'undo':
