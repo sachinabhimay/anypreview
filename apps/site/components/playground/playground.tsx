@@ -1,8 +1,9 @@
 'use client';
-import { Check, Copy, FileUp, Link2 } from 'lucide-react';
+import { Check, Copy, Download, FileUp, Link2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DynamicCodeBlock } from 'fumadocs-ui/components/dynamic-codeblock';
-import { pseudoMessages, type DocSource, type DocViewerHandle, type Messages } from '@anypreview/react';
+import { pseudoMessages, type DocSource, type DocViewerHandle, type EditOptions, type Messages } from '@anypreview/react';
+import { indexedDbDraftStore } from '@anypreview/react/drafts-indexeddb';
 import { Viewer } from '@/components/viewer/doc-viewer';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,9 +29,34 @@ interface Options {
   rememberPosition: boolean;
   workers: boolean;
   htmlScripts: boolean;
+  edit: boolean;
+  editMode: 'view' | 'edit';
+  autoSave: 'off' | 'debounced';
+  drafts: boolean;
+  enterBehavior: 'edit' | 'moveDown';
 }
 
-const DEFAULTS: Options = { theme: 'auto', toolbar: true, zoom: 'auto', sidebar: 'closed', lang: 'en', rememberPosition: false, workers: true, htmlScripts: false };
+const DEFAULTS: Options = {
+  theme: 'auto',
+  toolbar: true,
+  zoom: 'auto',
+  sidebar: 'closed',
+  lang: 'en',
+  rememberPosition: false,
+  workers: true,
+  htmlScripts: false,
+  edit: false,
+  editMode: 'edit',
+  autoSave: 'off',
+  drafts: false,
+  enterBehavior: 'edit',
+};
+
+/** Drafts in this browser, for the playground only. */
+const draftStore = typeof indexedDB === 'undefined' ? undefined : indexedDbDraftStore({ name: 'anypreview-playground' });
+
+/** Samples that show editing best. */
+const EDITABLE = ['form.pdf', 'report.pdf', 'people.csv'];
 
 type Picked = { kind: 'sample'; file: string } | { kind: 'file'; file: File } | { kind: 'url'; url: string };
 
@@ -56,12 +82,22 @@ function codeFor(o: Options, picked: Picked): string {
   if (o.rememberPosition) props.push('rememberPosition');
   if (!o.workers) props.push('workers={false}');
   if (o.htmlScripts) props.push('html={{ allowScripts: true }}');
+  if (o.edit) {
+    const edit: string[] = [];
+    if (o.editMode === 'edit') edit.push("initialMode: 'edit'");
+    if (o.autoSave !== 'off') edit.push(`autoSave: '${o.autoSave}'`);
+    if (o.drafts) edit.push('drafts: { store: drafts, documentId: id }');
+    if (o.enterBehavior !== 'edit') edit.push(`enterBehavior: '${o.enterBehavior}'`);
+    props.push(edit.length ? `edit={{ ${edit.join(', ')} }}` : 'edit');
+    props.push('onSave={(bytes) => upload(bytes)}');
+  }
   const attrs = props.length > 2 ? `\n      ${props.join('\n      ')}\n    ` : ` ${props.join(' ')} `;
   const arg = picked.kind === 'file' ? '{ file }: { file: File }' : '';
   const names = o.lang === 'en' ? 'DocViewer' : 'DocViewer, pseudoMessages';
+  const extra = o.edit && o.drafts ? `import { indexedDbDraftStore } from '${pkg.react}/drafts-indexeddb';\n\nconst drafts = indexedDbDraftStore();\n` : '';
   return `import { ${names} } from '${pkg.react}';
 import '${pkg.react}/styles.css';
-
+${extra}
 export function Preview(${arg}) {
   return (
     <div style={{ height: 600 }}>
@@ -110,6 +146,7 @@ export function Playground() {
   const [copied, setCopied] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const viewer = useRef<DocViewerHandle>(null);
+  const [lastSaved, setLastSaved] = useState<{ bytes: Uint8Array; name: string; mime: string }>();
 
   useEffect(() => setPicked(readQuery()), []);
 
@@ -121,6 +158,32 @@ export function Playground() {
   const messages = useMemo<Partial<Messages> | undefined>(() => (options.lang === 'en' ? undefined : pseudoMessages({ rtl: options.lang === 'pseudo-rtl' })), [options.lang]);
   const html = useMemo(() => ({ allowScripts: options.htmlScripts }), [options.htmlScripts]);
   const code = codeFor(options, picked);
+  const edit = useMemo<EditOptions | undefined>(
+    () =>
+      options.edit
+        ? {
+            initialMode: options.editMode,
+            autoSave: options.autoSave,
+            drafts: options.drafts && draftStore ? { store: draftStore, documentId: fileName } : undefined,
+            enterBehavior: options.enterBehavior,
+          }
+        : undefined,
+    [options.edit, options.editMode, options.autoSave, options.drafts, options.enterBehavior, fileName],
+  );
+  const onSave = useCallback(
+    (bytes: Uint8Array, info: { fileName?: string; mime: string }) => {
+      setLastSaved({ bytes, name: info.fileName ?? 'document', mime: info.mime });
+      note(`save: ${info.fileName ?? 'document'}, ${(bytes.length / 1024).toFixed(1)} KB`);
+    },
+    [note],
+  );
+  const downloadSaved = () => {
+    if (!lastSaved) return;
+    const url = URL.createObjectURL(new Blob([lastSaved.bytes as BlobPart], { type: lastSaved.mime }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: lastSaved.name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   const pickSample = (file: string) => {
     setPicked({ kind: 'sample', file });
@@ -218,6 +281,52 @@ export function Playground() {
 
         <Separator />
 
+        <section className="flex flex-col gap-4" aria-labelledby="pg-editing">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="pg-editing" className="text-sm font-semibold">
+              Editing <span className="ml-1 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Experimental</span>
+            </h2>
+            <Switch id="pg-edit" aria-label="Turn editing on" checked={options.edit} onCheckedChange={(v) => set('edit', v)} />
+          </div>
+          {options.edit ? (
+            <>
+              <Field label="Open in">
+                <Choice label="Open in" value={options.editMode} onChange={(v) => set('editMode', v)} items={[['edit', 'Editing mode'], ['view', 'Viewing mode']]} />
+              </Field>
+              <Field label="Autosave">
+                <Choice label="Autosave" value={options.autoSave} onChange={(v) => set('autoSave', v)} items={[['off', 'Off'], ['debounced', 'After a pause']]} />
+              </Field>
+              <Field label="Enter in tables">
+                <Choice label="Enter in tables" value={options.enterBehavior} onChange={(v) => set('enterBehavior', v)} items={[['edit', 'Edits the cell'], ['moveDown', 'Moves down']]} />
+              </Field>
+              <Field label="Keep drafts in this browser" htmlFor="pg-drafts">
+                <Switch id="pg-drafts" checked={options.drafts} onCheckedChange={(v) => set('drafts', v)} />
+              </Field>
+              <Button variant="outline" size="sm" className="w-full justify-start" disabled={!lastSaved} onClick={downloadSaved}>
+                <Download />
+                {lastSaved ? `Download what was saved (${lastSaved.name})` : 'Save to download the edited file'}
+              </Button>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Try{' '}
+                {EDITABLE.map((f, i) => (
+                  <span key={f}>
+                    {i > 0 && (i === EDITABLE.length - 1 ? ' or ' : ', ')}
+                    <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={() => pickSample(f)}>
+                      {SAMPLES.find((x) => x.file === f)?.label ?? f}
+                      {f.endsWith('.csv') ? ' (CSV)' : ' (PDF)'}
+                    </button>
+                  </span>
+                ))}
+                : fill in fields, annotate, or edit cells. Saved files stay in this tab.
+              </p>
+            </>
+          ) : (
+            <p className="text-xs leading-relaxed text-muted-foreground">Annotate and fill in PDFs, and edit CSV and TSV tables, saving back to the same format.</p>
+          )}
+        </section>
+
+        <Separator />
+
         <section className="flex flex-col gap-3" aria-labelledby="pg-code">
           <div className="flex items-center justify-between">
             <h2 id="pg-code" className="text-sm font-semibold">
@@ -290,6 +399,10 @@ export function Playground() {
             onPageChange={(p, n) => note(`page: ${p} of ${n}`)}
             onZoomChange={(_z, s) => note(`zoom: ${Math.round(s * 100)}%`)}
             onSearchResults={(count, current, query) => query && note(`search “${query}”: ${count ? `${current + 1} of ${count}` : 'no matches'}`)}
+            edit={edit}
+            onSave={onSave}
+            onChange={(c) => note(`${c.source}: ${c.ops.map((o) => o.type).join(', ') || 'change'}`)}
+            onSaveStateChange={(st) => note(`save status: ${st}`)}
           />
         </div>
         {dragging && (

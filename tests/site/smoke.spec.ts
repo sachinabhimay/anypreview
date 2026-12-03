@@ -69,3 +69,28 @@ test('headless page: examples and reference render', async ({ page }) => {
     await expect(ex.locator('.dp-root').first()).toBeVisible({ timeout: 30_000 });
   }
 });
+
+test('playground: editing a PDF form saves a file to download, and shows the code', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/playground?sample=form.pdf');
+  await expect(page.locator('.dp-root')).toContainText('Registration form', { timeout: 30_000 });
+  await page.getByRole('switch', { name: 'Turn editing on' }).click();
+  const viewer = page.locator('.dp-root');
+  await expect(viewer.getByRole('combobox', { name: 'Mode' })).toHaveValue('edit');
+  await expect(viewer.getByRole('radiogroup', { name: 'Editing tools' })).toBeVisible();
+  await viewer.locator('.annotationLayer [data-element-id="9R"]').fill('Grace Hopper');
+  await viewer.getByRole('button', { name: 'Save' }).click();
+  await expect(viewer.locator('.dp-toolbar__status')).toHaveText('Saved');
+  await expect(page.getByRole('button', { name: /Download what was saved \(form\.pdf\)/ })).toBeEnabled();
+  await expect(page.getByRole('complementary', { name: 'Playground controls' }).locator('pre')).toContainText("edit={{ initialMode: 'edit' }}");
+  await expect(page.getByText('save: form.pdf')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('editing guide renders', async ({ page }) => {
+  await page.goto('/docs/guides/editing');
+  await expect(page.locator('h1')).toHaveText(/Editing/);
+  await expect(page.getByRole('heading', { name: 'Drafts' })).toBeVisible();
+});

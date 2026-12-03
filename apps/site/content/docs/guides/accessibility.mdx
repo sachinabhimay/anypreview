@@ -8,6 +8,8 @@ description: Keyboard, screen-reader and contrast support in the AnyPreview docu
 - Page jumps from the keyboard, buttons or the page box are announced to screen readers; ordinary scrolling is not.
 - Spreadsheets are an ARIA grid: the active cell and selected range are exposed, and a cell's comment opens when the keyboard lands on it.
 - Word pages are labelled "Page 3 of 12"; diagrams are labelled groups whose text stays readable.
+- The toolbar stays on one line; controls that do not fit move into a More menu that follows the WAI-ARIA menu button pattern (arrow keys, Home and End, Escape returns focus).
+- Editing: the mode is a labelled menu, the editing tools are a radio group, and the save status ("Saving…", "Saved", "Couldn't save") is a live region; a failed save shows an alert with Retry. Editable tables follow the grid pattern with `aria-readonly` in Viewing mode, and the cell editor is a labelled text field. Every editing action has a keyboard path (see [Editing](/docs/guides/editing)).
 - UI colours, code highlighting included, meet WCAG AA contrast in light and dark themes.
 - Every sample file is checked with axe-core in Chromium, Firefox and WebKit in our test suite.
 

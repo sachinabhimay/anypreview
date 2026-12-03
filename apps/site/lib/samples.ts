@@ -16,6 +16,7 @@ export const SAMPLES: Sample[] = [
   { group: 'PowerPoint', file: 'slides.pptx', label: 'Slides', note: 'shapes, tables, notes' },
   { group: 'PowerPoint', file: 'media.pptx', label: 'Media deck', note: 'sound, transitions' },
   { group: 'PDF', file: 'report.pdf', label: 'Two-page report' },
+  { group: 'PDF', file: 'form.pdf', label: 'Form', note: 'fillable fields' },
   { group: 'PDF', file: 'long.pdf', label: 'Long PDF', note: '500 pages' },
   { group: 'OpenDocument', file: 'open.odt', label: 'Text (ODT)' },
   { group: 'OpenDocument', file: 'budget.ods', label: 'Spreadsheet (ODS)' },

@@ -123,10 +123,11 @@ export function useRendererEditing(edit: boolean | EditOptions | undefined, mode
 }
 
 export function useEditMode(edit: boolean | EditOptions | undefined, resetKey: unknown) {
+  const on = !!edit;
   const initial = editOptions(edit)?.initialMode ?? 'view';
   const [mode, setMode] = useState<EditMode>(initial);
-  // A new document opens in the initial mode.
-  useEffect(() => setMode(initial), [resetKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A new document, editing being turned on, or a new `initialMode` starts in the initial mode.
+  useEffect(() => setMode(initial), [resetKey, on, initial]);
   return [mode, setMode] as const;
 }
 

@@ -38,6 +38,21 @@ export function Preview({ file }: { file: File }) {
 | Email and archives | EML, MSG, ZIP; attachments and entries open in a nested viewer |
 | HTML, audio, video | Sandboxed HTML, native media players |
 
+## Editing (experimental)
+
+Turn editing on and the same viewer can change documents, saving them back in their own format:
+
+```tsx
+<DocViewer source={file} edit onSave={(bytes) => upload(bytes)} />
+```
+
+| Format | What can be edited |
+| --- | --- |
+| PDF | Highlights, text, drawings and images (pdf.js's editors), and form fields. Saved as an incremental update |
+| CSV, TSV | Cells, rows and columns, spreadsheet-style. Untouched rows are kept byte for byte |
+
+Undo and redo, a save status, autosave, a leave guard and optional drafts (unsaved changes kept in IndexedDB with `@anypreview/react/drafts-indexeddb`) come with it. Nothing is stored or sent unless you handle `onSave`. See [Editing](https://anypreview.pages.dev/docs/guides/editing).
+
 Also built in: search, thumbnails and outline, zoom and rotation, printing, keyboard shortcuts, translations and right-to-left UI, screen-reader support, password-protected files, and headless hooks for building your own UI.
 
 ## Licence

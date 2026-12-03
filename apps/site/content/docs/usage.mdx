@@ -126,6 +126,11 @@ items are named by id; items a document does not support are skipped. Add your o
 />
 ```
 
-Built-in items: `sidebar`, `fileName`, `pages`, `search`, `zoom`, `rotate`, `download`, `print`,
-`fullscreen`, `separator`. The default is exported as `DEFAULT_TOOLBAR`. Regions you leave out keep
+Built-in items: `sidebar`, `fileName`, `saveStatus`, `pages`, `search`, `zoom`, `rotate`,
+`download`, `print`, `fullscreen`, `separator`, and for editing `tools`, `undo`, `redo`, `mode` and
+`save` (shown only while a document can be edited). The default is exported as `DEFAULT_TOOLBAR`.
+
+The toolbar stays on one line: when it is too narrow, items move into a More menu, in this order:
+full screen, rotate, download, print, search, zoom, the page box, the editing tools, redo, undo. The
+file name, side panel button, mode menu, Save and your own items always stay. Regions you leave out keep
 their default items; pass `[]` to empty one.
