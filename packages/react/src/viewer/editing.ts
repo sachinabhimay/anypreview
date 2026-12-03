@@ -1,0 +1,211 @@
+/**
+ * The editing slice of the controller (ADR-0006): mode, undo/redo, saving and its status, autosave
+ * and the leave guard, over the session an editable renderer reports. Storage stays with the app:
+ * `onSave` gets the bytes; without it, saving downloads the file.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { BaseOp, ChangeSource, EditSession, EditSessionOptions, SessionState } from '@anypreview/core/edit';
+import type { EditMode, EditorHandle, RendererEditing } from '../types';
+import { downloadBytes, toError } from '../util';
+
+export type SaveStatus = 'clean' | 'unsaved' | 'saving' | 'saved' | 'error';
+
+/** The `edit` option. */
+export interface EditOptions {
+  /** Named on every change (and, later, on annotations and tracked changes). */
+  author?: string;
+  /** Mode when a document opens (default `'view'`). */
+  initialMode?: EditMode;
+  /** Hand the file to `onSave` by itself: `'debounced'` after a quiet spell, `'immediate'` after every change. Default `'off'`. */
+  autoSave?: 'off' | 'debounced' | 'immediate';
+  /** Quiet spell for `'debounced'` autosave (default 2000 ms). */
+  autoSaveDelay?: number;
+  /** Ask before the page is closed or reloaded with unsaved changes (default false; apps with routers usually guard themselves). */
+  confirmLeave?: boolean;
+  /** Undo steps kept (default 100). */
+  historyLimit?: number;
+}
+
+export interface EditChange {
+  source: ChangeSource;
+  ops: BaseOp[];
+}
+
+export interface SaveInfo {
+  fileName?: string;
+  mime: string;
+}
+
+/** What the controller exposes while editing is on and the document can be edited. */
+export interface EditingState {
+  mode: EditMode;
+  modes: EditMode[];
+  setMode: (mode: EditMode) => void;
+  dirty: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
+  undo: () => void;
+  redo: () => void;
+  /** Save now (to `onSave`, or a download without it). Resolves with the file's bytes. */
+  save: () => Promise<Uint8Array>;
+  /** Drop all changes. */
+  discard: () => void;
+  saveStatus: SaveStatus;
+  /** Why the last save failed, while `saveStatus` is `'error'`. */
+  saveError?: Error;
+  /** Every change since the original, as JSON operations. */
+  exportChanges: () => BaseOp[];
+  /** Apply changes exported earlier. */
+  applyChanges: (ops: BaseOp[]) => void;
+  /** The session itself, for custom editing UIs. */
+  session: EditSession<unknown, BaseOp>;
+}
+
+export interface EditingDeps {
+  edit?: boolean | EditOptions;
+  editor?: EditorHandle;
+  resetKey: unknown;
+  fileName?: string;
+  mime?: string;
+  onSave?: (bytes: Uint8Array, info: SaveInfo) => void | Promise<void>;
+  onChange?: (change: EditChange) => void;
+  onSaveStateChange?: (status: SaveStatus) => void;
+}
+
+const NO_STATE: SessionState<unknown> = { model: undefined, revision: 0, dirty: false, canUndo: false, canRedo: false };
+const noSubscribe = () => () => {};
+
+export function editOptions(edit: boolean | EditOptions | undefined): EditOptions | undefined {
+  return edit ? (edit === true ? {} : edit) : undefined;
+}
+
+/** The props an editable renderer gets, or undefined when editing is off. */
+export function useRendererEditing(edit: boolean | EditOptions | undefined, mode: EditMode): RendererEditing | undefined {
+  const opts = editOptions(edit);
+  const author = opts?.author;
+  const historyLimit = opts?.historyLimit;
+  const sessionOptions = useMemo<EditSessionOptions>(() => ({ author, historyLimit }), [author, historyLimit]);
+  return useMemo(() => (opts ? { mode, sessionOptions } : undefined), [!!opts, mode, sessionOptions]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+export function useEditMode(edit: boolean | EditOptions | undefined, resetKey: unknown) {
+  const initial = editOptions(edit)?.initialMode ?? 'view';
+  const [mode, setMode] = useState<EditMode>(initial);
+  // A new document opens in the initial mode.
+  useEffect(() => setMode(initial), [resetKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  return [mode, setMode] as const;
+}
+
+export function useEditing(d: EditingDeps & { mode: EditMode; setMode: (m: EditMode) => void }): EditingState | undefined {
+  const opts = editOptions(d.edit);
+  const session = opts ? d.editor?.session : undefined;
+  const state = useSyncExternalStore(
+    useCallback((cb: () => void) => (session ? session.subscribe(cb) : noSubscribe()), [session]),
+    () => (session ? session.getState() : NO_STATE),
+  );
+  const callbacks = useRef(d);
+  callbacks.current = d;
+
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<Error>();
+  const [everSaved, setEverSaved] = useState(false);
+  useEffect(() => {
+    setSaving(false);
+    setSaveError(undefined);
+    setEverSaved(false);
+  }, [session]);
+
+  // Every change, undo and redo goes to onChange.
+  useEffect(() => {
+    if (!session) return;
+    return session.subscribe((e) => {
+      if (e.type === 'change') callbacks.current.onChange?.({ source: e.source, ops: e.ops });
+    });
+  }, [session]);
+
+  const inFlight = useRef<Promise<Uint8Array> | undefined>(undefined);
+  const save = useCallback(async (): Promise<Uint8Array> => {
+    if (!session) throw new Error('Nothing to save: this document is not being edited.');
+    // One save at a time; a request during a save waits for it, then saves what changed since.
+    while (inFlight.current) await inFlight.current.catch(() => undefined);
+    const { onSave, fileName, mime = 'application/octet-stream' } = callbacks.current;
+    setSaving(true);
+    const run = session.save((bytes) => (onSave ? onSave(bytes, { fileName, mime }) : downloadBytes(bytes, fileName ?? 'document', mime)));
+    inFlight.current = run;
+    try {
+      const bytes = await run;
+      setSaveError(undefined);
+      setEverSaved(true);
+      return bytes;
+    } catch (err) {
+      setSaveError(toError(err));
+      throw err;
+    } finally {
+      inFlight.current = undefined;
+      setSaving(false);
+    }
+  }, [session]);
+
+  const saveStatus: SaveStatus = saving ? 'saving' : state.dirty ? (saveError ? 'error' : 'unsaved') : everSaved ? 'saved' : 'clean';
+  useEffect(() => {
+    if (session) callbacks.current.onSaveStateChange?.(saveStatus);
+  }, [saveStatus, session]);
+
+  // Autosave: after changes, or retrying a failed save with growing pauses (2 s … 60 s).
+  const autoSave = opts?.autoSave ?? 'off';
+  const delay = autoSave === 'immediate' ? 0 : (opts?.autoSaveDelay ?? 2000);
+  const failures = useRef(0);
+  useEffect(() => {
+    if (!saveError) failures.current = 0;
+  }, [saveError]);
+  useEffect(() => {
+    if (!session || autoSave === 'off' || !d.onSave || !state.dirty || saving) return;
+    const wait = saveError ? Math.min(60_000, 2000 * 2 ** failures.current) : delay;
+    const timer = setTimeout(() => {
+      if (saveError) failures.current++;
+      save().catch(() => undefined);
+    }, wait);
+    return () => clearTimeout(timer);
+  }, [session, autoSave, delay, state.revision, state.dirty, saving, saveError, save, d.onSave]);
+
+  // Pending autosave is flushed when the page is hidden (tab switched, closed on mobile).
+  useEffect(() => {
+    if (!session || autoSave === 'off' || !d.onSave) return;
+    const onHide = () => {
+      if (document.visibilityState === 'hidden' && session.getState().dirty) save().catch(() => undefined);
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, [session, autoSave, save, d.onSave]);
+
+  // Leave guard: only while there are unsaved changes, and only when the app asked for it.
+  const confirmLeave = !!opts?.confirmLeave;
+  useEffect(() => {
+    if (!session || !confirmLeave || !state.dirty) return;
+    const onLeave = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onLeave);
+    return () => window.removeEventListener('beforeunload', onLeave);
+  }, [session, confirmLeave, state.dirty]);
+
+  if (!session || !d.editor) return undefined;
+  return {
+    mode: d.mode,
+    modes: d.editor.modes ?? ['view', 'edit'],
+    setMode: d.setMode,
+    dirty: state.dirty,
+    canUndo: state.canUndo,
+    canRedo: state.canRedo,
+    undo: () => void session.undo(),
+    redo: () => void session.redo(),
+    save,
+    discard: () => session.discard(),
+    saveStatus,
+    saveError: saveStatus === 'error' ? saveError : undefined,
+    exportChanges: () => session.exportChanges(),
+    applyChanges: (ops) => session.applyChanges(ops),
+    session,
+  };
+}

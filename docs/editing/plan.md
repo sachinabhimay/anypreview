@@ -1,6 +1,6 @@
 # Editing: delivery plan
 
-Status: proposal (December 2026). Architecture in [`architecture.md`](architecture.md), decisions
+Status: R done (0.3.0); E0 and E1a built (December 2026). Architecture in [`architecture.md`](architecture.md), decisions
 in [`adr/`](adr/), UX in [`ux.md`](ux.md). Sizes: S ≤ 2 days, M ≤ 1 week, L ≤ 2 weeks, XL > 2 weeks.
 
 Every phase is a set of small PRs; each merges green (CI, Docker visual snapshots) and leaves the
@@ -25,7 +25,7 @@ R1, R3, R7 and R8 are independent and can run in parallel; R4 before R5. R2 beca
 
 | Phase | What | Size | Depends on |
 | --- | --- | --- | --- |
-| E0 | `EditSession`, history, `editing` controller slice, mode control, undo/redo, save status, `onSave`, autosave, `confirmLeave`, lazy loading, size-limit check | M | R1, R3, R4, R5 |
+| E0 | `EditSession`, history, `editing` controller slice, mode control, undo/redo, save status, `onSave`, autosave, `confirmLeave`, size budget (done: 2.2 kB gzip) | M | R1, R3, R4, R5 |
 | E1a | PDF: fill forms, save (`saveDocument`), PDF driver with delegated history | M | E0, R6 |
 | E2 | CSV/TSV: cell modes, selection, clipboard, rows/columns, lossless save | M | E0, R8 |
 | E5 | Drafts: `DraftStore`, memory and IndexedDB adapters, recovery bar | S–M | E0 |

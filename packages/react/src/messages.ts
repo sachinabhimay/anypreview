@@ -57,6 +57,22 @@ export interface Messages {
   printFailed: string;
   fullScreen: string;
 
+  // ---- editing ----
+  editMode: string;
+  modeView: string;
+  modeEdit: string;
+  modeSuggest: string;
+  undo: string;
+  redo: string;
+  save: string;
+  saveStatusUnsaved: string;
+  saveStatusSaving: string;
+  saveStatusSaved: string;
+  saveStatusError: string;
+  saveFailed: string;
+  retry: string;
+  dismiss: string;
+
   // ---- search ----
   searchPlaceholder: string;
   searchStatus: (current: number, count: number) => string;
@@ -251,6 +267,21 @@ export const en: Messages = {
   preparingPrint: 'Preparing to print…',
   printFailed: 'Printing failed.',
   fullScreen: 'Full screen',
+
+  editMode: 'Mode',
+  modeView: 'Viewing',
+  modeEdit: 'Editing',
+  modeSuggest: 'Suggesting',
+  undo: 'Undo',
+  redo: 'Redo',
+  save: 'Save',
+  saveStatusUnsaved: 'Unsaved changes',
+  saveStatusSaving: 'Saving…',
+  saveStatusSaved: 'Saved',
+  saveStatusError: "Couldn't save",
+  saveFailed: "Couldn't save your changes.",
+  retry: 'Retry',
+  dismiss: 'Dismiss',
 
   searchPlaceholder: 'Find in document',
   searchStatus: (c, n) => `${c} of ${n}`,

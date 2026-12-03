@@ -22,9 +22,11 @@ import { useSidebarState } from './viewer/sidebar';
 import { useOutput } from './viewer/output';
 import { handleViewerKey } from './viewer/keyboard';
 import { shortcutsFor, type Command, type CommandId, type ShortcutOverrides } from './viewer/commands';
+import { useEditing, useEditMode, useRendererEditing, type EditChange, type EditingState, type EditOptions, type SaveInfo, type SaveStatus } from './viewer/editing';
 
 export { ZOOM_STEPS } from './viewer/view';
 export type { Command, CommandId, Shortcut, ShortcutOverrides } from './viewer/commands';
+export type { EditChange, EditingState, EditOptions, SaveInfo, SaveStatus } from './viewer/editing';
 export { ViewerBody, rootProps, type BodySlots } from './viewer/body';
 
 /** Everything that configures a viewer (all `<DocViewer>` props except its layout and look). */
@@ -83,6 +85,18 @@ export interface DocViewerOptions extends ViewerOptions {
    * its keys off (e.g. `{ print: false }` to leave Ctrl/⌘+P to the browser). Experimental.
    */
   shortcuts?: ShortcutOverrides;
+  /**
+   * Turn editing on for formats that support it (experimental). The viewer opens in Viewing mode
+   * unless `initialMode` says otherwise; nothing is stored or sent anywhere unless you handle
+   * `onSave`.
+   */
+  edit?: boolean | EditOptions;
+  /** Receives the edited file when the reader saves (or autosave runs). Without it, saving downloads the file. Reject to report a failed save. */
+  onSave?: (bytes: Uint8Array, info: SaveInfo) => void | Promise<void>;
+  /** Every edit, undo and redo, as JSON operations. */
+  onChange?: (change: EditChange) => void;
+  /** The save status changed: clean, unsaved, saving, saved or error. */
+  onSaveStateChange?: (status: SaveStatus) => void;
 }
 
 /** What a viewer knows and can do. Re-created on every change; read it during render. */
@@ -106,7 +120,9 @@ export interface DocViewerController {
   /** The scale actually shown (1 = 100%), after fit modes. */
   scale: number;
   rotation: number;
-  can: { zoom: boolean; fit: boolean; rotate: boolean; search: boolean; print: boolean; download: boolean; sidebar: boolean };
+  can: { zoom: boolean; fit: boolean; rotate: boolean; search: boolean; print: boolean; download: boolean; sidebar: boolean; edit: boolean };
+  /** Set while editing is on and this document can be edited. Experimental. */
+  editing?: EditingState;
 
   // ---- navigation aids ----
   outline: OutlineItem[];
@@ -281,6 +297,23 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
   const canSearch = ready && !locked && renderer?.search !== false;
   const search = useSearchState(bodyRef, canSearch, info.searchIndex, sourceKey, (count, current, query) => callbacks.current.onSearchResults?.(count, current, query));
   const sidebar = useSidebarState(defaultSidebar);
+  // Editing: the renderer creates the session (ADR-0001 amendment); the controller drives it.
+  const [mode, setMode] = useEditMode(options.edit, resetKey);
+  const rendererEditing = useRendererEditing(options.edit, mode);
+  const editing = useEditing({
+    edit: options.edit,
+    editor: info.editor,
+    resetKey,
+    mode,
+    setMode,
+    fileName: ready ? doc.fileName : undefined,
+    mime: ready ? doc.detection.mime : undefined,
+    onSave: options.onSave,
+    onChange: (c) => callbacks.current.onChange?.(c),
+    onSaveStateChange: (st) => callbacks.current.onSaveStateChange?.(st),
+  });
+  const editable = !!editing && editing.mode !== 'view';
+
   const output = useOutput({ doc, locked, source, info, rootRef, bodyRef, i18n, announce: nav.announce, onError: (e) => callbacks.current.onError?.(e) });
 
   // Outbound links: the document area's click handler sees every renderer's links.
@@ -328,6 +361,9 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
     command('zoomIn', () => view.stepZoom(1), zoomable, true),
     command('zoomOut', () => view.stepZoom(-1), zoomable, true),
     command('zoomReset', () => view.setZoom('auto'), zoomable, true),
+    command('undo', () => editing?.undo(), editable && !!editing?.canUndo),
+    command('redo', () => editing?.redo(), editable && !!editing?.canRedo),
+    command('save', () => void editing?.save().catch(() => undefined), editable, true),
   ];
   const onKeyDown = (e: KeyboardEvent) => handleViewerKey(e, bodyRef, commandList);
 
@@ -344,6 +380,7 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
           options: viewerOptions,
           onInfo,
           registerNavigation: nav.registerNavigation,
+          editing: rendererEditing,
         }
       : undefined;
 
@@ -368,7 +405,9 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
       print: ready && !locked,
       download: ready,
       sidebar: ready && (!!info.thumbnails || !!info.outline?.length),
+      edit: !!editing,
     },
+    editing,
     outline: info.outline ?? [],
     thumbnails: info.thumbnails,
     search: { ...search.searchApi.state, open: search.open },

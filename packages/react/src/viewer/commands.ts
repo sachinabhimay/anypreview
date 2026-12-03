@@ -15,7 +15,10 @@ export type CommandId =
   | 'lastPage'
   | 'zoomIn'
   | 'zoomOut'
-  | 'zoomReset';
+  | 'zoomReset'
+  | 'undo'
+  | 'redo'
+  | 'save';
 
 /** A key combination. `mod` is Ctrl, or ⌘ on Apple devices (either is accepted). */
 export interface Shortcut {
@@ -56,6 +59,13 @@ export const DEFAULT_SHORTCUTS: Record<CommandId, Shortcut[]> = {
   ],
   zoomOut: [{ key: '-', mod: true }],
   zoomReset: [{ key: '0', mod: true }],
+  undo: [{ key: 'z', mod: true }],
+  // Both conventions: Ctrl+Y (Microsoft) and Ctrl/⌘+Shift+Z (Google, Apple).
+  redo: [
+    { key: 'y', mod: true },
+    { key: 'z', mod: true, shift: true },
+  ],
+  save: [{ key: 's', mod: true }],
 };
 
 export function shortcutsFor(id: CommandId, overrides?: ShortcutOverrides): Shortcut[] {

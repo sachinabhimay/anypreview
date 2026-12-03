@@ -27,7 +27,7 @@ Status: proposal (December 2026). Nothing here is built yet. Decisions are recor
 | ID | Requirement | Target |
 | --- | --- | --- |
 | N1 | Lossless | Saving without edits returns the original bytes. Untouched parts and nodes are byte-identical. |
-| N2 | Cost for viewer-only apps | 0 bytes added to the main chunk; editing code only in lazy chunks. |
+| N2 | Cost for viewer-only apps | Only the editing wiring and toolbar items in the main chunk (budget 3 kB gzip; E0 added 2.2 kB); sessions, drivers, writers and edit layers in `@anypreview/core/edit` and lazy chunks. |
 | N3 | Responsiveness | Typing and cell commits ≤ 50 ms on the main thread for the large-file samples; long work (DOCX reflow, XLSX serialisation of big sheets) in workers. |
 | N4 | Scale | Editing keeps windowing: 1 M-row CSV, 100 k-row XLSX, 500-page PDF. |
 | N5 | Accessibility | WCAG 2.2 AA in edit mode; every tool usable by keyboard; ARIA grid editing pattern for tables. |

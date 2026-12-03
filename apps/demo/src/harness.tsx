@@ -1,10 +1,12 @@
 // Bare viewer used by the visual regression tests: renders one file full-window and reports status.
 //   /harness.html?file=/corpus/poi/sample.docx&theme=light&toolbar=0[&password=...][&remember=1][&lang=pseudo|pseudo-rtl][&locale=ar]
 //   [&ui=custom][&slot=toolbar][&toolbar=custom][&links=intercept][&workers=0|broken]
+//   [&edit=1|lines][&mode=edit][&save=ok|fail|download][&autosave=debounced|immediate][&leave=1]
 import { createRoot } from 'react-dom/client';
 import '@anypreview/react/styles.css';
 import '@anypreview/react/office-fonts';
-import { DocViewer, pseudoMessages, type DocViewerController, type ThemeMode } from '@anypreview/react';
+import { defaultRenderers, DocViewer, pseudoMessages, type DocViewerController, type ThemeMode } from '@anypreview/react';
+import { linesRenderer } from './LinesEditor';
 import { CustomViewer } from './CustomViewer';
 
 /** A worker that fails to load, to check the viewer's fallbacks. */
@@ -13,6 +15,8 @@ const brokenWorker = () => new Worker(URL.createObjectURL(new Blob(['throw new E
 declare global {
   interface Window {
     __dp: { status: 'loading' | 'loaded' | 'error'; kind?: string; error?: string; loadedAt?: number };
+    /** Editing checks: what onSave received, every save status and change. */
+    __edit: { saved: string[]; savedBase64: string[]; statuses: string[]; changes: string[]; failSaves: number };
   }
 }
 
@@ -22,6 +26,32 @@ const theme = (params.get('theme') ?? 'light') as ThemeMode;
 window.__dp = { status: 'loading' };
 
 const Viewer = params.get('ui') === 'custom' ? CustomViewer : DocViewer;
+
+// Editing checks: a plain-text file becomes editable line by line. `save=fail` rejects the next
+// `failSaves` saves (default: all), to check the error banner, retry and autosave back-off.
+window.__edit = { saved: [], savedBase64: [], statuses: [], changes: [], failSaves: Infinity };
+const editParams = params.get('edit')
+  ? {
+      renderers: params.get('edit') === 'lines' ? [linesRenderer, ...defaultRenderers] : undefined,
+      edit: {
+        author: 'Test',
+        initialMode: params.get('mode') === 'edit' ? ('edit' as const) : undefined,
+        autoSave: (params.get('autosave') ?? 'off') as 'off' | 'debounced' | 'immediate',
+        autoSaveDelay: 300,
+        confirmLeave: params.get('leave') === '1',
+      },
+      onSave:
+        params.get('save') === 'download'
+          ? undefined
+          : async (bytes: Uint8Array) => {
+              if (params.get('save') === 'fail' && window.__edit.failSaves-- > 0) throw new Error('The server is not reachable.');
+              window.__edit.saved.push(new TextDecoder().decode(bytes));
+              window.__edit.savedBase64.push(btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join('')));
+            },
+      onSaveStateChange: (s: string) => window.__edit.statuses.push(s),
+      onChange: (c: { source: string; ops: unknown[] }) => window.__edit.changes.push(`${c.source}:${c.ops.length}`),
+    }
+  : {};
 
 createRoot(document.getElementById('root')!).render(
   <Viewer
@@ -55,6 +85,7 @@ createRoot(document.getElementById('root')!).render(
     locale={params.get('locale') ?? undefined}
     pdf={{ assetsUrl: `${import.meta.env.BASE_URL}pdfjs/`, rangeRequests: params.get('ranges') !== '0' }}
     style={{ height: '100%', borderRadius: 0, border: 0 }}
+    {...editParams}
     onLoad={({ detection }) => Object.assign(window.__dp, { status: 'loaded', kind: detection.kind, loadedAt: performance.now() })}
     onError={(e) => Object.assign(window.__dp, { status: 'error', error: e.message })}
   />,

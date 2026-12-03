@@ -1,7 +1,7 @@
 import { forwardRef, useImperativeHandle, type CSSProperties, type ReactNode } from 'react';
 import { rootProps, useDocViewer, ViewerBody, type DocViewerController, type DocViewerOptions } from './controller';
 import { I18nContext } from './messages';
-import { DocViewerSearchBar, DocViewerSidebar, DocViewerToolbar } from './parts';
+import { DocViewerEditBanner, DocViewerSearchBar, DocViewerSidebar, DocViewerToolbar } from './parts';
 import type { SidebarTab } from './Sidebar';
 import type { SearchOptions } from './search';
 import type { OutlineItem, Zoom } from './types';
@@ -108,6 +108,7 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
     <I18nContext.Provider value={viewer.i18n}>
       <div {...rootProps(viewer, className)} style={style}>
         {toolbar !== false && part('toolbar', <DocViewerToolbar viewer={viewer} layout={toolbar === true ? undefined : toolbar} />)}
+        <DocViewerEditBanner viewer={viewer} />
         {part('searchBar', <DocViewerSearchBar viewer={viewer} />)}
         <div className="dp-main">
           {part('sidebar', <DocViewerSidebar viewer={viewer} />)}

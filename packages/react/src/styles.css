@@ -3043,3 +3043,51 @@ pre.dp-nb__input {
   top: 0;
   left: 0;
 }
+
+/* ---------- editing ---------- */
+
+.dp-toolbar__status {
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--dp-muted);
+}
+
+.dp-toolbar__status[data-status='error'] {
+  color: var(--dp-error);
+}
+
+.dp-toolbar__mode {
+  margin-inline-start: 6px;
+}
+
+.dp-toolbar__save {
+  margin-inline-start: 6px;
+  padding: 0 12px;
+  font-weight: 600;
+}
+
+.dp-toolbar__save:disabled {
+  background: var(--dp-hover);
+  color: var(--dp-muted);
+  filter: none;
+}
+
+.dp-flip-x {
+  transform: scaleX(-1);
+}
+
+.dp-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--dp-border);
+  background: var(--dp-surface);
+  color: var(--dp-error);
+  font-size: 13px;
+}
+
+.dp-banner__text {
+  flex: 1;
+  min-width: 0;
+}

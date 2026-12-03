@@ -2,12 +2,12 @@ export { DocViewer, ZOOM_STEPS } from './DocViewer';
 export type { DocViewerProps, DocViewerHandle, DocViewerSlots } from './DocViewer';
 // Headless API: build your own UI around the viewer.
 export { useDocViewer } from './controller';
-export type { DocViewerController, DocViewerOptions, BodySlots, Command, CommandId, Shortcut, ShortcutOverrides } from './controller';
+export type { DocViewerController, DocViewerOptions, BodySlots, Command, CommandId, Shortcut, ShortcutOverrides, EditChange, EditingState, EditOptions, SaveInfo, SaveStatus } from './controller';
 export { useDocument } from './useDocument';
 export type { DocumentState, UseDocumentOptions, UseDocumentResult } from './useDocument';
-export { DocumentSurface, DocViewerSearchBar, DocViewerSidebar, DocViewerToolbar, Thumbnail, useDocumentSearch, useOutline, useThumbnails } from './parts';
+export { DocumentSurface, DocViewerEditBanner, DocViewerSearchBar, DocViewerSidebar, DocViewerToolbar, Thumbnail, useDocumentSearch, useOutline, useThumbnails } from './parts';
 export { DEFAULT_TOOLBAR } from './Toolbar';
-export type { CustomToolbarItem, ToolbarItem, ToolbarItemId, ToolbarLayout } from './Toolbar';
+export type { CustomToolbarItem, ToolbarEditing, ToolbarItem, ToolbarItemId, ToolbarLayout } from './Toolbar';
 export type { SearchOptions } from './search';
 export type { SearchState } from './SearchBar';
 export { printJob } from './print';
@@ -18,6 +18,9 @@ export type {
   RendererDefinition,
   RendererProps,
   RendererInfo,
+  RendererEditing,
+  EditMode,
+  EditorHandle,
   ViewerOptions,
   PdfOptions,
   HtmlOptions,

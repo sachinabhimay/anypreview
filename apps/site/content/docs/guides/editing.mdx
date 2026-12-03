@@ -1,0 +1,95 @@
+---
+title: Editing (experimental)
+description: Opt-in editing in AnyPreview with lossless saving to the original format, undo and redo, save status, autosave and a leave guard, while storage stays in your app.
+---
+
+Editing is being added format by format (see the [plan](https://github.com/sachinabhimay/anypreview/tree/main/docs/editing)).
+
+| Format | What can be edited |
+| --- | --- |
+| PDF | Form fields: text, check boxes, radio buttons, lists. Saved as an incremental update. |
+| Others | Coming: CSV cells, PDF annotations and signatures, Excel cell values, Word text. A [custom renderer](/docs/guides/custom-renderers) can use the same API, as shown below. |
+
+## Turning it on
+
+```tsx
+<DocViewer
+  source={file}
+  edit={{ author: 'Ada', autoSave: 'debounced' }}
+  onSave={async (bytes, { fileName, mime }) => {
+    await fetch(`/files/${id}`, { method: 'PUT', body: bytes, headers: { 'Content-Type': mime } });
+  }}
+/>
+```
+
+The viewer opens in **Viewing** mode. Documents that can be edited show a mode menu at the right of the toolbar; in **Editing** mode, Undo and Redo appear, and Save at the end. Next to the file name the toolbar says *Unsaved changes*, *Saving…*, *Saved* or *Couldn't save*. When a save fails, a banner under the toolbar shows the reason with Retry; the changes stay.
+
+Nothing is stored or sent anywhere unless you handle `onSave`. Without it, Save downloads the edited file.
+
+| `edit` option | Meaning |
+| --- | --- |
+| `author` | Named on every change. |
+| `initialMode` | `'view'` (default) or `'edit'`. |
+| `autoSave` | `'off'` (default), `'debounced'` (after `autoSaveDelay`, 2 s) or `'immediate'`. Failed saves are retried after 2 s, 4 s … up to a minute. Pending changes are saved when the page is hidden. |
+| `confirmLeave` | Ask before the page is closed or reloaded while there are unsaved changes. Off by default: apps with routers usually guard navigation themselves. |
+| `historyLimit` | Undo steps kept (100). |
+
+| Event | Meaning |
+| --- | --- |
+| `onSave(bytes, { fileName, mime })` | Store the edited file. Return a promise; reject it to report a failed save. |
+| `onChange({ source, ops })` | Every edit, undo and redo, as JSON operations. |
+| `onSaveStateChange(status)` | `'clean'`, `'unsaved'`, `'saving'`, `'saved'` or `'error'`. |
+
+## PDF forms
+
+With editing on, a PDF with fillable fields (AcroForm) shows them as inputs that can be filled in Viewing mode too, as in Acrobat and Preview. Each change (typing in a field, ticking a box, choosing a radio button or list entry) is one undo step.
+
+Saving writes the values with pdf.js as an **incremental update**: the original file's bytes come first, unchanged, and the new values are appended. Signatures over the original stay valid, and saving with every change undone returns the original file. Printing includes the values filled in.
+
+Not supported: XFA-only forms, and PDFs opened in pieces from a URL (large files read with range requests). Scripts in forms never run.
+
+## Keyboard
+
+| Keys | Action |
+| --- | --- |
+| Ctrl/⌘ + Z | Undo |
+| Ctrl + Y, or Ctrl/⌘ + Shift + Z | Redo |
+| Ctrl/⌘ + S | Save (the browser's own "Save page" does not open) |
+
+They work only in Editing mode and while focus is inside the viewer; inside a text field, the field keeps its own undo. Rebind or turn them off with the `shortcuts` option.
+
+## Headless
+
+`useDocViewer` reports `can.edit` and, while a document can be edited, `editing`:
+
+| Member | Meaning |
+| --- | --- |
+| `mode`, `modes`, `setMode(mode)` | The current mode and those this format offers. |
+| `dirty`, `canUndo`, `canRedo`, `undo()`, `redo()` | Unsaved state is worked out from the history: undoing back to the saved state is clean again. |
+| `save()` | Saves now; resolves with the file's bytes. |
+| `saveStatus`, `saveError` | As in the toolbar. |
+| `discard()` | Back to the opened file. |
+| `exportChanges()`, `applyChanges(ops)` | All changes as JSON operations, and applying them again (for example to keep a draft yourself). |
+
+## Making a renderer editable
+
+An editable renderer receives `editing` (the mode and session options) when the app turned editing on. It creates a session from `@anypreview/core/edit` with its document and a format driver, reports it as `editor`, draws the session's model, and dispatches operations:
+
+```tsx
+import { createEditSession, type FormatDriver } from '@anypreview/core/edit';
+
+const driver: FormatDriver<string[], SetLine> = {
+  format: 'lines',
+  apply: (lines, op) => ({ model: lines.with(op.line, op.text), inverse: { ...op, text: lines[op.line] } }),
+  serialize: (_original, lines) => new TextEncoder().encode(lines.join('\n')),
+  groupKey: (op) => `line:${op.line}`, // typing in one line is one undo step
+};
+
+function MyRenderer({ data, editing, onInfo }: RendererProps) {
+  const session = useMemo(() => (editing ? createEditSession(driver, data, parse(data), editing.sessionOptions) : undefined), [data, !!editing]);
+  useEffect(() => onInfo?.({ editor: session && { session } }), [session]);
+  // draw session.getState().model; accept input only when editing.mode !== 'view'
+}
+```
+
+The complete example is the demo's [line editor](https://github.com/sachinabhimay/anypreview/blob/main/apps/demo/src/LinesEditor.tsx). A driver's `serialize` should patch the original bytes rather than rebuild the file, so anything the model does not hold survives; saving without changes returns the original bytes.

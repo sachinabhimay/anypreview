@@ -42,6 +42,7 @@ The type is detected from the file's bytes, so a missing or wrong extension does
     renderers: { type: 'RendererDefinition[]', description: 'Replace or extend the built-in renderers (defaultRenderers is exported).' },
     slots: { type: 'DocViewerSlots', description: 'Replace parts of the stock UI: toolbar, searchBar, sidebar, loading, error.' },
     shortcuts: { type: 'Partial<Record<CommandId, Shortcut[] | false>>', description: 'Rebind or turn off keyboard shortcuts (experimental). See Keyboard.' },
+    edit: { type: 'boolean | EditOptions', default: 'false', description: 'Turn editing on (experimental): author, initialMode, autoSave, confirmLeave. See Editing.' },
   }}
 />
 
@@ -51,6 +52,9 @@ The type is detected from the file's bytes, so a missing or wrong extension does
   type={{
     onLoad: { type: '({ detection, byteLength, fileName }) => void', description: 'The file was read and identified.' },
     onError: { type: '(error: Error) => void', description: 'Loading, detection or rendering failed.' },
+    onSave: { type: '(bytes, { fileName, mime }) => void | Promise<void>', description: 'Editing: store the edited file. Reject to report a failed save. Without it, saving downloads the file.' },
+    onChange: { type: '({ source, ops }) => void', description: 'Editing: every edit, undo and redo, as JSON operations.' },
+    onSaveStateChange: { type: '(status) => void', description: "Editing: 'clean', 'unsaved', 'saving', 'saved' or 'error'." },
     onPageChange: { type: '(page, pageCount) => void', description: 'The page, slide or sheet in view changed.' },
     onZoomChange: { type: '(zoom, scale) => void', description: 'The zoom changed.' },
     onSearchResults: { type: '(count, current, query) => void', description: 'After each search.' },

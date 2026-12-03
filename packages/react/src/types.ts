@@ -1,3 +1,4 @@
+import type { BaseOp, EditSession, EditSessionOptions } from '@anypreview/core/edit';
 import type { ComponentType } from 'react';
 import type { DetectionResult, DocKind, RemoteFile } from '@anypreview/core';
 import type { PrintJob } from './print';
@@ -135,6 +136,26 @@ export interface RendererProps {
   onInfo?: (info: RendererInfo) => void;
   /** Paged renderers register how to jump to a page. */
   registerNavigation?: (handle: NavigationHandle | null) => void;
+  /** Set when the app turned editing on: editable renderers create a session and report `editor`. */
+  editing?: RendererEditing;
+}
+
+/** Viewing, editing, or (Word) suggesting changes as tracked changes. */
+export type EditMode = 'view' | 'edit' | 'suggest';
+
+/** What an editable renderer gets from the shell. */
+export interface RendererEditing {
+  /** Accept edits only outside `view`. */
+  mode: EditMode;
+  /** Pass to `createEditSession` (author, history limit). */
+  sessionOptions: EditSessionOptions;
+}
+
+/** An editable renderer's session, reported through `onInfo({ editor })`. */
+export interface EditorHandle {
+  session: EditSession<unknown, BaseOp>;
+  /** Modes this format offers (default view and edit). */
+  modes?: EditMode[];
 }
 
 export interface RendererInfo {
@@ -155,6 +176,8 @@ export interface RendererInfo {
   searchIndex?: SearchIndex;
   /** What to print. Without it the viewer prints a copy of what is on screen. */
   print?: () => PrintJob | Promise<PrintJob>;
+  /** The editing session, when editing is on and the renderer can edit this document. */
+  editor?: EditorHandle;
 }
 
 export interface RendererDefinition {

@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import type { DetectionResult } from '@anypreview/core';
 import { DownloadIcon, FileIcon, FullscreenIcon, PrintIcon, RotateIcon, ZoomInIcon, ZoomOutIcon } from './icons';
-import type { Zoom } from './types';
+import type { EditMode, Zoom } from './types';
+import type { SaveStatus } from './viewer/editing';
 import { onToolbarKeyDown } from './a11y';
 import { useI18n, type Messages } from './messages';
 
@@ -35,6 +36,23 @@ export interface ToolbarProps {
   /** A print job is being prepared. */
   printing?: boolean;
   onFullscreen: () => void;
+  /** Present while the document is being edited (the edit items are skipped otherwise). */
+  editing?: ToolbarEditing;
+}
+
+export interface ToolbarEditing {
+  mode: EditMode;
+  modes: EditMode[];
+  onMode: (mode: EditMode) => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+  dirty: boolean;
+  status: SaveStatus;
+  onSave: () => void;
+  /** Tooltips with the current shortcuts. */
+  titles: { undo: string; redo: string; save: string };
 }
 
 const PRESETS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
@@ -100,7 +118,22 @@ function PageBox({ page, pageCount, label, onGoTo }: { page: number; pageCount: 
 }
 
 /** Built-in toolbar items. */
-export type ToolbarItemId = 'sidebar' | 'fileName' | 'pages' | 'search' | 'zoom' | 'rotate' | 'download' | 'print' | 'fullscreen' | 'separator';
+export type ToolbarItemId =
+  | 'sidebar'
+  | 'fileName'
+  | 'saveStatus'
+  | 'pages'
+  | 'search'
+  | 'zoom'
+  | 'rotate'
+  | 'download'
+  | 'print'
+  | 'fullscreen'
+  | 'undo'
+  | 'redo'
+  | 'mode'
+  | 'save'
+  | 'separator';
 
 /** An item of the app's own, drawn in the toolbar's flow (and its arrow-key order). */
 export interface CustomToolbarItem {
@@ -118,9 +151,10 @@ export interface ToolbarLayout {
 }
 
 export const DEFAULT_TOOLBAR: Required<ToolbarLayout> = {
-  start: ['sidebar', 'fileName'],
+  start: ['sidebar', 'fileName', 'saveStatus'],
   center: ['pages'],
-  end: ['search', 'zoom', 'rotate', 'download', 'print', 'fullscreen'],
+  // Undo/redo, the mode and Save only appear while a document can be edited.
+  end: ['undo', 'redo', 'search', 'zoom', 'rotate', 'download', 'print', 'fullscreen', 'mode', 'save'],
 };
 
 export function Toolbar({ layout, ...p }: ToolbarProps & { layout?: ToolbarLayout }) {
@@ -220,6 +254,53 @@ export function Toolbar({ layout, ...p }: ToolbarProps & { layout?: ToolbarLayou
             <FullscreenIcon />
           </button>
         );
+      case 'saveStatus': {
+        const e = p.editing;
+        if (!e) return null;
+        const text = { clean: '', unsaved: m.saveStatusUnsaved, saving: m.saveStatusSaving, saved: m.saveStatusSaved, error: m.saveStatusError }[e.status];
+        return (
+          <span key={key} className="dp-toolbar__status" data-status={e.status} role="status" aria-live="polite">
+            {text}
+          </span>
+        );
+      }
+      case 'undo':
+      case 'redo': {
+        const e = p.editing;
+        if (!e || e.mode === 'view') return null;
+        const undo = id === 'undo';
+        return (
+          <button key={key} type="button" className="dp-btn" onClick={undo ? e.onUndo : e.onRedo} disabled={undo ? !e.canUndo : !e.canRedo} aria-label={undo ? m.undo : m.redo} title={undo ? e.titles.undo : e.titles.redo}>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={undo ? undefined : 'dp-flip-x'}>
+              <path d="M5.5 3.5 2.5 6.5l3 3" />
+              <path d="M2.5 6.5h7a4 4 0 0 1 0 8H7" />
+            </svg>
+          </button>
+        );
+      }
+      case 'mode': {
+        const e = p.editing;
+        if (!e || e.modes.length < 2) return null;
+        const label = { view: m.modeView, edit: m.modeEdit, suggest: m.modeSuggest };
+        return (
+          <select key={key} className="dp-select dp-toolbar__mode" aria-label={m.editMode} title={m.editMode} value={e.mode} onChange={(ev) => e.onMode(ev.target.value as EditMode)}>
+            {e.modes.map((mode) => (
+              <option key={mode} value={mode}>
+                {label[mode]}
+              </option>
+            ))}
+          </select>
+        );
+      }
+      case 'save': {
+        const e = p.editing;
+        if (!e || (e.mode === 'view' && !e.dirty)) return null;
+        return (
+          <button key={key} type="button" className="dp-btn dp-btn--primary dp-toolbar__save" onClick={e.onSave} disabled={!e.dirty || e.status === 'saving'} title={e.titles.save}>
+            {m.save}
+          </button>
+        );
+      }
       case 'separator':
         return <span key={key} className="dp-toolbar__sep" role="separator" aria-orientation="vertical" />;
     }
