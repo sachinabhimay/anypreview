@@ -71,14 +71,16 @@
   background: var(--dp-surface);
   border-bottom: 1px solid var(--dp-border);
   min-height: 44px;
-  flex-wrap: wrap;
+  /* One line: what does not fit goes into the More menu. */
+  flex-wrap: nowrap;
 }
 
 .dp-toolbar__title {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
+  /* The file name gives way (with an ellipsis) down to this, then items move into More. */
+  min-width: min(120px, 30%);
   flex: 1 1 160px;
   color: var(--dp-muted);
 }
@@ -3164,4 +3166,62 @@ pre.dp-nb__input {
 .dp-toolbar__tools [aria-checked='true'] {
   background: color-mix(in srgb, var(--dp-accent) 18%, transparent);
   color: var(--dp-accent);
+}
+
+/* ---------- toolbar overflow menu ---------- */
+
+.dp-more {
+  position: relative;
+}
+
+.dp-more__menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  inset-inline-end: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  padding: 4px;
+  border: 1px solid var(--dp-border);
+  border-radius: 8px;
+  background: var(--dp-surface);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
+}
+
+.dp-more__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dp-text);
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.dp-more__item:is(:hover, :focus-visible) {
+  background: var(--dp-hover);
+  outline: none;
+}
+
+.dp-more__item:disabled {
+  color: var(--dp-muted);
+  cursor: default;
+}
+
+.dp-more__item[aria-checked='true']::after {
+  content: '✓';
+  margin-inline-start: auto;
+}
+
+.dp-more__sep {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--dp-border);
 }

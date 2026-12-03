@@ -84,6 +84,7 @@ export interface Messages {
   draftRestore: string;
   draftDiscard: string;
   editTools: string;
+  moreActions: string;
   toolSelect: string;
   toolHighlight: string;
   toolFreeText: string;
@@ -312,6 +313,7 @@ export const en: Messages = {
   draftRestore: 'Restore',
   draftDiscard: 'Discard',
   editTools: 'Editing tools',
+  moreActions: 'More',
   toolSelect: 'Select',
   toolHighlight: 'Highlight',
   toolFreeText: 'Text',

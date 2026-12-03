@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import type { DetectionResult } from '@anypreview/core';
 import { DownloadIcon, FileIcon, FullscreenIcon, PrintIcon, RotateIcon, ZoomInIcon, ZoomOutIcon } from './icons';
 import type { EditMode, EditTool, Zoom } from './types';
@@ -171,6 +171,105 @@ export const DEFAULT_TOOLBAR: Required<ToolbarLayout> = {
   end: ['tools', 'undo', 'redo', 'search', 'zoom', 'rotate', 'download', 'print', 'fullscreen', 'mode', 'save'],
 };
 
+/**
+ * Items moved into the More menu when the toolbar is too narrow, first to last. The file name,
+ * side panel button, mode menu, Save, separators and custom items always stay.
+ */
+const HIDE_ORDER: ToolbarItemId[] = ['fullscreen', 'rotate', 'download', 'print', 'search', 'zoom', 'pages', 'tools', 'redo', 'undo'];
+
+interface MenuEntry {
+  label: string;
+  run: () => void;
+  disabled?: boolean;
+  /** A tool: shown as a radio item. */
+  checked?: boolean;
+}
+
+/** The More button and its menu (WAI-ARIA menu button pattern). */
+function MoreMenu({ label, groups }: { label: string; groups: MenuEntry[][] }) {
+  const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const items = () => [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]:not([disabled])') ?? [])];
+  useEffect(() => {
+    if (!open) return;
+    items()[0]?.focus();
+    const close = (e: PointerEvent) => {
+      if (!menuRef.current?.contains(e.target as Node) && e.target !== buttonRef.current) setOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [open]);
+  const onMenuKeyDown = (e: ReactKeyboardEvent) => {
+    const list = items();
+    const i = list.indexOf(document.activeElement as HTMLButtonElement);
+    const to = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : undefined;
+    if (to !== undefined) {
+      e.preventDefault();
+      e.stopPropagation();
+      list[(to + list.length) % list.length]?.focus();
+    } else if (e.key === 'Escape' || e.key === 'Tab') {
+      e.stopPropagation();
+      if (e.key === 'Escape') e.preventDefault();
+      setOpen(false);
+      buttonRef.current?.focus();
+    }
+  };
+  return (
+    <div className="dp-more">
+      <button
+        ref={buttonRef}
+        type="button"
+        className="dp-btn"
+        aria-label={label}
+        title={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setOpen(true);
+          }
+        }}
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+          <circle cx="3.5" cy="8" r="1.3" />
+          <circle cx="8" cy="8" r="1.3" />
+          <circle cx="12.5" cy="8" r="1.3" />
+        </svg>
+      </button>
+      {open && (
+        <div ref={menuRef} className="dp-more__menu" role="menu" aria-label={label} onKeyDown={onMenuKeyDown}>
+          {groups.map((group, g) => (
+            <Fragment key={g}>
+              {g > 0 && <div className="dp-more__sep" role="separator" />}
+              {group.map((entry) => (
+                <button
+                  key={entry.label}
+                  type="button"
+                  className="dp-more__item"
+                  role={entry.checked === undefined ? 'menuitem' : 'menuitemradio'}
+                  aria-checked={entry.checked}
+                  disabled={entry.disabled}
+                  tabIndex={-1}
+                  onClick={() => {
+                    setOpen(false);
+                    buttonRef.current?.focus();
+                    entry.run();
+                  }}
+                >
+                  {entry.label}
+                </button>
+              ))}
+            </Fragment>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Toolbar({ layout, ...p }: ToolbarProps & { layout?: ToolbarLayout }) {
   // Viewers without fit modes treat any mode as 100%.
   const zoomValue = typeof p.zoom === 'number' ? String(p.zoom) : p.canFit ? p.zoom : '1';
@@ -335,14 +434,94 @@ export function Toolbar({ layout, ...p }: ToolbarProps & { layout?: ToolbarLayou
         return <span key={key} className="dp-toolbar__sep" role="separator" aria-orientation="vertical" />;
     }
   };
-  const items = (list: ToolbarItem[]) => list.map((item, i) => (typeof item === 'string' ? builtIn(item, `${item}-${i}`) : <Fragment key={`${item.id}-${i}`}>{item.render()}</Fragment>));
   const { start, center, end } = { ...DEFAULT_TOOLBAR, ...layout };
 
+  // ---- overflow: hide items in HIDE_ORDER until the toolbar fits on one line ----
+  const present = [...start, ...center, ...end].filter((it): it is ToolbarItemId => typeof it === 'string' && HIDE_ORDER.includes(it) && builtIn(it, 'probe') !== null);
+  const hideable = HIDE_ORDER.filter((id) => present.includes(id));
+  const barRef = useRef<HTMLDivElement>(null);
+  const [hiddenCount, setHiddenCount] = useState(0);
+  const hidden = new Set(hideable.slice(0, hiddenCount));
+  const hideableKey = hideable.join(',');
+  // Items came or went (a mode change): start again with everything shown.
+  useLayoutEffect(() => setHiddenCount(0), [hideableKey]);
+  // Before the browser paints: one more item into the menu while the toolbar overflows. Runs after
+  // every render (content widths change: page numbers, the save status) and stops once nothing more
+  // can be hidden.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (bar && bar.scrollWidth > bar.clientWidth + 1 && hiddenCount < hideable.length) setHiddenCount((n) => n + 1);
+  });
+  // Resized: start again with everything shown (the effect above hides what does not fit).
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar || typeof ResizeObserver === 'undefined') return;
+    let width = bar.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (Math.abs(bar.clientWidth - width) < 1) return;
+      width = bar.clientWidth;
+      setHiddenCount(0);
+    });
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, []);
+
+  const names: Record<EditTool, string> = { select: m.toolSelect, highlight: m.toolHighlight, freeText: m.toolFreeText, ink: m.toolInk, stamp: m.toolStamp, signature: m.toolSignature };
+  const menuEntries = (id: ToolbarItemId): MenuEntry[] => {
+    const e = p.editing;
+    switch (id) {
+      case 'fullscreen':
+        return [{ label: m.fullScreen, run: p.onFullscreen }];
+      case 'rotate':
+        return [{ label: m.rotate, run: p.onRotate }];
+      case 'download':
+        return p.onDownload ? [{ label: m.download, run: p.onDownload }] : [];
+      case 'print':
+        return p.onPrint ? [{ label: m.print, run: p.onPrint, disabled: p.printing }] : [];
+      case 'search':
+        return [{ label: m.find, run: p.onToggleSearch }];
+      case 'zoom':
+        return [
+          { label: m.zoomIn, run: p.onZoomIn },
+          { label: m.zoomOut, run: p.onZoomOut },
+        ];
+      case 'pages':
+        return p.page !== undefined && p.pageCount !== undefined
+          ? [
+              { label: m.previousPage(p.pageLabel), run: () => p.onGoTo(p.page! - 1), disabled: p.page <= 1 },
+              { label: m.nextPage(p.pageLabel), run: () => p.onGoTo(p.page! + 1), disabled: p.page >= p.pageCount },
+            ]
+          : [];
+      case 'tools':
+        return e ? e.tools.map((t) => ({ label: names[t], run: () => e.onTool(t), checked: e.tool === t })) : [];
+      case 'undo':
+        return e ? [{ label: m.undo, run: e.onUndo, disabled: !e.canUndo }] : [];
+      case 'redo':
+        return e ? [{ label: m.redo, run: e.onRedo, disabled: !e.canRedo }] : [];
+      default:
+        return [];
+    }
+  };
+  // Menu groups in toolbar order.
+  const menu = present.filter((id) => hidden.has(id)).map(menuEntries).filter((g) => g.length);
+
+  const items = (list: ToolbarItem[]) =>
+    list.map((item, i) => (typeof item === 'string' ? (hidden.has(item) ? null : builtIn(item, `${item}-${i}`)) : <Fragment key={`${item.id}-${i}`}>{item.render()}</Fragment>));
+  // The More button goes before the mode menu and Save, which always stay at the end.
+  const endItems = items(end);
+  const keepAtEnd = end.reduce((n, it, i) => (typeof it === 'string' && (it === 'mode' || it === 'save') && i >= end.length - 2 ? n + 1 : n), 0);
+  const more = menu.length ? <MoreMenu key="more" label={m.moreActions} groups={menu} /> : null;
+
   return (
-    <div className="dp-toolbar" role="toolbar" aria-label={m.documentControls} onKeyDown={onToolbarKeyDown}>
+    <div ref={barRef} className="dp-toolbar" role="toolbar" aria-label={m.documentControls} onKeyDown={onToolbarKeyDown}>
       <div className="dp-toolbar__title">{items(start)}</div>
       {items(center)}
-      <div className="dp-toolbar__actions">{items(end)}</div>
+      <div className="dp-toolbar__actions">
+        {endItems.slice(0, endItems.length - keepAtEnd)}
+        {more}
+        {endItems.slice(endItems.length - keepAtEnd)}
+      </div>
     </div>
   );
 }
