@@ -44,7 +44,7 @@ export function PasswordForm({
           ref={inputRef}
           className="dp-input"
           type="password"
-          autoFocus
+          autoFocus // NOSONAR: the only control shown for a locked file the user just opened
           autoComplete="off"
           value={value}
           onChange={(e) => setValue(e.target.value)}

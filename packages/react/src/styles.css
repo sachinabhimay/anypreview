@@ -742,7 +742,9 @@
   min-width: 48px;
 }
 
+/* An empty data cell (not a header), so it is sticky here rather than through `thead th`. */
 .dp-table thead .dp-table__corner {
+  top: 0;
   z-index: 3;
 }
 

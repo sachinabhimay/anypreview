@@ -336,7 +336,7 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
       )}
       {pages ? (
         <div className="dp-docx__scaler" style={pagesSize ? { width: pagesSize.w * scale, height: pagesSize.h * scale } : undefined}>
-        <div
+        <div // NOSONAR: delegates clicks and keys of the editable paragraphs, which are focusable themselves
           ref={pagesRef}
           className={`dp-docx__pages${writable ? ' dp-docx__pages--editing' : ''}`}
           style={{ transform: scale !== 1 ? `scale(${scale})` : undefined }}

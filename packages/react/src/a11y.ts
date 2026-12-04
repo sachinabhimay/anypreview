@@ -1,16 +1,19 @@
 import type { KeyboardEvent } from 'react';
 
 /**
- * Keyboard support for a `role="tablist"` (WAI-ARIA tabs pattern, automatic activation):
+ * Keyboard support for the tabs of a `role="tablist"` (WAI-ARIA tabs pattern, automatic activation),
+ * set on each `role="tab"`:
  * Left/Right move to the previous/next tab and select it, Home/End go to the first/last.
  * Arrows follow the reading direction in right-to-left layouts.
  */
-export function onTabListKeyDown(e: KeyboardEvent<HTMLElement>) {
+export function onTabKeyDown(e: KeyboardEvent<HTMLElement>) {
   if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
-  const tabs = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]:not([disabled])')];
-  const i = tabs.indexOf(document.activeElement as HTMLElement);
-  if (i < 0 || !tabs.length) return;
-  const rtl = getComputedStyle(e.currentTarget).direction === 'rtl';
+  const list = e.currentTarget.closest<HTMLElement>('[role="tablist"]');
+  if (!list) return;
+  const tabs = [...list.querySelectorAll<HTMLElement>('[role="tab"]:not([disabled])')];
+  const i = tabs.indexOf(e.currentTarget);
+  if (i < 0) return;
+  const rtl = getComputedStyle(list).direction === 'rtl';
   let n: number;
   if (e.key === 'Home') n = 0;
   else if (e.key === 'End') n = tabs.length - 1;

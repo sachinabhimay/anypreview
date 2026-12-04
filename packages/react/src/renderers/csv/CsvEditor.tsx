@@ -427,7 +427,7 @@ export default function CsvEditor({ data, parsed, encoding, hasHeader, editing, 
                 className="dp-cell-editor"
                 aria-label={m.cellEditor(address(r, c))}
                 value={editor.value}
-                autoFocus
+                autoFocus // NOSONAR: the user opened this editor (typing, F2, Enter), so focus moves into it
                 rows={Math.max(1, editor.value.split('\n').length)}
                 onChange={(e) => setEditor({ ...editor, value: e.target.value })}
                 onKeyDown={onEditorKeyDown}

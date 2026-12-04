@@ -34,7 +34,7 @@ export function buildNotebook({ png }) {
       {
         cell_type: 'code', id: 'error', metadata: {}, execution_count: 4, source: ["sales['profit'].mean()"],
         outputs: [
-          { output_type: 'stream', name: 'stderr', text: ['/tmp/ipykernel_1234/1.py:1: FutureWarning: example warning on stderr\n'] },
+          { output_type: 'stream', name: 'stderr', text: ['/tmp/ipykernel_1234/1.py:1: FutureWarning: example warning on stderr\n'] }, // NOSONAR: sample output text, not a path
           {
             output_type: 'error', ename: 'KeyError', evalue: "'profit'",
             traceback: [

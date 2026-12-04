@@ -20,17 +20,62 @@ const SHEBANGS: Array<[RegExp, string]> = [
   [/^#!.*\bperl\b/, 'perl'],
 ];
 
-const MARKDOWN_SIGNALS = [
+/** Markdown signals; the bold and table checks are by hand (as regexes they backtrack on long lines). */
+const MARKDOWN_SIGNALS: Array<RegExp | ((s: string) => boolean)> = [
   /^#{1,6}\s+\S/m, // ATX heading
   /^\s{0,3}[-*+]\s+\S/m, // bullet list
   /^\s{0,3}\d+[.)]\s+\S/m, // ordered list
-  /\[[^\]\n]+\]\([^)\s]+\)/, // inline link
+  hasInlineLink,
   /^\s{0,3}(?:```|~~~)/m, // fenced code
-  /\*\*[^*\n]+\*\*|__[^_\n]+__/, // bold
+  (s) => hasPair(s, '**') || hasPair(s, '__'), // bold
   /^\s{0,3}>\s/m, // blockquote
-  /^\|.*\|\s*$\n^\|?\s*:?-{3,}/m, // table
+  hasTable,
   /^(?:-{3,}|\*{3,}|_{3,})\s*$/m, // thematic break
 ];
+
+/** `mark`, some text on the same line without the mark's character, then `mark` again. */
+function hasPair(s: string, mark: string): boolean {
+  const c = mark[0]!;
+  for (let i = s.indexOf(mark); i >= 0; i = s.indexOf(mark, i + 1)) {
+    let k = i + 2;
+    while (k < s.length && s[k] !== c && s[k] !== '\n') k++;
+    if (k > i + 2 && s.startsWith(mark, k)) return true;
+  }
+  return false;
+}
+
+/**
+ * An inline link, `[text](target)`: text on one line, a target without spaces. Linear: a failed
+ * start skips past the text it scanned, and a target scan resumes where the last one stopped.
+ */
+function hasInlineLink(s: string): boolean {
+  let scanned = -1;
+  for (let i = s.indexOf('['); i >= 0; ) {
+    let k = i + 1;
+    while (k < s.length && s[k] !== ']' && s[k] !== '\n') k++;
+    if (k > i + 1 && s[k] === ']' && s[k + 1] === '(') {
+      const from = k + 2;
+      let m = Math.max(from, scanned);
+      while (m < s.length && s[m] !== ')' && !isSpace(s[m]!)) m++;
+      scanned = m;
+      if (m > from && s[m] === ')') return true;
+    }
+    i = s.indexOf('[', k > i + 1 ? k : i + 1);
+  }
+  return false;
+}
+
+const isSpace = (c: string) => c === ' ' || c === '\t' || c === '\n' || c === '\r' || c === '\f' || c === '\v';
+
+/** A `| a | b |` row followed by a `| --- |` delimiter row. */
+function hasTable(s: string): boolean {
+  const lines = s.split('\n');
+  for (let i = 0; i + 1 < lines.length; i++) {
+    const row = lines[i]!.trimEnd();
+    if (row.length >= 2 && row.startsWith('|') && row.endsWith('|') && /^\|?\s*:?-{3}/.test(lines[i + 1]!)) return true;
+  }
+  return false;
+}
 
 function looksLikeJson(trimmed: string, full: string): boolean {
   const first = trimmed[0];
@@ -72,7 +117,7 @@ export function classifyText(text: string): TextClassification {
     return { kind: 'email', confidence: 'high' };
   }
 
-  const markdownHits = MARKDOWN_SIGNALS.filter((re) => re.test(head)).length;
+  const markdownHits = MARKDOWN_SIGNALS.filter((sig) => (typeof sig === 'function' ? sig(head) : sig.test(head))).length;
 
   const best = scoreDelimiters(head)
     .filter((s) => s.fields >= 2 && s.lines >= 2 && s.consistency >= 0.8)

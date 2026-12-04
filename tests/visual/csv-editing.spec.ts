@@ -151,7 +151,7 @@ test('rows and columns can be inserted and deleted', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(cell(page, 1, 0)).toHaveText('11');
   await page.getByRole('button', { name: 'Insert column right' }).click();
-  await expect(page.locator('.dp-table thead th')).toHaveCount(8);
+  await expect(page.locator('.dp-table thead th[scope="col"]')).toHaveCount(7);
   await cell(page, 2, 0).click();
   await page.getByRole('button', { name: 'Delete rows' }).click();
   await expect(cell(page, 2, 0)).toHaveText('3');

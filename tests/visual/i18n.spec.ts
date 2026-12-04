@@ -92,5 +92,5 @@ test('files inside an archive speak the outer viewer’s language', async ({ pag
   await open(page, 'archive.zip', '&lang=pseudo-rtl');
   const nested = page.locator('.dp-zip__viewer');
   await expect(nested).toHaveAttribute('dir', 'rtl');
-  await expect(nested.locator('.dp-toolbar').first()).toHaveAttribute('aria-label', /‮/);
+  await expect(nested.locator('.dp-toolbar').first()).toHaveAttribute('aria-label', /\u202E/);
 });

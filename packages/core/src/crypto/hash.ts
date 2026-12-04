@@ -33,14 +33,14 @@ const P80 = primes(80);
 const K512 = new Int32Array(160);
 P80.forEach((p, i) => {
   const v = frac64(p, 3n);
-  K512[2 * i] = Number(v >> 32n) | 0;
-  K512[2 * i + 1] = Number(v & 0xffffffffn) | 0;
+  K512[2 * i] = Number(v >> 32n);
+  K512[2 * i + 1] = Number(v & 0xffffffffn);
 });
 const K256 = new Int32Array(64).map((_, i) => K512[2 * i]!);
 const initial64 = (from: number) =>
   new Int32Array(16).map((_, j) => {
     const v = frac64(P80[from + (j >> 1)]!, 2n);
-    return j % 2 ? Number(v & 0xffffffffn) | 0 : Number(v >> 32n) | 0;
+    return j % 2 ? Number(v & 0xffffffffn) : Number(v >> 32n);
   });
 const H512 = initial64(0);
 const H384 = initial64(8);
@@ -69,7 +69,7 @@ function words(h: Int32Array, n: number): Uint8Array {
 function sha1(msg: Uint8Array): Uint8Array {
   const m = pad(msg, 64, 8);
   const v = new DataView(m.buffer);
-  const h = new Int32Array([0x67452301, 0xefcdab89 | 0, 0x98badcfe | 0, 0x10325476, 0xc3d2e1f0 | 0]);
+  const h = new Int32Array([0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0]);
   const w = new Int32Array(80);
   for (let off = 0; off < m.length; off += 64) {
     for (let t = 0; t < 16; t++) w[t] = v.getInt32(off + t * 4);
@@ -89,23 +89,23 @@ function sha1(msg: Uint8Array): Uint8Array {
         k = 0x6ed9eba1;
       } else if (t < 60) {
         f = (b & c) | (b & d) | (c & d);
-        k = 0x8f1bbcdc | 0;
+        k = 0x8f1bbcdc;
       } else {
         f = b ^ c ^ d;
-        k = 0xca62c1d6 | 0;
+        k = 0xca62c1d6;
       }
-      const tmp = (((a << 5) | (a >>> 27)) + f + e + k + w[t]!) | 0;
+      const tmp = (((a << 5) | (a >>> 27)) + f + e + k + w[t]!) >>> 0;
       e = d;
       d = c;
       c = (b << 30) | (b >>> 2);
       b = a;
       a = tmp;
     }
-    h[0] = (h[0]! + a) | 0;
-    h[1] = (h[1]! + b) | 0;
-    h[2] = (h[2]! + c) | 0;
-    h[3] = (h[3]! + d) | 0;
-    h[4] = (h[4]! + e) | 0;
+    h[0] = (h[0]! + a) >>> 0;
+    h[1] = (h[1]! + b) >>> 0;
+    h[2] = (h[2]! + c) >>> 0;
+    h[3] = (h[3]! + d) >>> 0;
+    h[4] = (h[4]! + e) >>> 0;
   }
   return words(h, 5);
 }
@@ -123,23 +123,23 @@ function sha256(msg: Uint8Array): Uint8Array {
       const y = w[t - 2]!;
       const s0 = rotr(x, 7) ^ rotr(x, 18) ^ (x >>> 3);
       const s1 = rotr(y, 17) ^ rotr(y, 19) ^ (y >>> 10);
-      w[t] = (w[t - 16]! + s0 + w[t - 7]! + s1) | 0;
+      w[t] = (w[t - 16]! + s0 + w[t - 7]! + s1) >>> 0;
     }
     let [a, b, c, d, e, f, g, hh] = h as unknown as number[] as [number, number, number, number, number, number, number, number];
     for (let t = 0; t < 64; t++) {
-      const t1 = (hh + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K256[t]! + w[t]!) | 0;
-      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      const t1 = (hh + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K256[t]! + w[t]!) >>> 0;
+      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
       hh = g;
       g = f;
       f = e;
-      e = (d + t1) | 0;
+      e = (d + t1) >>> 0;
       d = c;
       c = b;
       b = a;
-      a = (t1 + t2) | 0;
+      a = (t1 + t2) >>> 0;
     }
     const vals = [a, b, c, d, e, f, g, hh];
-    for (let i = 0; i < 8; i++) h[i] = (h[i]! + vals[i]!) | 0;
+    for (let i = 0; i < 8; i++) h[i] = (h[i]! + vals[i]!) >>> 0;
   }
   return words(h, 8);
 }
@@ -170,8 +170,8 @@ function sha512(msg: Uint8Array, init: Int32Array, outWords: number): Uint8Array
       const s0h = ((xh >>> 1) | (xl << 31)) ^ ((xh >>> 8) | (xl << 24)) ^ (xh >>> 7);
       const s0l = ((xl >>> 1) | (xh << 31)) ^ ((xl >>> 8) | (xh << 24)) ^ ((xl >>> 7) | (xh << 25));
       const lo = (s1l >>> 0) + (wl[t - 7]! >>> 0) + (s0l >>> 0) + (wl[t - 16]! >>> 0);
-      wl[t] = lo | 0;
-      wh[t] = (s1h + wh[t - 7]! + s0h + wh[t - 16]! + Math.floor(lo / TWO32)) | 0;
+      wl[t] = lo >>> 0;
+      wh[t] = (s1h + wh[t - 7]! + s0h + wh[t - 16]! + Math.floor(lo / TWO32)) >>> 0;
     }
     let ah = h[0]!, al = h[1]!, bh = h[2]!, bl = h[3]!, ch = h[4]!, cl = h[5]!, dh = h[6]!, dl = h[7]!;
     let eh = h[8]!, el = h[9]!, fh = h[10]!, fl = h[11]!, gh = h[12]!, gl = h[13]!, hh = h[14]!, hl = h[15]!;
@@ -182,14 +182,14 @@ function sha512(msg: Uint8Array, init: Int32Array, outWords: number): Uint8Array
       const chh = (eh & fh) ^ (~eh & gh);
       const chl = (el & fl) ^ (~el & gl);
       const t1l = (hl >>> 0) + (S1l >>> 0) + (chl >>> 0) + (K512[2 * t + 1]! >>> 0) + (wl[t]! >>> 0);
-      const t1h = (hh + S1h + chh + K512[2 * t]! + wh[t]! + Math.floor(t1l / TWO32)) | 0;
+      const t1h = (hh + S1h + chh + K512[2 * t]! + wh[t]! + Math.floor(t1l / TWO32)) >>> 0;
       // Σ0(a) = rotr28 ^ rotr34 ^ rotr39
       const S0h = ((ah >>> 28) | (al << 4)) ^ ((al >>> 2) | (ah << 30)) ^ ((al >>> 7) | (ah << 25));
       const S0l = ((al >>> 28) | (ah << 4)) ^ ((ah >>> 2) | (al << 30)) ^ ((ah >>> 7) | (al << 25));
       const mjh = (ah & bh) ^ (ah & ch) ^ (bh & ch);
       const mjl = (al & bl) ^ (al & cl) ^ (bl & cl);
       const t2l = (S0l >>> 0) + (mjl >>> 0);
-      const t2h = (S0h + mjh + Math.floor(t2l / TWO32)) | 0;
+      const t2h = (S0h + mjh + Math.floor(t2l / TWO32)) >>> 0;
       hh = gh;
       hl = gl;
       gh = fh;
@@ -197,8 +197,8 @@ function sha512(msg: Uint8Array, init: Int32Array, outWords: number): Uint8Array
       fh = eh;
       fl = el;
       const el2 = (dl >>> 0) + (t1l >>> 0);
-      eh = (dh + t1h + Math.floor(el2 / TWO32)) | 0;
-      el = el2 | 0;
+      eh = (dh + t1h + Math.floor(el2 / TWO32)) >>> 0;
+      el = el2 >>> 0;
       dh = ch;
       dl = cl;
       ch = bh;
@@ -206,14 +206,14 @@ function sha512(msg: Uint8Array, init: Int32Array, outWords: number): Uint8Array
       bh = ah;
       bl = al;
       const al2 = (t1l >>> 0) + (t2l >>> 0);
-      ah = (t1h + t2h + Math.floor(al2 / TWO32)) | 0;
-      al = al2 | 0;
+      ah = (t1h + t2h + Math.floor(al2 / TWO32)) >>> 0;
+      al = al2 >>> 0;
     }
     const vals = [ah, al, bh, bl, ch, cl, dh, dl, eh, el, fh, fl, gh, gl, hh, hl];
     for (let i = 0; i < 16; i += 2) {
       const lo = (h[i + 1]! >>> 0) + (vals[i + 1]! >>> 0);
-      h[i] = (h[i]! + vals[i]! + Math.floor(lo / TWO32)) | 0;
-      h[i + 1] = lo | 0;
+      h[i] = (h[i]! + vals[i]! + Math.floor(lo / TWO32)) >>> 0;
+      h[i + 1] = lo >>> 0;
     }
   }
   return words(h, outWords);
