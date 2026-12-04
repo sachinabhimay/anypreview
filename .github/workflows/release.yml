@@ -1,8 +1,8 @@
 name: Release
 
 # Pending changesets on main open (or update) a "Version packages" pull request. Merging that pull
-# request publishes the new versions to npm with provenance, through npm trusted publishing (OIDC):
-# no npm token is stored in this repository.
+# request stages the new versions on npm through trusted publishing (OIDC), with provenance; a
+# maintainer approves them on npmjs.com (with 2FA) to publish them. No npm token is stored here.
 on:
   push:
     branches: [main]
@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24 # npm 11.5+ is needed for trusted publishing
+          node-version: 24 # npm 11.15+ is needed for `npm stage publish`
           cache: npm
           registry-url: https://registry.npmjs.org
       - run: npm ci
