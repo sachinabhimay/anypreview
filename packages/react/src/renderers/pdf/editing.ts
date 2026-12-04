@@ -51,10 +51,12 @@ export function createPdfEditing(doc: PDFDocumentProxy, original: Uint8Array, co
   let position = -1;
   let nextId = 1;
   let savedId = 0;
+  /** State with nothing left to undo: the original (0), or the last state dropped from the history. */
+  let baseId = 0;
   let revision = 0;
   let replaying = false;
   let forms: FormModel = {};
-  const stateId = () => (position >= 0 ? ids[position]! : 0);
+  const stateId = () => (position >= 0 ? ids[position]! : baseId);
   const listeners = new Set<(e: SessionEvent<BaseOp>) => void>();
   let snapshot: SessionState<FormModel>;
   const makeState = (): SessionState<FormModel> => ({ model: forms, revision, dirty: stateId() !== savedId, canUndo: position >= 0, canRedo: position < ids.length - 1 });
@@ -77,7 +79,7 @@ export function createPdfEditing(doc: PDFDocumentProxy, original: Uint8Array, co
     } else {
       ids = ids.slice(0, position + 1);
       ids.push(nextId++);
-      if (ids.length > MAX_COMMANDS) ids.shift();
+      if (ids.length > MAX_COMMANDS) baseId = ids.shift()!;
       position = ids.length - 1;
     }
     lastType = c.type;

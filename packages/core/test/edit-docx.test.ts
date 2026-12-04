@@ -149,6 +149,23 @@ describe('splitting, joining and formatting paragraphs', () => {
     expect(ps[1]).toContain('<w:sectPr><w:pgSz w:w="12240"/></w:sectPr>');
     expect(ps[1]).toContain('<w:jc w:val="center"/>');
   });
+
+  it('keeps bookmarks where they were among the runs', () => {
+    const xml = '<w:p xmlns:w="w"><w:bookmarkStart w:id="0" w:name="a"/><w:r><w:t>One</w:t></w:r><w:bookmarkStart w:id="1" w:name="b"/><w:r><w:t>two</w:t></w:r><w:bookmarkEnd w:id="1"/><w:bookmarkEnd w:id="0"/></w:p>';
+    // Split after "One": bookmark b (around "two") goes with the second part.
+    const out = writeParagraphParts(0, [{ runs: [{ at: 0, k: 0, items: [text('One')] }] }, { runs: [{ at: 0, k: 1, items: [text('two')] }] }], makeLookup(xml));
+    const ps = out.split('</w:p>').filter(Boolean);
+    expect(ps[0]).toBe('<w:p xmlns:w="w"><w:bookmarkStart w:id="0" w:name="a"/><w:r><w:t xml:space="preserve">One</w:t></w:r>');
+    expect(ps[1]).toBe('<w:p xmlns:w="w"><w:bookmarkStart w:id="1" w:name="b"/><w:r><w:t xml:space="preserve">two</w:t></w:r><w:bookmarkEnd w:id="1"/><w:bookmarkEnd w:id="0"/>');
+  });
+
+  it('a paragraph joined away brings its bookmarks with its text', () => {
+    const a = '<w:p xmlns:w="w"><w:r><w:t>One</w:t></w:r></w:p>';
+    const b = '<w:p xmlns:w="w"><w:bookmarkStart w:id="2" w:name="b"/><w:r><w:t>two</w:t></w:r><w:bookmarkEnd w:id="2"/></w:p>';
+    const lookup = (at: number) => readParagraphXml(at === 0 ? a : b);
+    const out = writeParagraphParts(0, [{ runs: [{ at: 0, k: 0, items: [text('One')] }, { at: 100, k: 0, items: [text('two')] }] }], lookup, (at) => at === 100);
+    expect(out).toBe('<w:p xmlns:w="w"><w:r><w:t xml:space="preserve">One</w:t></w:r><w:bookmarkStart w:id="2" w:name="b"/><w:r><w:t xml:space="preserve">two</w:t></w:r><w:bookmarkEnd w:id="2"/></w:p>');
+  });
 });
 
 const root = join(import.meta.dirname, '../../..');

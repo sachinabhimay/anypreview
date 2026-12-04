@@ -236,8 +236,12 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
     setPendingOpen(undefined);
     openParagraph(pendingOpen.key, pendingOpen.caret);
   }, [pendingOpen, needsMeasure, openParagraph]);
+  // Leaving Editing mode keeps what was typed in the open paragraph.
+  const flushEditor = useRef<() => void>(undefined);
   useEffect(() => {
-    if (!writable) setOpen(undefined);
+    if (writable) return;
+    flushEditor.current?.();
+    setOpen(undefined);
   }, [writable]);
   const onPagesClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!writable || open) return;
@@ -264,24 +268,15 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
     if (other) {
       // The earlier of the two keeps its place; the later one's runs move to its end.
       const [a, b] = action.kind === 'joinPrev' ? [other, entry] : [entry, other];
-      if (a.at === b.at) {
-        const both = partsOf(a.at);
-        // Parts of one paragraph: b is the part right after a.
-        const firstRuns = a === entry ? runs : both[a.part]!.runs;
-        const secondRuns = b === entry ? runs : both[b.part]!.runs;
-        both.splice(a.part, 2, { runs: [...firstRuns, ...secondRuns] });
-        session.dispatch(set(a.at, both));
-        setPendingOpen({ key: a.key, caret: caretLength(firstRuns) });
-      } else {
-        const aParts = partsOf(a.at);
-        const bParts = partsOf(b.at);
-        const firstRuns = a === entry ? runs : aParts[a.part]!.runs;
-        const secondRuns = b === entry ? runs : bParts[b.part]!.runs;
-        aParts[a.part] = { runs: [...firstRuns, ...secondRuns] };
-        bParts.splice(b.part, 1);
-        session.dispatch([set(a.at, aParts), set(b.at, bParts)]);
-        setPendingOpen({ key: a.key, caret: caretLength(firstRuns) });
-      }
+      const aParts = partsOf(a.at);
+      // Parts of one paragraph (b is the part right after a) share one list.
+      const bParts = a.at === b.at ? aParts : partsOf(b.at);
+      const firstRuns = a === entry ? runs : aParts[a.part]!.runs;
+      const secondRuns = b === entry ? runs : bParts[b.part]!.runs;
+      aParts[a.part] = { runs: [...firstRuns, ...secondRuns] };
+      bParts.splice(b.part, 1);
+      session.dispatch(a.at === b.at ? set(a.at, aParts) : [set(a.at, aParts), set(b.at, bParts)]);
+      setPendingOpen({ key: a.key, caret: caretLength(firstRuns) });
       return;
     }
     if (JSON.stringify(runs) !== JSON.stringify(cur.runs)) {
@@ -347,6 +342,7 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
               canJoinPrev={editable.get(open.key)!.prev !== undefined}
               canJoinNext={editable.get(open.key)!.next !== undefined}
               labels={{ editor: m.paragraphEditor, formatting: m.textFormatting, bold: m.bold, italic: m.italic, underline: m.underline }}
+              flushRef={flushEditor}
               onCommit={commitParagraph}
             />
           )}

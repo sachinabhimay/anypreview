@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { cellAt, parseXlsx } from '../src';
 import { createEditSession, openXlsxForEditing, parseCellInput, patchSheetXml, XlsxEditError, type XlsxCellInput } from '../src/edit';
+import { setFullCalcOnLoad } from '../src/edit/xlsx';
 import { readZip } from '../src/zip/archive';
 // @ts-expect-error -- plain JS module without types
 import { buildSampleXlsx } from '../../../apps/demo/scripts/xlsx-sample.mjs';
@@ -31,6 +32,10 @@ describe('parseCellInput', () => {
     expect(parseCellInput('2024-03-01', { numFmt: 'yyyy-mm-dd' })).toEqual({ kind: 'number', value: 45352 });
     expect(parseCellInput('3/1/2024', { numFmt: 'm/d/yyyy' })).toEqual({ kind: 'number', value: 45352 });
     expect(parseCellInput('2024-03-01', { numFmt: 'General' })).toEqual({ kind: 'string', value: '2024-03-01' });
+    // Days a month does not have stay text.
+    expect(parseCellInput('2/31/2026', { numFmt: 'm/d/yyyy' })).toEqual({ kind: 'string', value: '2/31/2026' });
+    expect(parseCellInput('2025-02-29', { numFmt: 'yyyy-mm-dd' })).toEqual({ kind: 'string', value: '2025-02-29' });
+    expect(parseCellInput('2024-02-29', { numFmt: 'yyyy-mm-dd' }).kind).toBe('number');
   });
 });
 
@@ -68,6 +73,26 @@ describe('patchSheetXml', () => {
     const array = sheet('<row r="1"><c r="A1"><f t="array" ref="A1:B2">MMULT(C1:D2,E1:F2)</f><v>1</v></c></row>');
     expect(() => patchSheetXml(array, edits([1, 1, { kind: 'number', value: 1 }]))).toThrow(/array formula \(A1:B2\)/);
     expect(patchSheetXml(array, edits([3, 3, { kind: 'number', value: 1 }]))).toContain('<c r="D4">');
+  });
+
+  it('finds the anchor of a shared formula after a self-closing cell', () => {
+    const xml = sheet('<row r="1"><c r="A1" s="1"/><c r="B1"><f t="shared" ref="B1:B3" si="0">A1*2</f><v>0</v></c></row>');
+    expect(() => patchSheetXml(xml, edits([0, 1, { kind: 'number', value: 5 }]))).toThrow(/B1 holds a shared formula/);
+    expect(patchSheetXml(xml, edits([0, 0, { kind: 'number', value: 5 }]))).toContain('<c r="A1" s="1"><v>5</v></c>');
+  });
+});
+
+describe('setFullCalcOnLoad', () => {
+  it('sets the flag on an existing <calcPr>', () => {
+    expect(setFullCalcOnLoad('<workbook><sheets/><calcPr calcId="1"/></workbook>')).toBe('<workbook><sheets/><calcPr calcId="1" fullCalcOnLoad="1"/></workbook>');
+  });
+  it('adds <calcPr> after <definedNames>, in schema order', () => {
+    expect(setFullCalcOnLoad('<x:workbook><x:sheets><x:sheet/></x:sheets><x:definedNames><x:definedName/></x:definedNames></x:workbook>')).toBe(
+      '<x:workbook><x:sheets><x:sheet/></x:sheets><x:definedNames><x:definedName/></x:definedNames><x:calcPr fullCalcOnLoad="1"/></x:workbook>',
+    );
+    expect(setFullCalcOnLoad('<workbook><sheets><sheet/></sheets><externalReferences><externalReference/></externalReferences></workbook>')).toBe(
+      '<workbook><sheets><sheet/></sheets><externalReferences><externalReference/></externalReferences><calcPr fullCalcOnLoad="1"/></workbook>',
+    );
   });
 });
 

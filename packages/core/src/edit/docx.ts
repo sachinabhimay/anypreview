@@ -14,6 +14,7 @@
  */
 import { OpcPackage } from '../ooxml/package';
 import { elements, localName, parseXml, type XmlElement } from '../xml/parse';
+import { escapeXmlText } from '../xml/escape';
 import { readZip } from '../zip/archive';
 import { patchZip } from '../zip/patch';
 import type { BaseOp, FormatDriver } from './session';
@@ -57,17 +58,13 @@ export interface DocxFile {
   driver: FormatDriver<DocxModel, DocxOp>;
 }
 
-// Characters XML 1.0 cannot hold (control characters other than tab and line breaks).
-// eslint-disable-next-line no-control-regex
-const INVALID_XML = new RegExp('[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\ufffe\\uffff]', 'g');
-const escapeXml = (s: string) => s.replace(INVALID_XML, '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
 const clone = (parts: ReadonlyArray<DocxPart>): DocxPart[] => parts.map((p) => ({ runs: p.runs.map((r) => ({ ...r, items: r.items.slice() })) }));
 
 function runContent(prefix: string, items: ReadonlyArray<DocxRunItem>): string {
   let out = '';
   let text = '';
   const flush = () => {
-    if (text) out += `<${prefix}t xml:space="preserve">${escapeXml(text)}</${prefix}t>`;
+    if (text) out += `<${prefix}t xml:space="preserve">${escapeXmlText(text)}</${prefix}t>`;
     text = '';
   };
   for (const item of items) {
@@ -119,6 +116,8 @@ export interface SourceParagraph {
   prefix: string;
   /** Each run's opening tag and <w:rPr>. */
   runs: Array<{ open: string; rPr: string; name: string }>;
+  /** Bookmarks and proofing marks, with how many runs come before each. */
+  markers: Array<{ xml: string; before: number }>;
 }
 
 /** A paragraph's XML, read for writing its parts (runs' elements and formatting). */
@@ -127,20 +126,30 @@ export function readParagraphXml(xml: string): SourceParagraph {
   const el = parseXml(xml, { positions: true });
   if (localName(el.name) !== 'p') throw new Error('Not a paragraph.');
   const prefix = el.name.includes(':') ? `${el.name.slice(0, el.name.indexOf(':'))}:` : '';
-  const runs = elements(el)
-    .filter((c) => localName(c.name) === 'r')
-    .map((r) => {
-      const rPr = elements(r).find((x) => localName(x.name) === 'rPr');
-      return { open: openTag(xml, r), rPr: rPr ? xml.slice(rPr.start, rPr.end) : '', name: r.name };
-    });
-  return { xml, el, prefix, runs };
+  const runs: SourceParagraph['runs'] = [];
+  const markers: SourceParagraph['markers'] = [];
+  for (const c of elements(el)) {
+    const name = localName(c.name);
+    if (name === 'pPr') continue;
+    if (name !== 'r') {
+      markers.push({ xml: xml.slice(c.start, c.end), before: runs.length });
+      continue;
+    }
+    const rPr = elements(c).find((x) => localName(x.name) === 'rPr');
+    runs.push({ open: openTag(xml, c), rPr: rPr ? xml.slice(rPr.start, rPr.end) : '', name: c.name });
+  }
+  return { xml, el, prefix, runs, markers };
 }
 
 /**
  * Write the parts of one paragraph. `lookup` gives any paragraph of the document by `source.start`
- * (runs may come from a paragraph joined into this one).
+ * (runs may come from a paragraph joined into this one). `removed` says whether a paragraph was
+ * joined away entirely: its bookmarks then move with its text.
+ *
+ * Bookmarks and proofing marks stay where they were among the runs: each is written just before
+ * the run it preceded (or after the last part's runs, if it followed them all).
  */
-export function writeParagraphParts(at: number, parts: ReadonlyArray<DocxPart>, lookup: (at: number) => SourceParagraph): string {
+export function writeParagraphParts(at: number, parts: ReadonlyArray<DocxPart>, lookup: (at: number) => SourceParagraph, removed: (at: number) => boolean = () => false): string {
   const src = lookup(at);
   const { el, xml, prefix } = src;
   const kids = elements(el);
@@ -148,18 +157,30 @@ export function writeParagraphParts(at: number, parts: ReadonlyArray<DocxPart>, 
   const pPrXml = pPr ? xml.slice(pPr.start, pPr.end) : '';
   // A section break stays with the last part only.
   const pPrNoSection = pPrXml.replace(/<([\w.-]+:)?sectPr\b[\s\S]*?<\/\1?sectPr>|<([\w.-]+:)?sectPr\b[^>]*\/>/, '');
-  const markers = kids.filter((c) => !['pPr', 'r'].includes(localName(c.name))).map((c) => xml.slice(c.start, c.end));
+  // Markers still to write, by paragraph: this one's, and those of paragraphs joined away into it.
+  const pending = new Map<number, SourceParagraph['markers']>([[at, src.markers.slice()]]);
+  const markersBefore = (from: number, k: number) => {
+    let list = pending.get(from);
+    if (!list) {
+      if (from === at || !removed(from)) return '';
+      pending.set(from, (list = lookup(from).markers.slice()));
+    }
+    let out = '';
+    while (list.length && list[0]!.before <= k) out += list.shift()!.xml;
+    return out;
+  };
   const open = openTag(xml, el);
   // Word's paragraph ids must stay unique: copies go without them.
   const openCopy = open.replace(/\s[\w.-]+:(?:paraId|textId)="[^"]*"/g, '');
   return parts
     .map((part, j) => {
       let out = `${j === 0 ? open : openCopy}${j === parts.length - 1 ? pPrXml : pPrNoSection}`;
-      if (j === 0) out += markers.join('');
+      if (j === 0) out += markersBefore(at, 0);
       let lastRPr = '';
       let lastOpen = `<${prefix}r>`;
       let lastName = `${prefix}r`;
       for (const run of part.runs) {
+        if (run.k >= 0) out += markersBefore(run.at, run.k);
         if (!run.items.length) continue;
         const from = run.k >= 0 ? lookup(run.at).runs[run.k] : undefined;
         const rPrBase = from ? from.rPr : lastRPr;
@@ -171,6 +192,7 @@ export function writeParagraphParts(at: number, parts: ReadonlyArray<DocxPart>, 
         lastOpen = runOpen;
         lastName = runName;
       }
+      if (j === parts.length - 1) for (const from of pending.keys()) out += markersBefore(from, Infinity);
       return `${out}</${el.name}>`;
     })
     .join('');
@@ -214,11 +236,12 @@ export function openDocxForEditing(bytes: Uint8Array): DocxFile {
         }
         return p;
       };
+      const removed = (at: number) => model.paragraphs.get(at)?.length === 0;
       // From the end, so earlier positions stay valid.
       let xml = source;
       for (const at of [...model.paragraphs.keys()].sort((a, b) => b - a)) {
         const end = paragraphEnd(source, at);
-        xml = xml.slice(0, at) + writeParagraphParts(at, model.paragraphs.get(at)!, lookup) + xml.slice(end);
+        xml = xml.slice(0, at) + writeParagraphParts(at, model.paragraphs.get(at)!, lookup, removed) + xml.slice(end);
       }
       return patchZip(original, new Map([[entry, new TextEncoder().encode(xml)]]), { archive });
     },

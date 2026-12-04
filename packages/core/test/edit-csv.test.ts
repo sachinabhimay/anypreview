@@ -95,6 +95,15 @@ describe('CSV editing', () => {
     expect(await session.save()).toBe(STYLES.ragged);
   });
 
+  it('deleting a column of a ragged file and undoing it gives every row its own length back', async () => {
+    const bytes = utf8('a,b,c\n1\n2,3\n');
+    const { session } = open(bytes);
+    session.dispatch({ type: 'csv.deleteColumns', at: 1, count: 2 });
+    expect(text(await session.save())).toBe('a\n1\n2\n');
+    session.undo();
+    expect(text(await session.save())).toBe('a,b,c\n1\n2,3\n');
+  });
+
   it('a cell past the end of a short row pads it, and undo shortens it again', async () => {
     const bytes = STYLES.ragged!;
     const { session, driver } = open(bytes);

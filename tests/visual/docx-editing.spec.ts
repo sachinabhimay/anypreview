@@ -156,6 +156,31 @@ test('bold, italic and underline from the keyboard and the formatting bar', asyn
   expect(texts.filter((x) => !x.style.bold).every((x) => !x.style.underline)).toBe(true);
 });
 
+test('turning bold and underline off again on formatted text', async ({ page }) => {
+  await open(page);
+  const select = async (n: number) => {
+    await caretAt(page, 0);
+    for (let i = 0; i < n; i++) await page.keyboard.press('Shift+ArrowRight');
+  };
+  await para(page, 'Open time is under one second').click();
+  await select('Open time'.length);
+  await page.keyboard.press('ControlOrMeta+b');
+  await page.keyboard.press('ControlOrMeta+u');
+  await page.keyboard.press('Escape');
+  // Reopen: "Open time" is now a bold, underlined run; take both off "Open".
+  await para(page, 'Open time is under one second').click();
+  await select('Open'.length);
+  await page.keyboard.press('ControlOrMeta+b');
+  await page.keyboard.press('ControlOrMeta+u');
+  await page.keyboard.press('Escape');
+
+  const p = paragraphs(await savedDoc(page)).find((q) => plain(q).startsWith('Open time'))!;
+  const texts = p.inlines.filter((x) => x.type === 'text');
+  expect(texts.filter((x) => x.style.bold).map((x) => x.text).join('')).toBe(' time');
+  expect(texts.filter((x) => x.style.underline).map((x) => x.text).join('')).toBe(' time');
+  expect(plain(p)).toBe('Open time is under one second for typical files.');
+});
+
 test('undo after a split puts the one paragraph back', async ({ page }) => {
   await open(page);
   await para(page, 'Open time is under one second').click();

@@ -275,6 +275,21 @@ export function Toolbar({ layout, ...p }: ToolbarProps & { layout?: ToolbarLayou
   const zoomValue = typeof p.zoom === 'number' ? String(p.zoom) : p.canFit ? p.zoom : '1';
   const { m, pct } = useI18n();
   const presetMatch = typeof p.zoom === 'number' && PRESETS.some((v) => Math.abs(v - (p.zoom as number)) < 1e-6);
+  const toolNames: Record<EditTool, string> = { select: m.toolSelect, highlight: m.toolHighlight, freeText: m.toolFreeText, ink: m.toolInk, stamp: m.toolStamp, signature: m.toolSignature };
+  const editingOn = !!p.editing && p.editing.mode !== 'view';
+  /** Whether an item that can move into the More menu is shown at all now. */
+  const hideableShown: Partial<Record<ToolbarItemId, boolean>> = {
+    pages: p.page !== undefined && p.pageCount !== undefined && p.pageCount > 1,
+    search: !!p.canSearch,
+    zoom: !!p.canZoom,
+    rotate: !!p.canRotate,
+    download: !!p.onDownload,
+    print: !!p.onPrint,
+    fullscreen: true,
+    tools: editingOn && p.editing!.tools.length >= 2,
+    undo: editingOn,
+    redo: editingOn,
+  };
 
   const builtIn = (id: ToolbarItemId, key: string): ReactNode => {
     switch (id) {
@@ -380,11 +395,10 @@ export function Toolbar({ layout, ...p }: ToolbarProps & { layout?: ToolbarLayou
       case 'tools': {
         const e = p.editing;
         if (!e || e.mode === 'view' || e.tools.length < 2) return null;
-        const names: Record<EditTool, string> = { select: m.toolSelect, highlight: m.toolHighlight, freeText: m.toolFreeText, ink: m.toolInk, stamp: m.toolStamp, signature: m.toolSignature };
         return (
           <div key={key} className="dp-toolbar__tools" role="radiogroup" aria-label={m.editTools}>
             {e.tools.map((t) => (
-              <button key={t} type="button" className="dp-btn" role="radio" aria-checked={e.tool === t} aria-label={names[t]} title={names[t]} onClick={() => e.onTool(t)}>
+              <button key={t} type="button" className="dp-btn" role="radio" aria-checked={e.tool === t} aria-label={toolNames[t]} title={toolNames[t]} onClick={() => e.onTool(t)}>
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d={TOOL_ICONS[t]} />
                 </svg>
@@ -437,7 +451,7 @@ export function Toolbar({ layout, ...p }: ToolbarProps & { layout?: ToolbarLayou
   const { start, center, end } = { ...DEFAULT_TOOLBAR, ...layout };
 
   // ---- overflow: hide items in HIDE_ORDER until the toolbar fits on one line ----
-  const present = [...start, ...center, ...end].filter((it): it is ToolbarItemId => typeof it === 'string' && HIDE_ORDER.includes(it) && builtIn(it, 'probe') !== null);
+  const present = [...start, ...center, ...end].filter((it): it is ToolbarItemId => typeof it === 'string' && HIDE_ORDER.includes(it) && !!hideableShown[it]);
   const hideable = HIDE_ORDER.filter((id) => present.includes(id));
   const barRef = useRef<HTMLDivElement>(null);
   const [hiddenCount, setHiddenCount] = useState(0);
@@ -467,7 +481,6 @@ export function Toolbar({ layout, ...p }: ToolbarProps & { layout?: ToolbarLayou
     return () => ro.disconnect();
   }, []);
 
-  const names: Record<EditTool, string> = { select: m.toolSelect, highlight: m.toolHighlight, freeText: m.toolFreeText, ink: m.toolInk, stamp: m.toolStamp, signature: m.toolSignature };
   const menuEntries = (id: ToolbarItemId): MenuEntry[] => {
     const e = p.editing;
     switch (id) {
@@ -494,7 +507,7 @@ export function Toolbar({ layout, ...p }: ToolbarProps & { layout?: ToolbarLayou
             ]
           : [];
       case 'tools':
-        return e ? e.tools.map((t) => ({ label: names[t], run: () => e.onTool(t), checked: e.tool === t })) : [];
+        return e ? e.tools.map((t) => ({ label: toolNames[t], run: () => e.onTool(t), checked: e.tool === t })) : [];
       case 'undo':
         return e ? [{ label: m.undo, run: e.onUndo, disabled: !e.canUndo }] : [];
       case 'redo':

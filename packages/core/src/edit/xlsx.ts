@@ -11,6 +11,7 @@
  */
 import { OpcPackage } from '../ooxml/package';
 import { elements, element, relId } from '../xml/parse';
+import { escapeXmlText } from '../xml/escape';
 import { readZip } from '../zip/archive';
 import { patchZip } from '../zip/patch';
 import { columnLetters, parseCellRef, parseRange } from '../xlsx/parse';
@@ -90,17 +91,14 @@ export function parseCellInput(text: string, options: ParseInputOptions = {}): X
     const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
     const us = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(t);
     const [y, m, d] = iso ? [+iso[1]!, +iso[2]!, +iso[3]!] : us ? [us[3]!.length === 2 ? 2000 + +us[3]! : +us[3]!, +us[1]!, +us[2]!] : [];
-    if (y && m && d && m <= 12 && d <= 31) return { kind: 'number', value: serial(y, m, d, !!options.date1904) };
+    // A real calendar date only (2/31 stays text, as in Excel).
+    if (y && m && d && m <= 12 && d <= 31 && new Date(Date.UTC(y, m - 1, d)).getUTCDate() === d) return { kind: 'number', value: serial(y, m, d, !!options.date1904) };
   }
   return { kind: 'string', value: text };
 }
 
 // ---- writing cells ----
 
-// Characters XML 1.0 cannot hold (control characters other than tab and line breaks).
-// eslint-disable-next-line no-control-regex
-const INVALID_XML = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g;
-const escapeXml = (s: string) => s.replace(INVALID_XML, '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
 
 function cellXml(prefix: string, ref: string, style: string | undefined, input: XlsxCellInput): string | undefined {
   const s = style ? ` s="${style}"` : '';
@@ -114,10 +112,10 @@ function cellXml(prefix: string, ref: string, style: string | undefined, input: 
     case 'boolean':
       return `<${c} r="${ref}"${s} t="b"><${prefix}v>${input.value ? 1 : 0}</${prefix}v></${c}>`;
     case 'string':
-      return `<${c} r="${ref}"${s} t="inlineStr"><${prefix}is><${prefix}t xml:space="preserve">${escapeXml(input.value)}</${prefix}t></${prefix}is></${c}>`;
+      return `<${c} r="${ref}"${s} t="inlineStr"><${prefix}is><${prefix}t xml:space="preserve">${escapeXmlText(input.value)}</${prefix}t></${prefix}is></${c}>`;
     case 'formula':
       // No cached value: the workbook recalculates when it opens.
-      return `<${c} r="${ref}"${s}><${prefix}f>${escapeXml(input.formula)}</${prefix}f></${c}>`;
+      return `<${c} r="${ref}"${s}><${prefix}f>${escapeXmlText(input.formula)}</${prefix}f></${c}>`;
   }
 }
 
@@ -188,7 +186,9 @@ function scanCells(content: string, prefix: string): CellSpan[] {
 /** Ranges of shared / array / data-table formulas in a <sheetData> body, by their anchor cell. */
 function formulaBlocks(body: string, prefix: string) {
   const blocks: Array<{ type: string; anchor: string; ref?: string }> = [];
-  const re = new RegExp(`<${prefix}c(?=[\\s/>])([^>]*?)>(?:(?!</${prefix}c>)[\\s\\S])*?<${prefix}f\\b([^>]*\\bt="(shared|array|dataTable)"[^>]*)>`, 'g');
+  // The cell's opening tag must not be self-closing: such a cell has no formula, and matching it
+  // would run on into the next cell's.
+  const re = new RegExp(`<${prefix}c(?=[\\s>])((?:[^>/]|/(?!>))*)>(?:(?!</${prefix}c>)[\\s\\S])*?<${prefix}f\\b([^>]*\\bt="(shared|array|dataTable)"[^>]*)>`, 'g');
   for (let m = re.exec(body); m; m = re.exec(body)) {
     const anchor = /\br="([A-Z]+\d+)"/.exec(m[1]!)?.[1];
     const ref = /\bref="([^"]+)"/.exec(m[2]!)?.[1];
@@ -295,18 +295,22 @@ export function patchSheetXml(xml: string, edits: ReadonlyMap<string, XlsxCellIn
 // ---- the package ----
 
 /** Mark the workbook to recalculate when it opens. */
-function setFullCalcOnLoad(xml: string): string {
+export function setFullCalcOnLoad(xml: string): string {
   const calcPr = /<((?:[\w.-]+:)?)calcPr\b([^>]*?)(\/?)>/.exec(xml);
   if (calcPr) {
     const attrs = /\bfullCalcOnLoad="[^"]*"/.test(calcPr[2]!) ? calcPr[2]!.replace(/\bfullCalcOnLoad="[^"]*"/, 'fullCalcOnLoad="1"') : `${calcPr[2]} fullCalcOnLoad="1"`;
     return xml.slice(0, calcPr.index) + `<${calcPr[1]}calcPr${attrs}${calcPr[3]}>` + xml.slice(calcPr.index + calcPr[0].length);
   }
-  // <calcPr> goes after <definedNames> (or <sheets>) per the schema order.
-  const after = /<\/((?:[\w.-]+:)?)definedNames>|<\/((?:[\w.-]+:)?)sheets>/.exec(xml);
-  if (!after) return xml;
-  const prefix = after[1] ?? after[2] ?? '';
-  const end = after.index + after[0].length;
-  return `${xml.slice(0, end)}<${prefix}calcPr fullCalcOnLoad="1"/>${xml.slice(end)}`;
+  // <calcPr> goes after the last of <sheets>, <functionGroups>, <externalReferences> and
+  // <definedNames> (CT_Workbook's order); each may be written open-and-closed or self-closing.
+  for (const name of ['definedNames', 'externalReferences', 'functionGroups', 'sheets']) {
+    const end = new RegExp(`<\\/((?:[\\w.-]+:)?)${name}>|<((?:[\\w.-]+:)?)${name}\\b[^>]*\\/>`).exec(xml);
+    if (!end) continue;
+    const prefix = end[1] ?? end[2] ?? '';
+    const at = end.index + end[0].length;
+    return `${xml.slice(0, at)}<${prefix}calcPr fullCalcOnLoad="1"/>${xml.slice(at)}`;
+  }
+  return xml;
 }
 
 /** Open an XLSX package for editing. */

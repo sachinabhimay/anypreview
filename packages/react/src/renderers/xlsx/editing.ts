@@ -3,11 +3,10 @@
  * cells are shown. Edits live in the session's model as a layer over the sheet's packed cells; the
  * grid reads through `cellView`, so a 100,000-row sheet is never repacked.
  */
-import { useEffect, useState, useSyncExternalStore } from 'react';
 import { cellAt, evaluateFormula, formatValue, isDateFormat, type Cell, type Sheet, type Workbook } from '@anypreview/core';
-import type { BaseOp, EditSession, XlsxCellInput, XlsxModel, XlsxOp } from '@anypreview/core/edit';
+import type { EditSession, XlsxCellInput, XlsxModel, XlsxOp } from '@anypreview/core/edit';
 import type { RendererEditing, RendererProps } from '../../types';
-import { warn } from '../../util';
+import { useEditingSession, useSessionModel } from '../useEditingSession';
 
 export interface XlsxEditing {
   session: EditSession<XlsxModel, XlsxOp>;
@@ -16,39 +15,17 @@ export interface XlsxEditing {
   parse: typeof import('@anypreview/core/edit').parseCellInput;
 }
 
+const openXlsx = (edit: typeof import('@anypreview/core/edit'), data: Uint8Array, options: RendererEditing['sessionOptions']): XlsxEditing => {
+  const { model, driver, sheetPaths } = edit.openXlsxForEditing(data);
+  return { session: edit.createEditSession(driver, data, model, options), sheetPaths, parse: edit.parseCellInput };
+};
+
 /** Start editing an XLSX file when editing is on (ODS is not editable). */
-export function useXlsxEditing(data: Uint8Array, kind: string, editing: RendererEditing | undefined, onInfo: RendererProps['onInfo']): XlsxEditing | undefined {
-  const [state, setState] = useState<XlsxEditing>();
-  const options = editing?.sessionOptions;
-  useEffect(() => {
-    if (!options || kind !== 'xlsx') return;
-    let alive = true;
-    import('@anypreview/core/edit')
-      .then(({ openXlsxForEditing, createEditSession, parseCellInput }) => {
-        if (!alive) return;
-        const { model, driver, sheetPaths } = openXlsxForEditing(data);
-        setState({ session: createEditSession(driver, data, model, options), sheetPaths, parse: parseCellInput });
-      })
-      .catch((err: unknown) => warn('this workbook cannot be edited', err));
-    return () => {
-      alive = false;
-      setState(undefined);
-    };
-  }, [data, kind, options]);
-  useEffect(() => {
-    if (!state) return;
-    onInfo?.({ editor: { session: state.session as unknown as EditSession<unknown, BaseOp> } });
-    return () => onInfo?.({ editor: undefined });
-  }, [state, onInfo]);
-  return state;
-}
+export const useXlsxEditing = (data: Uint8Array, kind: string, editing: RendererEditing | undefined, onInfo: RendererProps['onInfo']) => useEditingSession(kind === 'xlsx', data, editing, onInfo, openXlsx);
 
 const NO_EDITS: XlsxModel = { edits: new Map() };
-const noSubscribe = () => () => {};
 /** The edits, re-rendering on every change. */
-export function useEdits(session: EditSession<XlsxModel, XlsxOp> | undefined): XlsxModel['edits'] {
-  return useSyncExternalStore(session?.subscribe ?? noSubscribe, () => (session ? session.getState().model : NO_EDITS)).edits;
-}
+export const useEdits = (session: EditSession<XlsxModel, XlsxOp> | undefined): XlsxModel['edits'] => useSessionModel(session, NO_EDITS).edits;
 
 /** Excel serial for today, for TODAY() in edited formulas. */
 const today = () => {

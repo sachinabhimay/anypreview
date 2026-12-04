@@ -194,11 +194,17 @@ function WorkbookView({
     setEditor(undefined);
     gridApi.current?.focus();
   }, [setEditor]);
-  // A new sheet or leaving Editing mode closes the editor (keeping what was typed).
+  // Leaving Editing mode closes the editor, keeping what was typed.
   useEffect(() => {
     if (!writable && editorRef.current) commitEdit();
   }, [writable]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => setEditor(undefined), [active, setEditor]);
+  // Another sheet: the open editor commits to the sheet it was on (this cleanup still has that one).
+  useEffect(
+    () => () => {
+      if (editorRef.current) commitEdit();
+    },
+    [active], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const gridEdit: GridEdit | undefined = writable
     ? {
         editor,
@@ -214,7 +220,8 @@ function WorkbookView({
         cancel: cancelEdit,
         clear: (range) => {
           const cells: XlsxOpCells = [];
-          for (let r = range.r1; r <= range.r2 && cells.length < 200_000; r++) for (let c = range.c1; c <= range.c2; c++) if (cellView(r, c)?.text) cells.push([r, c, { kind: 'blank' }]);
+          // The selection stays within the sheet's cells, so this visits at most the used range.
+          for (let r = range.r1; r <= range.r2; r++) for (let c = range.c1; c <= range.c2; c++) if (cellView(r, c)?.text) cells.push([r, c, { kind: 'blank' }]);
           if (cells.length) xl!.session.dispatch({ type: 'xlsx.setCells', sheet: active, cells });
         },
       }

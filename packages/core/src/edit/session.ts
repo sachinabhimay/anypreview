@@ -103,11 +103,16 @@ export function createEditSession<M, Op extends BaseOp>(driver: FormatDriver<M, 
   /** Changes of steps dropped from the history (still part of the file). */
   let trimmed: Op[] = [];
   let nextId = 1;
-  /** State id: the top undo entry's id, 0 for the original. */
+  /** Id of the saved state (0: the original file). */
   let savedId = 0;
+  /**
+   * Id of the state with nothing left to undo: 0 for the original, or the last step dropped from
+   * the history (undoing everything still leaves those changes, so it is not the original).
+   */
+  let baseId = 0;
   const listeners = new Set<(e: SessionEvent<Op>) => void>();
 
-  const stateId = () => undoStack[undoStack.length - 1]?.id ?? 0;
+  const stateId = () => undoStack[undoStack.length - 1]?.id ?? baseId;
   let snapshot: SessionState<M> = makeState();
   function makeState(): SessionState<M> {
     return { model: current, revision, dirty: stateId() !== savedId, canUndo: undoStack.length > 0, canRedo: redoStack.length > 0 };
@@ -145,7 +150,11 @@ export function createEditSession<M, Op extends BaseOp>(driver: FormatDriver<M, 
       top.id = nextId++;
     } else {
       undoStack.push({ id: nextId++, ops: stamped, inverses, key, at });
-      if (undoStack.length > limit) trimmed = trimmed.concat(undoStack.shift()!.ops);
+      if (undoStack.length > limit) {
+        const dropped = undoStack.shift()!;
+        trimmed = trimmed.concat(dropped.ops);
+        baseId = dropped.id;
+      }
     }
     emit({ type: 'change', source, ops: stamped });
   };
@@ -201,6 +210,7 @@ export function createEditSession<M, Op extends BaseOp>(driver: FormatDriver<M, 
       undoStack = [];
       redoStack = [];
       trimmed = [];
+      baseId = 0;
       // Back to the original: clean, unless an edited state was saved since (then the saved file
       // differs from what is shown, and no state matches it any more).
       savedId = savedId === 0 ? 0 : -1;

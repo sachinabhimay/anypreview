@@ -20,7 +20,8 @@ export type CsvOp =
   | (BaseOp & { type: 'csv.setCells'; cells: Array<[row: number, col: number, value: string]>; /** Row lengths to restore (undo of a cell past a row's end). */ lengths?: Array<[row: number, length: number]> })
   | (BaseOp & { type: 'csv.insertRows'; at: number; rows: string[][]; origin?: number[] })
   | (BaseOp & { type: 'csv.deleteRows'; at: number; count: number })
-  | (BaseOp & { type: 'csv.insertColumns'; at: number; count: number; values?: string[][] })
+  /** `values` (undo of a delete): what each row had there, `null` for a row that did not reach it. */
+  | (BaseOp & { type: 'csv.insertColumns'; at: number; count: number; values?: Array<string[] | null> })
   | (BaseOp & { type: 'csv.deleteColumns'; at: number; count: number });
 
 export interface CsvFile {
@@ -105,19 +106,21 @@ function csvDriver(getText: () => string, original: CsvModel['rows'], source: Cs
         case 'csv.insertColumns': {
           if (op.at < 0 || op.count < 1) throw new RangeError(`Cannot insert columns at ${op.at + 1}.`);
           const rows = model.rows.map((row, r) => {
-            if (op.at > row.length && !op.values) return row;
+            const values = op.values ? op.values[r] : new Array<string>(op.count).fill('');
+            if (!values || (op.at > row.length && !op.values)) return row;
             const next = row.slice();
             while (next.length < op.at) next.push('');
-            next.splice(op.at, 0, ...(op.values?.[r] ?? new Array<string>(op.count).fill('')));
+            next.splice(op.at, 0, ...values);
             return next;
           });
           return { model: { rows, origin: model.origin }, inverse: { type: 'csv.deleteColumns', at: op.at, count: op.count } };
         }
         case 'csv.deleteColumns': {
           if (op.at < 0 || op.count < 1) throw new RangeError(`Cannot delete columns at ${op.at + 1}.`);
-          const values: string[][] = [];
+          // Exactly what each row loses, so undo gives every row back its own length.
+          const values: Array<string[] | null> = [];
           const rows = model.rows.map((row) => {
-            values.push(row.slice(op.at, op.at + op.count).concat(new Array<string>(Math.max(0, op.count - Math.max(0, row.length - op.at))).fill('')));
+            values.push(row.length > op.at ? row.slice(op.at, op.at + op.count) : null);
             if (row.length <= op.at) return row;
             const next = row.slice();
             next.splice(op.at, op.count);

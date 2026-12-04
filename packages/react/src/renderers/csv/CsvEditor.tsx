@@ -25,6 +25,16 @@ interface CellEditor extends Cell {
 }
 
 const PAGE_ROWS = 20;
+
+/** The cells of a range that hold something, as blanks to write (only those need an edit). */
+function filledCells(rows: readonly (readonly string[])[], g: { r1: number; r2: number; c1: number; c2: number }): Array<[number, number, string]> {
+  const cells: Array<[number, number, string]> = [];
+  for (let r = g.r1; r <= Math.min(g.r2, rows.length - 1); r++) {
+    const row = rows[r]!;
+    for (let c = g.c1; c <= Math.min(g.c2, row.length - 1); c++) if (row[c]) cells.push([r, c, '']);
+  }
+  return cells;
+}
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!);
 const toTsv = (rows: string[][]) => rows.map((row) => row.map((v) => (/[\t\n\r"]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v)).join('\t')).join('\n');
 const toHtml = (rows: string[][]) => `<table>${rows.map((row) => `<tr>${row.map((v) => `<td>${escapeHtml(v).replaceAll('\n', '<br>')}</td>`).join('')}</tr>`).join('')}</table>`;
@@ -124,11 +134,7 @@ export default function CsvEditor({ data, parsed, encoding, hasHeader, editing, 
     setEditor(undefined);
     focusGrid();
   };
-  const clearRange = () => {
-    const cells: Array<[number, number, string]> = [];
-    for (let r = range.r1; r <= range.r2; r++) for (let c = range.c1; c <= range.c2; c++) cells.push([r, c, '']);
-    setCells(cells);
-  };
+  const clearRange = () => setCells(filledCells(body, range));
   // Leaving Editing mode closes the cell editor, keeping what was typed.
   useEffect(() => {
     if (!writable && editor) commit();
@@ -182,11 +188,7 @@ export default function CsvEditor({ data, parsed, encoding, hasHeader, editing, 
       e.clipboardData?.setData('text/plain', toTsv(out));
       e.clipboardData?.setData('text/html', toHtml(out));
       e.preventDefault();
-      if (cut && w) {
-        const cells: Array<[number, number, string]> = [];
-        for (let r = g.r1; r <= g.r2; r++) for (let c = g.c1; c <= g.c2; c++) cells.push([r, c, '']);
-        set(cells);
-      }
+      if (cut && w) set(filledCells(rows, g));
     };
     const onCopy = (e: ClipboardEvent) => copy(e, false);
     const onCut = (e: ClipboardEvent) => copy(e, true);

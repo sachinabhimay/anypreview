@@ -129,8 +129,14 @@ describe('EditSession', () => {
     expect(s.undo()).toBe(true);
     expect(s.undo()).toBe(false);
     expect(s.getState().model).toEqual(['1', 'b', 'c']);
+    // The dropped step is still a change: undoing everything left is not the original.
+    expect(s.getState().dirty).toBe(true);
     expect(s.exportChanges().map((o) => o.text)).toEqual(['1']);
     expect(text(await s.save())).toBe('1\nb\nc');
+    expect(s.getState().dirty).toBe(false);
+    s.redo();
+    s.undo();
+    expect(s.getState().dirty).toBe(false);
   });
 
   it('exports changes and applies them to a fresh session (draft recovery)', () => {
