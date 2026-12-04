@@ -17,7 +17,7 @@ import { cellViewFor, inputText, useEdits, useXlsxEditing, type XlsxEditing } fr
 import { useBlobUrls } from '../../useObjectUrl';
 import { CfIcon } from './CfIcon';
 import { fitNumber, fontString, measureText, useFontsVersion } from './cellFit';
-import { onTabListKeyDown } from '../../a11y';
+import { onTabKeyDown } from '../../a11y';
 import { useI18n } from '../../messages';
 import { useBlockHeights, useNearBlocks } from '../../virtual';
 import { useWorkbook, type WorkbookState } from '../../parse';
@@ -301,12 +301,13 @@ function WorkbookView({
       />
       )}
       {visible.length > 0 && (
-        <div className="dp-xl__tabs" role="tablist" aria-label={m.sheets} onKeyDown={onTabListKeyDown}>
+        <div className="dp-xl__tabs" role="tablist" aria-label={m.sheets}>
           {visible.map(({ s, i }) => (
             <button
               key={i}
               type="button"
               role="tab"
+              onKeyDown={onTabKeyDown}
               aria-selected={i === active}
               tabIndex={i === active ? 0 : -1}
               className="dp-xl__tab"
@@ -538,8 +539,9 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
     focus: focusGrid,
   };
 
-  const onGridKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (e.defaultPrevented) return;
+  const onGridKeyDown = (e: ReactKeyboardEvent<HTMLTableElement>) => {
+    // The cell editor keeps its own keys (arrows move its caret in editing mode, Ctrl+A selects its text).
+    if (e.defaultPrevented || e.target instanceof HTMLTextAreaElement) return;
     const mod = e.ctrlKey || e.metaKey;
     // Editing (Excel's keys): typing replaces the cell, F2 or Enter edits it, Delete clears the
     // selection, Backspace clears the cell and types, Tab moves right.
@@ -981,7 +983,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
   }, [virtual, colsVirtual, blocks, layout, sheet, onInfo]);
 
   return (
-    <div ref={scrollRef} className="dp-xl__scroll" dir={sheet.rightToLeft ? 'rtl' : undefined} onKeyDown={onGridKeyDown}>
+    <div ref={scrollRef} className="dp-xl__scroll" dir={sheet.rightToLeft ? 'rtl' : undefined}>
       <div ref={canvasRef} className="dp-xl__canvas" style={{ zoom, width: totalWidth }}>
       <table
         ref={tableRef}
@@ -989,6 +991,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
         style={{ width: totalWidth }}
         role="grid"
         tabIndex={0}
+        onKeyDown={onGridKeyDown}
         aria-label={m.sheetGrid(sheet.name)}
         aria-multiselectable
         aria-readonly
@@ -1042,7 +1045,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                 />
               </th>
               ),
-              (side) => <th key={`gap-${side}`} className="dp-xl__colgap" aria-hidden />,
+              (side) => <td key={`gap-${side}`} className="dp-xl__colgap" />,
             )}
           </tr>
         </thead>
@@ -1238,7 +1241,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                       )}
                     </td>
                   );
-                }, (side) => <td key={`gap-${side}`} className="dp-xl__colgap" aria-hidden />)}
+                }, (side) => <td key={`gap-${side}`} className="dp-xl__colgap" />)}
               </tr>
             );
           })}
@@ -1278,7 +1281,7 @@ function CellTextarea({ edit, label }: { edit: GridEdit; label: string }) {
       className="dp-cell-editor"
       aria-label={label}
       value={editor.value}
-      autoFocus
+      autoFocus // NOSONAR: the user opened this editor (typing, F2, Enter), so focus moves into it
       rows={Math.max(1, editor.value.split('\n').length)}
       onFocus={(e) => e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length)}
       onChange={(e) => edit.change(e.target.value)}

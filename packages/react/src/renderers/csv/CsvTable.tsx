@@ -167,7 +167,7 @@ export function CsvTable({ header, body, cols, onInfo, grid, handle }: CsvTableP
         )}
         <thead>
           <tr aria-rowindex={grid ? 1 : undefined}>
-            <th className="dp-table__corner" aria-hidden />
+            <td className="dp-table__corner" />
             {Array.from({ length: cols }, (_, c) => (
               <th key={c} scope="col">
                 {header ? header[c] ?? '' : columnName(c)}

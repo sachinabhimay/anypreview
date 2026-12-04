@@ -90,7 +90,15 @@ export function ViewerBody({ viewer, slots }: { viewer: DocViewerController; slo
   }
   return (
     <>
-      <div ref={bodyRef} className="dp-body" tabIndex={0} role="document" aria-label={m.documentContent} dir="ltr" onClick={viewer.internal.onBodyClick}>
+      <div
+        ref={bodyRef}
+        className="dp-body"
+        tabIndex={0} // NOSONAR: a scrollable region must be focusable so keyboard users can scroll it
+        role="document"
+        aria-label={m.documentContent}
+        dir="ltr"
+        onClick={viewer.internal.onBodyClick}
+      >
         {body}
       </div>
       <div className="dp-sr" role="status" aria-live="polite">
@@ -116,7 +124,7 @@ export function rootProps(viewer: DocViewerController, className?: string) {
 }
 
 /** Excel's default password: files saved "encrypted" without a user password open with it. */
-const DEFAULT_PASSWORD = 'VelvetSweatshop';
+const DEFAULT_PASSWORD = 'VelvetSweatshop'; // NOSONAR: public default from MS-OFFCRYPTO, not a secret
 
 /** Unlocks a protected Office file: tries the host's password and Excel's default, then asks. */
 function OfficeUnlock({ data, password, onUnlocked }: { data: Uint8Array; password?: string; onUnlocked: (plain: Uint8Array) => void }) {

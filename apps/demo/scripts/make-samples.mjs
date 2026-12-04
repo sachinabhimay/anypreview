@@ -19,14 +19,8 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const out = join(root, 'public', 'samples');
 mkdirSync(out, { recursive: true });
 const write = (name, data) => writeFileSync(join(out, name), data);
-const has = (cmd) => {
-  try {
-    execFileSync('which', [cmd], { stdio: 'ignore' });
-    return true;
-  } catch {
-    return false;
-  }
-};
+/** macOS converters (sips, textutil) by absolute path, so nothing is looked up on PATH; undefined elsewhere. */
+const tool = (cmd) => (existsSync(`/usr/bin/${cmd}`) ? `/usr/bin/${cmd}` : undefined);
 
 // ---------- PNG (gradient with shapes and transparency) ----------
 function crc32(buf) {
@@ -101,12 +95,13 @@ const CONVERT = process.argv.includes('--convert');
 const convertedDir = join(dirname(fileURLToPath(import.meta.url)), 'converted');
 const CONVERTED = ['photo.jpg', 'animation-frame.gif', 'scan.tiff', 'iphone.heic', 'modern.avif', 'bitmap.bmp', 'textutil.docx', 'legacy.doc', 'open.odt', 'rich.rtf'];
 
-if (CONVERT && has('sips')) {
+const sips = tool('sips');
+if (CONVERT && sips) {
   const src = join(out, 'landscape.png');
   const conv = (fmt, name, width) => {
     try {
       const resize = width ? ['--resampleWidth', String(width)] : [];
-      execFileSync('sips', ['-s', 'format', fmt, ...resize, src, '--out', join(out, name)], { stdio: 'ignore' });
+      execFileSync(sips, ['-s', 'format', fmt, ...resize, src, '--out', join(out, name)], { stdio: 'ignore' });
     } catch {
       console.warn(`sips could not write ${name}`);
     }
@@ -491,9 +486,10 @@ writeFileSync(officeHtml, `<html><body><h1>Quarterly report</h1><p>This document
 <h2>Highlights</h2><ul><li><b>Revenue</b> grew 12%</li><li><i>Costs</i> fell 3%</li></ul>
 <table border="1"><tr><th>Region</th><th>Q1</th><th>Q2</th></tr><tr><td>North</td><td>120</td><td>140</td></tr><tr><td>South</td><td>98</td><td>101</td></tr></table>
 </body></html>`);
-if (CONVERT && has('textutil')) {
+const textutil = tool('textutil');
+if (CONVERT && textutil) {
   for (const [fmt, name] of [['docx', 'textutil.docx'], ['doc', 'legacy.doc'], ['odt', 'open.odt'], ['rtf', 'rich.rtf']]) {
-    execFileSync('textutil', ['-convert', fmt, officeHtml, '-output', join(out, name)]);
+    execFileSync(textutil, ['-convert', fmt, officeHtml, '-output', join(out, name)]);
   }
 }
 rmSync(officeHtml);

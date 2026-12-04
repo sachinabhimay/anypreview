@@ -29,16 +29,34 @@ export function splitSheetData(xml: string): { rest: string; sheetData?: string 
   };
 }
 
-const ATTR = /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+const isSpace = (c: string | undefined) => c === ' ' || c === '\t' || c === '\n' || c === '\r';
+const isAttrNameChar = (c: string | undefined) => c !== undefined && /[\w:.-]/.test(c);
 
+/** `name="value"` pairs of a start tag's attribute text, without namespace prefixes. By hand: a regex backtracks here. */
 function readAttrs(s: string): Record<string, string> {
   const out: Record<string, string> = {};
-  ATTR.lastIndex = 0;
-  for (let m = ATTR.exec(s); m; m = ATTR.exec(s)) {
-    const name = m[1]!;
-    const i = name.indexOf(':');
-    const v = m[2] ?? m[3] ?? '';
-    out[i >= 0 ? name.slice(i + 1) : name] = v.includes('&') ? decodeEntities(v) : v;
+  let from = 0;
+  for (let eq = s.indexOf('=', from); eq >= 0; eq = s.indexOf('=', from)) {
+    let q = eq + 1;
+    while (isSpace(s[q])) q++;
+    const quote = s[q];
+    if (quote !== '"' && quote !== "'") {
+      from = eq + 1;
+      continue;
+    }
+    const end = s.indexOf(quote, q + 1);
+    if (end < 0) break;
+    let nameEnd = eq;
+    while (nameEnd > from && isSpace(s[nameEnd - 1])) nameEnd--;
+    let nameStart = nameEnd;
+    while (nameStart > from && isAttrNameChar(s[nameStart - 1])) nameStart--;
+    const name = s.slice(nameStart, nameEnd);
+    if (name) {
+      const i = name.indexOf(':');
+      const v = s.slice(q + 1, end);
+      out[i >= 0 ? name.slice(i + 1) : name] = v.includes('&') ? decodeEntities(v) : v;
+    }
+    from = end + 1;
   }
   return out;
 }

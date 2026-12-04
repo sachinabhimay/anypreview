@@ -422,7 +422,7 @@ export function formatGeneral(value: number): string {
   const abs = Math.abs(value);
   if (abs >= 1e11 || abs < 1e-9) {
     const [mant, exp] = value.toExponential(5).split('e') as [string, string];
-    const m = mant.replace(/\.?0+$/, '');
+    const m = trimFraction(mant);
     const e = Number(exp);
     return `${m}E${e < 0 ? '-' : '+'}${pad(Math.abs(e), 2)}`;
   }
@@ -432,8 +432,23 @@ export function formatGeneral(value: number): string {
   return String(Number(value.toFixed(decimals)));
 }
 
+/** `1234567` as `1,234,567`. */
 function groupThousands(digits: string): string {
-  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  let out = '';
+  for (let i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 === 0) out += ',';
+    out += digits[i];
+  }
+  return out;
+}
+
+/** A decimal without trailing zeros in its fraction (`1.500` → `1.5`, `2.000` → `2`). */
+function trimFraction(s: string): string {
+  if (!s.includes('.')) return s;
+  let end = s.length;
+  while (s[end - 1] === '0') end--;
+  if (s[end - 1] === '.') end--;
+  return s.slice(0, end);
 }
 
 /** Best rational approximation with a bounded denominator (continued fractions). */

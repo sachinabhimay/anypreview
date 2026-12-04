@@ -64,7 +64,7 @@ function generalCandidates(value: number): string[] {
   for (let d = 5; d >= 0; d--) {
     const [mant, exp] = value.toExponential(d).split('e') as [string, string];
     const e = Number(exp);
-    out.push(`${mant.replace(/\.?0+$/, '')}E${e < 0 ? '-' : '+'}${String(Math.abs(e)).padStart(2, '0')}`);
+    out.push(`${trimFraction(mant)}E${e < 0 ? '-' : '+'}${String(Math.abs(e)).padStart(2, '0')}`);
   }
   // Zero after rounding is not a faithful display of a non-zero number.
   return [...new Set(out)].filter((s) => value === 0 || Number(s.replace('E', 'e')) !== 0);
@@ -81,4 +81,13 @@ export function fitNumber(text: string, value: number, general: boolean, availab
   }
   const hash = measureText('#', font);
   return '#'.repeat(Math.max(0, Math.floor(available / hash)));
+}
+
+/** A decimal without trailing zeros in its fraction (`1.500` → `1.5`, `2.000` → `2`). */
+function trimFraction(s: string): string {
+  if (!s.includes('.')) return s;
+  let end = s.length;
+  while (s[end - 1] === '0') end--;
+  if (s[end - 1] === '.') end--;
+  return s.slice(0, end);
 }

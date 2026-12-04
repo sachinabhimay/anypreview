@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { decodeText } from '@anypreview/core';
 import type { HtmlOptions, RendererProps } from '../types';
-import { onTabListKeyDown } from '../a11y';
+import { onTabKeyDown } from '../a11y';
 import { useI18n } from '../messages';
 
 /**
@@ -45,9 +45,9 @@ export default function HtmlRenderer({ data, detection, zoom: zoomRequest, optio
   return (
     <div className="dp-html">
       <div className="dp-subbar">
-        <div className="dp-segmented" role="tablist" onKeyDown={onTabListKeyDown} aria-label={m.view}>
+        <div className="dp-segmented" role="tablist" aria-label={m.view}>
           {(['rendered', 'source'] as const).map((v) => (
-            <button key={v} type="button" role="tab" aria-selected={view === v} tabIndex={view === v ? 0 : -1} className="dp-segmented__item" onClick={() => setView(v)}>
+            <button key={v} type="button" role="tab" onKeyDown={onTabKeyDown} aria-selected={view === v} tabIndex={view === v ? 0 : -1} className="dp-segmented__item" onClick={() => setView(v)}>
               {v === 'rendered' ? m.preview : m.source}
             </button>
           ))}

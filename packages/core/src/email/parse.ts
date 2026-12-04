@@ -125,7 +125,7 @@ function parseParams(header: string | undefined): { value: string; params: Map<s
       key = m[1]!;
       if (m[3] || (!m[2] && key)) {
         const enc = /^([^']*)'[^']*'(.*)$/.exec(val);
-        if (enc) val = decodeCharset(toBytes(enc[2]!.replace(/%([0-9A-Fa-f]{2})/g, (_h, hex: string) => String.fromCharCode(parseInt(hex, 16)))), enc[1] || 'utf-8');
+        if (enc) val = decodeCharset(toBytes(enc[2]!.replace(/%([0-9A-Fa-f]{2})/g, (_h, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))), enc[1] || 'utf-8');
         else if (m[3]) {
           try {
             val = decodeURIComponent(val);

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { decodeText, jsonKey, jsonText, jsonTreeToText, type JsonTree } from '@anypreview/core';
 import type { RendererProps } from '../types';
-import { onTabListKeyDown } from '../a11y';
+import { onTabKeyDown } from '../a11y';
 import { useI18n } from '../messages';
 import { useParsed } from '../parse';
 import { useBlockHeights, useNearBlocks } from '../virtual';
@@ -97,9 +97,9 @@ function JsonView({ tree, view, setView, onInfo }: { tree: JsonTree; view: 'tree
   return (
     <div className="dp-json">
       <div className="dp-subbar">
-        <div className="dp-segmented" role="tablist" onKeyDown={onTabListKeyDown} aria-label={m.view}>
+        <div className="dp-segmented" role="tablist" aria-label={m.view}>
           {(['tree', 'raw'] as const).map((v) => (
-            <button key={v} type="button" role="tab" aria-selected={view === v} tabIndex={view === v ? 0 : -1} className="dp-segmented__item" onClick={() => setView(v)}>
+            <button key={v} type="button" role="tab" onKeyDown={onTabKeyDown} aria-selected={view === v} tabIndex={view === v ? 0 : -1} className="dp-segmented__item" onClick={() => setView(v)}>
               {v === 'tree' ? m.tree : m.raw}
             </button>
           ))}

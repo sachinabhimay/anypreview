@@ -283,7 +283,7 @@ export function patchSheetXml(xml: string, edits: ReadonlyMap<string, XlsxCellIn
     parts.push(content.slice(pos));
     const newContent = parts.join('');
     // The row's own attributes stay; the `spans` hint is dropped when cells were added outside it.
-    const openTag = existing.selfClosing ? existing.open.replace(/\s*\/>$/, '>') : existing.open;
+    const openTag = existing.selfClosing ? `${existing.open.slice(0, -2).trimEnd()}>` : existing.open;
     out.push(newContent || !existing.selfClosing ? `${openTag.replace(/\sspans="[^"]*"/, '')}${newContent}</${prefix}row>` : existing.open);
     at = existing.end;
     ri++;
@@ -364,7 +364,8 @@ export function openXlsxForEditing(bytes: Uint8Array): XlsxFile {
       changes.set(entryName(workbookPath), enc.encode(setFullCalcOnLoad(wbText)));
       if (calcChainRel) {
         changes.set(entryName(calcChainRel.target), null);
-        const relsPath = workbookPath.replace(/([^/]+)$/, '_rels/$1.rels');
+        const slash = workbookPath.lastIndexOf('/') + 1;
+        const relsPath = `${workbookPath.slice(0, slash)}_rels/${workbookPath.slice(slash)}.rels`;
         const relsText = pkg.text(relsPath);
         if (relsText) changes.set(entryName(relsPath), enc.encode(relsText.replace(new RegExp(`<Relationship\\b[^>]*\\bId="${calcChainRel.id}"[^>]*/>`), '')));
         const types = pkg.text('[Content_Types].xml');

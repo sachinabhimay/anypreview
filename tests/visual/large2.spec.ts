@@ -49,7 +49,7 @@ test('large CSV: 100,000 rows, fixed columns, windowed rows, search across all o
   await expect(page.locator('.dp-search__status')).toHaveText('1 of 1', { timeout: 15_000 });
   await expect(page.locator('tr', { hasText: 'Quentin Quokka' }).locator('th')).toHaveText('64321', { timeout: 10_000 });
   // Deep in the table the column header is still in view (the table area scrolls, not the page).
-  const head = await page.locator('.dp-table thead th').nth(1).boundingBox();
+  const head = await page.locator('.dp-table thead th[scope="col"]').first().boundingBox();
   const area = await page.locator('.dp-table-scroll').boundingBox();
   expect(Math.abs(head!.y - area!.y)).toBeLessThan(2);
 

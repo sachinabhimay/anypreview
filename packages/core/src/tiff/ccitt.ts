@@ -113,6 +113,9 @@ function decode1D(bits: Bits, width: number, out: number[]) {
   }
 }
 
+/** How far a vertical mode moves a1 from b1, by the number of zeros its code starts with. */
+const VERTICAL_SHIFT: Record<number, number> = { 0: 0, 1: 1, 4: 2, 5: 3 };
+
 function decode2D(bits: Bits, width: number, ref: number[], out: number[]) {
   let a0 = -1;
   let white = true;
@@ -127,31 +130,17 @@ function decode2D(bits: Bits, width: number, ref: number[], out: number[]) {
     return i;
   };
   // Valid lines always move a0 right; damaged ones might not, so cap the work per line.
-  // Each `bits.bit()` in the else-if chain below reads the next bit of the mode code, so the
-  // conditions only look alike.
-  /* oxlint-disable no-dupe-else-if */
   for (let guard = 0; a0 < width; guard++) {
     if (guard > width * 2 + 16) throw new Error('CCITT line does not advance');
     const k = findB1();
     const b1 = r[k]!;
     const b2 = r[k + 1]!;
-    if (bits.bit()) {
-      // V0
-      a0 = b1;
-      out.push(a0);
-      white = !white;
-    } else if (bits.bit()) {
-      if (bits.bit()) {
-        // VR1 (011)
-        a0 = b1 + 1;
-      } else {
-        // VL1 (010)
-        a0 = b1 - 1;
-      }
-      out.push(Math.min(a0, width));
-      white = !white;
-    } else if (bits.bit()) {
-      // Horizontal (001): two runs
+    // Mode codes are zeros then a one: 1 V0, 01x VR1/VL1, 001 horizontal, 0001 pass,
+    // 00001x VR2/VL2, 000001x VR3/VL3.
+    let zeros = 0;
+    while (zeros < 6 && !bits.bit()) zeros++;
+    if (zeros === 2) {
+      // Horizontal: two runs
       const start = Math.max(a0, 0);
       const r1 = readRun(bits, white ? WHITE : BLACK);
       const r2 = readRun(bits, white ? BLACK : WHITE);
@@ -159,25 +148,20 @@ function decode2D(bits: Bits, width: number, ref: number[], out: number[]) {
       const a2 = Math.min(width, a1 + r2);
       out.push(a1, a2);
       a0 = a2;
-    } else if (bits.bit()) {
-      // Pass (0001)
+    } else if (zeros === 3) {
+      // Pass
       a0 = b2;
-    } else if (bits.bit()) {
-      // 00001x: VR2 / VL2
-      a0 = bits.bit() ? b1 + 2 : b1 - 2;
-      out.push(Math.min(a0, width));
-      white = !white;
-    } else if (bits.bit()) {
-      // 000001x: VR3 / VL3
-      a0 = bits.bit() ? b1 + 3 : b1 - 3;
-      out.push(Math.min(a0, width));
-      white = !white;
-    } else {
+    } else if (zeros === 6) {
       throw new Error('Unsupported CCITT mode (EOL or uncompressed data inside a line)');
+    } else {
+      // Vertical: a1 is b1 moved by 0 (V0), 1, 2 or 3; the last bit says right (1) or left (0).
+      const shift = VERTICAL_SHIFT[zeros]!;
+      a0 = shift === 0 ? b1 : b1 + (bits.bit() ? shift : -shift);
+      out.push(zeros === 0 ? a0 : Math.min(a0, width));
+      white = !white;
     }
     if (a0 < 0) a0 = 0;
   }
-  /* oxlint-enable no-dupe-else-if */
 }
 
 export interface CcittOptions {

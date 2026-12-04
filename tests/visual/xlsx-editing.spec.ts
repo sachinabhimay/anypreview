@@ -68,6 +68,21 @@ test('F2 edits in place, Escape cancels, and the formula bar edits the same cell
   await expect(page.locator('.dp-xl__ref')).toHaveText('A5');
 });
 
+test('in editing mode (F2) the arrows and Ctrl+A stay in the cell', async ({ page }) => {
+  await open(page);
+  await cell(page, 'A4').click();
+  await page.keyboard.press('F2');
+  const editor = page.locator('.dp-cell-editor');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.type('X');
+  await expect(editor).toHaveValue('Jan 20X26');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('March');
+  await page.keyboard.press('Enter');
+  await expect(cell(page, 'A4')).toHaveText('March');
+});
+
 test('Delete clears the selection; undo brings it back', async ({ page }) => {
   await open(page);
   await cell(page, 'B4').click();
