@@ -1,5 +1,11 @@
 # @anypreview/core
 
+## 0.4.1
+
+### Patch Changes
+
+- [#13](https://github.com/sachinabhimay/anypreview/pull/13) [`a649458`](https://github.com/sachinabhimay/anypreview/commit/a64945844951eac95c7572a562f66206f763d63c) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Package pages on npm: the core README now covers file type detection, every parser and the lossless editing API (`@anypreview/core/edit`), and the React README opens with what it views and edits.
+
 ## 0.4.0
 
 ### Minor Changes
