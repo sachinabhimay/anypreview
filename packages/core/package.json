@@ -1,7 +1,7 @@
 {
   "name": "@anypreview/core",
   "version": "0.3.0",
-  "description": "Framework-agnostic file type detection, loading and parsing for Office, OpenDocument, PDF, images, email and more. Runs in the browser, Web Workers and Node.",
+  "description": "Framework-agnostic file type detection, loading and parsing for Office, OpenDocument, PDF, images, email and more, plus lossless editing of DOCX, XLSX and CSV files. Runs in the browser, Web Workers and Node.",
   "keywords": [
     "file-type",
     "detect",
@@ -12,7 +12,11 @@
     "odt",
     "parser",
     "office",
-    "browser"
+    "browser",
+    "editor",
+    "docx-editor",
+    "xlsx-editor",
+    "csv"
   ],
   "license": "MIT",
   "repository": {
@@ -42,6 +46,11 @@
       "@anypreview/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./edit": {
+      "@anypreview/source": "./src/edit/index.ts",
+      "types": "./dist/edit/index.d.ts",
+      "import": "./dist/edit.js"
     },
     "./package.json": "./package.json"
   },

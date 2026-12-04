@@ -303,7 +303,7 @@ export function serialToDate(serial: number, date1904 = false): DateParts | unde
 
 /** ISO date string (cell type "d") → Excel serial. */
 export function isoToSerial(iso: string, date1904 = false): number | undefined {
-  const t = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) || iso.length <= 10 ? iso : `${iso}Z`);
+  const t = Date.parse(/(?:[zZ]|[+-]\d\d:?\d\d)$/.test(iso) || iso.length <= 10 ? iso : `${iso}Z`);
   if (Number.isNaN(t)) return undefined;
   const epoch = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30);
   let serial = (t - epoch) / MS_PER_DAY;
@@ -489,7 +489,7 @@ function formatNumberSection(section: Section, value: number, signInFormat: bool
     const fixedDen = (() => {
       const after = tokens.slice(slashIdx + 1);
       const lit = after.find((t) => t.t === 'lit');
-      const n = lit && lit.t === 'lit' ? parseInt(lit.v, 10) : NaN;
+      const n = lit && lit.t === 'lit' ? Number.parseInt(lit.v, 10) : Number.NaN;
       return Number.isFinite(n) && !after.some((t) => t.t === 'digit') ? n : undefined;
     })();
     // Is there a whole-number part? Digits, then a literal space, then numerator digits.

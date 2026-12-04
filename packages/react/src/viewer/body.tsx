@@ -141,7 +141,7 @@ function OfficeUnlock({ data, password, onUnlocked }: { data: Uint8Array; passwo
 
   useEffect(() => {
     let alive = true;
-    (async () => {
+    void (async () => {
       for (const pw of [password, DEFAULT_PASSWORD]) {
         if (pw === undefined || !alive) continue;
         const result = await attempt(pw);

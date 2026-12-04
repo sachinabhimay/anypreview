@@ -63,7 +63,7 @@ function borderCss(b: BorderLine | undefined): string | undefined {
   return `${b.width}px ${b.style} ${b.color}`;
 }
 
-function paragraphCss(p: Paragraph): CSSProperties {
+export function paragraphCss(p: Paragraph): CSSProperties {
   const s = p.style;
   const css: CSSProperties = {
     ...runCss({ ...p.markStyle, underline: undefined, strike: undefined, highlight: undefined, shading: undefined, vertAlign: undefined }),
@@ -231,8 +231,8 @@ function layoutTabs(el: HTMLElement, style: ParagraphStyle, tabSize: number) {
   const cs = getComputedStyle(el);
   const box = el.getBoundingClientRect();
   // Pages may be scaled with CSS zoom; work in unscaled CSS pixels.
-  const scale = box.width / (parseFloat(cs.width) || box.width) || 1;
-  const contentLeft = box.left + (parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth)) * scale;
+  const scale = box.width / (Number.parseFloat(cs.width) || box.width) || 1;
+  const contentLeft = box.left + (Number.parseFloat(cs.paddingLeft) + Number.parseFloat(cs.borderLeftWidth)) * scale;
   const stops = style.tabs ?? [];
   for (const t of tabs) {
     t.style.width = '0px';
@@ -299,7 +299,7 @@ function ParagraphView({ p }: { p: Paragraph }) {
   );
   const heading = p.headingLevel ? { role: 'heading', 'aria-level': p.headingLevel } : {};
   return (
-    <p ref={ref} className="dp-docx__p" style={paragraphCss(p)} {...heading} data-anchor={p.anchors?.join(' ')}>
+    <p ref={ref} className="dp-docx__p" style={paragraphCss(p)} {...heading} data-anchor={p.anchors?.join(' ')} data-source={p.source ? `${p.source.start}:${p.source.part ?? 0}` : undefined}>
       {marker}
       {p.inlines.map((inl, i) => (
         <InlineView key={i} inline={inl} />

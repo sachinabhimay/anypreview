@@ -8,7 +8,9 @@ import {
   PixelsPerInch,
   RenderingCancelledException,
   TextLayer,
+  type PageViewport,
   type PDFDocumentProxy,
+  type PDFPageProxy,
   type RenderTask,
 } from 'pdfjs-dist';
 import type { NavigationHandle, OutlineItem, PdfOptions, RendererProps } from '../../types';
@@ -19,6 +21,13 @@ import { useI18n } from '../../messages';
 import type { PrintJob } from '../../print';
 import { toError, warn } from '../../util';
 import { createLinkService, NOTE_ICON_PATH, type ViewerLinkService } from './links';
+import type { BaseOp, EditSession } from '@anypreview/core/edit';
+import type { PdfEditing, PdfTool } from './editing';
+import type { PdfEditors } from './editors';
+import type { EditTool } from '../../types';
+
+/** Tools offered in Editing mode (signatures need their own dialog first). */
+const PDF_TOOL_LIST: EditTool[] = ['select', 'highlight', 'freeText', 'ink', 'stamp'];
 
 /** Above this the canvas gets too large on phones; text stays sharp enough. */
 const MAX_DEVICE_PIXEL_RATIO = 2;
@@ -59,7 +68,7 @@ interface PasswordRequest {
 /** Remote PDFs are read in chunks of this size (pdf.js's default). */
 const RANGE_CHUNK = 64 * 1024;
 
-export default function PdfRenderer({ data, remote, zoom, rotation, options, onInfo, registerNavigation }: RendererProps) {
+export default function PdfRenderer({ data, remote, zoom, rotation, options, onInfo, registerNavigation, editing }: RendererProps) {
   const [doc, setDoc] = useState<PDFDocumentProxy>();
   const [error, setError] = useState<Error>();
   const [passwordRequest, setPasswordRequest] = useState<PasswordRequest>();
@@ -122,11 +131,67 @@ export default function PdfRenderer({ data, remote, zoom, rotation, options, onI
       </div>
     );
   }
-  return <PdfDocumentView doc={doc} remote={!!remote} zoom={zoom} rotation={rotation} onInfo={onInfo} registerNavigation={registerNavigation} />;
+  return <PdfDocumentView doc={doc} data={data} remote={!!remote} zoom={zoom} rotation={rotation} onInfo={onInfo} registerNavigation={registerNavigation} editing={editing} />;
 }
 
-function PdfDocumentView({ doc, remote, zoom, rotation, onInfo, registerNavigation }: { doc: PDFDocumentProxy; remote: boolean } & Pick<RendererProps, 'zoom' | 'rotation' | 'onInfo' | 'registerNavigation'>) {
+function PdfDocumentView({
+  doc,
+  data,
+  remote,
+  zoom,
+  rotation,
+  onInfo,
+  registerNavigation,
+  editing,
+}: { doc: PDFDocumentProxy; data: Uint8Array; remote: boolean } & Pick<RendererProps, 'zoom' | 'rotation' | 'onInfo' | 'registerNavigation' | 'editing'>) {
   const rootRef = useRef<HTMLDivElement>(null);
+
+  // Editing (E1a forms, E1b annotations): loaded only when editing is on. Every PDF can then be
+  // annotated, and form fields are fillable in every mode, as in Acrobat and Preview. PDFs read in
+  // pieces from a URL are not editable (the original bytes are not all here).
+  const [pdfEditing, setPdfEditing] = useState<PdfEditing>();
+  const [formsVersion, setFormsVersion] = useState(0);
+  const [tool, setToolState] = useState<EditTool>('select');
+  const editingOn = !!editing && !remote;
+  useEffect(() => {
+    const root = rootRef.current;
+    const scroller = root?.closest<HTMLElement>('.dp-body');
+    if (!editingOn || !root || !scroller) return;
+    let alive = true;
+    let made: PdfEditing | undefined;
+    import('./editing')
+      .then(({ createPdfEditing }) => {
+        if (!alive) return;
+        made = createPdfEditing(doc, data, root, scroller, () => setFormsVersion((v) => v + 1));
+        setPdfEditing(made);
+      })
+      .catch((err: unknown) => warn('PDF editing could not start', err));
+    return () => {
+      alive = false;
+      made?.destroy();
+      setPdfEditing(undefined);
+      setToolState('select');
+    };
+  }, [doc, data, editingOn]);
+  const writable = !!editing && editing.mode !== 'view';
+  const setTool = useCallback(
+    (next: EditTool) => {
+      if (!pdfEditing) return;
+      setToolState(next);
+      void pdfEditing.editors.setTool(next as PdfTool);
+    },
+    [pdfEditing],
+  );
+  // Leaving Editing mode goes back to selecting.
+  useEffect(() => {
+    if (!writable && tool !== 'select') setTool('select');
+  }, [writable]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!pdfEditing) return;
+    onInfo?.({ editor: { session: pdfEditing.session as unknown as EditSession<unknown, BaseOp>, modes: ['view', 'edit'], tools: PDF_TOOL_LIST, tool, setTool } });
+  }, [pdfEditing, tool, setTool, onInfo]);
+  useEffect(() => () => onInfo?.({ editor: undefined }), [pdfEditing, onInfo]);
+
   const { m } = useI18n();
   // Fit modes are computed from the first page's size at 100%.
   const [natural, setNatural] = useState<{ w: number; h: number }>();
@@ -142,6 +207,8 @@ function PdfDocumentView({ doc, remote, zoom, rotation, onInfo, registerNavigati
     };
   }, [doc, rotation]);
   const scale = useFitScale(rootRef, zoom, natural, onInfo);
+  // Editors size and place themselves from the zoom.
+  useEffect(() => pdfEditing?.editors.setScale(scale), [pdfEditing, scale]);
 
   // Outline destinations scroll to the exact spot on the page, which needs the current scale.
   const destRef = useRef<(dest: unknown) => void>(undefined);
@@ -313,7 +380,7 @@ function PdfDocumentView({ doc, remote, zoom, rotation, onInfo, registerNavigati
   return (
     <div ref={rootRef} className="dp-pdf">
       {Array.from({ length: doc.numPages }, (_, i) => (
-        <PdfPage key={i + 1} doc={doc} pageNumber={i + 1} scale={scale} rotation={rotation} active={active.has(i + 1)} estimate={estimate(i)} links={links} />
+        <PdfPage key={i + 1} doc={doc} pageNumber={i + 1} scale={scale} rotation={rotation} active={active.has(i + 1)} estimate={estimate(i)} links={links} forms={!!pdfEditing} formsVersion={formsVersion} editors={pdfEditing?.editors} />
       ))}
     </div>
   );
@@ -442,6 +509,9 @@ function PdfPage({
   active,
   estimate,
   links,
+  forms,
+  formsVersion,
+  editors,
 }: {
   doc: PDFDocumentProxy;
   pageNumber: number;
@@ -450,11 +520,32 @@ function PdfPage({
   active: boolean;
   estimate?: { w: number; h: number };
   links: ViewerLinkService;
+  /** Draw form fields as fillable inputs (editing on and the PDF has a form). */
+  forms: boolean;
+  /** Bumped when form values changed underneath the fields (undo, redo): redraw them. */
+  formsVersion: number;
+  /** Annotation editors, while editing: each drawn page gets its editor layer. */
+  editors?: PdfEditors;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const annotationRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
+  const drawnRef = useRef<{ page: PDFPageProxy; viewport: PageViewport; canvases: Map<string, HTMLCanvasElement> }>(undefined);
+
+  const drawAnnotations = async (isCancelled: () => boolean) => {
+    const div = annotationRef.current;
+    const drawn = drawnRef.current;
+    if (!div || !drawn) return;
+    const { page, viewport, canvases } = drawn;
+    const annotations = await page.getAnnotations({ intent: 'display' });
+    if (isCancelled()) return;
+    div.replaceChildren();
+    if (!annotations.length) return undefined;
+    const layer = new AnnotationLayer({ div, page, viewport, linkService: links as never, annotationStorage: doc.annotationStorage, accessibilityManager: undefined, annotationCanvasMap: canvases, annotationEditorUIManager: undefined, structTreeLayer: undefined, commentManager: undefined });
+    await layer.render({ viewport: viewport.clone({ dontFlip: true }), div, annotations, page, linkService: links as never, annotationStorage: doc.annotationStorage, renderForms: forms, enableScripting: false, imageResourcesPath: NOTE_ICON_PATH });
+    return layer;
+  };
   const [size, setSize] = useState<{ w: number; h: number; scale: number }>();
   const { m } = useI18n();
 
@@ -476,6 +567,7 @@ function PdfPage({
       if (canvas) canvas.width = canvas.height = 0;
       textRef.current?.replaceChildren();
       annotationRef.current?.replaceChildren();
+      drawnRef.current = undefined;
       setState();
       return;
     }
@@ -494,10 +586,16 @@ function PdfPage({
       const dpr = Math.min(window.devicePixelRatio || 1, MAX_DEVICE_PIXEL_RATIO);
       canvas.width = Math.floor(viewport.width * dpr);
       canvas.height = Math.floor(viewport.height * dpr);
+      // Check boxes and radio buttons get their own small canvases (checked and unchecked looks),
+      // which the annotation layer places over its inputs.
+      const canvases = new Map<string, HTMLCanvasElement>();
       renderTask = page.render({
+        annotationCanvasMap: canvases,
         canvas,
         viewport,
         transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
+        // Fillable fields are drawn by the annotation layer as inputs, not into the bitmap.
+        annotationMode: forms ? AnnotationMode.ENABLE_FORMS : AnnotationMode.ENABLE,
       });
       await renderTask.promise;
       if (cancelled) return;
@@ -507,17 +605,12 @@ function PdfPage({
       await textLayer.render();
       if (cancelled) return;
 
-      // Links and notes over the page (form fields are still drawn into the canvas).
-      const annotationDiv = annotationRef.current;
-      if (annotationDiv) {
-        annotationDiv.replaceChildren();
-        const annotations = await page.getAnnotations({ intent: 'display' });
-        if (cancelled) return;
-        if (annotations.length) {
-          const layer = new AnnotationLayer({ div: annotationDiv, page, viewport, linkService: links as never, annotationStorage: doc.annotationStorage, accessibilityManager: undefined, annotationCanvasMap: undefined, annotationEditorUIManager: undefined, structTreeLayer: undefined, commentManager: undefined });
-          await layer.render({ viewport: viewport.clone({ dontFlip: true }), div: annotationDiv, annotations, page, linkService: links as never, annotationStorage: doc.annotationStorage, renderForms: false, enableScripting: false, imageResourcesPath: NOTE_ICON_PATH });
-        }
-      }
+      // Links, notes and (when fillable) form fields over the page.
+      drawnRef.current = { page, viewport, canvases };
+      const annotationLayer = await drawAnnotations(() => cancelled);
+      if (cancelled) return;
+      // Annotation editors on this page (kept across redraws; updated to the new viewport).
+      if (editors && pageRef.current) await editors.attachPage(pageNumber - 1, { pageDiv: pageRef.current, textLayerDiv: textDiv, annotationLayer, viewport });
       if (!cancelled) setState('drawn');
     })().catch((err: unknown) => {
       if (err instanceof RenderingCancelledException || cancelled) return;
@@ -530,7 +623,9 @@ function PdfPage({
       renderTask?.cancel();
       textLayer?.cancel();
     };
-  }, [doc, pageNumber, scale, rotation, active, links]);
+    // `formsVersion`: form values changed underneath the fields (undo, redo). The whole page is
+    // drawn again, because check boxes and radio buttons take their looks from the page render.
+  }, [doc, pageNumber, scale, rotation, active, links, forms, formsVersion, editors]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Until drawn at this scale, the page takes its estimated size.
   const shown = size && size.scale === scale * PixelsPerInch.PDF_TO_CSS_UNITS ? size : estimate ? { w: estimate.w * scale, h: estimate.h * scale, scale: scale * PixelsPerInch.PDF_TO_CSS_UNITS } : size;
@@ -553,7 +648,10 @@ function PdfPage({
           : undefined
       }
     >
-      <canvas ref={canvasRef} style={shown ? { width: shown.w, height: shown.h } : undefined} />
+      {/* pdf.js's draw layer (highlights, drawings) goes in here, over the bitmap. */}
+      <div className="canvasWrapper">
+        <canvas ref={canvasRef} style={shown ? { width: shown.w, height: shown.h } : undefined} />
+      </div>
       <div ref={textRef} className="textLayer" />
       <div ref={annotationRef} className="annotationLayer" />
     </div>

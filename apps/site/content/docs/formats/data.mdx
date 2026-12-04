@@ -1,6 +1,6 @@
 ---
 title: CSV, JSON and XML
-description: Show CSV and TSV tables of up to a million rows, JSON as a collapsible tree and XML with highlighting, in React and in the browser.
+description: Show and edit CSV and TSV tables of up to a million rows, JSON as a collapsible tree and XML with highlighting, in React and in the browser.
 ---
 
 ## CSV and TSV
@@ -10,6 +10,8 @@ Our own RFC 4180 parser handles quoted fields, embedded newlines and the delimit
 <LiveExample file="people.csv" height={380} />
 
 <LiveExample file="large.csv" height={380} caption="Live: 100,000 rows." />
+
+With `edit` on, cells, rows and columns can be edited like a spreadsheet and saved back in the file's own style, changing only the rows that were edited. See [Editing](/docs/guides/editing#csv-and-tsv).
 
 ## JSON
 

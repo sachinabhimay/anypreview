@@ -20,7 +20,9 @@ export function resolveScale(zoom: Zoom, natural: { w: number; h: number }, avai
 }
 
 /** Size of an element's scroll container (the viewer body), kept up to date. */
-function useScrollerSize(ref: RefObject<HTMLElement | null>, padding = { x: 32, y: 40 }): { w: number; h: number } {
+const DEFAULT_PADDING = { x: 32, y: 40 };
+
+function useScrollerSize(ref: RefObject<HTMLElement | null>, padding = DEFAULT_PADDING): { w: number; h: number } {
   const [size, setSize] = useState({ w: 800, h: 600 });
   useLayoutEffect(() => {
     const scroller = ref.current?.closest('.dp-body') ?? ref.current?.parentElement;

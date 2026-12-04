@@ -29,7 +29,7 @@ const EXT_MAKEUP = ['00000001000', '00000001100', '00000001101', '000000010010',
 /** Code → run length, keyed by "length:value" for O(1) lookup while reading bit by bit. */
 function table(term: string[], makeup: string[]): Map<number, number> {
   const m = new Map<number, number>();
-  const add = (code: string, run: number) => m.set((code.length << 16) | parseInt(code, 2), run);
+  const add = (code: string, run: number) => m.set((code.length << 16) | Number.parseInt(code, 2), run);
   term.forEach((c, i) => add(c, i));
   makeup.forEach((c, i) => add(c, (i + 1) * 64));
   EXT_MAKEUP.forEach((c, i) => add(c, 1792 + i * 64));

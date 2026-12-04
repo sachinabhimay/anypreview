@@ -66,7 +66,7 @@ export function parseOdp(bytes: Uint8Array): Presentation {
         const a = color(attr(grad, 'start-color')) ?? '#ffffff';
         const b = color(attr(grad, 'end-color')) ?? '#000000';
         const angleRaw = attr(grad, 'angle') ?? '0';
-        const angle = angleRaw.endsWith('deg') ? parseFloat(angleRaw) : Number(angleRaw) / 10;
+        const angle = angleRaw.endsWith('deg') ? Number.parseFloat(angleRaw) : Number(angleRaw) / 10;
         const style = attr(grad, 'style');
         if (style === 'axial') return { type: 'gradient', stops: [{ pos: 0, color: b }, { pos: 0.5, color: a }, { pos: 1, color: b }], angle: 180 - angle, radial: false };
         return { type: 'gradient', stops: [{ pos: 0, color: a }, { pos: 1, color: b }], angle: 180 - angle, radial: style === 'radial' || style === 'ellipsoid' };
@@ -111,7 +111,7 @@ export function parseOdp(bytes: Uint8Array): Presentation {
       underline: t['text-underline-style'] ? t['text-underline-style'] !== 'none' : 'underline' in base ? base.underline : undefined,
       strike: t['text-line-through-style'] ? t['text-line-through-style'] !== 'none' : 'strike' in base ? base.strike : undefined,
       color: color(t.color) ?? ('color' in base ? base.color : undefined),
-      baseline: pos ? (pos.startsWith('super') || parseFloat(pos) > 0 ? 30 : pos.startsWith('sub') || parseFloat(pos) < 0 ? -25 : undefined) : undefined,
+      baseline: pos ? (pos.startsWith('super') || Number.parseFloat(pos) > 0 ? 30 : pos.startsWith('sub') || Number.parseFloat(pos) < 0 ? -25 : undefined) : undefined,
     };
   };
 
@@ -398,7 +398,7 @@ export function parseOdp(bytes: Uint8Array): Presentation {
     const smil = pageProps.type ?? pageProps['transition-type'];
     const speed = pageProps['transition-speed'];
     const durRaw = pageProps.dur;
-    const durationMs = durRaw ? parseFloat(durRaw) * (durRaw.endsWith('ms') ? 1 : 1000) : speed === 'slow' ? 1000 : speed === 'fast' ? 500 : 750;
+    const durationMs = durRaw ? Number.parseFloat(durRaw) * (durRaw.endsWith('ms') ? 1 : 1000) : speed === 'slow' ? 1000 : speed === 'fast' ? 500 : 750;
     const sub = pageProps.subtype ?? '';
     const transition = smil && smil !== 'none'
       ? {

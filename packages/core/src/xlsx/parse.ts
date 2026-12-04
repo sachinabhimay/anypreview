@@ -45,7 +45,7 @@ export function parseRange(ref: string): MergeRange | undefined {
 
 /** Excel escapes control characters in strings as _xHHHH_. */
 function unescapeOoxml(s: string): string {
-  return s.indexOf('_x') === -1 ? s : s.replace(/_x([0-9A-Fa-f]{4})_/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+  return s.indexOf('_x') === -1 ? s : s.replace(/_x([0-9A-Fa-f]{4})_/g, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
 }
 
 interface SharedString {

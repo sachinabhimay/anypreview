@@ -11,7 +11,7 @@ export async function decodeHeic(bytes: Uint8Array): Promise<Blob> {
   if (!VD) throw new HeicUnsupported();
 
   // "Main Still Picture" streams are also valid Main: try both codec strings.
-  const candidates = [img.codec, img.codec.replace(/^hvc1\.(A|B|C)?3\./, 'hvc1.$11.')];
+  const candidates = [img.codec, img.codec.replace(/^hvc1\.(A|B|C)?3\./, (_, space: string | undefined) => `hvc1.${space ?? ''}1.`)];
   let config: VideoDecoderConfig | undefined;
   for (const codec of new Set(candidates)) {
     const c: VideoDecoderConfig = { codec, description: img.description as BufferSource, optimizeForLatency: true };

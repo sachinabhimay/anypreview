@@ -1,5 +1,5 @@
 import { OpcPackage } from '../ooxml/package';
-import { attr, boolAttr, element, elements, localName, numAttr, textContent, relId, type XmlElement } from '../xml/parse';
+import { attr, boolAttr, element, elements, localName, numAttr, parseXml, textContent, relId, type XmlElement } from '../xml/parse';
 import { safeHref } from '../links';
 import { Numbering, mapSymbolChar } from './numbering';
 import { parseChartPart } from '../chart/parse';
@@ -93,6 +93,30 @@ const DEFAULT_PAGE: PageSetup = {
 export interface ParseDocxOptions {
   /** Stop after this many top-level blocks (protects the main thread on very long documents). */
   maxBlocks?: number;
+  /**
+   * For editing: record where each editable paragraph is in `word/document.xml` (`Paragraph.source`)
+   * and which run each piece of text, tab and line break came from (`run`).
+   */
+  sources?: boolean;
+}
+
+/** Children a paragraph may have and still be edited as text (E4a): runs and harmless markers. */
+const EDITABLE_PARAGRAPH = new Set(['pPr', 'r', 'bookmarkStart', 'bookmarkEnd', 'proofErr']);
+/** What an editable run may hold: formatting, text, tabs, line breaks (not page or column breaks). */
+const EDITABLE_RUN = new Set(['rPr', 't', 'tab', 'br', 'lastRenderedPageBreak']);
+
+function editableParagraph(p: XmlElement): boolean {
+  for (const c of elements(p)) {
+    const name = localName(c.name);
+    if (!EDITABLE_PARAGRAPH.has(name)) return false;
+    if (name !== 'r') continue;
+    for (const rc of elements(c)) {
+      const rn = localName(rc.name);
+      if (!EDITABLE_RUN.has(rn)) return false;
+      if (rn === 'br' && (attr(rc, 'type') ?? 'textWrapping') !== 'textWrapping') return false;
+    }
+  }
+  return true;
 }
 
 export function parseDocx(bytes: Uint8Array, options: ParseDocxOptions = {}): DocxDocument {
@@ -119,6 +143,8 @@ class DocxParser {
   private tableDepth = 0;
   /** Label printed by <w:footnoteRef/> while parsing a note body. */
   private currentNoteLabel?: string;
+  /** While reading an editable paragraph (sources mode): the run being read, and whether it stays editable. */
+  private sourceRuns?: { next: number; current?: number; ok: boolean };
 
   constructor(
     bytes: Uint8Array,
@@ -135,7 +161,8 @@ class DocxParser {
   }
 
   parse(): DocxDocument {
-    const doc = this.pkg.xml(this.main);
+    // Editing needs to know where things are in the source text.
+    const doc = this.options.sources ? parseXml(this.pkg.text(this.main) ?? '', { positions: true }) : this.pkg.xml(this.main);
     const body = element(doc, 'body');
     if (!body) throw new Error('This file has no document body; it may not be a Word document.');
 
@@ -331,7 +358,13 @@ class DocxParser {
 
     const anchors: string[] = [];
     const segments: Inline[][] = [[]];
+    // Editing (sources mode): only paragraphs of plain runs in the main part, outside fields and
+    // comment ranges, record where they are.
+    const tracked = this.options.sources && part === this.main && p.start !== undefined && !this.fields.length && !this.activeComments.size && editableParagraph(p);
+    this.sourceRuns = tracked ? { next: 0, ok: true } : undefined;
     this.inlines(elements(p), part, baseRun, segments, anchors);
+    const source = tracked && this.sourceRuns!.ok && segments.length === 1 && !this.fields.length ? { start: p.start!, end: p.end! } : undefined;
+    this.sourceRuns = undefined;
     // A field (e.g. a table of contents) can span paragraphs: show its result where it falls.
     for (const f of this.fields) {
       if (f.phase === 'result' && f.result.length) {
@@ -359,6 +392,8 @@ class DocxParser {
         pageBreakBefore: i === 0 ? merged.pageBreakBefore : undefined,
         anchors: i === 0 && anchors.length ? anchors : undefined,
         contextualSpacing: merged.contextualSpacing,
+        source,
+        sectionBreak: source && element(pPr, 'sectPr') ? true : undefined,
       } as Paragraph);
     });
     return blocks;
@@ -368,6 +403,8 @@ class DocxParser {
 
   private emit(segments: Inline[][], inline: Inline) {
     if (inline.type === 'text' && this.activeComments.size) inline = { ...inline, comments: [...this.activeComments] };
+    const run = this.sourceRuns?.current;
+    if (run !== undefined && (inline.type === 'text' || inline.type === 'tab' || inline.type === 'break')) inline = { ...inline, run };
     const top = this.fields[this.fields.length - 1];
     if (top) {
       if (top.phase === 'result') top.result.push(inline);
@@ -380,6 +417,7 @@ class DocxParser {
     for (const c of children) {
       switch (localName(c.name)) {
         case 'r':
+          if (this.sourceRuns) this.sourceRuns.current = this.sourceRuns.next++;
           this.run(c, part, base, segments);
           break;
         case 'hyperlink': {
@@ -462,7 +500,11 @@ class DocxParser {
     const rPr = element(r, 'rPr');
     const charStyle = attr(element(rPr, 'rStyle'), 'val');
     const style = mergeRunProps(base, ...styleChain(this.sheet, charStyle).map((s) => s.rPr), readRunProps(rPr, this.sheet.theme));
-    if (style.hidden) return;
+    if (style.hidden) {
+      // Hidden text is not shown, so a paragraph holding some cannot be edited as shown.
+      if (this.sourceRuns) this.sourceRuns.ok = false;
+      return;
+    }
 
     let text = '';
     const flush = () => {
@@ -512,7 +554,7 @@ class DocxParser {
           text += '­';
           break;
         case 'sym': {
-          let code = parseInt(attr(c, 'char') ?? '', 16);
+          let code = Number.parseInt(attr(c, 'char') ?? '', 16);
           if (Number.isFinite(code)) {
             if (code < 0xf000) code += 0xf000;
             text += mapSymbolChar(String.fromCharCode(code));
@@ -768,7 +810,7 @@ class DocxParser {
     );
     const len = (v: string | undefined) => {
       if (!v) return undefined;
-      const n = parseFloat(v);
+      const n = Number.parseFloat(v);
       if (v.endsWith('pt')) return (n * 4) / 3;
       if (v.endsWith('in')) return n * 96;
       if (v.endsWith('cm')) return (n * 96) / 2.54;
@@ -798,7 +840,7 @@ class DocxParser {
     const bandSize = chain.reduce((b, s) => s.rowBandSize ?? b, 1) || 1;
 
     const look = element(tblPr, 'tblLook');
-    const lookVal = parseInt(attr(look, 'val') ?? '0', 16) || 0;
+    const lookVal = Number.parseInt(attr(look, 'val') ?? '0', 16) || 0;
     const flag = (name: string, bit: number, fallback: boolean) => {
       const a = attr(look, name);
       if (a !== undefined) return a === '1' || a === 'true';

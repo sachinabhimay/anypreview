@@ -8,6 +8,8 @@ import { domOutline, domThumbnails, pageIndexOf } from '../../outline';
 import { useI18n } from '../../messages';
 import { cloneForPrint, type PrintJob } from '../../print';
 import { useParsed } from '../../parse';
+import type { DocxOp, DocxPart, DocxRun } from '@anypreview/core/edit';
+import { applyEdits, caretLength, editableEntries, editKey, offsetAt, originalsOf, ParagraphEditor, useDocxEditing, useDocxEdits, type CommitAction, type DocxEditing, type EditKey, type EditableEntry, type Originals } from './editing';
 import { columnLayout, contentWidth, paginate, type Measurements, type PageItem, type PageModel } from './paginate';
 
 /** Width of the comment margin beside each page, and its gap. */
@@ -34,9 +36,16 @@ function lineCuts(block: HTMLElement): number[] {
   return cuts;
 }
 
-export default function DocxRenderer({ data, detection, zoom, options, onInfo, registerNavigation }: RendererProps) {
+export default function DocxRenderer({ data, detection, zoom, options, onInfo, registerNavigation, editing }: RendererProps) {
   const { m } = useI18n();
-  const result = useParsed(detection.kind === 'odt' ? 'odt' : 'docx', data, options);
+  // Editing (E4): DOCX is read with sources, so editable paragraphs know where they are in the file.
+  const sources = !!editing && detection.kind === 'docx';
+  const result = useParsed(detection.kind === 'odt' ? 'odt' : 'docx', data, options, (sources ? { sources: true } : undefined) as never);
+  const dx = useDocxEditing(data, detection.kind, editing, onInfo);
+  const edits = useDocxEdits(dx?.session);
+  const parsedDoc = result.status === 'ready' ? (result.model as DocxDocument) : undefined;
+  const originals = useMemo(() => (parsedDoc && sources ? originalsOf(parsedDoc) : undefined), [parsedDoc, sources]);
+  const shown = useMemo(() => (parsedDoc && originals ? applyEdits(parsedDoc, originals, edits) : parsedDoc), [parsedDoc, originals, edits]);
   if (result.status === 'pending') {
     return (
       <div className="dp-message" role="status">
@@ -55,7 +64,7 @@ export default function DocxRenderer({ data, detection, zoom, options, onInfo, r
       </div>
     );
   }
-  return <DocxView doc={parsed.doc} zoom={zoom} onInfo={onInfo} registerNavigation={registerNavigation} />;
+  return <DocxView doc={shown ?? parsed.doc} zoom={zoom} onInfo={onInfo} registerNavigation={registerNavigation} edit={dx && editing && originals ? { dx, edits, originals, writable: editing.mode !== 'view' } : undefined} />;
 }
 
 /** blob: URLs for embedded images (shared, reference-counted cache). */
@@ -65,13 +74,28 @@ function useMediaUrls(doc: DocxDocument): Map<string, string> {
   );
 }
 
-function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument } & Pick<RendererProps, 'zoom' | 'onInfo' | 'registerNavigation'>) {
+interface DocxEditProps {
+  dx: DocxEditing;
+  edits: ReturnType<typeof useDocxEdits>;
+  originals: Originals;
+  writable: boolean;
+}
+
+/** The paragraph being edited: which, its content, where to draw the editor, where the caret goes. */
+interface OpenParagraph {
+  key: EditKey;
+  runs: DocxRun[];
+  box: { top: number; left: number; width: number };
+  caret?: number;
+}
+
+function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDocument; edit?: DocxEditProps } & Pick<RendererProps, 'zoom' | 'onInfo' | 'registerNavigation'>) {
   const media = useMediaUrls(doc);
   const measureRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   // Re-measure whenever web fonts finish loading: they change line breaks.
   const [fontEpoch, setFontEpoch] = useState(0);
-  const [layout, setLayout] = useState<{ epoch: number; pages: PageModel[] }>();
+  const [layout, setLayout] = useState<{ epoch: number; doc: DocxDocument; pages: PageModel[] }>();
 
   useEffect(() => {
     const fonts = document.fonts;
@@ -86,7 +110,8 @@ function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument
     };
   }, []);
 
-  const needsMeasure = layout?.epoch !== fontEpoch;
+  // Fonts loaded, or the text changed (an edit): measure and lay out again.
+  const needsMeasure = layout?.epoch !== fontEpoch || layout?.doc !== doc;
   const [showComments, setShowComments] = useState(doc.comments.length > 0);
   const { m } = useI18n();
   const comments = useMemo(() => new Map(doc.comments.map((c) => [c.id, c])), [doc]);
@@ -111,7 +136,7 @@ function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument
       }
     });
     root.querySelectorAll<HTMLElement>('[data-measure-note]').forEach((el) => m.notes.set(el.dataset.measureNote!, el.getBoundingClientRect().height));
-    setLayout({ epoch: fontEpoch, pages: paginate(doc, m) });
+    setLayout({ epoch: fontEpoch, doc, pages: paginate(doc, m) });
   }, [needsMeasure, fontEpoch, doc]);
 
   // Fit modes use the widest page (plus the gutter around pages) and the first page's height.
@@ -136,6 +161,7 @@ function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument
     return () => ro.disconnect();
   }, [hasLayout]);
 
+  // Pages show the document they were laid out for, until the next layout (an edit can add or remove blocks).
   const pages = layout?.pages;
   usePageTracking(rootRef, '.dp-docx__page', pages?.length ?? 0, onInfo, registerNavigation, 'page');
 
@@ -176,6 +202,107 @@ function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument
   };
   const noteWidth = contentWidth(doc.sections[0]!);
 
+  // ---- editing: a paragraph opens in an editor over the page ----
+  const writable = !!edit?.writable;
+  const editable = useMemo(() => (edit ? editableEntries(doc) : new Map<EditKey, EditableEntry>()), [doc, edit]);
+  const [open, setOpen] = useState<OpenParagraph>();
+  const [pendingOpen, setPendingOpen] = useState<{ key: EditKey; caret?: number }>();
+  /** The parts of a paragraph as edited (or as in the file). */
+  const partsOf = useCallback(
+    (at: number): DocxPart[] => {
+      const edited = edit?.edits.get(at);
+      if (edited) return edited.map((p) => ({ runs: p.runs.map((r) => ({ ...r, items: [...r.items] })) }));
+      const entry = editable.get(editKey(at, 0));
+      return entry && edit ? [edit.dx.paragraphPart(entry.paragraph)] : [];
+    },
+    [edit, editable],
+  );
+  const openParagraph = useCallback(
+    (key: EditKey, caret?: number) => {
+      const root = pagesRef.current;
+      const entry = editable.get(key);
+      const el = root?.querySelector<HTMLElement>(`.dp-docx__page [data-source="${key}"]`);
+      if (!edit || !root || !entry || !el) return;
+      const base = root.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      const runs = partsOf(entry.at)[entry.part]?.runs ?? [];
+      setOpen({ key, runs, caret, box: { top: (r.top - base.top) / scale, left: (r.left - base.left) / scale, width: r.width / scale } });
+    },
+    [edit, editable, partsOf, scale],
+  );
+  // After a split or join: the paragraph opens again once the pages have reflowed.
+  useLayoutEffect(() => {
+    if (pendingOpen === undefined || needsMeasure) return;
+    setPendingOpen(undefined);
+    openParagraph(pendingOpen.key, pendingOpen.caret);
+  }, [pendingOpen, needsMeasure, openParagraph]);
+  // Leaving Editing mode keeps what was typed in the open paragraph.
+  const flushEditor = useRef<() => void>(undefined);
+  useEffect(() => {
+    if (writable) return;
+    flushEditor.current?.();
+    setOpen(undefined);
+  }, [writable]);
+  // Keyboard: in Editing mode, editable paragraphs are in the tab order; Enter or F2 opens one.
+  useEffect(() => {
+    const root = pagesRef.current;
+    if (!root || !writable || !pages) return;
+    const paras = root.querySelectorAll<HTMLElement>('.dp-docx__page [data-source]');
+    for (const p of paras) p.tabIndex = 0;
+    return () => {
+      for (const p of paras) p.removeAttribute('tabindex');
+    };
+  }, [writable, pages]);
+  const onPagesKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!writable || open || (e.key !== 'Enter' && e.key !== 'F2')) return;
+    const p = e.target as HTMLElement;
+    if (!p.matches('.dp-docx__page [data-source]') || !p.dataset.source) return;
+    e.preventDefault();
+    openParagraph(p.dataset.source);
+  };
+  const onPagesClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!writable || open) return;
+    const p = (e.target as Element).closest<HTMLElement>('.dp-docx__page [data-source]');
+    if (!p?.dataset.source) return;
+    openParagraph(p.dataset.source, offsetAt(p, e.clientX, e.clientY));
+  };
+  const commitParagraph = (runs: DocxRun[], action: CommitAction) => {
+    const cur = open;
+    setOpen(undefined);
+    const entry = cur && editable.get(cur.key);
+    if (!cur || !edit || !entry) return;
+    const session = edit.dx.session;
+    const parts = partsOf(entry.at);
+    const set = (at: number, next: DocxPart[]): DocxOp => ({ type: 'docx.setParagraph', at, parts: next });
+    if (action.kind === 'split') {
+      parts.splice(entry.part, 1, { runs: action.left }, { runs: action.right });
+      session.dispatch(set(entry.at, parts));
+      setPendingOpen({ key: editKey(entry.at, entry.part + 1), caret: 0 });
+      return;
+    }
+    const join = action.kind === 'joinPrev' ? entry.prev : action.kind === 'joinNext' ? entry.next : undefined;
+    const other = join !== undefined ? editable.get(join) : undefined;
+    if (other) {
+      // The earlier of the two keeps its place; the later one's runs move to its end.
+      const [a, b] = action.kind === 'joinPrev' ? [other, entry] : [entry, other];
+      const aParts = partsOf(a.at);
+      // Parts of one paragraph (b is the part right after a) share one list.
+      const bParts = a.at === b.at ? aParts : partsOf(b.at);
+      const firstRuns = a === entry ? runs : aParts[a.part]!.runs;
+      const secondRuns = b === entry ? runs : bParts[b.part]!.runs;
+      aParts[a.part] = { runs: [...firstRuns, ...secondRuns] };
+      bParts.splice(b.part, 1);
+      session.dispatch(a.at === b.at ? set(a.at, aParts) : [set(a.at, aParts), set(b.at, bParts)]);
+      setPendingOpen({ key: a.key, caret: caretLength(firstRuns) });
+      return;
+    }
+    if (JSON.stringify(runs) !== JSON.stringify(cur.runs)) {
+      parts[entry.part] = { runs };
+      session.dispatch(set(entry.at, parts));
+    }
+    rootRef.current?.focus({ preventScroll: true });
+  };
+
   return (
     <div ref={rootRef} className="dp-docx">
       {needsMeasure && (
@@ -209,12 +336,34 @@ function DocxView({ doc, zoom, onInfo, registerNavigation }: { doc: DocxDocument
       )}
       {pages ? (
         <div className="dp-docx__scaler" style={pagesSize ? { width: pagesSize.w * scale, height: pagesSize.h * scale } : undefined}>
-        <div ref={pagesRef} className="dp-docx__pages" style={{ transform: scale !== 1 ? `scale(${scale})` : undefined }}>
+        <div
+          ref={pagesRef}
+          className={`dp-docx__pages${writable ? ' dp-docx__pages--editing' : ''}`}
+          style={{ transform: scale !== 1 ? `scale(${scale})` : undefined }}
+          onClick={writable ? onPagesClick : undefined}
+          onKeyDown={writable ? onPagesKeyDown : undefined}
+        >
           {pages.map((page, pi) => (
             <DocxContext.Provider key={pi} value={{ ...baseCtx, pageNumber: pi + 1 }}>
-              <Page doc={doc} page={page} comments={showComments ? comments : undefined} />
+              <Page doc={layout!.doc} page={page} comments={showComments ? comments : undefined} />
             </DocxContext.Provider>
           ))}
+          {open && edit && editable.get(open.key) && (
+            <ParagraphEditor
+              key={open.key}
+              paragraph={editable.get(open.key)!.paragraph}
+              at={editable.get(open.key)!.at}
+              runs={open.runs}
+              originals={edit.originals}
+              box={open.box}
+              caret={open.caret}
+              canJoinPrev={editable.get(open.key)!.prev !== undefined}
+              canJoinNext={editable.get(open.key)!.next !== undefined}
+              labels={{ editor: m.paragraphEditor, formatting: m.textFormatting, bold: m.bold, italic: m.italic, underline: m.underline }}
+              flushRef={flushEditor}
+              onCommit={commitParagraph}
+            />
+          )}
           {endnotes.length > 0 && (
             <DocxContext.Provider value={baseCtx}>
               <section className="dp-docx__notes" style={{ width: doc.sections[doc.sections.length - 1]!.page.width }} aria-label={m.endnotes}>
@@ -244,8 +393,8 @@ function docxPrintJob(root: HTMLElement): PrintJob {
   const pages: NonNullable<PrintJob['pages']> = [];
   let last = { w: 816, h: 1056 };
   for (const el of root.querySelectorAll<HTMLElement>('.dp-docx__page')) {
-    const w = parseFloat(el.style.width) || el.offsetWidth;
-    const h = parseFloat(el.style.minHeight) || el.offsetHeight;
+    const w = Number.parseFloat(el.style.width) || el.offsetWidth;
+    const h = Number.parseFloat(el.style.minHeight) || el.offsetHeight;
     last = { w, h };
     const copy = cloneForPrint(el);
     // Review highlights are for the screen; the printout shows the document.

@@ -33,9 +33,9 @@ interface Rgba {
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const hex = (h: string): Rgba => ({
-  r: parseInt(h.slice(0, 2), 16) / 255,
-  g: parseInt(h.slice(2, 4), 16) / 255,
-  b: parseInt(h.slice(4, 6), 16) / 255,
+  r: Number.parseInt(h.slice(0, 2), 16) / 255,
+  g: Number.parseInt(h.slice(2, 4), 16) / 255,
+  b: Number.parseInt(h.slice(4, 6), 16) / 255,
   a: 1,
 });
 

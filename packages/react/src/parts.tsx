@@ -2,12 +2,13 @@
  * Building blocks for custom viewer UIs, all driven by a `useDocViewer` controller: the document
  * surface, the stock toolbar / search bar / side panel, thumbnails, and small hooks.
  */
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { rootProps, ViewerBody, type BodySlots, type DocViewerController } from './controller';
 import { I18nContext } from './messages';
 import { SearchBar } from './SearchBar';
 import { Sidebar } from './Sidebar';
-import { Toolbar, type ToolbarLayout } from './Toolbar';
+import { Toolbar, type ToolbarEditing, type ToolbarLayout } from './Toolbar';
+import { shortcutLabel, type CommandId } from './viewer/commands';
 import type { SearchOptions } from './search';
 import type { OutlineItem, ThumbnailProvider } from './types';
 
@@ -60,8 +61,82 @@ export function DocViewerToolbar({ viewer, layout }: { viewer: DocViewerControll
         onPrint={v.can.print ? () => void v.print() : undefined}
         printing={v.printing}
         onFullscreen={v.toggleFullscreen}
+        editing={toolbarEditing(v)}
       />
     </I18nContext.Provider>
+  );
+}
+
+function toolbarEditing(v: DocViewerController): ToolbarEditing | undefined {
+  const e = v.editing;
+  if (!e) return undefined;
+  const { m } = v.i18n;
+  const title = (label: string, id: CommandId) => {
+    const keys = v.commands[id].shortcuts;
+    return keys.length ? `${label} (${shortcutLabel(keys[0]!)})` : label;
+  };
+  return {
+    mode: e.mode,
+    modes: e.modes,
+    onMode: e.setMode,
+    canUndo: e.canUndo,
+    canRedo: e.canRedo,
+    onUndo: e.undo,
+    onRedo: e.redo,
+    dirty: e.dirty,
+    status: e.saveStatus,
+    onSave: () => void e.save().catch(() => undefined),
+    titles: { undo: title(m.undo, 'undo'), redo: title(m.redo, 'redo'), save: title(m.save, 'save') },
+    tools: e.tools,
+    tool: e.tool,
+    onTool: e.setTool,
+  };
+}
+
+/**
+ * Shown under the toolbar when saving failed: the reason, Retry and Dismiss. It stays until the
+ * reader acts or a save succeeds (never a toast that disappears by itself).
+ */
+export function DocViewerEditBanner({ viewer }: { viewer: DocViewerController }) {
+  const e = viewer.editing;
+  const error = e?.saveStatus === 'error' ? e.saveError : undefined;
+  const [dismissed, setDismissed] = useState<Error>();
+  if (!e || !error || dismissed === error) return null;
+  const { m } = viewer.i18n;
+  return (
+    <div className="dp-banner" role="alert">
+      <span className="dp-banner__text">
+        {m.saveFailed} {error.message}
+      </span>
+      <button type="button" className="dp-btn" onClick={() => void e.save().catch(() => undefined)}>
+        {m.retry}
+      </button>
+      <button type="button" className="dp-btn" onClick={() => setDismissed(error)}>
+        {m.dismiss}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Shown under the toolbar when a draft from earlier was found for this file: restore it or discard
+ * it. Never applied without asking.
+ */
+export function DocViewerDraftBar({ viewer }: { viewer: DocViewerController }) {
+  const offer = viewer.editing?.draft;
+  if (!offer) return null;
+  const { m, locale } = viewer.i18n;
+  const when = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(offer.savedAt);
+  return (
+    <div className="dp-banner dp-banner--info" role="status">
+      <span className="dp-banner__text">{m.draftFound(when)}</span>
+      <button type="button" className="dp-btn dp-btn--primary" onClick={offer.restore}>
+        {m.draftRestore}
+      </button>
+      <button type="button" className="dp-btn" onClick={offer.discard}>
+        {m.draftDiscard}
+      </button>
+    </div>
   );
 }
 

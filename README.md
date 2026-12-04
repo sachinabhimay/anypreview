@@ -54,6 +54,22 @@ import '@anypreview/react/styles.css';
 | OpenDocument: ODT, ODS, ODP | ✅ | Own parsers map ODF onto the Word / Excel / PowerPoint models, so the same renderers draw them. ODT: page styles, headers and footers, paragraph and text styles, lists with ODF numbering, tables, images, text boxes, links, notes, page fields, annotations as comments. ODS: sheets, column widths, styles, merges, typed values with LibreOffice's formatted text, huge repeated rows trimmed. ODP: master pages, backgrounds, text boxes, lists, images, tables, LibreOffice custom shapes (enhanced geometry formulas), lines and connectors, groups, notes, transitions. Not yet: ODS charts and images, ODT tracked changes |
 | DOC, XLS, PPT, RTF, EPUB | 🔜 detected | Later phases |
 
+### Editing (experimental)
+
+Opt-in with `edit`; nothing changes for viewers without it. Design, decisions and plan in [docs/editing/](docs/editing/README.md).
+
+| Format | Status | How |
+| --- | --- | --- |
+| PDF annotations | ✅ | pdf.js's editors (highlight, free text, ink, images) in our page renderer; one undo history with form changes; saved with `saveDocument()` as an incremental update |
+| PDF forms | ✅ | AcroForm fields fillable in every mode; each change one undo step |
+| CSV, TSV | ✅ | Spreadsheet-style grid (Excel's typing and edit modes, ranges, clipboard, rows and columns); untouched rows and line breaks written back byte for byte, in the file's delimiter, quoting, encoding and BOM |
+| PDF signatures | 🔜 | Draw / type / upload dialog |
+| XLSX values and formulas | ✅ | Excel's typing and edit modes, formula bar, totals recomputed in the view; saved by patching only the edited cells (inline strings, `fullCalcOnLoad`, calc chain dropped) |
+| DOCX text | ✅ | Paragraphs of plain runs edit in place, each run keeping its formatting; split, join, bold, italic, underline; saved by rewriting only the edited paragraphs in document.xml |
+| DOCX paragraphs, formatting, tracked changes, comments; XLSX rows and formatting | 🔜 | See the plan (E4b–E4d, E3b) |
+
+Shared: Viewing/Editing modes, undo/redo, save status and Retry banner, `onSave`, autosave with back-off, `confirmLeave`, drafts through a pluggable `DraftStore` (memory or IndexedDB).
+
 ## Detection
 
 `detect()` identifies a file from its bytes, strongest signal first: caller override → magic bytes → container

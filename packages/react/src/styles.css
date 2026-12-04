@@ -71,14 +71,16 @@
   background: var(--dp-surface);
   border-bottom: 1px solid var(--dp-border);
   min-height: 44px;
-  flex-wrap: wrap;
+  /* One line: what does not fit goes into the More menu. */
+  flex-wrap: nowrap;
 }
 
 .dp-toolbar__title {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
+  /* The file name gives way (with an ellipsis) down to this, then items move into More. */
+  min-width: min(120px, 30%);
   flex: 1 1 160px;
   color: var(--dp-muted);
 }
@@ -1073,6 +1075,8 @@
 }
 
 .dp-docx__pages {
+  /* The paragraph editor is placed inside it. */
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3042,4 +3046,261 @@ pre.dp-nb__input {
   position: absolute;
   top: 0;
   left: 0;
+}
+
+/* ---------- editing ---------- */
+
+.dp-toolbar__status {
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--dp-muted);
+}
+
+.dp-toolbar__status[data-status='error'] {
+  color: var(--dp-error);
+}
+
+.dp-toolbar__mode {
+  margin-inline-start: 6px;
+}
+
+.dp-toolbar__save {
+  margin-inline-start: 6px;
+  padding: 0 12px;
+  font-weight: 600;
+}
+
+.dp-toolbar__save:disabled {
+  background: var(--dp-hover);
+  color: var(--dp-muted);
+  filter: none;
+}
+
+.dp-flip-x {
+  transform: scaleX(-1);
+}
+
+.dp-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--dp-border);
+  background: var(--dp-surface);
+  color: var(--dp-error);
+  font-size: 13px;
+}
+
+.dp-banner__text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---------- editable tables ---------- */
+
+.dp-table-scroll:has(> table[role='grid']) {
+  /* Sticky header row and row numbers never hide the active cell. */
+  scroll-padding: 32px 0 0 48px;
+}
+
+.dp-table[role='grid'] {
+  outline: none;
+}
+
+.dp-table[role='grid'] td {
+  cursor: cell;
+  user-select: none;
+}
+
+.dp-table[role='grid'] td[data-selected] {
+  background: color-mix(in srgb, var(--dp-accent) 14%, transparent);
+}
+
+.dp-table[role='grid'] td[data-active] {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--dp-accent) 55%, transparent);
+}
+
+.dp-table[role='grid']:focus-visible td[data-active],
+.dp-table[role='grid']:focus td[data-active] {
+  box-shadow: inset 0 0 0 2px var(--dp-accent);
+}
+
+.dp-table td:has(> .dp-cell-editor) {
+  padding: 0;
+  overflow: visible;
+  box-shadow: inset 0 0 0 2px var(--dp-accent);
+}
+
+.dp-cell-editor {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 100%;
+  margin: 0;
+  padding: 4px 10px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: var(--dp-bg);
+  color: var(--dp-text);
+  font: inherit;
+  line-height: inherit;
+  white-space: pre;
+}
+
+.dp-csv-tools {
+  justify-content: flex-start;
+  gap: 2px;
+}
+
+.dp-banner--info {
+  color: var(--dp-text);
+}
+
+.dp-toolbar__tools {
+  display: flex;
+  gap: 2px;
+  padding-inline-end: 6px;
+  margin-inline-end: 4px;
+  border-inline-end: 1px solid var(--dp-border);
+}
+
+.dp-toolbar__tools [aria-checked='true'] {
+  background: color-mix(in srgb, var(--dp-accent) 18%, transparent);
+  color: var(--dp-accent);
+}
+
+/* ---------- toolbar overflow menu ---------- */
+
+.dp-more {
+  position: relative;
+}
+
+.dp-more__menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  inset-inline-end: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  padding: 4px;
+  border: 1px solid var(--dp-border);
+  border-radius: 8px;
+  background: var(--dp-surface);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
+}
+
+.dp-more__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dp-text);
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.dp-more__item:is(:hover, :focus-visible) {
+  background: var(--dp-hover);
+  outline: none;
+}
+
+.dp-more__item:disabled {
+  color: var(--dp-muted);
+  cursor: default;
+}
+
+.dp-more__item[aria-checked='true']::after {
+  content: '✓';
+  margin-inline-start: auto;
+}
+
+.dp-more__sep {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--dp-border);
+}
+
+/* ---------- editable sheets ---------- */
+
+.dp-xl td:has(> .dp-cell-editor) {
+  padding: 0;
+  overflow: visible;
+  box-shadow: inset 0 0 0 2px var(--dp-accent);
+}
+
+.dp-xl td > .dp-cell-editor {
+  min-height: 100%;
+  padding: 1px 3px;
+  background: #ffffff;
+  color: #000000;
+}
+
+.dp-xl__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.dp-xl__formula:focus-within {
+  box-shadow: inset 0 -2px 0 var(--dp-accent);
+}
+
+/* ---------- editable Word documents ---------- */
+
+.dp-docx__pages--editing .dp-docx__page [data-source] {
+  cursor: text;
+}
+
+.dp-docx__pages--editing .dp-docx__page [data-source]:hover {
+  outline: 1px dashed color-mix(in srgb, var(--dp-accent) 60%, transparent);
+  outline-offset: 2px;
+}
+
+.dp-docx__editor {
+  z-index: 5;
+  box-sizing: border-box;
+  background: #ffffff;
+  outline: 2px solid var(--dp-accent);
+  outline-offset: 2px;
+  white-space: pre-wrap;
+  tab-size: 48px;
+}
+
+.dp-docx__edit-tab {
+  white-space: pre;
+}
+
+/* Bold, italic and underline for the paragraph being edited, just above it. */
+.dp-docx__formatbar {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  transform: translateY(calc(-100% - 8px));
+  background: var(--dp-surface);
+  border: 1px solid var(--dp-border);
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+}
+
+.dp-docx__format {
+  min-width: 28px;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.dp-docx__format[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--dp-accent) 18%, transparent);
 }

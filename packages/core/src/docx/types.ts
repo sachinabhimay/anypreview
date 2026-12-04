@@ -161,6 +161,10 @@ export interface Paragraph {
   pageBreakBefore?: boolean;
   /** Bookmark names starting in this paragraph (link targets). */
   anchors?: string[];
+  /** With `sources`: where this paragraph is in word/document.xml, when its text can be edited. */
+  source?: { start: number; end: number; /** After edits that split it: which part this is. */ part?: number };
+  /** With `sources`: this paragraph ends a section (its properties hold the section break). */
+  sectionBreak?: boolean;
 }
 
 export type Inline = TextInline | LineBreak | TabStop | ImageInline | LinkInline | NoteRef | FieldInline | Placeholder | TextBox | ChartInline | CommentRef | DrawingInline;
@@ -192,15 +196,21 @@ export interface TextInline {
   style: RunStyle;
   /** Ids of the comments whose range covers this text. */
   comments?: string[];
+  /** With `sources`: index of the run (`<w:r>`) in its paragraph this text came from. */
+  run?: number;
 }
 
 export interface LineBreak {
   type: 'break';
+  /** With `sources`: the run it came from. */
+  run?: number;
 }
 
 export interface TabStop {
   type: 'tab';
   style: RunStyle;
+  /** With `sources`: the run it came from. */
+  run?: number;
 }
 
 export interface Floating {

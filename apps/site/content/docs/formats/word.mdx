@@ -1,6 +1,6 @@
 ---
 title: Word (DOCX)
-description: Show Word documents (DOCX, DOCM, DOTX) in React with real page layout, styles, tables, headers, footers, footnotes, comments and charts, entirely in the browser.
+description: Show and edit Word documents (DOCX, DOCM, DOTX) in React with real page layout, styles, tables, headers, footers, footnotes, comments and charts, entirely in the browser.
 ---
 
 Word files are laid out into pages by our own parser and layout engine, so what the reader sees follows the document's page size, margins and sections.
@@ -8,6 +8,8 @@ Word files are laid out into pages by our own parser and layout engine, so what 
 <LiveExample file="report.docx" />
 
 **File types:** `.docx`, `.docm` (macros are never run), `.dotx`. Password-protected files open after the reader enters the password, or with the `password` prop.
+
+With `edit` on, paragraphs can be edited in place (text, splitting and joining, bold, italic and underline) and saved back into the same file, changing only the edited paragraphs. See [Editing](/docs/guides/editing#word).
 
 ## Supported
 

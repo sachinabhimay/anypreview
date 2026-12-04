@@ -7,12 +7,13 @@ import { decodeText, openXlsx, parseCsv, parseJsonTree, parseDocx, parseOdp, par
 export const PARSERS = {
   xlsx: (bytes: Uint8Array) => parseXlsx(bytes),
   ods: (bytes: Uint8Array) => parseOds(bytes),
-  docx: (bytes: Uint8Array) => parseDocx(bytes),
+  docx: (bytes: Uint8Array, args?: { sources?: boolean }) => parseDocx(bytes, { sources: args?.sources }),
   odt: (bytes: Uint8Array) => parseOdt(bytes),
   pptx: (bytes: Uint8Array) => parsePptx(bytes),
   odp: (bytes: Uint8Array) => parseOdp(bytes),
   json: (bytes: Uint8Array, args: { encoding?: string }) => parseJsonTree(decodeText(bytes, args.encoding).text),
-  csv: (bytes: Uint8Array, args: { encoding?: string; delimiter?: string; maxRows?: number }) => parseCsv(decodeText(bytes, args.encoding).text, { delimiter: args.delimiter, maxRows: args.maxRows }),
+  csv: (bytes: Uint8Array, args: { encoding?: string; delimiter?: string; maxRows?: number; sources?: boolean }) =>
+    parseCsv(decodeText(bytes, args.encoding).text, { delimiter: args.delimiter, maxRows: args.maxRows, sources: args.sources }),
 };
 
 export type ParseKind = keyof typeof PARSERS;

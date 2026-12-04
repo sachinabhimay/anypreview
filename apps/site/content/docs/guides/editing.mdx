@@ -1,0 +1,193 @@
+---
+title: Editing (experimental)
+description: Edit documents in React with AnyPreview. Annotate and fill in PDFs, edit Word paragraphs with bold, italic and underline, edit Excel cells and formulas and CSV tables, then save back to the same format, with undo, autosave and drafts.
+---
+
+Editing is being added format by format (see the [plan](https://github.com/sachinabhimay/anypreview/tree/main/docs/editing)).
+
+| Format | What can be edited |
+| --- | --- |
+| PDF | Annotations (highlight, text, drawing, image) and form fields. Saved as an incremental update. |
+| CSV, TSV | Cells, rows and columns. Saved in the file's own style; untouched rows are kept byte for byte. |
+| Excel (XLSX) | Cell values and formulas, with the formula bar. Only the edited cells change in the saved file. |
+| Word (DOCX) | Text inside paragraphs, keeping each run's formatting; splitting and joining paragraphs; bold, italic and underline. Only the edited paragraphs change in the saved file. |
+| Others | Coming: PDF signatures, Excel rows, columns and formatting, Word tracked changes (Suggesting) and comments. A [custom renderer](/docs/guides/custom-renderers) can use the same API, as shown below. |
+
+## Turning it on
+
+```tsx
+<DocViewer
+  source={file}
+  edit={{ author: 'Ada', autoSave: 'debounced' }}
+  onSave={async (bytes, { fileName, mime }) => {
+    await fetch(`/files/${id}`, { method: 'PUT', body: bytes, headers: { 'Content-Type': mime } });
+  }}
+/>
+```
+
+The viewer opens in **Viewing** mode. Documents that can be edited show a mode menu at the right of the toolbar; in **Editing** mode, Undo and Redo appear, and Save at the end. Next to the file name the toolbar says *Unsaved changes*, *Saving…*, *Saved* or *Couldn't save*. When a save fails, a banner under the toolbar shows the reason with Retry; the changes stay.
+
+Nothing is stored or sent anywhere unless you handle `onSave`. Without it, Save downloads the edited file.
+
+| `edit` option | Meaning |
+| --- | --- |
+| `author` | Named on every change. |
+| `initialMode` | `'view'` (default) or `'edit'`. |
+| `autoSave` | `'off'` (default), `'debounced'` (after `autoSaveDelay`, 2 s) or `'immediate'`. Failed saves are retried after 2 s, 4 s … up to a minute. Pending changes are saved when the page is hidden. |
+| `confirmLeave` | Ask before the page is closed or reloaded while there are unsaved changes. Off by default: apps with routers usually guard navigation themselves. |
+| `historyLimit` | Undo steps kept (100). |
+| `drafts` | Keep unsaved changes so they survive a reload or a crash. See Drafts. |
+| `enterBehavior` | Tables: Enter on a selected cell starts editing it (`'edit'`, default, as in Google Sheets) or moves down (`'moveDown'`, as in Excel). |
+
+| Event | Meaning |
+| --- | --- |
+| `onSave(bytes, { fileName, mime })` | Store the edited file. Return a promise; reject it to report a failed save. |
+| `onChange({ source, ops })` | Every edit, undo and redo, as JSON operations. |
+| `onSaveStateChange(status)` | `'clean'`, `'unsaved'`, `'saving'`, `'saved'` or `'error'`. |
+
+## CSV and TSV
+
+In Editing mode the table works like a spreadsheet:
+
+| Keys | Action |
+| --- | --- |
+| Arrows, Home / End, Page Up / Page Down | Move; with Shift, select a range; with Ctrl/⌘, jump to the edge |
+| Typing | Replaces the cell; arrows then commit and move |
+| Enter, F2, double-click | Edit inside the cell (arrows move the caret) |
+| Enter / Shift+Enter, Tab / Shift+Tab | Commit and move down / up, right / left |
+| Alt/⌥ + Enter | Line break inside the cell |
+| Escape | Cancel the edit |
+| Delete / Backspace | Clear the selection / clear the cell and type |
+| Ctrl/⌘ + C, X, V | Copy and cut as tab-separated text and an HTML table; paste fills from the active cell, and a single value fills the whole selection |
+| Ctrl/⌘ + A | Select the whole table |
+
+Buttons above the table insert and delete rows and columns. Each commit, paste or clear is one undo step.
+
+Saving keeps the file as it was wherever it was not edited: untouched rows and their line breaks are copied byte for byte, edited rows are written with the file's delimiter, quoting style and line ending, and the file keeps its encoding (UTF-8, UTF-16 or Windows-1252) and byte-order mark. Values are stored exactly as typed (no number or date conversion). A character the file's encoding cannot hold stops the save with a message, keeping the changes. Files read only in part (over a million rows) cannot be edited, and the delimiter is fixed while editing.
+
+In Viewing mode the table can still be moved through, selected and copied.
+
+## Word
+
+In Editing mode, click a paragraph to edit its text. It opens in place, at its full height, with its own formatting: each piece of differently formatted text (a run) keeps its font, size, colour and emphasis, and what you type at the end of a run continues it.
+
+| Keys | Action |
+| --- | --- |
+| Typing, Backspace, Delete, arrows | Edit the paragraph's text |
+| Enter | Split the paragraph at the caret; the new one opens |
+| Backspace at the start | Join with the paragraph before |
+| Delete at the end | Join with the next paragraph |
+| Shift + Enter | Line break |
+| Tab | Tab |
+| Ctrl/⌘ + B, I, U | Bold, italic, underline (also on the small bar above the paragraph) |
+| Escape, or clicking elsewhere | Done |
+| Ctrl/⌘ + V | Paste as plain text (the run keeps its formatting) |
+
+Each change to a paragraph is one undo step (a split or a join too), and the pages reflow after it. A new paragraph from a split keeps the paragraph's style and list; list numbers are renumbered when the file is opened again. A section break stays with the last part of a split paragraph, and a paragraph is never joined across one.
+
+Saving rewrites only the edited paragraphs in the file: every run keeps its own formatting XML, with only bold, italic or underline changed where you switched them; the paragraph keeps its style, numbering and bookmarks; and everything else is kept byte for byte.
+
+For now, paragraphs that hold links, fields (page numbers, tables of contents), pictures, footnote marks, comment ranges or tracked changes are not editable, nor are headers, footers and notes. Tracked changes (Suggesting) and comments come next. OpenDocument text (ODT) opens read-only.
+
+## Excel
+
+In Editing mode the sheet works like Excel: select a cell and type to replace it, or press F2, Enter or double-click to edit it, or click into the formula bar. Enter and Tab commit and move, Alt/⌥ + Enter adds a line break, Escape cancels, Delete clears the selection and Backspace clears the cell. Each commit or clear is one undo step.
+
+What you type is read as Excel reads it: numbers (with `%`, thousands separators and exponents), `TRUE` / `FALSE`, a leading `=` for a formula (English function names, commas between arguments), and a leading `'` to keep text as text. Dates are recognised in cells formatted as dates; cells formatted as Text keep everything as text. Edited cells keep their formatting.
+
+Once a sheet has edits, formulas are computed in the view with the built-in evaluator, so totals follow your changes. Formulas it cannot compute (other sheets, functions it does not know) keep the result saved in the file; Excel recalculates everything when the file opens.
+
+Saving patches the original file: only the edited cells change (new text is written inline, so the shared strings are untouched), the workbook is marked to recalculate on open, and the calculation chain is removed for Excel to rebuild. Everything else is kept byte for byte. A cell that holds a shared formula used by other cells, or one inside an array or data-table formula, cannot be saved on its own; saving says so and keeps your changes.
+
+Not yet: inserting or deleting rows and columns, formatting, and OpenDocument spreadsheets (ODS open read-only).
+
+## PDF
+
+With editing on, every PDF can be annotated, and fillable fields (AcroForm) become inputs that can be filled in Viewing mode too, as in Acrobat and Preview.
+
+In Editing mode the toolbar has the annotation tools, drawn by pdf.js's own editors:
+
+| Tool | How |
+| --- | --- |
+| Select | Select, move, resize and delete annotations (the default) |
+| Highlight | Select text to highlight it; pick the colour on the highlight |
+| Text | Click on the page and type |
+| Draw | Draw with the mouse, pen or a finger |
+| Image | Add a picture from a file |
+
+Form changes and annotations share one undo history, newest first. Each form change (typing in a field, ticking a box, choosing a radio button or list entry) is one step; a drawing is two (the strokes, then the finished drawing), as in pdf.js. Annotations are saved as real PDF annotations, so they can be changed in Acrobat or Preview afterwards. Drafts keep form values; annotations are not part of drafts yet. Signatures are coming next.
+
+Saving writes the values with pdf.js as an **incremental update**: the original file's bytes come first, unchanged, and the new values are appended. Signatures over the original stay valid, and saving with every change undone returns the original file. Printing includes the values filled in.
+
+Not supported: XFA-only forms, and PDFs opened in pieces from a URL (large files read with range requests). Scripts in forms never run.
+
+## Drafts
+
+Unsaved changes can be kept as a draft, so a reload, a crash or a closed tab does not lose them. Drafts hold document content, so they are **off** until you give the viewer a store:
+
+```tsx
+import { indexedDbDraftStore } from '@anypreview/react/drafts-indexeddb';
+
+const drafts = indexedDbDraftStore({ name: `drafts-${userId}` });
+
+<DocViewer source={file} edit={{ drafts: { store: drafts, documentId: file.id } }} onSave={upload} />;
+```
+
+- A draft is written a second after the last change (`delay`), and when the page is hidden. It is removed when the changes are saved, discarded or all undone.
+- When the same file is opened again, a bar under the toolbar says *You have unsaved changes from …* with **Restore** and **Discard**. Drafts are never applied without asking, and are only offered for the exact same file (the key is `documentId` plus a fingerprint of the file's bytes).
+- Drafts expire after `ttl` (7 days).
+- The draft holds the changes as JSON operations, not a copy of the file, so it stays small.
+
+| Store | Where | Notes |
+| --- | --- | --- |
+| `indexedDbDraftStore({ name, ttl })` | This browser's IndexedDB, from `@anypreview/react/drafts-indexeddb` | Survives reloads. The browser may evict it under storage pressure, and Safari removes site data after seven days without a visit. Any script on your page can read it; call `clear()` when a user signs out. |
+| `memoryDraftStore()` | Memory, from `@anypreview/core/edit` | Survives the viewer unmounting (for example switching documents in a single-page app), not a reload. |
+| Your own | Anything with `get`, `put`, `delete` | For example, your server, or storage encrypted with a key of yours. |
+
+The headless controller exposes a waiting draft as `editing.draft` (`savedAt`, `restore()`, `discard()`).
+
+## Keyboard
+
+| Keys | Action |
+| --- | --- |
+| Ctrl/⌘ + Z | Undo |
+| Ctrl + Y, or Ctrl/⌘ + Shift + Z | Redo |
+| Ctrl/⌘ + S | Save (the browser's own "Save page" does not open) |
+
+They work only in Editing mode and while focus is inside the viewer; inside a text field, the field keeps its own undo. Rebind or turn them off with the `shortcuts` option.
+
+## Headless
+
+`useDocViewer` reports `can.edit` and, while a document can be edited, `editing`:
+
+| Member | Meaning |
+| --- | --- |
+| `mode`, `modes`, `setMode(mode)` | The current mode and those this format offers. |
+| `dirty`, `canUndo`, `canRedo`, `undo()`, `redo()` | Unsaved state is worked out from the history: undoing back to the saved state is clean again. |
+| `save()` | Saves now; resolves with the file's bytes. |
+| `saveStatus`, `saveError` | As in the toolbar. |
+| `discard()` | Back to the opened file. |
+| `exportChanges()`, `applyChanges(ops)` | All changes as JSON operations, and applying them again (for example to keep a draft yourself). |
+
+## Making a renderer editable
+
+An editable renderer receives `editing` (the mode and session options) when the app turned editing on. It creates a session from `@anypreview/core/edit` with its document and a format driver, reports it as `editor`, draws the session's model, and dispatches operations:
+
+```tsx
+import { createEditSession, type FormatDriver } from '@anypreview/core/edit';
+
+const driver: FormatDriver<string[], SetLine> = {
+  format: 'lines',
+  apply: (lines, op) => ({ model: lines.with(op.line, op.text), inverse: { ...op, text: lines[op.line] } }),
+  serialize: (_original, lines) => new TextEncoder().encode(lines.join('\n')),
+  groupKey: (op) => `line:${op.line}`, // typing in one line is one undo step
+};
+
+function MyRenderer({ data, editing, onInfo }: RendererProps) {
+  const session = useMemo(() => (editing ? createEditSession(driver, data, parse(data), editing.sessionOptions) : undefined), [data, !!editing]);
+  useEffect(() => onInfo?.({ editor: session && { session } }), [session]);
+  // draw session.getState().model; accept input only when editing.mode !== 'view'
+}
+```
+
+The complete example is the demo's [line editor](https://github.com/sachinabhimay/anypreview/blob/main/apps/demo/src/LinesEditor.tsx). A driver's `serialize` should patch the original bytes rather than rebuild the file, so anything the model does not hold survives; saving without changes returns the original bytes.

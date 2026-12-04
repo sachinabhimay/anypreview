@@ -1,7 +1,7 @@
 {
   "name": "@anypreview/react",
   "version": "0.3.0",
-  "description": "React document viewer: open Word, Excel, PowerPoint, PDF, OpenDocument, CSV, Markdown, code, images, email and ZIP files in the browser, with no server.",
+  "description": "React document viewer and editor: open Word, Excel, PowerPoint, PDF, OpenDocument, CSV, Markdown, code, images, email and ZIP files in the browser, and annotate PDFs and edit Word, Excel and CSV files, saving back to the same format. No server.",
   "keywords": [
     "react",
     "document-viewer",
@@ -18,7 +18,13 @@
     "odt",
     "csv",
     "markdown",
-    "viewer"
+    "viewer",
+    "document-editor",
+    "pdf-annotation",
+    "pdf-forms",
+    "docx-editor",
+    "xlsx-editor",
+    "csv-editor"
   ],
   "license": "MIT",
   "repository": {
@@ -57,6 +63,11 @@
       "@anypreview/source": "./src/office-fonts.ts",
       "types": "./dist/office-fonts.d.ts",
       "import": "./dist/office-fonts.js"
+    },
+    "./drafts-indexeddb": {
+      "@anypreview/source": "./src/drafts-indexeddb.ts",
+      "types": "./dist/drafts-indexeddb.d.ts",
+      "import": "./dist/drafts-indexeddb.js"
     },
     "./package.json": "./package.json"
   },

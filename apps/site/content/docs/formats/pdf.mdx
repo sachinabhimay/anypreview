@@ -13,6 +13,7 @@ PDFs are drawn by [pdf.js](https://mozilla.github.io/pdf.js/), the engine inside
 - Bookmarks as the outline, page thumbnails.
 - Links on the page: web links open in a new tab (reported through `onLinkClick`, and only `http`, `https`, `mailto` and `tel` links), and links within the document jump to their target. Notes show their text when clicked; their icon is built in, so nothing is fetched for it.
 - Encrypted files: the viewer asks for the password, or uses the `password` prop.
+- With editing on: annotate (highlight, text, drawing, images) and fill in forms, with undo and redo, saved back as an incremental update. See [Editing](/docs/guides/editing#pdf).
 - Zoom, fit to width or page, rotation, and printing every page at about 190 dpi, form fields included.
 
 ## Long documents
@@ -84,4 +85,4 @@ A reader with a page box, zoom and fit, rotation, search, printing, and a side p
 
 ## Not yet
 
-- Filling in forms. Form fields are shown, not edited.
+- Signing. Annotations and form filling are available with [editing](/docs/guides/editing#pdf); signatures come next.

@@ -57,6 +57,47 @@ export interface Messages {
   printFailed: string;
   fullScreen: string;
 
+  // ---- editing ----
+  editMode: string;
+  modeView: string;
+  modeEdit: string;
+  modeSuggest: string;
+  undo: string;
+  redo: string;
+  save: string;
+  saveStatusUnsaved: string;
+  saveStatusSaving: string;
+  saveStatusSaved: string;
+  saveStatusError: string;
+  saveFailed: string;
+  retry: string;
+  dismiss: string;
+  insertRowAbove: string;
+  insertRowBelow: string;
+  deleteRows: string;
+  insertColumnLeft: string;
+  insertColumnRight: string;
+  deleteColumns: string;
+  cellEditor: (address: string) => string;
+  tableGrid: string;
+  formulaBar: (address: string) => string;
+  paragraphEditor: string;
+  textFormatting: string;
+  bold: string;
+  italic: string;
+  underline: string;
+  draftFound: (when: string) => string;
+  draftRestore: string;
+  draftDiscard: string;
+  editTools: string;
+  moreActions: string;
+  toolSelect: string;
+  toolHighlight: string;
+  toolFreeText: string;
+  toolInk: string;
+  toolStamp: string;
+  toolSignature: string;
+
   // ---- search ----
   searchPlaceholder: string;
   searchStatus: (current: number, count: number) => string;
@@ -251,6 +292,46 @@ export const en: Messages = {
   preparingPrint: 'Preparing to print…',
   printFailed: 'Printing failed.',
   fullScreen: 'Full screen',
+
+  editMode: 'Mode',
+  modeView: 'Viewing',
+  modeEdit: 'Editing',
+  modeSuggest: 'Suggesting',
+  undo: 'Undo',
+  redo: 'Redo',
+  save: 'Save',
+  saveStatusUnsaved: 'Unsaved changes',
+  saveStatusSaving: 'Saving…',
+  saveStatusSaved: 'Saved',
+  saveStatusError: "Couldn't save",
+  saveFailed: "Couldn't save your changes.",
+  retry: 'Retry',
+  dismiss: 'Dismiss',
+  insertRowAbove: 'Insert row above',
+  insertRowBelow: 'Insert row below',
+  deleteRows: 'Delete rows',
+  insertColumnLeft: 'Insert column left',
+  insertColumnRight: 'Insert column right',
+  deleteColumns: 'Delete columns',
+  cellEditor: (address) => `Cell ${address}`,
+  tableGrid: 'Table',
+  formulaBar: (address) => `Formula bar, ${address}`,
+  paragraphEditor: 'Paragraph text',
+  textFormatting: 'Text formatting',
+  bold: 'Bold',
+  italic: 'Italic',
+  underline: 'Underline',
+  draftFound: (when) => `You have unsaved changes from ${when}.`,
+  draftRestore: 'Restore',
+  draftDiscard: 'Discard',
+  editTools: 'Editing tools',
+  moreActions: 'More',
+  toolSelect: 'Select',
+  toolHighlight: 'Highlight',
+  toolFreeText: 'Text',
+  toolInk: 'Draw',
+  toolStamp: 'Image',
+  toolSignature: 'Signature',
 
   searchPlaceholder: 'Find in document',
   searchStatus: (c, n) => `${c} of ${n}`,

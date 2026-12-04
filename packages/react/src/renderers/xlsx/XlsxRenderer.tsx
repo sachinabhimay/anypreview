@@ -12,7 +12,8 @@ import {
   type Sheet,
   type Workbook,
 } from '@anypreview/core';
-import type { RendererProps } from '../../types';
+import type { RendererEditing, RendererProps } from '../../types';
+import { cellViewFor, inputText, useEdits, useXlsxEditing, type XlsxEditing } from './editing';
 import { useBlobUrls } from '../../useObjectUrl';
 import { CfIcon } from './CfIcon';
 import { fitNumber, fontString, measureText, useFontsVersion } from './cellFit';
@@ -58,7 +59,7 @@ interface Selection {
   end?: { row: number; col: number };
 }
 
-export default function XlsxRenderer({ data, detection, zoom: zoomRequest, options, onInfo, registerNavigation }: RendererProps) {
+export default function XlsxRenderer({ data, detection, zoom: zoomRequest, options, onInfo, registerNavigation, editing }: RendererProps) {
   // Spreadsheets have no page to fit: fit modes mean 100%.
   const zoom = typeof zoomRequest === 'number' ? zoomRequest : 1;
   const { m } = useI18n();
@@ -66,6 +67,8 @@ export default function XlsxRenderer({ data, detection, zoom: zoomRequest, optio
   // it in place during render.
   const [active, setActive] = useState<number>();
   const book = useWorkbook(detection.kind === 'ods' ? 'ods' : 'xlsx', data, options, active);
+  // Editing (E3): XLSX values and formulas, loaded only when editing is on.
+  const xl = useXlsxEditing(data, detection.kind, editing, onInfo);
   if (book.status === 'pending' || !book.workbook) {
     if (book.status === 'error') return <ReadFailed error={book.error!} />;
     return (
@@ -75,7 +78,7 @@ export default function XlsxRenderer({ data, detection, zoom: zoomRequest, optio
       </div>
     );
   }
-  return <WorkbookView wb={book.workbook} book={book} active={active} setActive={setActive} zoom={zoom} onInfo={onInfo} registerNavigation={registerNavigation} />;
+  return <WorkbookView wb={book.workbook} book={book} active={active} setActive={setActive} zoom={zoom} onInfo={onInfo} registerNavigation={registerNavigation} xl={xl} editing={editing} />;
 }
 
 function ReadFailed({ error }: { error: Error }) {
@@ -96,7 +99,9 @@ function WorkbookView({
   zoom,
   onInfo,
   registerNavigation,
-}: { wb: Workbook; book: WorkbookState; active: number | undefined; setActive: (i: number) => void; zoom: number } & Pick<RendererProps, 'onInfo' | 'registerNavigation'>) {
+  xl,
+  editing,
+}: { wb: Workbook; book: WorkbookState; active: number | undefined; setActive: (i: number) => void; zoom: number; xl?: XlsxEditing; editing?: RendererEditing } & Pick<RendererProps, 'onInfo' | 'registerNavigation'>) {
   const visible = useMemo(() => wb.sheets.map((s, i) => ({ s, i })).filter(({ s }) => s.state === 'visible'), [wb]);
   const { m } = useI18n();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -156,9 +161,76 @@ function WorkbookView({
     setPendingScroll(ref);
   };
 
+  // ---- editing: an edit layer over the sheet, a cell editor and the formula bar share one text ----
+  const edits = useEdits(xl?.session);
+  const sheetEdits = edits.get(active);
+  const cellView = useMemo(() => (sheet ? cellViewFor(wb, sheet, sheetEdits) : () => undefined), [wb, sheet, sheetEdits]);
+  const writable = !!xl && !!editing && editing.mode !== 'view' && !!xl.sheetPaths[active] && !!sheet && !sheet.pending && !sheet.isChartSheet;
+  const [editor, setEditorState] = useState<CellEditor>();
+  // Also a ref: closing the editor moves focus, and the blur that follows must not commit again.
+  const editorRef = useRef<CellEditor | undefined>(undefined);
+  const setEditor = useCallback((next: CellEditor | undefined) => {
+    editorRef.current = next;
+    setEditorState(next);
+  }, []);
+  const gridApi = useRef<GridApi>(null);
+  const commitEdit = useCallback(
+    (move?: [number, number]) => {
+      const open = editorRef.current;
+      if (!open || !xl || !sheet) return;
+      setEditor(undefined);
+      const before = inputText(cellView(open.row, open.col), wb);
+      if (open.value !== before) {
+        const style = cellView(open.row, open.col)?.style ?? cellAt(sheet.cells, open.row, open.col)?.style ?? 0;
+        const input = xl.parse(open.value, { numFmt: wb.styles[style]?.numFmt, date1904: wb.date1904 });
+        xl.session.dispatch({ type: 'xlsx.setCells', sheet: active, cells: [[open.row, open.col, input]] });
+      }
+      if (move) gridApi.current?.move(open.row, open.col, move[0], move[1]);
+      gridApi.current?.focus();
+    },
+    [xl, sheet, cellView, wb, active, setEditor],
+  );
+  const cancelEdit = useCallback(() => {
+    setEditor(undefined);
+    gridApi.current?.focus();
+  }, [setEditor]);
+  // Leaving Editing mode closes the editor, keeping what was typed.
+  useEffect(() => {
+    if (!writable && editorRef.current) commitEdit();
+  }, [writable]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Another sheet: the open editor commits to the sheet it was on (this cleanup still has that one).
+  useEffect(
+    () => () => {
+      if (editorRef.current) commitEdit();
+    },
+    [active], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const gridEdit: GridEdit | undefined = writable
+    ? {
+        editor,
+        enterBehavior: editing!.enterBehavior,
+        start: (mode, initial, at) => {
+          const row = at?.row ?? selection.row;
+          const col = at?.col ?? selection.col;
+          setEditor({ row, col, mode, where: 'cell', value: initial ?? inputText(cellView(row, col), wb) });
+        },
+        change: (value) => editorRef.current && setEditor({ ...editorRef.current, value }),
+        toggleMode: () => editorRef.current && setEditor({ ...editorRef.current, mode: editorRef.current.mode === 'enter' ? 'edit' : 'enter' }),
+        commit: commitEdit,
+        cancel: cancelEdit,
+        clear: (range) => {
+          const cells: XlsxOpCells = [];
+          // The selection stays within the sheet's cells, so this visits at most the used range.
+          for (let r = range.r1; r <= range.r2; r++) for (let c = range.c1; c <= range.c2; c++) if (cellView(r, c)?.text) cells.push([r, c, { kind: 'blank' }]);
+          if (cells.length) xl!.session.dispatch({ type: 'xlsx.setCells', sheet: active, cells });
+        },
+      }
+    : undefined;
+
   if (!sheet) return <div className="dp-message">{m.noVisibleSheets}</div>;
-  const selected = sheet.pending ? undefined : cellAt(sheet.cells, selection.row, selection.col);
+  const selected = sheet.pending ? undefined : cellView(selection.row, selection.col);
   const formulaText = selected ? (selected.formula ? `=${selected.formula}` : selected.type === 'string' ? String(selected.value) : selected.text) : '';
+  const barValue = editor ? editor.value : writable ? inputText(selected, wb) : formulaText;
 
   return (
     <div ref={rootRef} className="dp-xl">
@@ -167,9 +239,32 @@ function WorkbookView({
         <span className="dp-xl__fx" aria-hidden>
           fx
         </span>
-        <span className="dp-xl__value" title={formulaText}>
-          {formulaText}
-        </span>
+        {writable ? (
+          <input
+            className="dp-xl__value dp-xl__input"
+            aria-label={m.formulaBar(`${columnLetters(selection.col)}${selection.row + 1}`)}
+            value={barValue}
+            onFocus={() => !editorRef.current && setEditor({ row: selection.row, col: selection.col, mode: 'edit', where: 'bar', value: inputText(selected, wb) })}
+            onChange={(e) => setEditor({ ...(editorRef.current ?? { row: selection.row, col: selection.col, mode: 'edit', where: 'bar' }), value: e.target.value })}
+            onBlur={() => editorRef.current?.where === 'bar' && commitEdit()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commitEdit([e.shiftKey ? -1 : 1, 0]);
+              } else if (e.key === 'Tab') {
+                e.preventDefault();
+                commitEdit([0, e.shiftKey ? -1 : 1]);
+              } else if (e.key === 'Escape') {
+                e.preventDefault();
+                cancelEdit();
+              } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') commitEdit();
+            }}
+          />
+        ) : (
+          <span className="dp-xl__value" title={formulaText}>
+            {formulaText}
+          </span>
+        )}
       </div>
       {!sheet.pending && sheet.unsupported.length > 0 && (
         <div className="dp-xl__notice">{m.notShownYet(sheet.unsupported)}</div>
@@ -200,6 +295,9 @@ function WorkbookView({
         scrollTo={pendingScroll}
         onScrolled={() => setPendingScroll(undefined)}
         onInfo={onInfo}
+        cellView={cellView}
+        edit={gridEdit}
+        api={gridApi}
       />
       )}
       {visible.length > 0 && (
@@ -227,6 +325,35 @@ function WorkbookView({
   );
 }
 
+/** The open cell editor: where, what is typed, and how arrows behave ("enter": commit and move). */
+interface CellEditor {
+  row: number;
+  col: number;
+  value: string;
+  mode: 'enter' | 'edit';
+  /** Typing in the cell, or in the formula bar. */
+  where: 'cell' | 'bar';
+}
+type XlsxOpCells = Array<[number, number, { kind: 'blank' }]>;
+
+/** What the grid needs for editing, from the workbook view. */
+interface GridEdit {
+  editor?: CellEditor;
+  enterBehavior: 'edit' | 'moveDown';
+  start: (mode: CellEditor['mode'], initial?: string, at?: { row: number; col: number }) => void;
+  change: (value: string) => void;
+  toggleMode: () => void;
+  commit: (move?: [number, number]) => void;
+  cancel: () => void;
+  clear: (range: CellRange) => void;
+}
+
+/** What the workbook view can ask of the grid. */
+interface GridApi {
+  move: (row: number, col: number, dr: number, dc: number) => void;
+  focus: () => void;
+}
+
 interface GridProps {
   wb: Workbook;
   sheet: Sheet;
@@ -240,9 +367,13 @@ interface GridProps {
   scrollTo?: Selection;
   onScrolled: () => void;
   onInfo?: RendererProps['onInfo'];
+  /** Cells as edited (the edit layer over the packed cells). */
+  cellView: (r: number, c: number) => Cell | undefined;
+  edit?: GridEdit;
+  api: React.RefObject<GridApi | null>;
 }
 
-function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelect, onLink, scrollTo, onScrolled, onInfo }: GridProps) {
+function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelect, onLink, scrollTo, onScrolled, onInfo, cellView, edit, api }: GridProps) {
   const layout = useMemo(() => computeLayout(sheet), [sheet]);
   const { m } = useI18n();
   const styleCss = useMemo(() => wb.styles.map(baseCss), [wb]);
@@ -296,7 +427,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
     onScrolled();
   }, [scrollTo, onScrolled]);
 
-  const cellOfSheet = (r: number, c: number) => cellAt(sheet.cells, r, c);
+  const cellOfSheet = cellView;
   const scrollToRowRef = useRef<(r: number) => void>(() => {});
   const scrollToColRef = useRef<(c: number) => void>(() => {});
 
@@ -382,7 +513,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
   };
   const step = (r: number, c: number, dr: number, dc: number, toEdge: boolean) => {
     const m = mergeAt(r, c);
-    const has = (row: number, col: number) => !!textAt(sheet.cells, row, col);
+    const has = (row: number, col: number) => !!cellView(row, col)?.text;
     if (dr) {
       const from = m ? (dr > 0 ? m.r2 : m.r1) : r;
       const i = layout.rows.indexOf(from);
@@ -396,9 +527,51 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
     return { row: r, col: c };
   };
 
+  // The workbook view moves the selection after a commit from the formula bar.
+  api.current = {
+    move: (r, c, dr, dc) => {
+      const next = step(r, c, dr, dc, false);
+      const m = mergeAt(next.row, next.col);
+      select(m ? { row: m.r1, col: m.c1 } : next);
+      reveal(next.row, next.col);
+    },
+    focus: focusGrid,
+  };
+
   const onGridKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (e.defaultPrevented || e.altKey) return;
+    if (e.defaultPrevented) return;
     const mod = e.ctrlKey || e.metaKey;
+    // Editing (Excel's keys): typing replaces the cell, F2 or Enter edits it, Delete clears the
+    // selection, Backspace clears the cell and types, Tab moves right.
+    if (edit && !e.altKey && e.target === tableRef.current) {
+      const cur = selRef.current;
+      if (e.key === 'F2' || (e.key === 'Enter' && !e.shiftKey && !mod && edit.enterBehavior === 'edit')) {
+        e.preventDefault();
+        edit.start('edit');
+        return;
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        api.current?.move(cur.row, cur.col, e.key === 'Enter' ? (e.shiftKey ? -1 : 1) : 0, e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : 0);
+        return;
+      }
+      if (e.key === 'Delete') {
+        e.preventDefault();
+        edit.clear(range);
+        return;
+      }
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        edit.start('enter', '');
+        return;
+      }
+      if (e.key.length === 1 && !mod) {
+        e.preventDefault();
+        edit.start('enter', e.key);
+        return;
+      }
+    }
+    if (e.altKey) return;
     if (mod && e.key.toLowerCase() === 'a') {
       e.preventDefault();
       select({ row: firstRow, col: firstCol, end: { row: lastRow, col: lastCol } });
@@ -1054,8 +1227,15 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                         if (!e.shiftKey) setPinnedComment(comment ? key : undefined);
                       }}
                       onPointerEnter={() => cellPointerEnter(r, c)}
+                      onDoubleClick={edit ? () => edit.start('edit', undefined, { row: r, col: c }) : undefined}
                     >
-                      {spills ? <span className="dp-xl__spilltext">{content}</span> : content}
+                      {edit?.editor?.where === 'cell' && edit.editor.row === r && edit.editor.col === c ? (
+                        <CellTextarea edit={edit} label={m.cellEditor(`${columnLetters(c)}${r + 1}`)} />
+                      ) : spills ? (
+                        <span className="dp-xl__spilltext">{content}</span>
+                      ) : (
+                        content
+                      )}
                     </td>
                   );
                 }, (side) => <td key={`gap-${side}`} className="dp-xl__colgap" aria-hidden />)}
@@ -1079,5 +1259,68 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
         </div>
       )}
     </div>
+  );
+}
+
+/** The editor inside a cell (Excel's keys: Enter / Tab commit and move, Alt+Enter a line break, Escape cancels, F2 switches how arrows behave). */
+function CellTextarea({ edit, label }: { edit: GridEdit; label: string }) {
+  const editor = edit.editor!;
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const caret = useRef<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (caret.current === undefined) return;
+    ref.current?.setSelectionRange(caret.current, caret.current);
+    caret.current = undefined;
+  }, [editor.value]);
+  return (
+    <textarea
+      ref={ref}
+      className="dp-cell-editor"
+      aria-label={label}
+      value={editor.value}
+      autoFocus
+      rows={Math.max(1, editor.value.split('\n').length)}
+      onFocus={(e) => e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length)}
+      onChange={(e) => edit.change(e.target.value)}
+      onBlur={() => edit.commit()}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        const mod = e.ctrlKey || e.metaKey;
+        const t = e.currentTarget;
+        switch (e.key) {
+          case 'Enter':
+            e.preventDefault();
+            if (e.altKey) {
+              caret.current = t.selectionStart + 1;
+              edit.change(`${t.value.slice(0, t.selectionStart)}\n${t.value.slice(t.selectionEnd)}`);
+              return;
+            }
+            edit.commit(mod ? undefined : [e.shiftKey ? -1 : 1, 0]);
+            return;
+          case 'Tab':
+            e.preventDefault();
+            edit.commit([0, e.shiftKey ? -1 : 1]);
+            return;
+          case 'Escape':
+            e.preventDefault();
+            edit.cancel();
+            return;
+          case 'F2':
+            e.preventDefault();
+            edit.toggleMode();
+            return;
+          case 'ArrowUp':
+          case 'ArrowDown':
+          case 'ArrowLeft':
+          case 'ArrowRight':
+            if (editor.mode !== 'enter') return;
+            e.preventDefault();
+            edit.commit([e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0, e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0]);
+            return;
+        }
+        // Saving while typing keeps what was typed: commit first, the viewer's save runs next.
+        if (mod && e.key.toLowerCase() === 's') edit.commit();
+      }}
+    />
   );
 }

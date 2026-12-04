@@ -22,7 +22,8 @@ function resolveCids(html: string, attachments: EmailAttachment[]): string {
 }
 
 /** References that would load something from the network when the body is shown. */
-const REMOTE = /(?:src|background)\s*=\s*["']?\s*https?:|url\(\s*["']?\s*https?:/i;
+// One character class between the parts, so long runs of spaces cannot make it backtrack.
+const REMOTE = /(?:src|background)\s*=["'\s]*https?:|url\(["'\s]*https?:/i;
 
 function buildSrcDoc(html: string, allowRemote: boolean): string {
   const clean = purifier.sanitize(html, {

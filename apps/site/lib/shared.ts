@@ -1,7 +1,7 @@
 import { createGetUrl } from 'fumadocs-core/source';
 
 export const appName = 'AnyPreview';
-export const tagline = 'Open Word, Excel, PowerPoint, PDF and dozens more file types inside your React app. Nothing is uploaded.';
+export const tagline = 'Open Word, Excel, PowerPoint, PDF and dozens more file types inside your React app, and edit PDF, Word, Excel and CSV files. Nothing is uploaded.';
 /** Where the site is served; set NEXT_PUBLIC_SITE_URL when deploying to a custom domain. */
 export const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://anypreview.pages.dev').replace(/\/$/, '');
 export const docsRoute = '/docs';

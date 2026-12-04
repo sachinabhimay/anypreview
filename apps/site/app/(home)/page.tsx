@@ -7,17 +7,19 @@ import { buttonVariants } from '@/components/ui/button';
 import { appName, pkg, repoUrl, siteUrl, tagline } from '@/lib/shared';
 
 export const metadata: Metadata = {
-  title: { absolute: `${appName}: open Word, Excel, PowerPoint and PDF files in React` },
+  title: { absolute: `${appName}: React document viewer and editor for Word, Excel, PDF and more` },
+  description:
+    'A React document viewer and editor: open Word, Excel, PowerPoint, PDF and dozens more file types in the browser, then annotate and fill in PDFs and edit Word, Excel and CSV files, saving back to the same format. Nothing is uploaded.',
   alternates: { canonical: '/' },
 };
 
 const FORMATS: { name: string; types: string; href: string; detail: string }[] = [
-  { name: 'Word', types: 'DOCX, DOCM, DOTX', href: '/docs/formats/word', detail: 'Paged layout, styles, tables, headers and footers, footnotes, comments, charts' },
-  { name: 'Excel', types: 'XLSX, XLSM, XLTX', href: '/docs/formats/excel', detail: 'Sheet tabs, formulas shown, merges, frozen panes, charts, conditional formatting' },
+  { name: 'Word', types: 'DOCX, DOCM, DOTX', href: '/docs/formats/word', detail: 'Paged layout, styles, tables, headers and footers, footnotes, comments, charts. Edit paragraphs in place' },
+  { name: 'Excel', types: 'XLSX, XLSM, XLTX', href: '/docs/formats/excel', detail: 'Sheet tabs, formulas shown, merges, frozen panes, charts, conditional formatting. Edit cells and formulas' },
   { name: 'PowerPoint', types: 'PPTX, PPSX, POTX', href: '/docs/formats/powerpoint', detail: 'Masters and layouts, 187 preset shapes, tables, charts, notes, presenter mode' },
-  { name: 'PDF', types: 'PDF', href: '/docs/formats/pdf', detail: 'pdf.js in a worker, text selection, passwords, 1,000-page files stay smooth' },
+  { name: 'PDF', types: 'PDF', href: '/docs/formats/pdf', detail: 'pdf.js in a worker, text selection, passwords, 1,000-page files stay smooth. Annotate and fill in forms' },
   { name: 'OpenDocument', types: 'ODT, ODS, ODP', href: '/docs/formats/opendocument', detail: 'LibreOffice files through the same Word, Excel and PowerPoint renderers' },
-  { name: 'Spreadsheets and data', types: 'CSV, TSV, JSON, XML', href: '/docs/formats/data', detail: 'Delimiter detection, a million rows windowed, collapsible JSON tree' },
+  { name: 'Spreadsheets and data', types: 'CSV, TSV, JSON, XML', href: '/docs/formats/data', detail: 'Delimiter detection, a million rows windowed, collapsible JSON tree. Edit CSV and TSV like a spreadsheet' },
   { name: 'Text and code', types: 'Markdown, 200+ languages, notebooks', href: '/docs/formats/text-and-code', detail: 'Shiki highlighting, sanitised Markdown, Jupyter outputs, huge logs' },
   { name: 'Images', types: 'PNG, JPEG, TIFF, HEIC, SVG, EMF and more', href: '/docs/formats/images', detail: 'Own TIFF and metafile decoders, multi-page scans, scripts in SVG never run' },
   { name: 'Email and archives', types: 'EML, MSG, ZIP', href: '/docs/formats/email-and-archives', detail: 'Messages with attachments, archives with a file tree; each opens in a nested viewer' },
@@ -31,11 +33,25 @@ export function Preview({ file }: { file: File }) {
   return <DocViewer source={file} />;
 }`;
 
+/** What editing does, per format (also the page's structured data). */
+const EDITING: { name: string; href: string; detail: string }[] = [
+  { name: 'PDF', href: '/docs/guides/editing#pdf', detail: 'Highlight, add text, draw and place images, and fill in forms. Saved as an incremental update, so the original bytes stay as they were.' },
+  { name: 'Word', href: '/docs/guides/editing#word', detail: 'Click a paragraph to edit it in place: type, split and join paragraphs, and switch bold, italic and underline. Only the edited paragraphs change.' },
+  { name: 'Excel', href: '/docs/guides/editing#excel', detail: 'Excel’s keys, a formula bar and formulas that follow your edits. Only the edited cells change; Excel recalculates on open.' },
+  { name: 'CSV and TSV', href: '/docs/guides/editing#csv-and-tsv', detail: 'Cells, rows and columns, copy and paste. Saved in the file’s own delimiter, quoting, line endings and encoding.' },
+];
+
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareSourceCode',
   name: appName,
   description: tagline,
+  keywords: 'react document viewer, react document editor, docx, xlsx, pptx, pdf, pdf annotation, pdf form filling, csv editor',
+  featureList: [
+    'View Word, Excel, PowerPoint, PDF, OpenDocument, CSV, Markdown, code, images, email and archives',
+    ...EDITING.map((e) => `Edit ${e.name}: ${e.detail}`),
+    'Undo and redo, save status, autosave and draft recovery',
+  ],
   codeRepository: repoUrl,
   programmingLanguage: ['TypeScript', 'React'],
   license: 'https://opensource.org/licenses/MIT',
@@ -53,7 +69,7 @@ export default function HomePage() {
         </h1>
         <div className="flex flex-col gap-5">
           <p className="max-w-[46ch] text-lg leading-relaxed text-muted-foreground">
-            Word, Excel, PowerPoint, PDF and dozens more file types, drawn in the browser. Files never leave the reader&apos;s device, and there is no server to run.
+            Word, Excel, PowerPoint, PDF and dozens more file types, drawn in the browser, and editable when you turn it on. Files never leave the reader&apos;s device, and there is no server to run.
           </p>
           <CopyCommand command={`npm i ${pkg.react}`} />
           <div className="flex flex-wrap gap-2">
@@ -88,6 +104,37 @@ export default function HomePage() {
                 <div className="text-sm text-muted-foreground">{f.types}</div>
               </dt>
               <dd className="text-[0.95rem] leading-relaxed">{f.detail}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section className="mt-24 grid gap-10 md:grid-cols-[1fr_2fr]" aria-labelledby="editing">
+        <div>
+          <h2 id="editing" className="text-2xl font-semibold tracking-tight">
+            Edit and save back
+          </h2>
+          <p className="mt-3 max-w-[34ch] text-muted-foreground">
+            Turn on <code className="text-[0.9em]">edit</code> and readers can change the file in place, with undo and redo, a save status, autosave and drafts that survive a reload. Saving writes the same format back and keeps everything they did not touch, byte for byte. Your app decides where the file goes.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium">
+            <Link href="/docs/guides/editing" className="text-primary underline-offset-4 hover:underline">
+              Read about editing
+            </Link>
+            <Link href="/playground" className="text-primary underline-offset-4 hover:underline">
+              Try it in the playground
+            </Link>
+          </div>
+        </div>
+        <dl className="divide-y border-y">
+          {EDITING.map((e) => (
+            <div key={e.name} className="grid gap-1 py-4 sm:grid-cols-[11rem_1fr] sm:gap-6">
+              <dt>
+                <Link href={e.href} className="font-medium underline-offset-4 hover:underline">
+                  {e.name}
+                </Link>
+              </dt>
+              <dd className="text-[0.95rem] leading-relaxed">{e.detail}</dd>
             </div>
           ))}
         </dl>
