@@ -25,7 +25,10 @@
     "release": "npm run build -w @anypreview/core && npm run build -w @anypreview/react && changeset publish",
     "test:docker": "scripts/docker-test.sh visual",
     "test:docker:update": "scripts/docker-test.sh update",
-    "test:docker:site": "scripts/docker-test.sh site"
+    "test:docker:site": "scripts/docker-test.sh site",
+    "sonar": "scripts/sonar.sh scan",
+    "sonar:start": "scripts/sonar.sh start",
+    "sonar:stop": "scripts/sonar.sh stop"
   },
   "license": "MIT",
   "devDependencies": {

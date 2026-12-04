@@ -17,3 +17,6 @@ tests/visual/__screenshots__/*/darwin/
 tests/visual/__screenshots__/*/win32/
 # Local-only notes and backups (never committed).
 private/
+# Local SonarQube scans (scripts/sonar.sh): token and scanner work files.
+.sonar/
+.scannerwork/
