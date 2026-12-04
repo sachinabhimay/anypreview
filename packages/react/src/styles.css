@@ -3225,3 +3225,32 @@ pre.dp-nb__input {
   margin: 4px 2px;
   background: var(--dp-border);
 }
+
+/* ---------- editable sheets ---------- */
+
+.dp-xl td:has(> .dp-cell-editor) {
+  padding: 0;
+  overflow: visible;
+  box-shadow: inset 0 0 0 2px var(--dp-accent);
+}
+
+.dp-xl td > .dp-cell-editor {
+  min-height: 100%;
+  padding: 1px 3px;
+  background: #ffffff;
+  color: #000000;
+}
+
+.dp-xl__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.dp-xl__formula:focus-within {
+  box-shadow: inset 0 -2px 0 var(--dp-accent);
+}

@@ -64,7 +64,8 @@ Opt-in with `edit`; nothing changes for viewers without it. Design, decisions an
 | PDF forms | ✅ | AcroForm fields fillable in every mode; each change one undo step |
 | CSV, TSV | ✅ | Spreadsheet-style grid (Excel's typing and edit modes, ranges, clipboard, rows and columns); untouched rows and line breaks written back byte for byte, in the file's delimiter, quoting, encoding and BOM |
 | PDF signatures | 🔜 | Draw / type / upload dialog |
-| XLSX values, DOCX text | 🔜 | Patched writers (see the plan) |
+| XLSX values and formulas | ✅ | Excel's typing and edit modes, formula bar, totals recomputed in the view; saved by patching only the edited cells (inline strings, `fullCalcOnLoad`, calc chain dropped) |
+| DOCX text, XLSX rows and formatting | 🔜 | Patched writers (see the plan) |
 
 Shared: Viewing/Editing modes, undo/redo, save status and Retry banner, `onSave`, autosave with back-off, `confirmLeave`, drafts through a pluggable `DraftStore` (memory or IndexedDB).
 

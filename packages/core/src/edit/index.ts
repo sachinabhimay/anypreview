@@ -11,3 +11,5 @@ export type { CsvFile, CsvModel, CsvOp } from './csv';
 export { encodeText, EncodingError } from '../text/encode';
 export { DRAFT_SCHEMA, draftKey, memoryDraftStore, usableDraft } from './drafts';
 export type { Draft, DraftStore } from './drafts';
+export { openXlsxForEditing, parseCellInput, patchSheetXml, XlsxEditError } from './xlsx';
+export type { ParseInputOptions, XlsxCellInput, XlsxFile, XlsxModel, XlsxOp } from './xlsx';

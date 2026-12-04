@@ -56,7 +56,7 @@ const DEFAULTS: Options = {
 const draftStore = typeof indexedDB === 'undefined' ? undefined : indexedDbDraftStore({ name: 'anypreview-playground' });
 
 /** Samples that show editing best. */
-const EDITABLE = ['form.pdf', 'report.pdf', 'people.csv'];
+const EDITABLE = ['form.pdf', 'report.pdf', 'budget.xlsx', 'people.csv'];
 
 type Picked = { kind: 'sample'; file: string } | { kind: 'file'; file: File } | { kind: 'url'; url: string };
 
@@ -313,7 +313,7 @@ export function Playground() {
                     {i > 0 && (i === EDITABLE.length - 1 ? ' or ' : ', ')}
                     <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={() => pickSample(f)}>
                       {SAMPLES.find((x) => x.file === f)?.label ?? f}
-                      {f.endsWith('.csv') ? ' (CSV)' : ' (PDF)'}
+                      {f.endsWith('.csv') ? ' (CSV)' : f.endsWith('.xlsx') ? ' (Excel)' : ' (PDF)'}
                     </button>
                   </span>
                 ))}
@@ -321,7 +321,7 @@ export function Playground() {
               </p>
             </>
           ) : (
-            <p className="text-xs leading-relaxed text-muted-foreground">Annotate and fill in PDFs, and edit CSV and TSV tables, saving back to the same format.</p>
+            <p className="text-xs leading-relaxed text-muted-foreground">Annotate and fill in PDFs, and edit Excel cells and CSV and TSV tables, saving back to the same format.</p>
           )}
         </section>
 

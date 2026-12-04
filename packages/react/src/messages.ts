@@ -80,6 +80,7 @@ export interface Messages {
   deleteColumns: string;
   cellEditor: (address: string) => string;
   tableGrid: string;
+  formulaBar: (address: string) => string;
   draftFound: (when: string) => string;
   draftRestore: string;
   draftDiscard: string;
@@ -309,6 +310,7 @@ export const en: Messages = {
   deleteColumns: 'Delete columns',
   cellEditor: (address) => `Cell ${address}`,
   tableGrid: 'Table',
+  formulaBar: (address) => `Formula bar, ${address}`,
   draftFound: (when) => `You have unsaved changes from ${when}.`,
   draftRestore: 'Restore',
   draftDiscard: 'Discard',

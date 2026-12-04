@@ -9,7 +9,8 @@ Editing is being added format by format (see the [plan](https://github.com/sachi
 | --- | --- |
 | PDF | Annotations (highlight, text, drawing, image) and form fields. Saved as an incremental update. |
 | CSV, TSV | Cells, rows and columns. Saved in the file's own style; untouched rows are kept byte for byte. |
-| Others | Coming: PDF signatures, Excel cell values, Word text. A [custom renderer](/docs/guides/custom-renderers) can use the same API, as shown below. |
+| Excel (XLSX) | Cell values and formulas, with the formula bar. Only the edited cells change in the saved file. |
+| Others | Coming: PDF signatures, Excel rows, columns and formatting, Word text. A [custom renderer](/docs/guides/custom-renderers) can use the same API, as shown below. |
 
 ## Turning it on
 
@@ -64,6 +65,18 @@ Buttons above the table insert and delete rows and columns. Each commit, paste o
 Saving keeps the file as it was wherever it was not edited: untouched rows and their line breaks are copied byte for byte, edited rows are written with the file's delimiter, quoting style and line ending, and the file keeps its encoding (UTF-8, UTF-16 or Windows-1252) and byte-order mark. Values are stored exactly as typed (no number or date conversion). A character the file's encoding cannot hold stops the save with a message, keeping the changes. Files read only in part (over a million rows) cannot be edited, and the delimiter is fixed while editing.
 
 In Viewing mode the table can still be moved through, selected and copied.
+
+## Excel
+
+In Editing mode the sheet works like Excel: select a cell and type to replace it, or press F2, Enter or double-click to edit it, or click into the formula bar. Enter and Tab commit and move, Alt/⌥ + Enter adds a line break, Escape cancels, Delete clears the selection and Backspace clears the cell. Each commit or clear is one undo step.
+
+What you type is read as Excel reads it: numbers (with `%`, thousands separators and exponents), `TRUE` / `FALSE`, a leading `=` for a formula (English function names, commas between arguments), and a leading `'` to keep text as text. Dates are recognised in cells formatted as dates; cells formatted as Text keep everything as text. Edited cells keep their formatting.
+
+Once a sheet has edits, formulas are computed in the view with the built-in evaluator, so totals follow your changes. Formulas it cannot compute (other sheets, functions it does not know) keep the result saved in the file; Excel recalculates everything when the file opens.
+
+Saving patches the original file: only the edited cells change (new text is written inline, so the shared strings are untouched), the workbook is marked to recalculate on open, and the calculation chain is removed for Excel to rebuild. Everything else is kept byte for byte. A cell that holds a shared formula used by other cells, or one inside an array or data-table formula, cannot be saved on its own; saving says so and keeps your changes.
+
+Not yet: inserting or deleting rows and columns, formatting, and OpenDocument spreadsheets (ODS open read-only).
 
 ## PDF
 
