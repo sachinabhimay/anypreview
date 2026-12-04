@@ -18,15 +18,15 @@ export function sheetPrintJob(root: HTMLElement): PrintJob {
   const canvas = root.querySelector<HTMLElement>('.dp-xl__canvas');
   const table = canvas?.querySelector<HTMLTableElement>('table');
   if (!canvas || !table) return {};
-  const headerW = parseFloat(table.querySelector<HTMLElement>('colgroup col')?.style.width ?? '') || 0;
-  const headerH = parseFloat((table.tHead?.rows[0] as HTMLElement | undefined)?.style.height ?? '') || 20;
+  const headerW = Number.parseFloat(table.querySelector<HTMLElement>('colgroup col')?.style.width ?? '') || 0;
+  const headerH = Number.parseFloat((table.tHead?.rows[0] as HTMLElement | undefined)?.style.height ?? '') || 20;
   const rows = [...table.tBodies[0]!.rows];
   // Extent of drawings (charts, pictures, shapes) in sheet px, so they are kept whole.
   let drawRight = 0;
   let drawBottom = 0;
   for (const d of canvas.querySelectorAll<HTMLElement>('.dp-xl__drawing')) {
-    drawRight = Math.max(drawRight, (parseFloat(d.style.left) || 0) + (parseFloat(d.style.width) || 0));
-    drawBottom = Math.max(drawBottom, (parseFloat(d.style.top) || 0) + (parseFloat(d.style.height) || 0));
+    drawRight = Math.max(drawRight, (Number.parseFloat(d.style.left) || 0) + (Number.parseFloat(d.style.width) || 0));
+    drawBottom = Math.max(drawBottom, (Number.parseFloat(d.style.top) || 0) + (Number.parseFloat(d.style.height) || 0));
   }
   // Used range: the last row / column with something in it.
   let lastRow = -1;
@@ -34,7 +34,7 @@ export function sheetPrintJob(root: HTMLElement): PrintJob {
     if ([...tr.cells].some((td) => td.tagName === 'TD' && (td.textContent?.trim() || td.querySelector('img, svg')))) lastRow = i;
   });
   // Last used column, from cell positions and the column widths (sheet px, unaffected by zoom).
-  const dataCols = [...table.querySelectorAll<HTMLElement>('col[data-col]')].map((c) => ({ c: Number(c.dataset.col), w: parseFloat(c.style.width) || 0 }));
+  const dataCols = [...table.querySelectorAll<HTMLElement>('col[data-col]')].map((c) => ({ c: Number(c.dataset.col), w: Number.parseFloat(c.style.width) || 0 }));
   let lastIdx = -1;
   for (const td of table.querySelectorAll<HTMLTableCellElement>('tbody td')) {
     if (!td.textContent?.trim() && !td.querySelector('img, svg')) continue;
@@ -48,9 +48,9 @@ export function sheetPrintJob(root: HTMLElement): PrintJob {
   rows.forEach((tr, i) => {
     if (i <= lastRow || y < drawBottom) {
       keepRows = i + 1;
-      height = y + (parseFloat(tr.style.height) || tr.offsetHeight) - headerH;
+      height = y + (Number.parseFloat(tr.style.height) || tr.offsetHeight) - headerH;
     }
-    y += parseFloat(tr.style.height) || tr.offsetHeight;
+    y += Number.parseFloat(tr.style.height) || tr.offsetHeight;
   });
   height = Math.max(height, drawBottom - headerH);
   const width = Math.max(cellsWidth, drawRight - headerW, 1);

@@ -653,6 +653,7 @@ export function ParagraphEditor({ paragraph, at, runs, originals, box, caret, ca
         role="textbox"
         aria-multiline="true"
         aria-label={labels.editor}
+        tabIndex={0}
         contentEditable
         suppressContentEditableWarning
         spellCheck

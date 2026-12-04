@@ -224,6 +224,17 @@ test('pasting inserts plain text', async ({ page }) => {
   await expect(editor(page).locator('b')).toHaveCount(0);
 });
 
+test('keyboard: Tab reaches editable paragraphs, Enter opens one', async ({ page }) => {
+  await open(page);
+  await para(page, 'Open time is under one second').focus();
+  await page.keyboard.press('Enter');
+  await expect(editor(page)).toBeFocused();
+  await expect(editor(page)).toContainText('Open time is under one second');
+  await page.keyboard.type(' Typed.');
+  await page.keyboard.press('Escape');
+  await expect(para(page, 'Typed.')).toBeVisible();
+});
+
 test('paragraphs with links are not editable yet; Viewing mode edits nothing', async ({ page }) => {
   await open(page);
   await para(page, 'Read more at').click();

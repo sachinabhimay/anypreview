@@ -252,7 +252,7 @@ export function buildSampleXlsx() {
   ];
   samples.forEach(([c, v], i) => {
     const r = i + 2;
-    fmt.set(`A${r}`, c, code).set(`B${r}`, v, 0).set(`C${r}`, v, typeof v === 'string' ? st.style({ numFmt: c }) : st.style({ numFmt: c }));
+    fmt.set(`A${r}`, c, code).set(`B${r}`, v, 0).set(`C${r}`, v, st.style({ numFmt: c }));
   });
 
   // ---------- Rules: conditional formatting, comments, numbers too wide for their column ----------

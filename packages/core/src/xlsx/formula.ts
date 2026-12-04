@@ -278,7 +278,7 @@ function numericArgs(vs: Value[], direct: Node[]): number[] {
       for (const x of v) if (typeof x === 'number') out.push(x);
     } else {
       // Literal arguments count even when they are text numbers or booleans.
-      const n = direct[i]?.k === 'ref' ? (typeof v === 'number' ? v : NaN) : toNumber(v);
+      const n = direct[i]?.k === 'ref' ? (typeof v === 'number' ? v : Number.NaN) : toNumber(v);
       if (typeof n === 'number' && !Number.isNaN(n)) out.push(n);
     }
   });

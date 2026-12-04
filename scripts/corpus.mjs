@@ -60,7 +60,7 @@ async function fetchAll() {
     }
   };
   await Promise.all(Array.from({ length: 6 }, worker));
-  writeFileSync(lockPath, `${JSON.stringify(Object.fromEntries(Object.entries(lock).sort()), null, 2)}\n`);
+  writeFileSync(lockPath, `${JSON.stringify(Object.fromEntries(Object.entries(lock).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))), null, 2)}\n`);
   console.log(`corpus: ${fetched} downloaded, ${present} already present, ${failures.length} failed`);
   for (const f of failures) console.error(`  ✗ ${f}`);
   if (failures.length) process.exitCode = 1;

@@ -243,6 +243,23 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
     flushEditor.current?.();
     setOpen(undefined);
   }, [writable]);
+  // Keyboard: in Editing mode, editable paragraphs are in the tab order; Enter or F2 opens one.
+  useEffect(() => {
+    const root = pagesRef.current;
+    if (!root || !writable || !pages) return;
+    const paras = root.querySelectorAll<HTMLElement>('.dp-docx__page [data-source]');
+    for (const p of paras) p.tabIndex = 0;
+    return () => {
+      for (const p of paras) p.removeAttribute('tabindex');
+    };
+  }, [writable, pages]);
+  const onPagesKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!writable || open || (e.key !== 'Enter' && e.key !== 'F2')) return;
+    const p = e.target as HTMLElement;
+    if (!p.matches('.dp-docx__page [data-source]') || !p.dataset.source) return;
+    e.preventDefault();
+    openParagraph(p.dataset.source);
+  };
   const onPagesClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!writable || open) return;
     const p = (e.target as Element).closest<HTMLElement>('.dp-docx__page [data-source]');
@@ -324,6 +341,7 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
           className={`dp-docx__pages${writable ? ' dp-docx__pages--editing' : ''}`}
           style={{ transform: scale !== 1 ? `scale(${scale})` : undefined }}
           onClick={writable ? onPagesClick : undefined}
+          onKeyDown={writable ? onPagesKeyDown : undefined}
         >
           {pages.map((page, pi) => (
             <DocxContext.Provider key={pi} value={{ ...baseCtx, pageNumber: pi + 1 }}>
@@ -375,8 +393,8 @@ function docxPrintJob(root: HTMLElement): PrintJob {
   const pages: NonNullable<PrintJob['pages']> = [];
   let last = { w: 816, h: 1056 };
   for (const el of root.querySelectorAll<HTMLElement>('.dp-docx__page')) {
-    const w = parseFloat(el.style.width) || el.offsetWidth;
-    const h = parseFloat(el.style.minHeight) || el.offsetHeight;
+    const w = Number.parseFloat(el.style.width) || el.offsetWidth;
+    const h = Number.parseFloat(el.style.minHeight) || el.offsetHeight;
     last = { w, h };
     const copy = cloneForPrint(el);
     // Review highlights are for the screen; the printout shows the document.

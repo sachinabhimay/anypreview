@@ -62,8 +62,8 @@ export function colorFrom(el: XmlElement | undefined, theme: DocxTheme, valAttr 
   }
   const tint = attr(el, `${prefix}Tint`);
   const shade = attr(el, `${prefix}Shade`);
-  if (themeName && tint) hex = applyTint(hex, 1 - parseInt(tint, 16) / 255);
-  if (themeName && shade) hex = applyTint(hex, -(1 - parseInt(shade, 16) / 255));
+  if (themeName && tint) hex = applyTint(hex, 1 - Number.parseInt(tint, 16) / 255);
+  if (themeName && shade) hex = applyTint(hex, -(1 - Number.parseInt(shade, 16) / 255));
   return `#${hex.toLowerCase()}`;
 }
 

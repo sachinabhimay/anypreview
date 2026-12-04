@@ -38,7 +38,7 @@ function runStyle(t: Record<string, string>, st: OdfStyles, base: RunStyle): Run
   if (t.color) out.color = color(t.color);
   if (t['background-color'] && t['background-color'] !== 'transparent') out.highlight = color(t['background-color']);
   const pos = t['text-position'];
-  if (pos) out.vertAlign = pos.startsWith('super') || parseFloat(pos) > 0 ? 'superscript' : pos.startsWith('sub') || parseFloat(pos) < 0 ? 'subscript' : undefined;
+  if (pos) out.vertAlign = pos.startsWith('super') || Number.parseFloat(pos) > 0 ? 'superscript' : pos.startsWith('sub') || Number.parseFloat(pos) < 0 ? 'subscript' : undefined;
   if (t['font-variant'] === 'small-caps') out.smallCaps = true;
   if (t['text-transform'] === 'uppercase') out.caps = true;
   if (t['letter-spacing'] && t['letter-spacing'] !== 'normal') out.spacing = lengthPx(t['letter-spacing']);
@@ -381,7 +381,7 @@ export function parseOdt(bytes: Uint8Array): DocxDocument {
         if (n === 'table-column') {
           const cp = st.props(attr(c, 'style-name'), 'table-column').column;
           const w = lengthPx(cp['column-width'], 96);
-          const r = parseFloat(cp['rel-column-width'] ?? '');
+          const r = Number.parseFloat(cp['rel-column-width'] ?? '');
           for (let k = 0; k < Math.min(Number(attr(c, 'number-columns-repeated') ?? 1), 256); k++) {
             columns.push(w);
             rel.push(r);

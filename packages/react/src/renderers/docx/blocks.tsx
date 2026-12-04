@@ -231,8 +231,8 @@ function layoutTabs(el: HTMLElement, style: ParagraphStyle, tabSize: number) {
   const cs = getComputedStyle(el);
   const box = el.getBoundingClientRect();
   // Pages may be scaled with CSS zoom; work in unscaled CSS pixels.
-  const scale = box.width / (parseFloat(cs.width) || box.width) || 1;
-  const contentLeft = box.left + (parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth)) * scale;
+  const scale = box.width / (Number.parseFloat(cs.width) || box.width) || 1;
+  const contentLeft = box.left + (Number.parseFloat(cs.paddingLeft) + Number.parseFloat(cs.borderLeftWidth)) * scale;
   const stops = style.tabs ?? [];
   for (const t of tabs) {
     t.style.width = '0px';

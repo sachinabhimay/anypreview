@@ -62,7 +62,7 @@ function quotedPrintable(s: string): Uint8Array {
   for (let i = 0; i < t.length; i++) {
     const c = t[i]!;
     if (c === '=' && /^[0-9A-Fa-f]{2}$/.test(t.slice(i + 1, i + 3))) {
-      out.push(parseInt(t.slice(i + 1, i + 3), 16));
+      out.push(Number.parseInt(t.slice(i + 1, i + 3), 16));
       i += 2;
     } else out.push(c.charCodeAt(0) & 0xff);
   }
@@ -80,7 +80,13 @@ function decodeWords(s: string): string {
 
 function isoDate(raw: string | undefined): string | undefined {
   if (!raw) return undefined;
-  const d = new Date(raw.replace(/\s*\([^)]*\)\s*$/, ''));
+  // Without a trailing comment such as "(UTC)". Done by hand: a regex here backtracks on long input.
+  let text = raw.trimEnd();
+  if (text.endsWith(')')) {
+    const open = text.lastIndexOf('(');
+    if (open >= 0) text = text.slice(0, open);
+  }
+  const d = new Date(text.trim());
   return Number.isNaN(d.getTime()) ? raw : d.toISOString();
 }
 
@@ -226,7 +232,14 @@ export function parseEml(bytes: Uint8Array): EmailMessage {
 
 // ---------- Outlook (.msg) ----------
 
-const utf16 = (b: Uint8Array) => new TextDecoder('utf-16le').decode(b).replace(/\0+$/, '');
+/** Without trailing NUL characters (by hand: `/\0+$/` is quadratic on long runs of NULs). */
+function trimNuls(s: string): string {
+  let end = s.length;
+  while (end > 0 && s.charCodeAt(end - 1) === 0) end--;
+  return s.slice(0, end);
+}
+
+const utf16 = (b: Uint8Array) => trimNuls(new TextDecoder('utf-16le').decode(b));
 
 /** FILETIME (100 ns ticks since 1601) → ISO string. */
 function fileTime(lo: number, hi: number): string | undefined {
@@ -258,12 +271,14 @@ export function parseMsg(bytes: Uint8Array): EmailMessage {
     const u = at(storage, `__substg1.0_${tag}001F`);
     if (u) return utf16(u) || undefined;
     const a = at(storage, `__substg1.0_${tag}001E`);
-    return a ? decodeCharset(a, ansi).replace(/\0+$/, '') || undefined : undefined;
+    return a ? trimNuls(decodeCharset(a, ansi)) || undefined : undefined;
   };
   const bin = (tag: string, storage = '') => at(storage, `__substg1.0_${tag}0102`);
   // Received mail keeps its original internet headers: the most faithful From / To / Date.
   const transport = str('007D');
-  const th = transport ? parseHeaders(transport.replace(/\r?\n\r?\n[\s\S]*$/, '')) : undefined;
+  // The header block ends at the first blank line.
+  const blank = transport ? /\r?\n\r?\n/.exec(transport) : null;
+  const th = transport ? parseHeaders(blank ? transport.slice(0, blank.index) : transport) : undefined;
   const header = (name: string) => {
     const v = th?.get(name);
     return v ? decodeWords(v) : undefined;

@@ -44,9 +44,9 @@ export function readIndexedPalette(styles: XmlElement | undefined): string[] {
 
 // HLS with Excel's 0..240 scale isn't needed; standard 0..1 HSL gives the same tint results.
 function rgbToHsl(hex: string): [number, number, number] {
-  const r = parseInt(hex.slice(0, 2), 16) / 255;
-  const g = parseInt(hex.slice(2, 4), 16) / 255;
-  const b = parseInt(hex.slice(4, 6), 16) / 255;
+  const r = Number.parseInt(hex.slice(0, 2), 16) / 255;
+  const g = Number.parseInt(hex.slice(2, 4), 16) / 255;
+  const b = Number.parseInt(hex.slice(4, 6), 16) / 255;
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
   const l = (max + min) / 2;

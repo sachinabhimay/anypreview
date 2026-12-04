@@ -240,7 +240,7 @@ function MoreMenu({ label, groups }: { label: string; groups: MenuEntry[][] }) {
         </svg>
       </button>
       {open && (
-        <div ref={menuRef} className="dp-more__menu" role="menu" aria-label={label} onKeyDown={onMenuKeyDown}>
+        <div ref={menuRef} className="dp-more__menu" role="menu" aria-label={label} tabIndex={-1} onKeyDown={onMenuKeyDown}>
           {groups.map((group, g) => (
             <Fragment key={g}>
               {g > 0 && <div className="dp-more__sep" role="separator" />}

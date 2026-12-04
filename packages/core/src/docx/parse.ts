@@ -554,7 +554,7 @@ class DocxParser {
           text += '­';
           break;
         case 'sym': {
-          let code = parseInt(attr(c, 'char') ?? '', 16);
+          let code = Number.parseInt(attr(c, 'char') ?? '', 16);
           if (Number.isFinite(code)) {
             if (code < 0xf000) code += 0xf000;
             text += mapSymbolChar(String.fromCharCode(code));
@@ -810,7 +810,7 @@ class DocxParser {
     );
     const len = (v: string | undefined) => {
       if (!v) return undefined;
-      const n = parseFloat(v);
+      const n = Number.parseFloat(v);
       if (v.endsWith('pt')) return (n * 4) / 3;
       if (v.endsWith('in')) return n * 96;
       if (v.endsWith('cm')) return (n * 96) / 2.54;
@@ -840,7 +840,7 @@ class DocxParser {
     const bandSize = chain.reduce((b, s) => s.rowBandSize ?? b, 1) || 1;
 
     const look = element(tblPr, 'tblLook');
-    const lookVal = parseInt(attr(look, 'val') ?? '0', 16) || 0;
+    const lookVal = Number.parseInt(attr(look, 'val') ?? '0', 16) || 0;
     const flag = (name: string, bit: number, fallback: boolean) => {
       const a = attr(look, name);
       if (a !== undefined) return a === '1' || a === 'true';
