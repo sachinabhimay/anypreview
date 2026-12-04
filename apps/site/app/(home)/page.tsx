@@ -4,7 +4,7 @@ import { DynamicCodeBlock } from 'fumadocs-ui/components/dynamic-codeblock';
 import { CopyCommand } from '@/components/copy-command';
 import { LiveViewer } from '@/components/home/live-viewer';
 import { buttonVariants } from '@/components/ui/button';
-import { appName, pkg, repoUrl, siteUrl, tagline } from '@/lib/shared';
+import { appName, pkg, releaseUrl, repoUrl, siteUrl, tagline, version } from '@/lib/shared';
 
 export const metadata: Metadata = {
   title: { absolute: `${appName}: React document viewer and editor for Word, Excel, PDF and more` },
@@ -52,6 +52,7 @@ const jsonLd = {
     ...EDITING.map((e) => `Edit ${e.name}: ${e.detail}`),
     'Undo and redo, save status, autosave and draft recovery',
   ],
+  softwareVersion: version,
   codeRepository: repoUrl,
   programmingLanguage: ['TypeScript', 'React'],
   license: 'https://opensource.org/licenses/MIT',
@@ -72,6 +73,12 @@ export default function HomePage() {
             Word, Excel, PowerPoint, PDF and dozens more file types, drawn in the browser, and editable when you turn it on. Files never leave the reader&apos;s device, and there is no server to run.
           </p>
           <CopyCommand command={`npm i ${pkg.react}`} />
+          <p className="-mt-2 text-sm text-muted-foreground">
+            Latest version <span className="font-medium text-foreground tabular-nums">{version}</span> ·{' '}
+            <a href={releaseUrl} className="underline underline-offset-4 hover:text-foreground">
+              What&apos;s new
+            </a>
+          </p>
           <div className="flex flex-wrap gap-2">
             <Link href="/docs" className={buttonVariants({ size: 'lg', className: 'px-4' })}>
               Get started

@@ -1,5 +1,5 @@
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
-import { appName, repoUrl } from './shared';
+import { appName, repoUrl, version } from './shared';
 
 export function Logo() {
   return (
@@ -12,6 +12,9 @@ export function Logo() {
         <path d="M5 16.5h8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
       </svg>
       {appName}
+      <span className="rounded-full border px-1.5 py-px text-[0.7rem] font-medium tabular-nums text-fd-muted-foreground" title={`Version ${version}`}>
+        v{version}
+      </span>
     </span>
   );
 }
