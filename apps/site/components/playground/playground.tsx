@@ -317,11 +317,11 @@ export function Playground() {
                     </button>
                   </span>
                 ))}
-                : fill in fields, annotate, or edit cells. Saved files stay in this tab.
+                : fill in fields and annotate, split, join and bold paragraphs, or edit cells. Saved files stay in this tab.
               </p>
             </>
           ) : (
-            <p className="text-xs leading-relaxed text-muted-foreground">Annotate and fill in PDFs, and edit Word text, Excel cells and CSV and TSV tables, saving back to the same format.</p>
+            <p className="text-xs leading-relaxed text-muted-foreground">Annotate and fill in PDFs, edit Word paragraphs (text, splitting and joining, bold, italic and underline), Excel cells and formulas, and CSV and TSV tables, saving back to the same format.</p>
           )}
         </section>
 

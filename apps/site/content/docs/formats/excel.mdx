@@ -1,6 +1,6 @@
 ---
 title: Excel (XLSX)
-description: Show Excel workbooks (XLSX, XLSM, XLTX) in React with sheet tabs, formatting, merges, frozen panes, charts, comments and conditional formatting. Windowed for 100,000-row and 16,384-column sheets.
+description: Show and edit Excel workbooks (XLSX, XLSM, XLTX) in React with sheet tabs, formatting, merges, frozen panes, charts, comments and conditional formatting. Windowed for 100,000-row and 16,384-column sheets.
 ---
 
 Workbooks are read by our own parser and drawn as an accessible grid that looks and moves like Excel.
@@ -69,6 +69,6 @@ A workbook viewer with sheet navigation, a zoom menu, search and printing:
 
 ## Not yet
 
-- Recalculating formulas. Cells show the values Excel saved.
+- Recalculating formulas when viewing. Cells show the values Excel saved; once cells are edited, the formulas that depend on them are computed in the view.
 - Office 2016 chart types (waterfall, funnel, treemap and similar).
 - Legacy `.xls` and binary `.xlsb` files.

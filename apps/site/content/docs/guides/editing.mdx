@@ -1,6 +1,6 @@
 ---
 title: Editing (experimental)
-description: Opt-in editing in AnyPreview with lossless saving to the original format, undo and redo, save status, autosave and a leave guard, while storage stays in your app.
+description: Edit documents in React with AnyPreview. Annotate and fill in PDFs, edit Word paragraphs with bold, italic and underline, edit Excel cells and formulas and CSV tables, then save back to the same format, with undo, autosave and drafts.
 ---
 
 Editing is being added format by format (see the [plan](https://github.com/sachinabhimay/anypreview/tree/main/docs/editing)).
@@ -10,8 +10,8 @@ Editing is being added format by format (see the [plan](https://github.com/sachi
 | PDF | Annotations (highlight, text, drawing, image) and form fields. Saved as an incremental update. |
 | CSV, TSV | Cells, rows and columns. Saved in the file's own style; untouched rows are kept byte for byte. |
 | Excel (XLSX) | Cell values and formulas, with the formula bar. Only the edited cells change in the saved file. |
-| Word (DOCX) | Text inside paragraphs, keeping each run's formatting. Only the edited paragraphs change in the saved file. |
-| Others | Coming: PDF signatures, Excel rows, columns and formatting, Word paragraphs, formatting, tracked changes and comments. A [custom renderer](/docs/guides/custom-renderers) can use the same API, as shown below. |
+| Word (DOCX) | Text inside paragraphs, keeping each run's formatting; splitting and joining paragraphs; bold, italic and underline. Only the edited paragraphs change in the saved file. |
+| Others | Coming: PDF signatures, Excel rows, columns and formatting, Word tracked changes (Suggesting) and comments. A [custom renderer](/docs/guides/custom-renderers) can use the same API, as shown below. |
 
 ## Turning it on
 
