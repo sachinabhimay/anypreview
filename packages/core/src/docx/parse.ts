@@ -393,6 +393,7 @@ class DocxParser {
         anchors: i === 0 && anchors.length ? anchors : undefined,
         contextualSpacing: merged.contextualSpacing,
         source,
+        sectionBreak: source && element(pPr, 'sectPr') ? true : undefined,
       } as Paragraph);
     });
     return blocks;

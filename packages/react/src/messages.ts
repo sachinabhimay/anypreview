@@ -82,6 +82,10 @@ export interface Messages {
   tableGrid: string;
   formulaBar: (address: string) => string;
   paragraphEditor: string;
+  textFormatting: string;
+  bold: string;
+  italic: string;
+  underline: string;
   draftFound: (when: string) => string;
   draftRestore: string;
   draftDiscard: string;
@@ -313,6 +317,10 @@ export const en: Messages = {
   tableGrid: 'Table',
   formulaBar: (address) => `Formula bar, ${address}`,
   paragraphEditor: 'Paragraph text',
+  textFormatting: 'Text formatting',
+  bold: 'Bold',
+  italic: 'Italic',
+  underline: 'Underline',
   draftFound: (when) => `You have unsaved changes from ${when}.`,
   draftRestore: 'Restore',
   draftDiscard: 'Discard',

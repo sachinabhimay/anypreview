@@ -162,7 +162,9 @@ export interface Paragraph {
   /** Bookmark names starting in this paragraph (link targets). */
   anchors?: string[];
   /** With `sources`: where this paragraph is in word/document.xml, when its text can be edited. */
-  source?: { start: number; end: number };
+  source?: { start: number; end: number; /** After edits that split it: which part this is. */ part?: number };
+  /** With `sources`: this paragraph ends a section (its properties hold the section break). */
+  sectionBreak?: boolean;
 }
 
 export type Inline = TextInline | LineBreak | TabStop | ImageInline | LinkInline | NoteRef | FieldInline | Placeholder | TextBox | ChartInline | CommentRef | DrawingInline;

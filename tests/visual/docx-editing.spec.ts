@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { parseDocx, type Block, type DocxDocument, type Paragraph } from '../../packages/core/src/index';
 
-/** Word text editing (E4a): paragraphs open in an editor over the page; saving patches only them. */
+/** Word editing (E4a, E4b): paragraphs open in an editor over the page; saving patches only them. */
 
 test.use({ viewport: { width: 1280, height: 900 } });
 const samples = join(import.meta.dirname, '../../apps/demo/public/samples');
@@ -39,12 +39,31 @@ function paragraphs(doc: DocxDocument): Paragraph[] {
   return out;
 }
 const plain = (p: Paragraph) => p.inlines.map((i) => (i.type === 'text' ? i.text : i.type === 'tab' ? '\t' : i.type === 'break' ? '\n' : '')).join('');
-async function savedTexts(page: Page) {
+/** Caret after the n-th character of the open editor's text (the list marker not counted). */
+const caretAt = (page: Page, n: number) =>
+  page.evaluate((n) => {
+    const el = document.activeElement!;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+      if (t.parentElement?.closest('[data-marker]')) continue;
+      const len = t.textContent!.length;
+      if (n <= len) {
+        const r = document.createRange();
+        r.setStart(t, n);
+        getSelection()!.removeAllRanges();
+        getSelection()!.addRange(r);
+        return;
+      }
+      n -= len;
+    }
+  }, n);
+async function savedDoc(page: Page) {
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(status(page)).toHaveText('Saved');
   const b64 = (await page.evaluate(() => window.__edit.savedBase64)).at(-1)!;
-  return paragraphs(parseDocx(Uint8Array.from(Buffer.from(b64, 'base64')))).map(plain);
+  return parseDocx(Uint8Array.from(Buffer.from(b64, 'base64')));
 }
+const savedTexts = async (page: Page) => paragraphs(await savedDoc(page)).map(plain);
 const originalTexts = () => paragraphs(parseDocx(new Uint8Array(readFileSync(join(samples, 'report.docx'))))).map(plain);
 
 test('click a paragraph, type, and only that paragraph changes in the saved file', async ({ page }) => {
@@ -64,17 +83,89 @@ test('click a paragraph, type, and only that paragraph changes in the saved file
   expect(after.filter((t, i) => t !== before[i])).toEqual(['Open time is under one second for typical files. Even on phones.']);
 });
 
-test('Enter moves to the next paragraph; Shift+Enter adds a line break', async ({ page }) => {
+test('Shift+Enter adds a line break', async ({ page }) => {
   await open(page);
   await para(page, 'Ship presentation previews').click();
   await toEnd(page);
   await page.keyboard.press('Shift+Enter');
   await page.keyboard.type('(in Q3)');
-  await page.keyboard.press('Enter');
-  await expect(editor(page)).toContainText('Slide masters and layouts');
   await page.keyboard.press('Escape');
   const after = await savedTexts(page);
   expect(after.filter((t) => t.startsWith('Ship'))).toEqual(['Ship presentation previews\n(in Q3)']);
+});
+
+test('Enter splits the paragraph at the caret, and the new one opens', async ({ page }) => {
+  await open(page);
+  await para(page, 'Open time is under one second').click();
+  await caretAt(page, 'Open time'.length);
+  await page.keyboard.press('Enter');
+  await expect(editor(page)).toHaveText(/^\S*\s*is under one second for typical files\.$/);
+  await page.keyboard.type('It');
+  await page.keyboard.press('Escape');
+  await expect(para(page, 'It is under one second')).toBeVisible();
+
+  const before = originalTexts();
+  const after = await savedTexts(page);
+  expect(after.length).toBe(before.length + 1);
+  const i = after.indexOf('Open time');
+  expect(after[i + 1]).toBe('It is under one second for typical files.');
+});
+
+test('Backspace at the start joins the paragraph before; Delete at the end joins the next', async ({ page }) => {
+  await open(page);
+  const before = originalTexts();
+  const i = before.findIndex((t) => t.startsWith('Ship presentation previews'));
+  const [first, second, third] = [before[i]!, before[i + 1]!, before[i + 2]!];
+
+  await para(page, second).click();
+  await caretAt(page, 0);
+  await page.keyboard.press('Backspace');
+  await expect(editor(page)).toHaveText(new RegExp(`${first}${second}$`));
+  await toEnd(page);
+  await page.keyboard.press('Delete');
+  await expect(editor(page)).toHaveText(new RegExp(`${first}${second}${third}$`));
+  await page.keyboard.press('Escape');
+
+  const after = await savedTexts(page);
+  expect(after.length).toBe(before.length - 2);
+  expect(after[i]).toBe(first + second + third);
+});
+
+test('bold, italic and underline from the keyboard and the formatting bar', async ({ page }) => {
+  await open(page);
+  await para(page, 'Open time is under one second').click();
+  const bar = page.getByRole('toolbar', { name: 'Text formatting' });
+  await expect(bar).toBeVisible();
+  await caretAt(page, 0);
+  // Select "Open time".
+  for (let n = 0; n < 'Open time'.length; n++) await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.press('ControlOrMeta+b');
+  await expect(bar.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true');
+  await bar.getByRole('button', { name: 'Underline' }).click();
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(bar).toHaveCount(0);
+
+  const doc = await savedDoc(page);
+  const p = paragraphs(doc).find((q) => plain(q).startsWith('Open time'))!;
+  expect(plain(p)).toBe('Open time is under one second for typical files.');
+  const texts = p.inlines.filter((x) => x.type === 'text');
+  const head = texts.filter((x) => x.style.bold);
+  expect(head.map((x) => x.text).join('')).toBe('Open time');
+  expect(head.every((x) => x.style.underline === 'single')).toBe(true);
+  expect(texts.filter((x) => !x.style.bold).every((x) => !x.style.underline)).toBe(true);
+});
+
+test('undo after a split puts the one paragraph back', async ({ page }) => {
+  await open(page);
+  await para(page, 'Open time is under one second').click();
+  await caretAt(page, 'Open time'.length);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(status(page)).toHaveText('Unsaved changes');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(para(page, 'Open time is under one second')).toBeVisible();
+  await expect(status(page)).toHaveText('');
 });
 
 test('undo puts the paragraph back', async ({ page }) => {

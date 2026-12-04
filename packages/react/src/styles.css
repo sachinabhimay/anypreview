@@ -3281,3 +3281,26 @@ pre.dp-nb__input {
 .dp-docx__edit-tab {
   white-space: pre;
 }
+
+/* Bold, italic and underline for the paragraph being edited, just above it. */
+.dp-docx__formatbar {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  transform: translateY(calc(-100% - 8px));
+  background: var(--dp-surface);
+  border: 1px solid var(--dp-border);
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+}
+
+.dp-docx__format {
+  min-width: 28px;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.dp-docx__format[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--dp-accent) 18%, transparent);
+}

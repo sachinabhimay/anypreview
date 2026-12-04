@@ -51,7 +51,7 @@ Turn editing on and the same viewer can change documents, saving them back in th
 | PDF | Highlights, text, drawings and images (pdf.js's editors), and form fields. Saved as an incremental update |
 | CSV, TSV | Cells, rows and columns, spreadsheet-style. Untouched rows are kept byte for byte |
 | Excel (XLSX) | Cell values and formulas, with the formula bar. Only the edited cells change |
-| Word (DOCX) | Paragraph text, in place, keeping each run's formatting. Only the edited paragraphs change |
+| Word (DOCX) | Paragraph text in place, keeping each run's formatting; split and join paragraphs; bold, italic, underline. Only the edited paragraphs change |
 
 Undo and redo, a save status, autosave, a leave guard and optional drafts (unsaved changes kept in IndexedDB with `@anypreview/react/drafts-indexeddb`) come with it. Nothing is stored or sent unless you handle `onSave`. See [Editing](https://anypreview.pages.dev/docs/guides/editing).
 

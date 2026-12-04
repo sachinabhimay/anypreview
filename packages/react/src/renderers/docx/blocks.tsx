@@ -299,7 +299,7 @@ function ParagraphView({ p }: { p: Paragraph }) {
   );
   const heading = p.headingLevel ? { role: 'heading', 'aria-level': p.headingLevel } : {};
   return (
-    <p ref={ref} className="dp-docx__p" style={paragraphCss(p)} {...heading} data-anchor={p.anchors?.join(' ')} data-source={p.source?.start}>
+    <p ref={ref} className="dp-docx__p" style={paragraphCss(p)} {...heading} data-anchor={p.anchors?.join(' ')} data-source={p.source ? `${p.source.start}:${p.source.part ?? 0}` : undefined}>
       {marker}
       {p.inlines.map((inl, i) => (
         <InlineView key={i} inline={inl} />

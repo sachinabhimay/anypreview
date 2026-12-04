@@ -74,15 +74,20 @@ In Editing mode, click a paragraph to edit its text. It opens in place, at its f
 | Keys | Action |
 | --- | --- |
 | Typing, Backspace, Delete, arrows | Edit the paragraph's text |
+| Enter | Split the paragraph at the caret; the new one opens |
+| Backspace at the start | Join with the paragraph before |
+| Delete at the end | Join with the next paragraph |
 | Shift + Enter | Line break |
 | Tab | Tab |
-| Enter | Done; edit the next paragraph |
+| Ctrl/⌘ + B, I, U | Bold, italic, underline (also on the small bar above the paragraph) |
 | Escape, or clicking elsewhere | Done |
 | Ctrl/⌘ + V | Paste as plain text (the run keeps its formatting) |
 
-Each paragraph you change is one undo step, and the pages reflow after it. Saving rewrites only the edited paragraphs in the file: every run keeps its own formatting exactly, the paragraph keeps its style, numbering and bookmarks, and everything else is kept byte for byte.
+Each change to a paragraph is one undo step (a split or a join too), and the pages reflow after it. A new paragraph from a split keeps the paragraph's style and list; list numbers are renumbered when the file is opened again. A section break stays with the last part of a split paragraph, and a paragraph is never joined across one.
 
-For now, paragraphs that hold links, fields (page numbers, tables of contents), pictures, footnote marks, comment ranges or tracked changes are not editable, nor are headers, footers and notes. New paragraphs, splitting and joining them, bold, italic and underline, tracked changes (Suggesting) and comments come next. OpenDocument text (ODT) opens read-only.
+Saving rewrites only the edited paragraphs in the file: every run keeps its own formatting XML, with only bold, italic or underline changed where you switched them; the paragraph keeps its style, numbering and bookmarks; and everything else is kept byte for byte.
+
+For now, paragraphs that hold links, fields (page numbers, tables of contents), pictures, footnote marks, comment ranges or tracked changes are not editable, nor are headers, footers and notes. Tracked changes (Suggesting) and comments come next. OpenDocument text (ODT) opens read-only.
 
 ## Excel
 
