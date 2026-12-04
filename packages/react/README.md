@@ -1,6 +1,6 @@
 # @anypreview/react
 
-Open Word, Excel, PowerPoint, PDF, OpenDocument, CSV, Markdown, code, images, email and ZIP files inside your React app. Everything is drawn in the browser: files never leave the reader's device and there is no server to run.
+A React document viewer and editor. Open Word, Excel, PowerPoint, PDF, OpenDocument, CSV, Markdown, code, images, email and ZIP files inside your React app, and fill PDF forms, annotate PDFs and edit Word, Excel and CSV files, saving them back in their own format. Everything runs in the browser: files never leave the reader's device and there is no server to run.
 
 **[Docs](https://anypreview.pages.dev/docs) · [Playground](https://anypreview.pages.dev/playground) · [GitHub](https://github.com/sachinabhimay/anypreview)**
 
