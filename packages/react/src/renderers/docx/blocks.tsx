@@ -63,7 +63,7 @@ function borderCss(b: BorderLine | undefined): string | undefined {
   return `${b.width}px ${b.style} ${b.color}`;
 }
 
-function paragraphCss(p: Paragraph): CSSProperties {
+export function paragraphCss(p: Paragraph): CSSProperties {
   const s = p.style;
   const css: CSSProperties = {
     ...runCss({ ...p.markStyle, underline: undefined, strike: undefined, highlight: undefined, shading: undefined, vertAlign: undefined }),
@@ -299,7 +299,7 @@ function ParagraphView({ p }: { p: Paragraph }) {
   );
   const heading = p.headingLevel ? { role: 'heading', 'aria-level': p.headingLevel } : {};
   return (
-    <p ref={ref} className="dp-docx__p" style={paragraphCss(p)} {...heading} data-anchor={p.anchors?.join(' ')}>
+    <p ref={ref} className="dp-docx__p" style={paragraphCss(p)} {...heading} data-anchor={p.anchors?.join(' ')} data-source={p.source?.start}>
       {marker}
       {p.inlines.map((inl, i) => (
         <InlineView key={i} inline={inl} />

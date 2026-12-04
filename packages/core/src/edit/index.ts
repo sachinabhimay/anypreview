@@ -13,3 +13,5 @@ export { DRAFT_SCHEMA, draftKey, memoryDraftStore, usableDraft } from './drafts'
 export type { Draft, DraftStore } from './drafts';
 export { openXlsxForEditing, parseCellInput, patchSheetXml, XlsxEditError } from './xlsx';
 export type { ParseInputOptions, XlsxCellInput, XlsxFile, XlsxModel, XlsxOp } from './xlsx';
+export { openDocxForEditing, paragraphRuns, patchParagraphXml } from './docx';
+export type { DocxFile, DocxModel, DocxOp, DocxRunItem } from './docx';

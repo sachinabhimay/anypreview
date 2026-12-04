@@ -10,7 +10,8 @@ Editing is being added format by format (see the [plan](https://github.com/sachi
 | PDF | Annotations (highlight, text, drawing, image) and form fields. Saved as an incremental update. |
 | CSV, TSV | Cells, rows and columns. Saved in the file's own style; untouched rows are kept byte for byte. |
 | Excel (XLSX) | Cell values and formulas, with the formula bar. Only the edited cells change in the saved file. |
-| Others | Coming: PDF signatures, Excel rows, columns and formatting, Word text. A [custom renderer](/docs/guides/custom-renderers) can use the same API, as shown below. |
+| Word (DOCX) | Text inside paragraphs, keeping each run's formatting. Only the edited paragraphs change in the saved file. |
+| Others | Coming: PDF signatures, Excel rows, columns and formatting, Word paragraphs, formatting, tracked changes and comments. A [custom renderer](/docs/guides/custom-renderers) can use the same API, as shown below. |
 
 ## Turning it on
 
@@ -65,6 +66,23 @@ Buttons above the table insert and delete rows and columns. Each commit, paste o
 Saving keeps the file as it was wherever it was not edited: untouched rows and their line breaks are copied byte for byte, edited rows are written with the file's delimiter, quoting style and line ending, and the file keeps its encoding (UTF-8, UTF-16 or Windows-1252) and byte-order mark. Values are stored exactly as typed (no number or date conversion). A character the file's encoding cannot hold stops the save with a message, keeping the changes. Files read only in part (over a million rows) cannot be edited, and the delimiter is fixed while editing.
 
 In Viewing mode the table can still be moved through, selected and copied.
+
+## Word
+
+In Editing mode, click a paragraph to edit its text. It opens in place, at its full height, with its own formatting: each piece of differently formatted text (a run) keeps its font, size, colour and emphasis, and what you type at the end of a run continues it.
+
+| Keys | Action |
+| --- | --- |
+| Typing, Backspace, Delete, arrows | Edit the paragraph's text |
+| Shift + Enter | Line break |
+| Tab | Tab |
+| Enter | Done; edit the next paragraph |
+| Escape, or clicking elsewhere | Done |
+| Ctrl/⌘ + V | Paste as plain text (the run keeps its formatting) |
+
+Each paragraph you change is one undo step, and the pages reflow after it. Saving rewrites only the edited paragraphs in the file: every run keeps its own formatting exactly, the paragraph keeps its style, numbering and bookmarks, and everything else is kept byte for byte.
+
+For now, paragraphs that hold links, fields (page numbers, tables of contents), pictures, footnote marks, comment ranges or tracked changes are not editable, nor are headers, footers and notes. New paragraphs, splitting and joining them, bold, italic and underline, tracked changes (Suggesting) and comments come next. OpenDocument text (ODT) opens read-only.
 
 ## Excel
 

@@ -81,6 +81,7 @@ export interface Messages {
   cellEditor: (address: string) => string;
   tableGrid: string;
   formulaBar: (address: string) => string;
+  paragraphEditor: string;
   draftFound: (when: string) => string;
   draftRestore: string;
   draftDiscard: string;
@@ -311,6 +312,7 @@ export const en: Messages = {
   cellEditor: (address) => `Cell ${address}`,
   tableGrid: 'Table',
   formulaBar: (address) => `Formula bar, ${address}`,
+  paragraphEditor: 'Paragraph text',
   draftFound: (when) => `You have unsaved changes from ${when}.`,
   draftRestore: 'Restore',
   draftDiscard: 'Discard',

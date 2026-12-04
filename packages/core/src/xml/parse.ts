@@ -11,6 +11,14 @@ export interface XmlElement {
   name: string;
   attrs: Record<string, string>;
   children: XmlNode[];
+  /** With `positions: true`: where the element starts and ends in the source text. */
+  start?: number;
+  end?: number;
+}
+
+export interface ParseXmlOptions {
+  /** Record each element's start and end offset in the source (for patching it later). */
+  positions?: boolean;
 }
 
 export type XmlNode = XmlElement | string;
@@ -35,7 +43,8 @@ function isNameChar(c: number): boolean {
 
 class XmlParseError extends Error {}
 
-export function parseXml(xml: string): XmlElement {
+export function parseXml(xml: string, options: ParseXmlOptions = {}): XmlElement {
+  const positions = options.positions === true;
   const root: XmlElement = { name: '#document', attrs: {}, children: [] };
   const stack: XmlElement[] = [root];
   let i = 0;
@@ -88,6 +97,7 @@ export function parseXml(xml: string): XmlElement {
       // Pop to the matching element; tolerate mismatches in slightly broken files.
       for (let s = stack.length - 1; s > 0; s--) {
         if (stack[s]!.name === name) {
+          if (positions) for (let k = s; k < stack.length; k++) stack[k]!.end ??= end + 1;
           stack.length = s;
           break;
         }
@@ -100,6 +110,7 @@ export function parseXml(xml: string): XmlElement {
     let j = lt + 1;
     while (j < n && isNameChar(xml.charCodeAt(j))) j++;
     const el: XmlElement = { name: xml.slice(lt + 1, j), attrs: {}, children: [] };
+    if (positions) el.start = lt;
     let selfClosing = false;
     for (;;) {
       while (j < n && /\s/.test(xml[j]!)) j++;
@@ -134,7 +145,9 @@ export function parseXml(xml: string): XmlElement {
       j = end + 1;
     }
     stack[stack.length - 1]!.children.push(el);
-    if (!selfClosing) stack.push(el);
+    if (selfClosing) {
+      if (positions) el.end = j;
+    } else stack.push(el);
     i = j;
   }
 

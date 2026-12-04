@@ -1075,6 +1075,8 @@
 }
 
 .dp-docx__pages {
+  /* The paragraph editor is placed inside it. */
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3253,4 +3255,29 @@ pre.dp-nb__input {
 
 .dp-xl__formula:focus-within {
   box-shadow: inset 0 -2px 0 var(--dp-accent);
+}
+
+/* ---------- editable Word documents ---------- */
+
+.dp-docx__pages--editing .dp-docx__page [data-source] {
+  cursor: text;
+}
+
+.dp-docx__pages--editing .dp-docx__page [data-source]:hover {
+  outline: 1px dashed color-mix(in srgb, var(--dp-accent) 60%, transparent);
+  outline-offset: 2px;
+}
+
+.dp-docx__editor {
+  z-index: 5;
+  box-sizing: border-box;
+  background: #ffffff;
+  outline: 2px solid var(--dp-accent);
+  outline-offset: 2px;
+  white-space: pre-wrap;
+  tab-size: 48px;
+}
+
+.dp-docx__edit-tab {
+  white-space: pre;
 }
