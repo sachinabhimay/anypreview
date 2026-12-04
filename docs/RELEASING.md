@@ -2,13 +2,14 @@
 
 ## npm packages
 
-`@anypreview/core` and `@anypreview/react` are versioned together with [Changesets](https://github.com/changesets/changesets) and published from GitHub Actions with npm trusted publishing, so no npm token is stored anywhere and every release carries a provenance attestation.
+`@anypreview/core` and `@anypreview/react` are versioned together with [Changesets](https://github.com/changesets/changesets) and staged from GitHub Actions with npm trusted publishing, so no npm token is stored anywhere and every release carries a provenance attestation. The trusted publisher may only stage: a staged version is published when a maintainer approves it with 2FA.
 
 ### Day to day
 
 1. A pull request that changes a package includes a changeset (`npx changeset`).
 2. When it merges, the Release workflow opens or updates a "Version packages" pull request with the version bumps and changelog entries.
-3. Merging that pull request publishes to npm and tags the release.
+3. Merging that pull request stages both packages on npm (`scripts/stage-release.mjs`, `npm stage publish` in each package folder), tags the release and creates the GitHub releases.
+4. Approve the staged versions on npmjs.com → Staged Packages (core first; react depends on it), or with `npm stage list` and `npm stage approve <id>`. Until then they cannot be installed.
 
 ### First release (once)
 
@@ -16,7 +17,7 @@ Trusted publishing is configured per package on npmjs.com, which needs the packa
 
 1. Create the `anypreview` organisation on npmjs.com (free for public packages), and turn on two-factor authentication for your account.
 2. Locally: `npm login`, then `npx changeset version` (turns the pending changeset into version 0.1.0 and a changelog), commit, then `npm run release`.
-3. On npmjs.com, for each package: Settings → Trusted publishing → GitHub Actions, repository `sachinabhimay/anypreview`, workflow `release.yml`. Then set "Require two-factor authentication and disallow tokens".
+3. On npmjs.com, for each package: Settings → Trusted publishing → GitHub Actions, repository `sachinabhimay/anypreview`, workflow `release.yml`, no environment. Allowed actions: leave "publish directly" and "manage dist-tags" off (staging is always allowed). Then set "Require two-factor authentication and disallow tokens".
 4. From then on, releases only come from the workflow.
 
 ### Before each release
