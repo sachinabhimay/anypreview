@@ -91,7 +91,7 @@ jobs:
     runs-on: ubuntu-latest
     # The same image as scripts/docker-test.sh, so local Docker runs match CI exactly.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
       options: --ipc=host
     env:
       HOME: /root
@@ -133,7 +133,7 @@ jobs:
     runs-on: ubuntu-latest
     # The same image as scripts/docker-test.sh, so local Docker runs match CI exactly.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
       options: --ipc=host
     env:
       HOME: /root
