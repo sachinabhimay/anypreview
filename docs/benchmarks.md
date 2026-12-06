@@ -26,7 +26,7 @@ npm run bench:compare -- base.json head.json                   # markdown table 
 
 The **Benchmarks** workflow (Actions → Benchmarks → Run workflow) does the same on a GitHub runner: it benchmarks the chosen branch and a base ref (main by default) on one runner and writes the comparison to the run summary. Hosted runners are noisy; treat differences under about 15% as noise there.
 
-To refresh the table on this page: `npm run bench -- --out benchmarks/baseline.json`, then `npm run bench:report -- benchmarks/baseline.json --update docs/benchmarks.md`.
+To refresh the table on this page: `npm run bench -- --out benchmarks/baseline.json`, then `npm run bench:report -- benchmarks/baseline.json --update docs/benchmarks.md`. The [Benchmarks page](https://anypreview.pages.dev/docs/benchmarks) on the docs site reads `benchmarks/baseline.json` at build time, so it updates with the next site deploy.
 
 ## What is measured
 

@@ -44,7 +44,7 @@ Opt-in editing with lossless saving: PDF forms and annotations, CSV cells, XLSX 
 | ✅ Benchmark suite by size per format (time to first content, idle, scroll smoothness, peak heap), with comparisons between two runs and a manual workflow: `npm run bench`, results in [benchmarks.md](benchmarks.md). Bundle size is its own item below | L |
 | Decide React vs direct DOM/canvas for the heaviest views, and WebAssembly only where profiling shows a hot spot | M |
 | Per-format bundle-size budgets in CI | S |
-| Benchmarks page on the docs site | S |
+| ✅ Benchmarks page on the docs site (`/docs/benchmarks`, tables generated from `benchmarks/baseline.json`) | S |
 | 1.0 release with a written deprecation policy | S |
 
 ### 4. Held for later
