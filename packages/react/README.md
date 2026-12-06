@@ -32,6 +32,7 @@ export function Preview({ file }: { file: File }) {
 | PowerPoint (PPTX, PPSX, POTX) | Masters and layouts, 187 preset shapes, tables, charts, notes, presenter mode |
 | PDF | pdf.js in a worker, selectable text, passwords, smooth 1,000-page files |
 | OpenDocument (ODT, ODS, ODP) | Through the same Word, Excel and PowerPoint renderers |
+| Rich Text Format (RTF) | Through the Word renderer: lists, tables, pictures, links, footnotes |
 | CSV, TSV, JSON, XML | Delimiter detection, a million rows windowed, JSON tree |
 | Markdown, code, text, notebooks | Shiki highlighting, sanitised Markdown, Jupyter outputs, huge logs |
 | Images | PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, SVG, TIFF, HEIC, EMF, WMF |

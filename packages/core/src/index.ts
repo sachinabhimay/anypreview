@@ -64,3 +64,4 @@ export { presetGeometry, customGeometry, presetNames } from './drawingml/geometr
 export { parseChartXml, parseChartPart } from './chart/parse';
 export type * from './chart/types';
 export { fingerprint } from './fingerprint';
+export { parseRtf, isRtf } from './rtf/parse';

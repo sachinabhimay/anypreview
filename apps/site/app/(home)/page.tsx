@@ -19,6 +19,7 @@ const FORMATS: { name: string; types: string; href: string; detail: string }[] =
   { name: 'PowerPoint', types: 'PPTX, PPSX, POTX', href: '/docs/formats/powerpoint', detail: 'Masters and layouts, 187 preset shapes, tables, charts, notes, presenter mode' },
   { name: 'PDF', types: 'PDF', href: '/docs/formats/pdf', detail: 'pdf.js in a worker, text selection, passwords, 1,000-page files stay smooth. Annotate and fill in forms' },
   { name: 'OpenDocument', types: 'ODT, ODS, ODP', href: '/docs/formats/opendocument', detail: 'LibreOffice files through the same Word, Excel and PowerPoint renderers' },
+  { name: 'Rich Text', types: 'RTF', href: '/docs/formats/rtf', detail: 'Our own RTF reader, drawn by the Word page layout: lists, tables, pictures, links' },
   { name: 'Spreadsheets and data', types: 'CSV, TSV, JSON, XML', href: '/docs/formats/data', detail: 'Delimiter detection, a million rows windowed, collapsible JSON tree. Edit CSV and TSV like a spreadsheet' },
   { name: 'Text and code', types: 'Markdown, 200+ languages, notebooks', href: '/docs/formats/text-and-code', detail: 'Shiki highlighting, sanitised Markdown, Jupyter outputs, huge logs' },
   { name: 'Images', types: 'PNG, JPEG, TIFF, HEIC, SVG, EMF and more', href: '/docs/formats/images', detail: 'Own TIFF and metafile decoders, multi-page scans, scripts in SVG never run' },

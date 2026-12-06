@@ -17,7 +17,7 @@ const result = detect({ bytes, fileName: 'upload.bin' });
 // { kind: 'docx', ext: 'docx', mime: '…', confidence: 'certain', source: 'container' }
 ```
 
-Detection reads magic numbers, ZIP and compound-file (OLE) structure and the text itself, so a renamed or extension-less file is still recognised: Word, Excel and PowerPoint (including macro-enabled and template files), OpenDocument, PDF, images, email, archives, notebooks, CSV and TSV, JSON, XML, Markdown, code and plain text.
+Detection reads magic numbers, ZIP and compound-file (OLE) structure and the text itself, so a renamed or extension-less file is still recognised: Word, Excel and PowerPoint (including macro-enabled and template files), OpenDocument, RTF, PDF, images, email, archives, notebooks, CSV and TSV, JSON, XML, Markdown, code and plain text.
 
 ## Parsers
 
@@ -27,6 +27,7 @@ Detection reads magic numbers, ZIP and compound-file (OLE) structure and the tex
 | Excel (XLSX) | `parseXlsx`, `openXlsx`: cells, shared strings, styles and number formats (`formatValue`), merges, conditional formatting, formulas (`evaluateFormula`) |
 | PowerPoint (PPTX) | `parsePptx`: slides, masters and layouts, DrawingML shapes (`presetGeometry`), tables, charts (`parseChartXml`), notes |
 | OpenDocument | `parseOdt`, `parseOds`, `parseOdp` |
+| Rich Text Format | `parseRtf` (into the same model as `parseDocx`), `isRtf` |
 | CSV and TSV | `parseCsv` with delimiter detection (`detectDelimiter`), and `decodeText` for encodings and byte-order marks |
 | Email | `parseEml`, `parseMsg`: headers, HTML and text bodies, attachments |
 | Archives | `readZip`, `readZipEntry`, with zip-bomb limits |

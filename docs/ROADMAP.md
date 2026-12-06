@@ -50,7 +50,7 @@ Opt-in editing with lossless saving: PDF forms and annotations, CSV cells, XLSX 
 ### 4. Held for later
 | Group | Items |
 | --- | --- |
-| New document types | RTF, EPUB, XLS / XLSB, DOC / PPT, Apple iWork previews, fonts, Visio, XPS |
+| New document types | EPUB, XLS / XLSB, DOC / PPT, Apple iWork previews, fonts, Visio, XPS |
 | Word | Tracked-changes view, more field types (DATE, REF), content controls |
 | Excel | "Show all comments" panel, shrink-to-fit text |
 | Charts | Office 2016 types (waterfall, treemap, sunburst, histogram, box and whisker, funnel), trendlines, error bars |
@@ -105,7 +105,7 @@ Already have: download, full screen, zoom, rotate, light/dark theme, presenter (
 | --- | --- | --- |
 | Password-protected DOCX/XLSX/PPTX | ✅ Done | Agile and Standard encryption; RC4 / extensible encryption and legacy .doc/.xls/.ppt passwords still to do |
 | ODT / ODS / ODP | ✅ | Mapped OpenDocument XML onto our Word / Excel / PowerPoint models |
-| RTF | Detected | Own tokenizer → Word model |
+| RTF | ✅ Done | Own lexer and reader → Word model, drawn by the Word page layout. Still to do: nested tables, drawing objects, comments, editing |
 | EPUB | Detected | Chapters in the sandboxed HTML view + table of contents |
 | XLS, XLSB | Detected | Binary records → Excel model |
 | DOC, PPT | Detected | Binary formats → Word / PowerPoint models (largest effort) |
@@ -151,7 +151,7 @@ Then: Phase 5 (public hooks API, brought forward so virtualization builds on the
 
 | Group | Items |
 | --- | --- |
-| New document types | RTF, EPUB, Apple iWork previews, fonts; XLS, XLSB; DOC, PPT; Visio, XPS |
+| New document types | EPUB, Apple iWork previews, fonts; XLS, XLSB; DOC, PPT; Visio, XPS |
 | Per-format gaps | Office 2016 chart types, trendlines, error bars; PPTX entrance animations; DOCX tracked changes and more field types; PDF form filling; ODS charts and images; HEIC without an HEVC decoder; legacy Office passwords (RC4) |
 
 ## Phase 0 — groundwork ✅ (done, except Linux baselines and CI's first run, which need a GitHub remote)
@@ -211,7 +211,7 @@ Older Office files embed these vector formats; no browser draws them.
 | Format | Approach |
 | --- | --- |
 | ODT / ODS / ODP | Parse OpenDocument XML into our existing DOCX / XLSX / PPTX models, so the renderers are reused |
-| RTF | Own tokenizer → DOCX model |
+| RTF | ✅ Own lexer and reader → DOCX model |
 | EPUB | Unzip, render XHTML chapters in the sandboxed HTML renderer, table of contents from the nav document |
 | XLS (BIFF8) | Read the CFB container (we already list its streams) → Workbook model |
 | DOC, PPT (binary) | Largest effort; do after the rest, text-first then formatting |
@@ -334,4 +334,5 @@ const thumbs = useThumbnails(viewer, { width: 120 });
 | DOCX | ✅ except tracked-changes view |
 | PPTX | ✅ except entrance animations |
 | ODT, ODS, ODP | ✅ (no ODS charts/images, no ODT tracked changes) |
-| DOC, XLS, PPT, RTF, EPUB, XLSB | Detected only |
+| RTF | ✅ (no nested tables, drawing objects or comments) |
+| DOC, XLS, PPT, EPUB, XLSB | Detected only |

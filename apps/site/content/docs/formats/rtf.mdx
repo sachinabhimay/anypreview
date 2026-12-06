@@ -1,0 +1,42 @@
+---
+title: Rich Text Format (RTF)
+description: Show RTF documents from Word, WordPad, TextEdit and other editors in React, with real page layout, lists, tables, pictures and links, entirely in the browser.
+---
+
+RTF files are read by our own parser and mapped onto the Word document model, so the Word page layout draws them: page size and margins, headers and footers, search, thumbnails and printing work the same way.
+
+<LiveExample file="rich.rtf" />
+
+**File types:** `.rtf`, recognised from the `{\rtf` signature, so a renamed or extension-less file opens too.
+
+## Supported
+
+- **Text:** fonts from the font table, sizes, bold, italic, underline styles, strikethrough, colours from the colour table, highlight and shading, small caps, superscript and subscript, letter spacing, hidden text.
+- **Paragraphs:** alignment, left, right and first-line indents, space before and after, line spacing, custom tab stops with leaders, shading and borders, keep-with-next, page breaks.
+- **Lists:** Word 97 and later list tables (`\ls`, `\ilvl`), Word 6 and 95 numbering (`\pn`), and the marker text the writing app stored (`\listtext`).
+- **Tables:** cell widths, merged cells across and down, cell shading, borders and vertical alignment, row heights, and header rows repeated on each page.
+- **Pictures:** PNG and JPEG, and EMF and WMF drawn as SVG.
+- **Fields and notes:** hyperlinks (to the web and to bookmarks), page number fields, footnotes and endnotes.
+- **Pages:** sections with their own page size and margins, multi-column sections, headers and footers (first-page and even-page ones too).
+- **Text encoding:** Unicode (`\uN`), and `\'hh` bytes read in the code page of their font, double-byte ones (Shift_JIS, GBK, Big5, Korean) included.
+
+Parts the format marks as optional (`{\*\…}`) that the parser does not know are skipped, as the RTF specification asks.
+
+## Controller and headless
+
+RTF uses the [Word](/docs/formats/word#controller) renderer, so the controller reports what it does for Word documents (`pageKind: 'page'`, an outline from headings, thumbnails). `detection.kind` is `'rtf'`.
+
+Without React, `parseRtf` from `@anypreview/core` returns the same `DocxDocument` model as `parseDocx`, so the [Word headless example](/docs/formats/word#headless) works unchanged:
+
+```ts
+import { parseRtf } from '@anypreview/core';
+
+const doc = parseRtf(new Uint8Array(await file.arrayBuffer()));
+console.log(doc.sections[0].blocks.length);
+```
+
+## Not yet
+
+- Editing. RTF files open read-only.
+- Nested tables (their cells are shown in the outer cell), drawing objects and BMP / Mac PICT pictures.
+- Comments (`\annotation`) and tracked changes.

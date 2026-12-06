@@ -1,7 +1,7 @@
 import type { RendererProps } from '../types';
 import { useI18n } from '../messages';
 
-const PLANNED = { xlsx: 'xlsb', doc: 'doc', xls: 'xls', ppt: 'ppt', rtf: 'rtf', epub: 'epub' } as const;
+const PLANNED = { xlsx: 'xlsb', doc: 'doc', xls: 'xls', ppt: 'ppt', epub: 'epub' } as const;
 
 export default function UnsupportedRenderer({ data, detection, fileName }: RendererProps) {
   const { m, bytes } = useI18n();
