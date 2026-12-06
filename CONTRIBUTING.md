@@ -21,11 +21,12 @@ npm test             # unit tests (core and react)
 npm run typecheck
 npm run test:visual  # browser tests (run `npx playwright install` once)
 npm run test:docker  # the same tests in CI's Linux container, on a snapshot: run before pushing
+npm run bench        # performance benchmarks (manual, see docs/benchmarks.md)
 ```
 
 ## Pull requests
 
-CI runs only what a change needs: pull requests that touch only text (`docs/`, Markdown, changesets) skip the builds and browser tests, and changes to the docs site (`apps/site/`) skip the visual tests. Everything runs on `main` and for any change to the library, tests, demo, dependencies or workflows. The rules are in `scripts/ci-changes.sh`; the "CI passed" check sums up the jobs that ran.
+CI runs only what a change needs: pull requests that touch only text (`docs/`, Markdown, changesets) skip the builds and browser tests, and changes to the docs site (`apps/site/`) skip the visual tests, and changes to the benchmark suite (`benchmarks/`) run only the checks. Everything runs on `main` and for any change to the library, tests, demo, dependencies or workflows. The rules are in `scripts/ci-changes.sh`; the "CI passed" check sums up the jobs that ran.
 
 
 1. Branch from `main` and keep each pull request to one change.

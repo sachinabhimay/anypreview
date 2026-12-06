@@ -41,7 +41,7 @@ Opt-in editing with lossless saving: PDF forms and annotations, CSV cells, XLSX 
 ### 3. Phase 4: benchmarks and optimisation
 | Item | Size |
 | --- | --- |
-| Benchmark suite by size per format (time to first content, scroll smoothness, peak memory, bundle size), with comparisons | L |
+| ✅ Benchmark suite by size per format (time to first content, idle, scroll smoothness, peak heap), with comparisons between two runs and a manual workflow: `npm run bench`, results in [benchmarks.md](benchmarks.md). Bundle size is its own item below | L |
 | Decide React vs direct DOM/canvas for the heaviest views, and WebAssembly only where profiling shows a hot spot | M |
 | Per-format bundle-size budgets in CI | S |
 | Benchmarks page on the docs site | S |
