@@ -1,8 +1,8 @@
 // A small static server for the benchmarks: the demo's production build at /, the benchmark
 // files at /bench/. Supports byte ranges, so PDFs load in pieces as they would from a real server.
-import { createReadStream, statSync } from 'node:fs';
+import { createReadStream, readdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, normalize, sep } from 'node:path';
+import { extname, join } from 'node:path';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -18,22 +18,34 @@ const TYPES = {
   '.ttf': 'font/ttf',
 };
 
-/** Resolves a URL path inside `root`, or undefined if it escapes it or is not a file. */
-function resolveFile(root, urlPath) {
-  const file = normalize(join(root, urlPath));
-  if (file !== root && !file.startsWith(root + sep)) return undefined;
-  try {
-    return statSync(file).isFile() ? file : undefined;
-  } catch {
-    return undefined;
-  }
+/**
+ * Every servable file, keyed by its URL path. Built once at startup from our own directory
+ * listing, so a request can only pick one of these files and never names a path on disk.
+ */
+function listFiles(root, prefix) {
+  const files = new Map();
+  const walk = (dir, url) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path, `${url}${entry.name}/`);
+      else if (entry.isFile()) files.set(`${url}${entry.name}`, path);
+    }
+  };
+  walk(root, prefix);
+  return files;
 }
 
 /** Starts the server on a free port; resolves to { url, close }. */
 export function serve({ distDir, filesDir }) {
+  const files = new Map([...listFiles(distDir, '/'), ...listFiles(filesDir, '/bench/')]);
   const server = createServer((req, res) => {
-    const path = decodeURIComponent((req.url ?? '/').split('?')[0]);
-    const file = path.startsWith('/bench/') ? resolveFile(filesDir, path.slice('/bench/'.length)) : resolveFile(distDir, path === '/' ? 'index.html' : path.slice(1));
+    let path = '';
+    try {
+      path = decodeURIComponent((req.url ?? '/').split('?')[0]);
+    } catch {
+      // A malformed escape: no file matches, so it is a 404.
+    }
+    const file = files.get(path === '/' ? '/index.html' : path);
     if (!file) {
       res.writeHead(404).end();
       return;
