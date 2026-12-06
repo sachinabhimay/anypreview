@@ -53,7 +53,7 @@ Opt-in editing with lossless saving is built: refactors R1–R8, E0 (sessions, u
 | --- | --- |
 | Benchmark suite by size per format (time to first content, scroll smoothness, peak memory, bundle size), with comparisons | L |
 | Decide React vs direct DOM/canvas for the heaviest views, and WebAssembly only where profiling shows a hot spot | M |
-| Per-format bundle-size budgets in CI | S |
+| ✅ Per-format bundle-size budgets in CI (`npm run size`, `scripts/bundle-size/budgets.json`; table in the CI job summary) | S |
 | Benchmarks page on the docs site | S |
 | 1.0 release with a written deprecation policy | S |
 
