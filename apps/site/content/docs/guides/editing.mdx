@@ -7,11 +7,11 @@ Editing is being added format by format (see the [plan](https://github.com/sachi
 
 | Format | What can be edited |
 | --- | --- |
-| PDF | Annotations (highlight, text, drawing, image) and form fields. Saved as an incremental update. |
+| PDF | Annotations (highlight, text, drawing, image), signatures and form fields. Saved as an incremental update. |
 | CSV, TSV | Cells, rows and columns. Saved in the file's own style; untouched rows are kept byte for byte. |
 | Excel (XLSX) | Cell values and formulas, with the formula bar. Only the edited cells change in the saved file. |
 | Word (DOCX) | Text inside paragraphs, keeping each run's formatting; splitting and joining paragraphs; bold, italic and underline. Only the edited paragraphs change in the saved file. |
-| Others | Coming: PDF signatures, Excel rows, columns and formatting, Word tracked changes (Suggesting) and comments. A [custom renderer](/docs/guides/custom-renderers) can use the same API, as shown below. |
+| Others | Coming: Excel rows, columns and formatting, Word tracked changes (Suggesting) and comments. A [custom renderer](/docs/guides/custom-renderers) can use the same API, as shown below. |
 
 ## Turning it on
 
@@ -113,13 +113,28 @@ In Editing mode the toolbar has the annotation tools, drawn by pdf.js's own edit
 | Highlight | Select text to highlight it; pick the colour on the highlight |
 | Text | Click on the page and type |
 | Draw | Draw with the mouse, pen or a finger |
-| Image | Add a picture from a file |
+| Image | Choose a picture file; it is placed on the page in view |
+| Signature | Draw, type or upload a signature in a dialog (see below) |
 
-Form changes and annotations share one undo history, newest first. Each form change (typing in a field, ticking a box, choosing a radio button or list entry) is one step; a drawing is two (the strokes, then the finished drawing), as in pdf.js. Annotations are saved as real PDF annotations, so they can be changed in Acrobat or Preview afterwards. Drafts keep form values; annotations are not part of drafts yet. Signatures are coming next.
+Form changes and annotations share one undo history, newest first. Each form change (typing in a field, ticking a box, choosing a radio button or list entry) is one step; a drawing is two (the strokes, then the finished drawing), as in pdf.js. Annotations are saved as real PDF annotations, so they can be changed in Acrobat or Preview afterwards. Drafts keep form values; annotations are not part of drafts yet.
 
 Saving writes the values with pdf.js as an **incremental update**: the original file's bytes come first, unchanged, and the new values are appended. Signatures over the original stay valid, and saving with every change undone returns the original file. Printing includes the values filled in.
 
 Not supported: XFA-only forms, and PDFs opened in pieces from a URL (large files read with range requests). Scripts in forms never run.
+
+### Signatures
+
+The **Signature** tool opens a dialog with three tabs:
+
+- **Draw**: sign with a mouse, pen or finger. **Clear** starts again.
+- **Type**: type a name; it is drawn in a handwriting-style font from the system.
+- **Upload**: choose a picture of a signature (PNG, JPEG, WebP or SVG).
+
+The **Description** is read out by screen readers and saved in the file as the signature's alternative text. Left empty, it is the typed name, or "Signature".
+
+**Add** places the signature on the page in view, sized like a signature and selected, the same way the Image tool places a picture. Move it by dragging or with the arrow keys (Shift moves further), resize it from its handles, and delete it with Delete or its toolbar button. It is saved as an image (Stamp) annotation, like any other picture.
+
+These are pictures of a signature, as in Acrobat's "Fill & Sign" and Preview. There is no certificate-based (digital) signing. Saved signatures for reuse are not offered yet.
 
 ## Drafts
 

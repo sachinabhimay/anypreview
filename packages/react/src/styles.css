@@ -407,6 +407,124 @@
   display: block;
 }
 
+/* Signature dialog (Draw / Type / Upload). The signing area is always paper-white with dark ink. */
+.dp-sigdialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 20px;
+  border: 1px solid var(--dp-border);
+  border-radius: var(--dp-radius);
+  background: var(--dp-bg);
+  color: var(--dp-text);
+  font: 14px/1.4 var(--dp-font);
+  box-shadow: 0 10px 40px rgba(15, 23, 42, 0.25);
+}
+
+.dp-sigdialog::backdrop {
+  background: rgba(15, 23, 42, 0.4);
+}
+
+.dp-sigdialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dp-sigdialog__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.dp-sigdialog__tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--dp-border);
+}
+
+.dp-sigdialog__tab {
+  padding: 6px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  color: var(--dp-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dp-sigdialog__tab[aria-selected='true'] {
+  border-bottom-color: var(--dp-accent);
+  color: var(--dp-text);
+  font-weight: 600;
+}
+
+.dp-sigdialog__tab:focus-visible {
+  outline: 2px solid var(--dp-accent);
+  outline-offset: -2px;
+}
+
+.dp-sigdialog__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dp-sigdialog__paper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 160px;
+  overflow: hidden;
+  border: 1px dashed var(--dp-border);
+  border-radius: 6px;
+  background: #fff;
+  color: #1a1a1a;
+}
+
+.dp-sigdialog__paper img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.dp-sigdialog__pad {
+  display: block;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.dp-sigdialog__typed {
+  padding: 0 12px;
+  font-size: 48px;
+  white-space: nowrap;
+}
+
+.dp-sigdialog__draw {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.dp-sigdialog__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dp-sigdialog__field > span:first-child {
+  font-weight: 500;
+}
+
+.dp-sigdialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 /* Text layer: adapted from pdf.js web/pdf_viewer.css (Apache-2.0, Mozilla). */
 .dp-root .textLayer {
   position: absolute;

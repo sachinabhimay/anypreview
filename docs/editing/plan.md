@@ -1,6 +1,6 @@
 # Editing: delivery plan
 
-Status: R done (0.3.0); E0, E1a, E1b (without signatures), E2, E3, E4a, E4b and E5 built (December 2026). Architecture in [`architecture.md`](architecture.md), decisions
+Status: R done (0.3.0); E0, E1a, E1b, E2, E3, E4a, E4b and E5 built (December 2026; E1b's signatures dialog last). Architecture in [`architecture.md`](architecture.md), decisions
 in [`adr/`](adr/), UX in [`ux.md`](ux.md). Sizes: S ≤ 2 days, M ≤ 1 week, L ≤ 2 weeks, XL > 2 weeks.
 
 Every phase is a set of small PRs; each merges green (CI, Docker visual snapshots) and leaves the
@@ -29,7 +29,7 @@ R1, R3, R7 and R8 are independent and can run in parallel; R4 before R5. R2 beca
 | E1a | PDF: fill forms, save (`saveDocument`), PDF driver with delegated history | M | E0, R6 |
 | E2 | CSV/TSV: cell modes, selection, clipboard, rows/columns, lossless save | M | E0, R8 |
 | E5 | Drafts: `DraftStore`, memory and IndexedDB adapters, recovery bar | S–M | E0 |
-| E1b | PDF: annotation tools, style popover, signatures dialog, Export flattened (after a 1-day spike, ADR-0003) | L | E1a |
+| E1b | PDF: annotation tools, style popover, signatures dialog, Export flattened (after a 1-day spike, ADR-0003). Done: signatures are drawn, typed or uploaded in a dialog with a description (alt text), then placed and saved as Stamp annotations, the same path as the Image tool | L | E1a |
 | E3 | XLSX: values and formulas, formula bar, patched save | L | E2, R7 |
 | E4a | DOCX: edit text inside paragraphs of plain runs, keeping each run's formatting; patched save of the edited paragraphs | L | E0, R7 |
 | E4b | DOCX: split and join paragraphs; bold, italic, underline | M | E4a |

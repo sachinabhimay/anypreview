@@ -45,8 +45,8 @@ test('tools show in Editing mode for any PDF, with Select chosen', async ({ page
   await expect(page.getByRole('radiogroup', { name: 'Editing tools' })).toHaveCount(0);
   await page.getByRole('combobox', { name: 'Mode' }).selectOption('edit');
   const group = page.getByRole('radiogroup', { name: 'Editing tools' });
-  await expect(group.getByRole('radio')).toHaveText(['', '', '', '', '']);
-  await expect(group.getByRole('radio')).toHaveCount(5);
+  await expect(group.getByRole('radio')).toHaveText(['', '', '', '', '', '']);
+  await expect(group.getByRole('radio')).toHaveCount(6);
   await expect(tool(page, 'Select')).toHaveAttribute('aria-checked', 'true');
   await tool(page, 'Draw').click();
   await expect(tool(page, 'Draw')).toHaveAttribute('aria-checked', 'true');

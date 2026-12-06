@@ -25,9 +25,12 @@ import type { BaseOp, EditSession } from '@anypreview/core/edit';
 import type { PdfEditing, PdfTool } from './editing';
 import type { PdfEditors } from './editors';
 import type { EditTool } from '../../types';
+import { SignatureDialog, type SignatureResult } from './SignatureDialog';
 
-/** Tools offered in Editing mode (signatures need their own dialog first). */
-const PDF_TOOL_LIST: EditTool[] = ['select', 'highlight', 'freeText', 'ink', 'stamp'];
+/** Tools offered in Editing mode. Image and Signature ask for their picture, then place it. */
+const PDF_TOOL_LIST: EditTool[] = ['select', 'highlight', 'freeText', 'ink', 'stamp', 'signature'];
+/** Images pdf.js can put in a stamp annotation. */
+const IMAGE_TYPES = 'image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml';
 
 /** Above this the canvas gets too large on phones; text stays sharp enough. */
 const MAX_DEVICE_PIXEL_RATIO = 2;
@@ -174,14 +177,36 @@ function PdfDocumentView({
     };
   }, [doc, data, editingOn]);
   const writable = !!editing && editing.mode !== 'view';
+  // Image and Signature first ask for the picture (a file, or the signature dialog), then place it
+  // on the page in view as a stamp annotation; it stays selected to move, resize or delete.
+  const [signing, setSigning] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const setTool = useCallback(
     (next: EditTool) => {
       if (!pdfEditing) return;
       setToolState(next);
-      void pdfEditing.editors.setTool(next as PdfTool);
+      setSigning(next === 'signature');
+      if (next === 'signature') return;
+      if (next === 'stamp') imageInputRef.current?.click();
+      else void pdfEditing.editors.setTool(next as PdfTool);
     },
     [pdfEditing],
   );
+  const placeSignature = useCallback(
+    (s: SignatureResult) => {
+      setSigning(false);
+      void pdfEditing?.editors.placeImage(s.file, { tool: 'signature', altText: s.description, aspect: s.aspect });
+    },
+    [pdfEditing],
+  );
+  // Closing the file chooser without a file goes back to selecting.
+  useEffect(() => {
+    const input = imageInputRef.current;
+    if (!input) return;
+    const cancel = () => setTool('select');
+    input.addEventListener('cancel', cancel);
+    return () => input.removeEventListener('cancel', cancel);
+  }, [setTool]);
   // Leaving Editing mode goes back to selecting.
   useEffect(() => {
     if (!writable && tool !== 'select') setTool('select');
@@ -382,6 +407,30 @@ function PdfDocumentView({
       {Array.from({ length: doc.numPages }, (_, i) => (
         <PdfPage key={i + 1} doc={doc} pageNumber={i + 1} scale={scale} rotation={rotation} active={active.has(i + 1)} estimate={estimate(i)} links={links} forms={!!pdfEditing} formsVersion={formsVersion} editors={pdfEditing?.editors} />
       ))}
+      {pdfEditing && (
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept={IMAGE_TYPES}
+          hidden
+          aria-label={m.toolStamp}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = ''; // choosing the same file again still places it
+            if (file) void pdfEditing.editors.placeImage(file);
+            else setTool('select');
+          }}
+        />
+      )}
+      {pdfEditing && signing && (
+        <SignatureDialog
+          onDone={placeSignature}
+          onCancel={() => {
+            setSigning(false);
+            setTool('select');
+          }}
+        />
+      )}
     </div>
   );
 }
