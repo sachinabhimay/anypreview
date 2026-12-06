@@ -49,7 +49,7 @@ jobs:
           fi
 
   checks:
-    name: Lint, typecheck, unit tests, build, audit
+    name: Lint, typecheck, unit tests, build, bundle size, audit
     needs: changes
     if: needs.changes.outputs.checks == 'true'
     runs-on: ubuntu-latest
@@ -75,6 +75,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # Per-format bundle-size budgets (scripts/bundle-size/budgets.json); the table goes in the job summary.
+      - name: Bundle size per format
+        run: npm run size
       - run: npm run build:site
       - name: Check the published packages
         run: |

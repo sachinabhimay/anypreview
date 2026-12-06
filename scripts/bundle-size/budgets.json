@@ -1,0 +1,81 @@
+{
+  "$comment": "Bundle-size budgets in bytes, per format (see scripts/bundle-size/check.mjs). Regenerate with: npm run size:update",
+  "units": {
+    "base": {
+      "gzip": 155500,
+      "brotli": 133400
+    },
+    "code": {
+      "gzip": 126300,
+      "brotli": 110700
+    },
+    "csv": {
+      "gzip": 94300,
+      "brotli": 81400
+    },
+    "csv+CsvEditor": {
+      "gzip": 3800,
+      "brotli": 3500
+    },
+    "docx": {
+      "gzip": 117200,
+      "brotli": 102200
+    },
+    "email": {
+      "gzip": 58200,
+      "brotli": 51500
+    },
+    "html": {
+      "gzip": 1500,
+      "brotli": 1400
+    },
+    "image": {
+      "gzip": 4000,
+      "brotli": 3700
+    },
+    "json": {
+      "gzip": 93900,
+      "brotli": 81000
+    },
+    "markdown": {
+      "gzip": 123500,
+      "brotli": 108200
+    },
+    "media": {
+      "gzip": 1300,
+      "brotli": 1200
+    },
+    "notebook": {
+      "gzip": 124200,
+      "brotli": 108800
+    },
+    "pdf": {
+      "gzip": 528500,
+      "brotli": 438700
+    },
+    "pdf+editing": {
+      "gzip": 18700,
+      "brotli": 15900
+    },
+    "pptx": {
+      "gzip": 106800,
+      "brotli": 92500
+    },
+    "tiff": {
+      "gzip": 4100,
+      "brotli": 3600
+    },
+    "unsupported": {
+      "gzip": 1000,
+      "brotli": 900
+    },
+    "xlsx": {
+      "gzip": 118000,
+      "brotli": 102900
+    },
+    "zip": {
+      "gzip": 2400,
+      "brotli": 2200
+    }
+  }
+}

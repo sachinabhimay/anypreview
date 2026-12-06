@@ -26,6 +26,8 @@
     "test:docker": "scripts/docker-test.sh visual",
     "test:docker:update": "scripts/docker-test.sh update",
     "test:docker:site": "scripts/docker-test.sh site",
+    "size": "node scripts/bundle-size/check.mjs",
+    "size:update": "node scripts/bundle-size/check.mjs --update",
     "sonar": "scripts/sonar.sh scan",
     "sonar:start": "scripts/sonar.sh start",
     "sonar:stop": "scripts/sonar.sh stop"
