@@ -7,9 +7,9 @@ Where the project stands and what comes next, in the order agreed:
 Sizes are rough: **S** ≈ a day, **M** ≈ a few days, **L** ≈ a week or more.
 Every item ships with sample files in the demo, parser tests, and a browser check.
 
-## Pending now (updated 30 Nov 2026)
+## Pending now (updated 6 Dec 2026)
 
-Published: `@anypreview/core` and `@anypreview/react` 0.1.0 on npm; docs and playground at https://anypreview.pages.dev. Next release: 0.2.0 (changesets pending on PR #2).
+Published: `@anypreview/core` and `@anypreview/react` 0.4.1 on npm, released from CI by the "Version packages" pull request; docs and playground at https://anypreview.pages.dev. No changesets pending.
 
 ### 1. Release follow-ups (now)
 | Item | State |
@@ -17,11 +17,12 @@ Published: `@anypreview/core` and `@anypreview/react` 0.1.0 on npm; docs and pla
 | Tests in CI's container locally (`npm run test:docker`) | ✅ Runs on a snapshot, several at once |
 | Security hardening (link schemes, zip bombs) and refactor audit (`docs/REFACTOR-AUDIT.md`) | ✅ |
 | GitHub settings: description, website, topics, Discussions, Dependabot alerts and security updates, SHA-pinned actions required, Actions may open the release PR, CODEOWNERS | ✅ |
-| Merge PR #2 into `main` (then close PR #1, which it contains) | After CI passes |
-| Make the GitHub repository public | Waiting: decide whether to rewrite commit emails first |
-| After it is public: branch ruleset for `main`, secret scanning with push protection, private vulnerability reporting, CodeQL | To do |
-| npm trusted publishing for both packages (`release.yml`) | Configure on npmjs.com, then merge the "Version packages" PR |
-| Delete the old `openpreview` Cloudflare Pages project | To do (needs your OK) |
+| Merge the 0.2.0 work into `main` | ✅ (PR #2) |
+| Make the GitHub repository public | ✅ (commit emails rewritten first) |
+| Branch ruleset for `main`, secret scanning with push protection, private vulnerability reporting, CodeQL | ✅ |
+| npm trusted publishing for both packages (`release.yml`) | ✅ |
+| Dependabot PRs: #15 (11 minor and patch updates; fixed the Playwright image tag and aligned the Fumadocs packages), #16 (`@changesets/changelog-github` 1 → 2, major) | CI green on both: merge #15, then #16 |
+| Delete the old `openpreview` Cloudflare Pages project | ✅ (gone; `openpreview.pages.dev` no longer resolves) |
 | Custom domain for the docs site | Optional |
 
 ### 2. Phase 3: large documents (remaining)
@@ -31,12 +32,21 @@ Published: `@anypreview/core` and `@anypreview/react` 0.1.0 on npm; docs and pla
 | ✅ Excel: sheets read one at a time, when first shown; packed cell store (worker hand-off 148 → 28 ms, page heap 96 → 41 MB for 100,000 rows) | M |
 | ✅ Very wide sheets: columns windowed too (all 16,384 columns reachable; only those near the view are mounted; keys, search and links reach the rest) | M |
 | ✅ Highlight large code files in a worker, block by block (250 KB file: colours in 0.6 s instead of 1.4 s, no main-thread freeze over 50 ms instead of 0.4 s) | M |
-| Word: paginate in a worker; unmount far pages in very long documents | L |
+| ✅ Word: unmount far pages in long documents (181 pages: 705 elements instead of 19,660, heap 44 MB instead of 78 MB). Pagination itself takes 1–2 ms even at 721 pages, so it stays on the main thread | L |
+| Word: measure in chunks across frames and show the first pages sooner (721 pages: two freezes of about 0.4–0.6 s remain, from rendering and reading the measured copy) | M |
 | ✅ PowerPoint: unmount far slides in very long decks (200 slides: 765 elements instead of 6,841, heap 8 MB instead of 23 MB) | S |
 | ✅ JSON: flat, windowed tree, parsed in a worker (every node expandable and searchable; 43 MB file: heap 34 MB instead of 47 MB, first rows 0.4 s later) | M |
 
-### Editing (proposal)
-Opt-in editing with lossless saving: PDF forms and annotations, CSV cells, XLSX cell values, DOCX text. Architecture, ADRs, UX spec and phased plan (refactors R1–R8, then E0–E5) in [editing/](editing/README.md). Waiting for decisions before any code.
+### Editing (remaining)
+Opt-in editing with lossless saving is built: refactors R1–R8, E0 (sessions, undo, save, autosave), E1a (PDF forms), E1b (PDF annotations, without signatures), E2 (CSV/TSV), E3 (XLSX values and formulas), E4a and E4b (DOCX paragraph text, split/join, bold/italic/underline) and E5 (drafts). Detail in [editing/plan.md](editing/plan.md).
+
+| Item | Size |
+| --- | --- |
+| E1b: PDF signatures dialog | S–M |
+| E4c: DOCX tracked changes view, then Suggesting mode (`w:ins` / `w:del`) | L |
+| E4d: DOCX add and reply to comments | M |
+| E3b: XLSX insert/delete rows and columns, formatting (when asked for) | XL |
+| E1c: PDF page operations: delete, rotate, reorder (when asked for) | M |
 
 ### 3. Phase 4: benchmarks and optimisation
 | Item | Size |
@@ -55,7 +65,6 @@ Opt-in editing with lossless saving: PDF forms and annotations, CSV cells, XLSX 
 | Excel | "Show all comments" panel, shrink-to-fit text |
 | Charts | Office 2016 types (waterfall, treemap, sunburst, histogram, box and whisker, funnel), trendlines, error bars |
 | PowerPoint | Entrance and emphasis animations |
-| PDF | Form filling |
 | OpenDocument | ODS charts and images, ODT tracked changes |
 | Images | HEIC without an HEVC decoder; TIFF old-style JPEG and floating-point samples; EMF+ (GDI+) pictures |
 | Passwords | Legacy Office encryption (RC4, .doc/.xls/.ppt) |
@@ -241,7 +250,7 @@ Goal: opening a 1,000-page PDF, a 500-page Word file, a 300-slide deck or a 1,00
 | Format | Approach |
 | --- | --- |
 | PDF | ✅ Pages drawn only within ~1.5 screens of the view, distant ones release canvas and text layer; real page sizes and text read in a background pass; search over a text index (works for undrawn pages). ✅ Large PDFs from a URL are read in pieces with range requests (own pdf.js range transport reusing the detected head bytes; text read on first search). |
-| DOCX | ✅ (first step) Off-screen pages skip layout and paint (`content-visibility`) while staying searchable. Still to do: paginate in a Web Worker; unmount far pages for very long documents. |
+| DOCX | ✅ (first step) Off-screen pages skip layout and paint (`content-visibility`) while staying searchable. ✅ Documents of more than 30 pages draw only the pages near the view. Still to do: measure in chunks. |
 | PPTX | ✅ Off-screen slides skip layout and paint; decks over 30 slides draw only the slides within two screens of the view (thumbnails, printing and search work from the model). |
 | XLSX / CSV | CSV ✅ windowed rows (blocks of 200, fixed column widths measured from a sample, search index over every row, up to 1M rows). XLSX ✅ row windowing (blocks of ~100 rows that never split merges, frozen rows always mounted, exact placeholder heights, scroll-to-row for keyboard / links / search, search index over cell text). ✅ Streaming sheetData reader: rows and cells are read straight from the XML text (no element tree) and cells carry no empty keys — a 100,000-row × 8-column workbook peaks at +163 MB while parsing instead of +736 MB, keeps 107 MB instead of 128 MB, parses in 0.7 s instead of 0.9 s, and the browser heap after opening is 188 MB instead of 521 MB. ✅ Parsed in the worker, one sheet at a time (a three-sheet, 100,000-row workbook shows its first sheet in 0.5 s instead of 0.94 s), cells packed into typed arrays (`CellStore`). ✅ Very wide sheets: columns are windowed as well (frozen columns always mounted, windows never split merges); a 3,000-column sheet mounts under 200 columns. |
 | Text / code | ✅ Plain view windowed by blocks of 500 lines (line numbers, search index, full-text print). ✅ Large files (over 64 KB) highlighted in a worker, 500 lines at a time, carrying the grammar state from block to block; the worker holds only Shiki's core (166 KB) and gets the one grammar it needs from the page. |

@@ -20,6 +20,7 @@ With `edit` on, paragraphs can be edited in place (text, splitting and joining, 
 - **Pictures and drawings:** images with text wrapping, text boxes, charts, SmartArt (from its saved drawing), and EMF/WMF pictures.
 - **Review:** comments in a margin beside each page, with replies and resolved state.
 - **Navigation:** page thumbnails, an outline from headings, search across all pages, and printing at each section's paper size.
+- **Long documents:** documents of more than 30 pages draw only the pages near the view; the others keep their size. The outline, thumbnails, search, links and printing still cover every page.
 
 ## Tips
 
@@ -35,7 +36,7 @@ With `edit` on, paragraphs can be edited in place (text, splitting and joining, 
 | `rotation` | Not supported (`can.rotate` is false). |
 | `outline` | The document's headings (Heading 1, 2, 3… and outline levels), nested, each with the page it falls on. |
 | `thumbnails` | One per laid-out page. |
-| `search.count` | Matches in the body, tables, headers and footers, footnotes and text boxes. |
+| `search.count` | Matches in the body, tables, headers and footers, footnotes and text boxes. In documents of more than 30 pages, headers, footers and comment cards are left out (they repeat on every page). |
 | `can` | zoom, fit, search, print, download, sidebar. |
 
 <ControllerInspector file="report.docx" query="budget" />
