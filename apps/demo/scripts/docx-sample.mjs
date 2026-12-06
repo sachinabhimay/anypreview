@@ -299,9 +299,10 @@ export function buildReviewDocx() {
  * A long document for testing large-file handling: `chapters` chapters, each a heading, body text
  * (some paragraphs long enough to split across pages), a small table and a bulleted list, with a
  * page-number footer. About four pages a chapter. With `floatPng`, each chapter's first paragraph
- * also carries a tall picture floating at the right, which text in the next paragraphs wraps around.
+ * also carries a tall picture floating at the right, which text in the next paragraphs wraps around
+ * (`floatAt` picks another paragraph of the chapter).
  */
-export function buildLongDocx(chapters = 120, { floatPng } = {}) {
+export function buildLongDocx(chapters = 120, { floatPng, floatAt = 0 } = {}) {
   const OFFICE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const last = Math.max(1, chapters - 10);
   const body = [
@@ -314,7 +315,7 @@ export function buildLongDocx(chapters = 120, { floatPng } = {}) {
       const text = `Chapter ${c}, paragraph ${i + 1}. ${LOREM[(c + i) % LOREM.length]}`;
       // One word found nowhere else, far into the document (for search tests).
       const needle = c === Math.ceil(chapters * 0.8) && i === 1 ? ' needle-wombat' : '';
-      const figure = floatPng && i === 0 ? drawing('rIdFloat', 1828800, 3657600, `Figure ${c}`, true) : '';
+      const figure = floatPng && i === floatAt ? drawing('rIdFloat', 1828800, 3657600, `Figure ${c}`, true) : '';
       body.push(p(figure + run((i % 4 === 3 ? `${text} ${LOREM.join(' ')}` : text) + needle), '<w:jc w:val="both"/>'));
     }
     body.push(styled('Heading2', run(`Figures for chapter ${c}`)));
