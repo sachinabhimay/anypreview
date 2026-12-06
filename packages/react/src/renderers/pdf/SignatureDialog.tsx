@@ -255,9 +255,14 @@ function strokePaths(ctx: CanvasRenderingContext2D, strokes: Point[][]) {
   }
 }
 
-async function toPng(canvas: HTMLCanvasElement, name: string, cssWidth: number, cssHeight: number) {
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-  return blob ? { file: new File([blob], name, { type: 'image/png' }), aspect: cssHeight / cssWidth } : undefined;
+/**
+ * Encoded right away: Chromium's `toBlob` encodes in idle time, which a busy page may not get for
+ * seconds, and a signature is small.
+ */
+function toPng(canvas: HTMLCanvasElement, name: string, cssWidth: number, cssHeight: number) {
+  const base64 = canvas.toDataURL('image/png').split(',')[1] ?? '';
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  return { file: new File([bytes], name, { type: 'image/png' }), aspect: cssHeight / cssWidth };
 }
 
 /** The drawing, cropped to its strokes, on a transparent background. */
@@ -282,7 +287,8 @@ async function drawnImage(strokes: Point[][]) {
 async function typedImage(text: string) {
   const size = 48;
   const font = `${size}px ${SIGNATURE_FONT}`;
-  await document.fonts?.load(font, text).catch(() => undefined);
+  // Matters only if the page loads one of these as a web font; never wait long for it.
+  await Promise.race([document.fonts?.load(font, text).catch(() => undefined), new Promise((r) => setTimeout(r, 1000))]);
   const canvas = document.createElement('canvas');
   let ctx = canvas.getContext('2d');
   if (!ctx) return undefined;

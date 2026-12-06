@@ -25,6 +25,8 @@ const tool = (page: Page, name: string) => page.getByRole('radiogroup', { name: 
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Add signature' });
 const status = (page: Page) => page.locator('.dp-toolbar__status');
 const placed = (page: Page) => page.locator('.annotationEditorLayer .stampEditor');
+/** Encoding the picture and placing it can take seconds on slow (emulated) CI machines. */
+const PLACE = { timeout: 20_000 };
 
 async function save(page: Page) {
   await page.getByRole('button', { name: 'Save' }).click();
@@ -94,8 +96,7 @@ test('draw: the signature is placed like a stamp, saved with its description, an
   await dialog(page).getByRole('textbox', { name: 'Description' }).fill('Signature of Ada Lovelace');
   await dialog(page).getByRole('button', { name: 'Add' }).click();
   await expect(dialog(page)).toHaveCount(0);
-  await expect(placed(page)).toHaveCount(1);
-  await expect(placed(page).locator('canvas')).toBeVisible();
+  await expect(placed(page).locator('canvas')).toBeVisible(PLACE);
   await expect(status(page)).toHaveText('Unsaved changes');
   await expect(tool(page, 'Signature')).toHaveAttribute('aria-checked', 'true');
 
@@ -127,8 +128,7 @@ test('type: the name becomes the signature and, by default, its description', as
   await dialog(page).getByRole('textbox', { name: 'Name' }).fill('Grace Hopper');
   await expect(dialog(page).getByRole('textbox', { name: 'Description' })).toHaveAttribute('placeholder', 'Grace Hopper');
   await dialog(page).getByRole('button', { name: 'Add' }).click();
-  await expect(placed(page)).toHaveCount(1);
-  await expect(placed(page).locator('canvas')).toBeVisible();
+  await expect(placed(page).locator('canvas')).toBeVisible(PLACE);
   await tool(page, 'Select').click();
   await save(page);
   const bytes = await lastSaved(page);
@@ -147,8 +147,7 @@ test('upload: an image file becomes the signature', async ({ page }) => {
   await expect(dialog(page).locator('img')).toBeVisible();
   await dialog(page).getByRole('textbox', { name: 'Description' }).fill('Company seal');
   await dialog(page).getByRole('button', { name: 'Add' }).click();
-  await expect(placed(page)).toHaveCount(1);
-  await expect(placed(page).locator('canvas')).toBeVisible();
+  await expect(placed(page).locator('canvas')).toBeVisible(PLACE);
   await tool(page, 'Select').click();
   await save(page);
   const bytes = await lastSaved(page);
@@ -159,37 +158,38 @@ test('upload: an image file becomes the signature', async ({ page }) => {
   await expect(page.locator('.annotationLayer .stampAnnotation')).toHaveCount(1);
 });
 
-test('a placed signature moves with the arrow keys, resizes, and can be deleted or undone', async ({ page }) => {
+test('a placed signature can be deleted (and undone), moved and resized with the keyboard', async ({ page }) => {
   await openEditing(page);
   await tool(page, 'Signature').click();
   await dialog(page).getByRole('tab', { name: 'Type' }).click();
   await dialog(page).getByRole('textbox', { name: 'Name' }).fill('Ada');
   await dialog(page).getByRole('button', { name: 'Add' }).click();
   const sig = placed(page);
-  await expect(sig.locator('canvas')).toBeVisible();
-
-  // Move: arrow keys on the selected signature (the keyboard alternative to dragging).
-  await sig.focus();
-  const before = (await sig.boundingBox())!;
-  for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+ArrowRight');
-  await expect.poll(async () => (await sig.boundingBox())!.x).toBeGreaterThan(before.x + 20);
-
-  // Resize from the bottom-right handle.
-  const handle = sig.locator('.resizer.bottomRight');
-  const h = (await handle.boundingBox())!;
-  const width = (await sig.boundingBox())!.width;
-  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(h.x + 60, h.y + 20, { steps: 6 });
-  await page.mouse.up();
-  await expect.poll(async () => (await sig.boundingBox())!.width).toBeGreaterThan(width + 20);
+  await expect(sig.locator('canvas')).toBeVisible(PLACE);
 
   // Delete removes it; undo brings it back.
   await sig.focus();
   await page.keyboard.press('Delete');
   await expect(placed(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(placed(page)).toHaveCount(1);
+  await expect(sig.locator('canvas')).toBeVisible();
+
+  // Move: arrow keys on the selected signature (the keyboard alternative to dragging).
+  await sig.focus();
+  const before = (await sig.boundingBox())!;
+  // pdf.js's big step: Shift+Arrow on a Mac, Ctrl+Arrow elsewhere.
+  const big = (await page.evaluate(() => navigator.platform)).startsWith('Mac') ? 'Shift+ArrowRight' : 'Control+ArrowRight';
+  for (let i = 0; i < 5; i++) await page.keyboard.press(big);
+  await expect.poll(async () => (await sig.boundingBox())!.x).toBeGreaterThan(before.x + 20);
+
+  // Resize with the keyboard: Enter focuses the first handle (top left), arrows move it.
+  const width = (await sig.boundingBox())!.width;
+  await sig.focus();
+  await page.keyboard.press('Enter');
+  await expect(sig.locator('.resizer.topLeft')).toBeFocused();
+  for (let i = 0; i < 4; i++) await page.keyboard.press(big.replace('Right', 'Left'));
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await sig.boundingBox())!.width).toBeGreaterThan(width + 20);
 });
 
 test('the Image tool places a chosen picture the same way', async ({ page }) => {
@@ -197,8 +197,7 @@ test('the Image tool places a chosen picture the same way', async ({ page }) => 
   const chooser = page.waitForEvent('filechooser');
   await tool(page, 'Image').click();
   await (await chooser).setFiles(join(samples, 'landscape.png'));
-  await expect(placed(page)).toHaveCount(1);
-  await expect(placed(page).locator('canvas')).toBeVisible();
+  await expect(placed(page).locator('canvas')).toBeVisible(PLACE);
   await tool(page, 'Select').click();
   await save(page);
   expect((await inspect(await lastSaved(page))).annots.map((a) => a.subtype)).toContain('Stamp');
