@@ -38,6 +38,7 @@ export const SAMPLE_GROUPS: SampleGroup[] = [
       { file: 'report.docx', label: 'Word (DOCX)', hint: 'styles, lists, tables' },
       { file: 'review.docx', label: 'Word: columns & comments', hint: 'SmartArt too' },
       { file: 'textutil.docx', label: 'DOCX from macOS', hint: 'textutil' },
+      { file: 'long.docx', label: 'Long Word document', hint: '181 pages' },
     ],
   },
   {

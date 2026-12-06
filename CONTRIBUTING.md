@@ -21,8 +21,15 @@ npm test             # unit tests (core and react)
 npm run typecheck
 npm run test:visual  # browser tests (run `npx playwright install` once)
 npm run test:docker  # the same tests in CI's Linux container, on a snapshot: run before pushing
+npm run size         # bundle size per format against the budgets (build the packages first)
 npm run bench        # performance benchmarks (manual, see docs/benchmarks.md)
 ```
+
+### Bundle-size budgets
+
+`npm run size` bundles a minimal app that renders `<DocViewer>` from the built `packages/react` and `packages/core`, the way a consumer's bundler would (minified, code-split, third-party dependencies included, React left out). It then reports the gzip and brotli size of what each format costs: `base` is what loads with the viewer, and each format (`pdf`, `docx`, `xlsx`, `csv`, …) is what opening that kind of file adds, workers included. On-demand chunks such as `pdf+editing` are listed on their own. Shiki's per-language grammars and themes are not counted.
+
+CI fails when a format goes over its budget in `scripts/bundle-size/budgets.json` and prints the table in the job summary. If the growth is intended, run `npm run size:update` (today's sizes plus 5%, at least 512 bytes) and commit the budgets file with your change.
 
 ## Pull requests
 

@@ -71,10 +71,11 @@ export function countMatches(text: string, re: RegExp): number {
   return n;
 }
 
-/** Find every match of `query` under `root`, in document order. */
-export function findMatches(root: Element, query: string, options: SearchOptions = {}): Range[] {
-  if (!query) return [];
-  if (isSkipped(root, document.documentElement)) return [];
+/**
+ * The searchable text under `root` as search reads it: text nodes in document order, "\n" between
+ * blocks and at line breaks, skipped elements left out. `nodes` says where each text node starts.
+ */
+export function collectText(root: Element): { text: string; nodes: Array<{ node: Text; start: number }> } {
   // Elements are visited so skipped subtrees are rejected whole and <br> line ends (PDF text
   // layers) separate words; text nodes carry the content.
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
@@ -103,6 +104,14 @@ export function findMatches(root: Element, query: string, options: SearchOptions
     nodes.push({ node: n as Text, start: text.length });
     text += n.nodeValue!;
   }
+  return { text, nodes };
+}
+
+/** Find every match of `query` under `root`, in document order. */
+export function findMatches(root: Element, query: string, options: SearchOptions = {}): Range[] {
+  if (!query) return [];
+  if (isSkipped(root, document.documentElement)) return [];
+  const { text, nodes } = collectText(root);
   if (!nodes.length) return [];
 
   const re = buildMatcher(query, options);
