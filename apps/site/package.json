@@ -9,14 +9,14 @@
     "types:check": "next typegen && tsc --noEmit"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
     "@anypreview/core": "*",
     "@anypreview/react": "*",
+    "@base-ui/react": "^1.9.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
-    "fumadocs-core": "16.19.9",
-    "fumadocs-mdx": "15.6.5",
-    "fumadocs-ui": "npm:@fumadocs/base-ui@16.19.7",
+    "fumadocs-core": "16.19.11",
+    "fumadocs-mdx": "15.6.6",
+    "fumadocs-ui": "npm:@fumadocs/base-ui@16.19.11",
     "lucide-react": "^1.87.0",
     "next": "16.5.0",
     "react": "^19.3.1",
