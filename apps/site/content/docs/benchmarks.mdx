@@ -18,7 +18,7 @@ The machine was busy with other work during this run (see the load average), so 
 What stands out:
 
 - **PDF, PowerPoint and text stay flat with size.** A 1,000-page PDF shows its first page as fast as a 5-page one: it is read with range requests, and only pages near the view are drawn. A 300-slide deck and a 1,000,000-line log behave the same way.
-- **Word is the slowest of the page-based formats.** At 343 pages it takes longer to go idle, uses the most heap and has one slow frame while scrolling. Work on drawing only the pages near the view is under way.
+- **Word is the slowest of the page-based formats.** At 343 pages it takes longer to go idle, uses the most heap and has one slow frame while scrolling. These numbers predate the change that draws only the pages near the view; the next refresh of the results will include it.
 - **Spreadsheets cost the most as they grow.** Parsing runs in a worker, so the page stays responsive (first content and idle are almost the same) and scrolling stays at 60 Hz. The time to the first grid still grows with the file.
 - **Scrolling is smooth almost everywhere.** The 95th-percentile frame is 17 ms (60 Hz) for every file.
 
