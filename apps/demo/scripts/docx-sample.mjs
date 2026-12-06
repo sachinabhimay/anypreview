@@ -294,3 +294,53 @@ export function buildReviewDocx() {
   };
   return zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])));
 }
+
+/**
+ * A long document for testing large-file handling: `chapters` chapters, each a heading, body text
+ * (some paragraphs long enough to split across pages), a small table and a bulleted list, with a
+ * page-number footer. About four pages a chapter.
+ */
+export function buildLongDocx(chapters = 120) {
+  const OFFICE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const last = Math.max(1, chapters - 10);
+  const body = [
+    styled('Title', run('A long document')),
+    p(run(`${chapters} chapters of text, tables and lists, for checking how long documents scroll, search and print. `) + `<w:hyperlink w:anchor="chapter-${last}"><w:r><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr>${t(`Go to chapter ${last}`)}</w:r></w:hyperlink>`),
+  ];
+  for (let c = 1; c <= chapters; c++) {
+    body.push(styled('Heading1', `<w:bookmarkStart w:id="${c}" w:name="chapter-${c}"/>` + run(`Chapter ${c}`) + `<w:bookmarkEnd w:id="${c}"/>`));
+    for (let i = 0; i < 8; i++) {
+      const text = `Chapter ${c}, paragraph ${i + 1}. ${LOREM[(c + i) % LOREM.length]}`;
+      // One word found nowhere else, far into the document (for search tests).
+      const needle = c === Math.ceil(chapters * 0.8) && i === 1 ? ' needle-wombat' : '';
+      body.push(p(run((i % 4 === 3 ? `${text} ${LOREM.join(' ')}` : text) + needle), '<w:jc w:val="both"/>'));
+    }
+    body.push(styled('Heading2', run(`Figures for chapter ${c}`)));
+    const rows = [['Item', 'Planned', 'Actual'], ...Array.from({ length: 6 }, (_, r) => [`Line ${c}.${r + 1}`, String(100 + ((c * 7 + r * 13) % 90)), String(95 + ((c * 11 + r * 5) % 99))])];
+    body.push(
+      `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((s) => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/>`).join('')}</w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="3120"/><w:gridCol w:w="3120"/><w:gridCol w:w="3120"/></w:tblGrid>${rows
+        .map((r, ri) => `<w:tr>${ri === 0 ? '<w:trPr><w:tblHeader/></w:trPr>' : ''}${r.map((v) => `<w:tc><w:tcPr><w:tcW w:w="3120" w:type="dxa"/></w:tcPr>${p(run(v, ri === 0 ? '<w:b/>' : ''))}</w:tc>`).join('')}</w:tr>`)
+        .join('')}</w:tbl>`,
+    );
+    for (let i = 0; i < 3; i++) body.push(listItem(1, 0, run(`Point ${i + 1} of chapter ${c}: ${LOREM[(c + i + 2) % LOREM.length].slice(0, 90)}`)));
+  }
+  const footer = `${XML}<w:ftr ${W}>${p(run('Page ') + field('PAGE', '1') + run(' of ') + field('NUMPAGES', '1'), '<w:pStyle w:val="Footer"/><w:jc w:val="center"/>')}</w:ftr>`;
+  const sect = `<w:sectPr><w:footerReference w:type="default" r:id="rIdFooter"/><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/><w:cols w:space="720"/></w:sectPr>`;
+  const rels = [
+    ['rIdStyles', 'styles', 'styles.xml'],
+    ['rIdNumbering', 'numbering', 'numbering.xml'],
+    ['rIdTheme', 'theme', 'theme/theme1.xml'],
+    ['rIdFooter', 'footer', 'footer1.xml'],
+  ];
+  const files = {
+    '[Content_Types].xml': `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/word/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>`,
+    '_rels/.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${OFFICE}/officeDocument" Target="word/document.xml"/></Relationships>`,
+    'word/document.xml': `${XML}<w:document ${W}><w:body>${body.join('')}${sect}</w:body></w:document>`,
+    'word/_rels/document.xml.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.map(([id, type, target]) => `<Relationship Id="${id}" Type="${OFFICE}/${type}" Target="${target}"/>`).join('')}</Relationships>`,
+    'word/styles.xml': STYLES,
+    'word/numbering.xml': NUMBERING,
+    'word/theme/theme1.xml': THEME,
+    'word/footer1.xml': footer,
+  };
+  return zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])));
+}

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 import { strToU8, zipSync } from 'fflate';
 import { buildSampleXlsx } from './xlsx-sample.mjs';
-import { buildReviewDocx, buildSampleDocx } from './docx-sample.mjs';
+import { buildLongDocx, buildReviewDocx, buildSampleDocx } from './docx-sample.mjs';
 import { buildLongPptx, buildMediaPptx, buildSamplePptx } from './pptx-sample.mjs';
 import { buildArchive, buildEml, buildNotebook } from './misc-samples.mjs';
 import { buildOdp, buildOds } from './odf-sample.mjs';
@@ -504,6 +504,7 @@ for (const name of CONVERTED) {
 // Feature-rich DOCX built from the WordprocessingML spec (see docx-sample.mjs).
 write('report.docx', buildSampleDocx({ chartPng: makeChartPng(600, 300), photoPng: makePng(480, 300) }));
 write('review.docx', buildReviewDocx());
+write('long.docx', buildLongDocx(120));
 
 // Feature-rich XLSX built from the SpreadsheetML spec (see xlsx-sample.mjs).
 write('budget.xlsx', buildSampleXlsx());

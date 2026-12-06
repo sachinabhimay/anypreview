@@ -125,6 +125,19 @@ test('PowerPoint, long deck: every slide prints, including those not drawn on sc
   noChrome(p);
 });
 
+test('Word, long document: every page prints, including those not drawn on screen', async ({ page }) => {
+  await open(page, 'long.docx');
+  const frames = await page.locator('.dp-docx__pages > .dp-docx__pagerow > .dp-docx__page').count();
+  expect(await page.locator('.dp-docx__page[data-drawn]').count()).toBeLessThan(12);
+  const p = await print(page);
+  expect(p.pages).toHaveLength(frames);
+  expect(p.pages[0]!.text).toContain('A long document');
+  expect(p.pages.some((pg) => pg.text.includes('needle-wombat'))).toBe(true);
+  expect(p.pages[frames - 1]!.text).toContain(`Page ${frames} of ${frames}`);
+  expect(p.pages.every((pg) => pg.w === 816 && pg.h === 1056)).toBe(true);
+  noChrome(p);
+});
+
 test('Spreadsheet: the sheet on screen, without headings, gridlines or selection', async ({ page }) => {
   await open(page, 'budget.xlsx');
   await page.locator('td[data-cell="3,0"]').click();
