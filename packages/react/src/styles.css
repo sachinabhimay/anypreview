@@ -1122,6 +1122,11 @@
   margin-top: 40px;
 }
 
+/* A run of blocks measured together: floats stay inside it, so runs measured side by side don't touch. */
+.dp-docx__measure-group {
+  display: flow-root;
+}
+
 /* Paragraph spacing is padding on this wrapper, so it adds up as in Word; floats may flow on into later blocks. */
 .dp-docx__block {
   display: block;

@@ -14,32 +14,12 @@ import { cloneForPrint, type PrintJob } from '../../print';
 import { useParsed } from '../../parse';
 import type { DocxOp, DocxPart, DocxRun } from '@anypreview/core/edit';
 import { applyEdits, caretLength, editableEntries, editKey, offsetAt, originalsOf, ParagraphEditor, useDocxEditing, useDocxEdits, type CommitAction, type DocxEditing, type EditKey, type EditableEntry, type Originals } from './editing';
-import { columnLayout, contentWidth, paginate, type Measurements, type PageItem, type PageModel } from './paginate';
-import { buildLongIndex, LONG_DOC, type LongIndex } from './long';
+import { columnLayout, contentWidth, type PageItem, type PageModel } from './paginate';
+import { MeasureCopy, useDocxLayout } from './measure';
 
 /** Width of the comment margin beside each page, and its gap. */
 const COMMENTS_WIDTH = 248;
 const COMMENTS_GAP = 16;
-
-/** Positions between lines of a paragraph where it can be cut, relative to its block box. */
-function lineCuts(block: HTMLElement): number[] {
-  const p = block.querySelector<HTMLElement>(':scope > p');
-  if (!p) return [];
-  const top = block.getBoundingClientRect().top;
-  const range = document.createRange();
-  range.selectNodeContents(p);
-  const rects = [...range.getClientRects()].filter((r) => r.height > 0).sort((a, b) => a.top - b.top);
-  // Group fragments into lines by vertical overlap.
-  const lines: Array<{ top: number; bottom: number }> = [];
-  for (const r of rects) {
-    const last = lines[lines.length - 1];
-    if (last && r.top < last.bottom - 2) last.bottom = Math.max(last.bottom, r.bottom);
-    else lines.push({ top: r.top, bottom: r.bottom });
-  }
-  const cuts: number[] = [];
-  for (let i = 0; i + 1 < lines.length; i++) cuts.push((lines[i]!.bottom + lines[i + 1]!.top) / 2 - top);
-  return cuts;
-}
 
 export default function DocxRenderer({ data, detection, zoom, options, onInfo, registerNavigation, editing }: RendererProps) {
   const { m } = useI18n();
@@ -96,11 +76,8 @@ interface OpenParagraph {
 
 function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDocument; edit?: DocxEditProps } & Pick<RendererProps, 'zoom' | 'onInfo' | 'registerNavigation'>) {
   const media = useMediaUrls(doc);
-  const measureRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  // Re-measure whenever web fonts finish loading: they change line breaks.
   const [fontEpoch, setFontEpoch] = useState(0);
-  const [layout, setLayout] = useState<{ epoch: number; doc: DocxDocument; pages: PageModel[]; long?: LongIndex }>();
 
   useEffect(() => {
     const fonts = document.fonts;
@@ -115,38 +92,15 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
     };
   }, []);
 
-  // Fonts loaded, or the text changed (an edit): measure and lay out again.
+  // Re-measure whenever web fonts finish loading: they change line breaks. Measured in slices (long documents never freeze the page); the previous layout stays until the new one is ready.
+  const { layout, slice, measureRef } = useDocxLayout(doc, fontEpoch);
+  // Fonts loaded, or the text changed (an edit): a new layout is on its way.
   const needsMeasure = layout?.epoch !== fontEpoch || layout?.doc !== doc;
   const [showComments, setShowComments] = useState(doc.comments.length > 0);
   const { m } = useI18n();
   const comments = useMemo(() => new Map(doc.comments.map((c) => [c.id, c])), [doc]);
-  const footnotes = useMemo(() => doc.notes.filter((n) => n.kind === 'footnote'), [doc]);
   const endnotes = useMemo(() => doc.notes.filter((n) => n.kind === 'endnote'), [doc]);
 
-  useLayoutEffect(() => {
-    if (!needsMeasure || !measureRef.current) return;
-    const root = measureRef.current;
-    const m: Measurements = { blocks: [], rows: new Map(), cuts: new Map(), notes: new Map(), refs: new Map() };
-    root.querySelectorAll<HTMLElement>('[data-measure-block]').forEach((el) => {
-      const key = el.dataset.measureBlock!;
-      const [si, bi] = key.split(':').map(Number) as [number, number];
-      (m.blocks[si] ??= [])[bi] = el.getBoundingClientRect().height;
-      const table = el.querySelector(':scope > table');
-      if (table) m.rows.set(key, [...table.querySelectorAll(':scope > tbody > tr')].map((tr) => tr.getBoundingClientRect().height));
-      else {
-        m.cuts.set(key, lineCuts(el));
-        const top = el.getBoundingClientRect().top;
-        const refs = [...el.querySelectorAll<HTMLElement>('[data-footnote]')].map((r) => ({ label: r.dataset.footnote!, y: r.getBoundingClientRect().top - top }));
-        if (refs.length) m.refs.set(key, refs);
-      }
-    });
-    root.querySelectorAll<HTMLElement>('[data-measure-note]').forEach((el) => m.notes.set(el.dataset.measureNote!, el.getBoundingClientRect().height));
-    const pages = paginate(doc, m);
-    // Long documents draw only the pages near the view: read what every page holds while the
-    // measured copy is still here.
-    const long = pages.length > LONG_DOC ? buildLongIndex(root, doc, pages) : undefined;
-    setLayout({ epoch: fontEpoch, doc, pages, long });
-  }, [needsMeasure, fontEpoch, doc]);
 
   // Fit modes use the widest page (plus the gutter around pages) and the first page's height.
   const natural = useMemo(() => {
@@ -358,24 +312,7 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
 
   return (
     <div ref={rootRef} className="dp-docx">
-      {needsMeasure && (
-        <DocxContext.Provider value={baseCtx}>
-          <div ref={measureRef} className="dp-docx__measure" aria-hidden>
-            {doc.sections.map((s, si) => (
-              <div key={si} className="dp-docx__flow" style={{ width: columnLayout(s).widths[0] }}>
-                {s.blocks.map((b, bi) => (b.type === 'pageBreak' ? null : <BlockBox key={bi} block={b} data-measure-block={`${si}:${bi}`} />))}
-              </div>
-            ))}
-            <div className="dp-docx__flow dp-docx__footnotes" style={{ width: noteWidth }}>
-              {footnotes.map((n) => (
-                <div key={n.label} data-measure-note={n.label}>
-                  <Blocks blocks={n.blocks} />
-                </div>
-              ))}
-            </div>
-          </div>
-        </DocxContext.Provider>
-      )}
+      <MeasureCopy slice={slice} ctx={baseCtx} measureRef={measureRef} noteWidth={noteWidth} />
       {doc.unsupported.length > 0 && <div className="dp-docx__notice">{m.notShownYet(doc.unsupported)}</div>}
       {doc.comments.length > 0 && (
         <div className="dp-subbar">
