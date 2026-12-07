@@ -238,7 +238,7 @@ export interface Messages {
   loadImages: string;
 
   // ---- unsupported ----
-  comingSoon: (format: 'xlsb' | 'doc' | 'xls' | 'ppt' | 'rtf' | 'epub') => string;
+  comingSoon: (format: 'xlsb' | 'doc' | 'xls' | 'ppt' | 'epub') => string;
   noPreview: string;
   fileLabel: string;
   detectedLabel: string;
@@ -475,7 +475,6 @@ export const en: Messages = {
         doc: 'legacy Word documents',
         xls: 'legacy Excel spreadsheets',
         ppt: 'legacy PowerPoint presentations',
-        rtf: 'RTF documents',
         epub: 'EPUB books',
       }[f]
     } are coming soon.`,

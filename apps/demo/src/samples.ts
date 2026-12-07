@@ -101,11 +101,15 @@ export const SAMPLE_GROUPS: SampleGroup[] = [
     ],
   },
   {
+    title: 'Rich Text',
+    samples: [
+      { file: 'rich.rtf', label: 'RTF', hint: 'lists, table, picture' },
+      { file: 'textutil.rtf', label: 'RTF from macOS' },
+    ],
+  },
+  {
     title: 'Office',
     status: 'next',
-    samples: [
-      { file: 'legacy.doc', label: 'Word 97 (DOC)' },
-      { file: 'rich.rtf', label: 'RTF' },
-    ],
+    samples: [{ file: 'legacy.doc', label: 'Word 97 (DOC)' }],
   },
 ];

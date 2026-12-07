@@ -13,6 +13,7 @@ import { buildLongDocx, buildReviewDocx, buildSampleDocx } from './docx-sample.m
 import { buildLongPptx, buildMediaPptx, buildSamplePptx } from './pptx-sample.mjs';
 import { buildArchive, buildEml, buildNotebook } from './misc-samples.mjs';
 import { buildOdp, buildOds } from './odf-sample.mjs';
+import { buildRichRtf } from './rtf-sample.mjs';
 import { readFileSync } from 'node:fs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -93,7 +94,7 @@ function makeChartPng(w, h) {
 
 const CONVERT = process.argv.includes('--convert');
 const convertedDir = join(dirname(fileURLToPath(import.meta.url)), 'converted');
-const CONVERTED = ['photo.jpg', 'animation-frame.gif', 'scan.tiff', 'iphone.heic', 'modern.avif', 'bitmap.bmp', 'textutil.docx', 'legacy.doc', 'open.odt', 'rich.rtf'];
+const CONVERTED = ['photo.jpg', 'animation-frame.gif', 'scan.tiff', 'iphone.heic', 'modern.avif', 'bitmap.bmp', 'textutil.docx', 'legacy.doc', 'open.odt', 'textutil.rtf'];
 
 const sips = tool('sips');
 if (CONVERT && sips) {
@@ -488,7 +489,7 @@ writeFileSync(officeHtml, `<html><body><h1>Quarterly report</h1><p>This document
 </body></html>`);
 const textutil = tool('textutil');
 if (CONVERT && textutil) {
-  for (const [fmt, name] of [['docx', 'textutil.docx'], ['doc', 'legacy.doc'], ['odt', 'open.odt'], ['rtf', 'rich.rtf']]) {
+  for (const [fmt, name] of [['docx', 'textutil.docx'], ['doc', 'legacy.doc'], ['odt', 'open.odt'], ['rtf', 'textutil.rtf']]) {
     execFileSync(textutil, ['-convert', fmt, officeHtml, '-output', join(out, name)]);
   }
 }
@@ -533,6 +534,9 @@ write('archive.zip', buildArchive({
   'reports/budget.xlsx': readFileSync(join(out, 'budget.xlsx')),
   'src/app.ts': readFileSync(join(out, 'app.ts')),
 }));
+
+// ---------- Rich Text Format, built from the RTF 1.9.1 spec (see rtf-sample.mjs) ----------
+write('rich.rtf', buildRichRtf({ png: makeChartPng(600, 300), pngWidth: 600, pngHeight: 300 }));
 
 // ---------- OpenDocument ----------
 write('budget.ods', buildOds());
