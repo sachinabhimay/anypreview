@@ -113,7 +113,8 @@ export function nextItems(items, { count = 3, area } = {}) {
   return sortItems(items.filter((i) => i.status === 'todo' && !i.owner && (!area || i.area === area) && !waitingOn(i, items).length)).slice(0, count);
 }
 
-const cell = (s) => String(s ?? '').replace(/\|/g, '\\|');
+/** Text for a Markdown table cell: backslashes and pipes escaped, line breaks flattened. */
+const cell = (s) => String(s ?? '').replace(/[\\|]/g, '\\$&').replace(/\s*\n\s*/g, ' ');
 
 /** A Markdown board: work in flight, what can start next, what waits, and counts. */
 export function board(items, { done = 10 } = {}) {

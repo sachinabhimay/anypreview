@@ -67,3 +67,8 @@ test('board shows work in flight and what is ready', () => {
   assert.match(md, /### Ready to start \(1\)\n[\s\S]*\| B \|/);
   assert.match(md, /### Waiting on other items \(1\)/);
 });
+
+test('board escapes backslashes and pipes in titles', () => {
+  const md = board([item('A', { title: 'a | b \\ c\nd' })]);
+  assert.ok(md.includes('| a \\| b \\\\ c d |'));
+});
