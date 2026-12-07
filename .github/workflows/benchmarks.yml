@@ -1,0 +1,70 @@
+name: Benchmarks
+
+# Manual only: never part of CI gating. Benchmarks the chosen branch against a base (main by
+# default) on the same runner, with the same files and the same runner script, and posts the
+# comparison to the run summary. Hosted runners are noisy: treat differences under ~15% as noise.
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'Base ref to compare against'
+        type: string
+        default: main
+      runs:
+        description: 'Runs per file'
+        type: string
+        default: '5'
+      only:
+        description: 'Formats or cases to run (e.g. pdf,docx-large); empty for all'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    name: Benchmark ${{ github.ref_name }} against ${{ inputs.base }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: head
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.base }}
+          path: base
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Install
+        run: |
+          (cd head && npm ci)
+          (cd base && npm ci)
+          (cd head && npx playwright install --with-deps chromium)
+      - name: Benchmark base
+        working-directory: head
+        env:
+          RUNS: ${{ inputs.runs }}
+          ONLY: ${{ inputs.only }}
+        run: node benchmarks/run.mjs --repo ../base --runs "$RUNS" ${ONLY:+--only "$ONLY"} --out ../base.json
+      - name: Benchmark head
+        working-directory: head
+        env:
+          RUNS: ${{ inputs.runs }}
+          ONLY: ${{ inputs.only }}
+        run: node benchmarks/run.mjs --runs "$RUNS" ${ONLY:+--only "$ONLY"} --out ../head.json
+      - name: Compare
+        working-directory: head
+        run: |
+          node benchmarks/compare.mjs ../base.json ../head.json >> "$GITHUB_STEP_SUMMARY"
+          { echo; echo '### Head'; echo; node benchmarks/report.mjs ../head.json; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmarks
+          path: |
+            base.json
+            head.json
+          retention-days: 30
