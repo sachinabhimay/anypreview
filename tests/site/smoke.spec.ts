@@ -94,3 +94,14 @@ test('editing guide renders', async ({ page }) => {
   await expect(page.locator('h1')).toHaveText(/Editing/);
   await expect(page.getByRole('heading', { name: 'Drafts' })).toBeVisible();
 });
+
+test('benchmarks page shows a results table per format, generated from the results file', async ({ page }) => {
+  await page.goto('/docs/benchmarks');
+  await expect(page.locator('h1')).toHaveText('Benchmarks');
+  const tables = page.locator('[data-benchmark] table');
+  await expect(tables).toHaveCount(7);
+  await expect(page.locator('[data-benchmark="pdf"] tbody tr')).toHaveCount(3);
+  await expect(page.locator('[data-benchmark="pdf"]')).toContainText('1,000 pages');
+  await expect(page.getByText(/Chromium \d+/).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Benchmarks' }).first()).toBeVisible();
+});
