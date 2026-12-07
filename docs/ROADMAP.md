@@ -90,11 +90,11 @@ Local Docker runs are paused until the library is stable. Test natively on the M
 | ✅ JSON: flat, windowed tree, parsed in a worker (every node expandable and searchable; 43 MB file: heap 34 MB instead of 47 MB, first rows 0.4 s later) | M |
 
 ### Editing (remaining)
-Opt-in editing with lossless saving is built: refactors R1–R8, E0 (sessions, undo, save, autosave), E1a (PDF forms), E1b (PDF annotations, without signatures), E2 (CSV/TSV), E3 (XLSX values and formulas), E4a and E4b (DOCX paragraph text, split/join, bold/italic/underline) and E5 (drafts). Detail in [editing/plan.md](editing/plan.md).
+Opt-in editing with lossless saving is built: refactors R1–R8, E0 (sessions, undo, save, autosave), E1a (PDF forms), E1b (PDF annotations and signatures), E2 (CSV/TSV), E3 (XLSX values and formulas), E4a and E4b (DOCX paragraph text, split/join, bold/italic/underline) and E5 (drafts). Detail in [editing/plan.md](editing/plan.md).
 
 | Item | Size |
 | --- | --- |
-| E1b: PDF signatures dialog (PR #23, in review) | S–M |
+| ✅ E1b: PDF signatures dialog (PR #23): Draw, Type, Upload, with a description used as alt text, placed like an image stamp and saved as an incremental update | S–M |
 | E4c: DOCX tracked changes view, then Suggesting mode (`w:ins` / `w:del`) | L |
 | E4d: DOCX add and reply to comments | M |
 | E3b: XLSX insert/delete rows and columns, formatting: now XE1–XE5 above | — |

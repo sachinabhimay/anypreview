@@ -131,6 +131,13 @@ function adoptStyles(): () => void {
   };
 }
 
+/** The parts of pdf.js's StampEditor that placing an image sets. */
+interface StampLike {
+  width: number;
+  height: number;
+  altTextData: { altText: string; decorative: boolean };
+}
+
 export interface PageEditorParts {
   pageDiv: HTMLElement;
   textLayerDiv: HTMLElement;
@@ -145,6 +152,13 @@ export interface PdfEditors {
   attachPage(pageIndex: number, parts: PageEditorParts): Promise<void>;
   setScale(scale: number): void;
   setColor(tool: PdfTool, color: string): void;
+  /**
+   * Put an image on the page most in view, as a stamp annotation (the Image tool and signatures
+   * both come here): centred in the visible part of the page, selected, ready to move, resize or
+   * delete. `altText` is saved as the image's description; `aspect` (height / width) sizes it to
+   * signature size instead of the image's own size.
+   */
+  placeImage(file: File, options?: { tool?: PdfTool; altText?: string; aspect?: number }): Promise<void>;
   undo(): void;
   redo(): void;
   onStates(fn: (s: EditorStates) => void): () => void;
@@ -217,6 +231,42 @@ export function createPdfEditors(doc: PDFDocumentProxy, container: HTMLElement, 
     setColor(tool, color) {
       const type = { highlight: AnnotationEditorParamsType.HIGHLIGHT_COLOR, freeText: AnnotationEditorParamsType.FREETEXT_COLOR, ink: AnnotationEditorParamsType.INK_COLOR }[tool as 'highlight' | 'freeText' | 'ink'];
       if (type !== undefined) ui.updateParams(type, color);
+    },
+    async placeImage(file, { tool = 'stamp', altText, aspect } = {}) {
+      await ui.updateMode(AnnotationEditorType.STAMP);
+      container.dataset.tool = tool;
+      const view = scroller.getBoundingClientRect();
+      let best: { layer: AnnotationEditorLayer; rect: DOMRect; area: number } | undefined;
+      for (const { layer, div } of pages.values()) {
+        if (!div.isConnected) continue;
+        const rect = div.getBoundingClientRect();
+        const area = Math.max(0, Math.min(rect.right, view.right) - Math.max(rect.left, view.left)) * Math.max(0, Math.min(rect.bottom, view.bottom) - Math.max(rect.top, view.top));
+        if (!best || area > best.area) best = { layer, rect, area };
+      }
+      if (!best) return;
+      const { layer, rect } = best;
+      // The centre of the page's visible part, in the layer's own (unrotated) coordinates, as
+      // pdf.js does when it pastes an image.
+      const cx = (Math.max(rect.left, view.left) + Math.min(rect.right, view.right)) / 2 - rect.left;
+      const cy = (Math.max(rect.top, view.top) + Math.min(rect.bottom, view.bottom)) / 2 - rect.top;
+      const rotated = (layer as unknown as { viewport: PageViewport }).viewport.rotation % 180 !== 0;
+      const [offsetX, offsetY] = rotated ? [cy, cx] : [cx, cy];
+      const editor = (layer as unknown as { createAndAddNewEditor(e: { offsetX: number; offsetY: number }, centered: boolean, data: object): StampLike | null }).createAndAddNewEditor({ offsetX, offsetY }, true, { bitmapFile: file });
+      if (!editor) return;
+      if (aspect && aspect > 0) {
+        // 30% of the page's width, at most a sixth of its height (fractions of the page, set
+        // before the image loads so pdf.js uses them instead of the image's own size).
+        const pageAspect = rect.width / rect.height;
+        let width = 0.3;
+        let height = width * aspect * pageAspect;
+        if (height > 1 / 6) {
+          width *= 1 / 6 / height;
+          height = 1 / 6;
+        }
+        editor.width = width;
+        editor.height = height;
+      }
+      if (altText) editor.altTextData = { altText, decorative: false };
     },
     undo: () => ui.undo(),
     redo: () => ui.redo(),

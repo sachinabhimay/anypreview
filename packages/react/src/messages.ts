@@ -97,6 +97,19 @@ export interface Messages {
   toolInk: string;
   toolStamp: string;
   toolSignature: string;
+  signatureTitle: string;
+  signatureDraw: string;
+  signatureType: string;
+  signatureUpload: string;
+  signatureDrawArea: string;
+  signatureClear: string;
+  signatureName: string;
+  signatureChooseImage: string;
+  signatureDescription: string;
+  signatureDescriptionHint: string;
+  signatureDefaultDescription: string;
+  signatureAdd: string;
+  cancel: string;
 
   // ---- search ----
   searchPlaceholder: string;
@@ -332,6 +345,19 @@ export const en: Messages = {
   toolInk: 'Draw',
   toolStamp: 'Image',
   toolSignature: 'Signature',
+  signatureTitle: 'Add signature',
+  signatureDraw: 'Draw',
+  signatureType: 'Type',
+  signatureUpload: 'Upload',
+  signatureDrawArea: 'Sign here with a mouse, pen or finger',
+  signatureClear: 'Clear',
+  signatureName: 'Name',
+  signatureChooseImage: 'Image of your signature',
+  signatureDescription: 'Description',
+  signatureDescriptionHint: 'Read out by screen readers and saved with the signature.',
+  signatureDefaultDescription: 'Signature',
+  signatureAdd: 'Add',
+  cancel: 'Cancel',
 
   searchPlaceholder: 'Find in document',
   searchStatus: (c, n) => `${c} of ${n}`,

@@ -997,3 +997,19 @@
 .dp-root .annotationEditorLayer .highlightEditor .editToolbar .buttons .colorPicker .dropdown button:is(:hover, :active, :focus-visible) > .swatch {
   outline: 2px solid var(--hover-outline-color);
 }
+
+.dp-root {
+  --lightningcss-light: initial;
+  --lightningcss-dark: ;
+}
+
+.dp-root[data-theme='dark'] {
+  --lightningcss-light: ;
+  --lightningcss-dark: initial;
+}
+
+/* The alt-text button opens pdf.js's alt-text dialog, which we do not ship (signatures get their
+   description in our signature dialog). Same selector as pdf.js's rule, so this later one wins. */
+:is(.dp-root .annotationEditorLayer :is(.freeTextEditor, .inkEditor, .stampEditor, .highlightEditor, .signatureEditor), .dp-root .textLayer) .editToolbar .buttons :is(.altText, .altText + .divider) {
+  display: none;
+}
