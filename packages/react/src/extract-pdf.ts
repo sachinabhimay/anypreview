@@ -6,8 +6,9 @@ import { assetUrls, getWorker, pageSearchText } from './renderers/pdf/worker';
 export async function pdfPageTexts(bytes: Uint8Array, pdf: PdfOptions | undefined, password: string | undefined): Promise<string[]> {
   // pdf.js transfers the buffer to its worker: copy so the caller's bytes stay usable.
   const task = getDocument({ worker: getWorker(pdf), password, ...assetUrls(pdf?.assetsUrl), data: bytes.slice() });
-  const doc = await task.promise;
   try {
+    // Destroyed in `finally` also when opening fails (wrong password, damaged file).
+    const doc = await task.promise;
     const texts: string[] = [];
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);
