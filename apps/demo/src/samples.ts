@@ -52,6 +52,7 @@ export const SAMPLE_GROUPS: SampleGroup[] = [
     title: 'Spreadsheets',
     samples: [
       { file: 'budget.xlsx', label: 'Excel (XLSX)', hint: '3 sheets, styles' },
+      { file: 'titles.xlsx', label: 'Excel titles', hint: 'text overflow' },
       { file: 'large.xlsx', label: 'Large workbook', hint: '100,000 rows' },
     ],
   },

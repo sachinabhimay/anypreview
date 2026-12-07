@@ -56,6 +56,8 @@ export function horizontalAlign(style: CellStyle, cell: Cell | undefined): CSSPr
     case 'fill':
       return 'left';
     case 'center':
+    // Center Across Selection is centred across its run by the overflow box (overflow.ts); a
+    // cell that can't overflow (a number, say) is centred in its own cell.
     case 'centerContinuous':
     case 'distributed':
       return 'center';
