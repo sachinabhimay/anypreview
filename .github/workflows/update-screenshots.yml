@@ -1,0 +1,298 @@
+name: Update screenshots
+
+# Manual only. Regenerates the Linux screenshot baselines of a branch in CI's Playwright container
+# and commits the changed ones (tests/visual/__screenshots__/<browser>/linux/*.png) back to that
+# branch, so intentional visual changes need no local Docker.
+#
+# How it keeps the write token away from the branch's code:
+#   prepare    checks the inputs and the branch (read-only token, runs nothing from the branch)
+#   snapshots  runs the branch's tests and uploads the changed PNGs (read-only token)
+#   commit     checks the uploaded files, commits them and pushes (contents: write; runs nothing
+#              from the branch: no npm, no scripts, only git and the shell below)
+#   ci         pushes made with the workflow token start no workflows, so it starts CI on the
+#              branch by hand (actions: write)
+# It refuses main, the default branch and protected branches, and pushes fast-forward only: if the
+# branch moved while the tests ran, nothing is pushed (run it again).
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch to update (a branch of this repository; never main)'
+        type: string
+        required: true
+      specs:
+        description: 'Optional: spec files or filters, space-separated (e.g. tests/visual/docx.spec.ts); empty for all'
+        type: string
+        default: ''
+      browsers:
+        description: 'Browsers, space- or comma-separated'
+        type: string
+        default: 'chromium firefox webkit'
+      dry_run:
+        description: 'Dry run: make the commit and show it, but push nothing'
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: update-screenshots-${{ inputs.branch }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Check the inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # read the branch
+    outputs:
+      sha: ${{ steps.branch.outputs.sha }}
+      browsers: ${{ steps.inputs.outputs.browsers }}
+      specs: ${{ steps.inputs.outputs.specs }}
+      image: ${{ steps.image.outputs.image }}
+    steps:
+      - id: inputs
+        name: Check the inputs
+        env:
+          BRANCH: ${{ inputs.branch }}
+          SPECS: ${{ inputs.specs }}
+          BROWSERS: ${{ inputs.browsers }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          # A plain branch name: no refs/ prefix, nothing a shell or git could read as an option.
+          [[ "$BRANCH" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$ ]] || fail "Not a branch name: '$BRANCH'"
+          git check-ref-format --branch "$BRANCH" >/dev/null || fail "Not a branch name: '$BRANCH'"
+          case "$BRANCH" in main | "$DEFAULT_BRANCH") fail "Refusing to push to $BRANCH: run it on a pull request's branch." ;; esac
+          # Spec files or filters: paths and words only, none starting with '-' (no Playwright options).
+          [[ "$SPECS" =~ ^[A-Za-z0-9._/\ -]*$ ]] || fail "Specs may hold only letters, digits, '.', '_', '/', '-' and spaces."
+          read -ra specs <<<"$SPECS"
+          for s in "${specs[@]}"; do [[ "$s" != -* ]] || fail "Specs are files or filters, not options: '$s'"; done
+          read -ra wanted <<<"${BROWSERS//,/ }"
+          list=()
+          for b in "${wanted[@]}"; do
+            case "$b" in chromium | firefox | webkit) ;; *) fail "Unknown browser '$b' (chromium, firefox, webkit)." ;; esac
+            [[ " ${list[*]} " == *" $b "* ]] || list+=("$b")
+          done
+          [ "${#list[@]}" -gt 0 ] || fail "No browser chosen."
+          echo "browsers=$(printf '%s\n' "${list[@]}" | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+          echo "specs=${specs[*]}" >> "$GITHUB_OUTPUT"
+      - id: branch
+        name: The branch exists here and is not protected
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ inputs.branch }}
+          REPO: ${{ github.repository }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          info=$(gh api "repos/$REPO/branches/$(jq -rn --arg b "$BRANCH" '$b|@uri')" --jq '[.commit.sha, .protected] | @tsv') ||
+            fail "No branch '$BRANCH' in $REPO (branches of forks cannot be updated: push it here, or update the baselines locally)."
+          read -r sha protected <<<"$info"
+          [ "$protected" = false ] || fail "Refusing to push to the protected branch '$BRANCH'."
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || fail "Unexpected commit id '$sha'."
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Branch $BRANCH at $sha" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.branch.outputs.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            package-lock.json
+            .github/workflows/ci.yml
+          sparse-checkout-cone-mode: false
+      - id: image
+        name: The branch's Playwright image (the one its CI uses)
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          v=$(jq -r '.packages["node_modules/@playwright/test"].version // empty' package-lock.json)
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Cannot read the @playwright/test version from the branch's package-lock.json ('$v')."
+          image="mcr.microsoft.com/playwright:v$v-noble"
+          grep -qF "$image" .github/workflows/ci.yml ||
+            fail "The branch's ci.yml does not use $image; update its playwright:v…-noble tags first."
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "Image $image" >> "$GITHUB_STEP_SUMMARY"
+
+  snapshots:
+    name: Screenshots (${{ matrix.browser }})
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read # read the branch
+    container:
+      # mcr.microsoft.com/playwright:v<the branch's exact @playwright/test version>-noble, the tag ci.yml uses.
+      image: ${{ needs.prepare.outputs.image }} # zizmor: ignore[unpinned-images] -- versioned tag, same as ci.yml
+      options: --ipc=host
+    env:
+      HOME: /root
+    strategy:
+      fail-fast: true
+      matrix:
+        browser: ${{ fromJSON(needs.prepare.outputs.browsers) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - run: npm ci
+      # Restore only: this job runs the branch's code, which must not write caches other branches restore.
+      - name: Restore the corpus cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: corpus/files
+          key: corpus-${{ hashFiles('corpus/manifest.json', 'corpus/lock.json') }}
+      - run: npm run corpus:fetch
+      - name: Run the tests, writing new baselines
+        env:
+          BROWSER: ${{ matrix.browser }}
+          SPECS: ${{ needs.prepare.outputs.specs }}
+        # Only screenshots that differ (or are missing) are written; other failures fail the run.
+        # SPECS was checked in prepare (words without a leading '-'), so it is split on purpose.
+        run: |
+          # shellcheck disable=SC2086
+          npx playwright test --project="$BROWSER" --update-snapshots=changed $SPECS
+      - name: Collect the changed baselines
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          out="$RUNNER_TEMP/baselines"
+          mkdir -p "$out"
+          n=0
+          while IFS= read -r -d '' f; do
+            case "$f" in *.png) ;; *) continue ;; esac
+            mkdir -p "$out/$(dirname "$f")"
+            cp "$f" "$out/$f"
+            echo "$f"
+            n=$((n + 1))
+          done < <(git ls-files -z --modified --others --exclude-standard -- "tests/visual/__screenshots__/$BROWSER/linux/")
+          echo "$n changed baselines for $BROWSER" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload the changed baselines
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: baselines-linux-${{ matrix.browser }}
+          path: ${{ runner.temp }}/baselines
+          if-no-files-found: ignore
+          include-hidden-files: false
+          retention-days: 7
+      - name: Upload report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: |
+            playwright-report
+            test-results
+          retention-days: 14
+
+  commit:
+    name: Commit the baselines${{ inputs.dry_run && ' (dry run)' || '' }}
+    needs: [prepare, snapshots]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # push the commit to the branch (the only job that can)
+    outputs:
+      pushed: ${{ steps.push.outputs.pushed }}
+    steps:
+      # The tested commit. Its files are only read and committed here, never run.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          # The token is handed to the push step alone.
+          persist-credentials: false
+      - name: Download the changed baselines
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: baselines-linux-*
+          # Each artifact holds tests/visual/__screenshots__/<its browser>/linux/…, so they merge without clashing.
+          merge-multiple: true
+          path: ${{ runner.temp }}/baselines
+      - name: Check and copy them into the branch
+        id: copy
+        env:
+          BROWSERS: ${{ needs.prepare.outputs.browsers }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          src="$RUNNER_TEMP/baselines"
+          mkdir -p "$src"
+          # Only regular files and directories: no links of any kind.
+          odd=$(find "$src" ! -type f ! -type d -print -quit)
+          [ -z "$odd" ] || fail "Not a regular file: $odd"
+          png=$(printf '\x89PNG\r\n\x1a\n' | od -An -tx1)
+          : > "$RUNNER_TEMP/files"
+          while IFS= read -r -d '' file; do
+            f=${file#"$src"/}
+            # A PNG under the Linux baselines of a browser this run tested, and nothing else.
+            [[ "$f" =~ ^tests/visual/__screenshots__/(chromium|firefox|webkit)/linux/([A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\.png$ ]] ||
+              fail "Unexpected file in the artifacts: $f"
+            jq -e --arg b "${BASH_REMATCH[1]}" 'any(.[]; . == $b)' <<<"$BROWSERS" >/dev/null || fail "A browser this run did not test: $f"
+            [[ "$f" != *..* ]] || fail "Unexpected path: $f"
+            [ "$(head -c 8 "$file" | od -An -tx1)" = "$png" ] || fail "Not a PNG: $f"
+            mkdir -p "$(dirname "$f")"
+            cp "$file" "$f"
+            printf '%s\0' "$f" >> "$RUNNER_TEMP/files"
+          done < <(find "$src" -type f -print0 | sort -z)
+      - name: Commit
+        env:
+          BRANCH: ${{ inputs.branch }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BROWSERS: ${{ needs.prepare.outputs.browsers }}
+          SPECS: ${{ needs.prepare.outputs.specs }}
+        run: |
+          if [ -s "$RUNNER_TEMP/files" ]; then xargs -0 git add -- < "$RUNNER_TEMP/files"; fi
+          if git diff --cached --quiet; then
+            echo "No Linux baseline changed: nothing to commit." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          browsers=$(jq -r 'join(", ")' <<<"$BROWSERS")
+          git commit --quiet --no-verify \
+            -m "Update Linux screenshot baselines ($browsers)" \
+            -m "Regenerated in CI's Playwright container by the Update screenshots workflow for ${SHA:0:12}${SPECS:+ (specs: $SPECS)}." \
+            -m "Run: $RUN_URL"
+          {
+            echo '### Commit'
+            echo '```'
+            git show --stat --format='%h %s' HEAD
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Push
+        id: push
+        if: ${{ !inputs.dry_run }}
+        env:
+          BRANCH: ${{ inputs.branch }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+          TOKEN: ${{ github.token }}
+          SERVER: ${{ github.server_url }}
+        run: |
+          if [ "$(git rev-parse HEAD)" = "$SHA" ]; then echo "pushed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          # Fast-forward only: if the branch moved since the tests ran, this is refused.
+          git -c "http.$SERVER/.extraheader=$auth" push origin "HEAD:refs/heads/$BRANCH" || {
+            echo "::error::Could not push to $BRANCH (did it move since the run started? Run the workflow again.)"
+            exit 1
+          }
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+          echo "Pushed $(git rev-parse --short HEAD) to $BRANCH." >> "$GITHUB_STEP_SUMMARY"
+
+  ci:
+    name: Start CI on the branch
+    needs: commit
+    if: needs.commit.outputs.pushed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # start ci.yml on the branch
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ inputs.branch }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh workflow run ci.yml --repo "$REPO" --ref "$BRANCH"
+          echo "Started CI on $BRANCH (a push by this workflow starts none by itself)." >> "$GITHUB_STEP_SUMMARY"

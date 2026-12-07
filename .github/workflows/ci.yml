@@ -74,6 +74,7 @@ jobs:
       - run: npm run lint
       - run: npm run plan -- check
       - run: npm run test:plan
+      - run: npm run test:workflows
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
