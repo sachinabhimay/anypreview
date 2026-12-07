@@ -1,16 +1,21 @@
+import { createRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { type Block, type DocxComment, type DocxDocument } from '@anypreview/core';
-import type { RendererProps } from '../../types';
+import type { RendererProps, ThumbnailProvider } from '../../types';
 import { BlockBox, Blocks, DocxContext, TableView, type DocxRenderContext } from './blocks';
 import { useBlobUrls } from '../../useObjectUrl';
 import { useFitScale, usePageTracking } from '../../fit';
 import { domOutline, domThumbnails, pageIndexOf } from '../../outline';
-import { useI18n } from '../../messages';
+import { I18nContext, useI18n, type I18n } from '../../messages';
+import { useNearBlocks } from '../../virtual';
+import { collectText } from '../../search';
 import { cloneForPrint, type PrintJob } from '../../print';
 import { useParsed } from '../../parse';
 import type { DocxOp, DocxPart, DocxRun } from '@anypreview/core/edit';
 import { applyEdits, caretLength, editableEntries, editKey, offsetAt, originalsOf, ParagraphEditor, useDocxEditing, useDocxEdits, type CommitAction, type DocxEditing, type EditKey, type EditableEntry, type Originals } from './editing';
 import { columnLayout, contentWidth, paginate, type Measurements, type PageItem, type PageModel } from './paginate';
+import { buildLongIndex, LONG_DOC, type LongIndex } from './long';
 
 /** Width of the comment margin beside each page, and its gap. */
 const COMMENTS_WIDTH = 248;
@@ -95,7 +100,7 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
   const rootRef = useRef<HTMLDivElement>(null);
   // Re-measure whenever web fonts finish loading: they change line breaks.
   const [fontEpoch, setFontEpoch] = useState(0);
-  const [layout, setLayout] = useState<{ epoch: number; doc: DocxDocument; pages: PageModel[] }>();
+  const [layout, setLayout] = useState<{ epoch: number; doc: DocxDocument; pages: PageModel[]; long?: LongIndex }>();
 
   useEffect(() => {
     const fonts = document.fonts;
@@ -136,7 +141,11 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
       }
     });
     root.querySelectorAll<HTMLElement>('[data-measure-note]').forEach((el) => m.notes.set(el.dataset.measureNote!, el.getBoundingClientRect().height));
-    setLayout({ epoch: fontEpoch, doc, pages: paginate(doc, m) });
+    const pages = paginate(doc, m);
+    // Long documents draw only the pages near the view: read what every page holds while the
+    // measured copy is still here.
+    const long = pages.length > LONG_DOC ? buildLongIndex(root, doc, pages) : undefined;
+    setLayout({ epoch: fontEpoch, doc, pages, long });
   }, [needsMeasure, fontEpoch, doc]);
 
   // Fit modes use the widest page (plus the gutter around pages) and the first page's height.
@@ -165,10 +174,36 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
   const pages = layout?.pages;
   usePageTracking(rootRef, '.dp-docx__page', pages?.length ?? 0, onInfo, registerNavigation, 'page');
 
-  // Headings make the outline; laid-out pages make the thumbnails. Both follow re-layouts.
+  // Long documents: only pages within two screens of the view are drawn; the others keep their frame.
+  const long = layout?.long;
+  const longRef = useRef(long);
+  longRef.current = long;
+  const near = useNearBlocks(pagesRef, long ? (pages?.length ?? 0) : 0, '200%', 2);
+  const i18n = useI18n();
+
+  // Headings make the outline; laid-out pages make the thumbnails. Both follow re-layouts. Long
+  // documents take them, and a search index, from what was read at layout time instead.
   useEffect(() => {
     const root = pagesRef.current;
     if (!root || !pages) return;
+    if (long && layout) {
+      // Off-screen pages (thumbnails, printing) use the current context when they are drawn.
+      const ctx = () => ({ ...ctxRef.current!, pageCount: pages.length });
+      const notes = () => root.querySelector<HTMLElement>('.dp-docx__notes');
+      onInfo?.({
+        outline: long.outline,
+        thumbnails: modelThumbnails(layout.doc, pages, ctx, i18n),
+        print: () => renderedPrintJob(layout.doc, pages, ctx, i18n, notes()),
+        searchIndex: {
+          // Every page, then the endnotes (always drawn) as one more unit.
+          units: pages.length + (notes() ? 1 : 0),
+          text: (u) => (u < pages.length ? long.texts[u] : collectText(notes()!).text),
+          element: (u) => (u < pages.length ? root.querySelector(`[data-block="${u}"] > .dp-docx__page[data-drawn]`) : notes()),
+          reveal: (u) => (u < pages.length ? root.querySelector(`[data-block="${u}"]`) : notes())?.scrollIntoView({ block: 'start' }),
+        },
+      });
+      return () => onInfo?.({ searchIndex: undefined });
+    }
     const heads: HTMLElement[] = [];
     for (const el of root.querySelectorAll<HTMLElement>('.dp-docx__page [role="heading"]')) {
       if (el.closest('.dp-docx__header, .dp-docx__footer, .dp-docx__footnotes')) continue;
@@ -182,14 +217,30 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
       thumbnails: domThumbnails(root, '.dp-docx__page', pages.length),
       print: () => docxPrintJob(root),
     });
-  }, [pages, onInfo]);
+    return undefined;
+  }, [pages, onInfo, long, layout, i18n]);
 
   const onInternalLink = useCallback((anchor: string) => {
     const root = rootRef.current?.querySelector('.dp-docx__pages');
-    const target =
+    const find = () =>
       root?.querySelector<HTMLElement>(`[id="${CSS.escape(anchor)}"]`) ??
       [...(root?.querySelectorAll<HTMLElement>('[data-anchor]') ?? [])].find((el) => el.dataset.anchor!.split(' ').includes(anchor));
-    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const target = find();
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    // Long documents: the target's page may not be drawn. Go to the page, then to the target once it draws.
+    const page = longRef.current?.anchors.get(anchor);
+    if (page === undefined || !root) return;
+    root.querySelector(`[data-block="${page}"]`)?.scrollIntoView({ block: 'start' });
+    let tries = 0;
+    const settle = () => {
+      const el = find();
+      if (el) el.scrollIntoView({ block: 'start' });
+      else if (++tries < 30) requestAnimationFrame(settle);
+    };
+    requestAnimationFrame(settle);
   }, []);
 
   const baseCtx: DocxRenderContext = {
@@ -200,6 +251,8 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
     onInternalLink,
     layoutEpoch: fontEpoch,
   };
+  const ctxRef = useRef<DocxRenderContext>(undefined);
+  ctxRef.current = baseCtx;
   const noteWidth = contentWidth(doc.sections[0]!);
 
   // ---- editing: a paragraph opens in an editor over the page ----
@@ -345,7 +398,7 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
         >
           {pages.map((page, pi) => (
             <DocxContext.Provider key={pi} value={{ ...baseCtx, pageNumber: pi + 1 }}>
-              <Page doc={layout!.doc} page={page} comments={showComments ? comments : undefined} />
+              <Page doc={layout!.doc} page={page} comments={showComments ? comments : undefined} block={long ? pi : undefined} drawn={!long || near.has(pi)} />
             </DocxContext.Provider>
           ))}
           {open && edit && editable.get(open.key) && (
@@ -414,7 +467,70 @@ function docxPrintJob(root: HTMLElement): PrintJob {
   return { pages };
 }
 
-function Page({ doc, page, comments }: { doc: DocxDocument; page: PageModel; comments?: Map<string, DocxComment> }) {
+/**
+ * One page at its paper size. In long documents (`block` set) a page far from the view is not drawn
+ * (`drawn` false): its frame keeps the page's size and label, and its comment margin's width.
+ */
+/** Pages drawn outside the page list (thumbnails, printing), with the viewer's contexts. */
+function OffscreenPages({ doc, pages, indexes, ctx, i18n }: { doc: DocxDocument; pages: PageModel[]; indexes: number[]; ctx: DocxRenderContext; i18n: I18n }) {
+  return (
+    <I18nContext.Provider value={i18n}>
+      {indexes.map((i) => (
+        <DocxContext.Provider key={i} value={{ ...ctx, pageNumber: i + 1 }}>
+          <Page doc={doc} page={pages[i]!} />
+        </DocxContext.Provider>
+      ))}
+    </I18nContext.Provider>
+  );
+}
+
+const pageSize = (doc: DocxDocument, page: PageModel) => doc.sections[page.section]!.page;
+
+/** Thumbnails drawn from the layout, so pages that are not drawn in the list get one too. */
+function modelThumbnails(doc: DocxDocument, pages: PageModel[], ctx: () => DocxRenderContext, i18n: I18n): ThumbnailProvider {
+  return {
+    count: pages.length,
+    aspect: (i) => {
+      const p = pages[i] && pageSize(doc, pages[i]);
+      return p ? p.height / p.width : 1.294;
+    },
+    render: (i, container, width) => {
+      const page = pages[i];
+      if (!page) return;
+      const { width: w, height: h } = pageSize(doc, page);
+      const s = width / w;
+      const host = document.createElement('div');
+      host.setAttribute('aria-hidden', 'true');
+      host.style.cssText = `width:${w * s}px;height:${h * s}px;overflow:hidden`;
+      const inner = document.createElement('div');
+      inner.className = 'dp-docx__pages';
+      inner.style.cssText = `transform:scale(${s});transform-origin:top left;padding:0;gap:0`;
+      host.appendChild(inner);
+      container.appendChild(host);
+      const root = createRoot(inner);
+      root.render(<OffscreenPages doc={doc} pages={pages} indexes={[i]} ctx={ctx()} i18n={i18n} />);
+      return () => {
+        host.remove();
+        // The sidebar may drop a thumbnail while React is rendering; unmount once that is done.
+        setTimeout(() => root.unmount(), 0);
+      };
+    },
+  };
+}
+
+/** Every page drawn off screen for printing (long documents do not have them all drawn). */
+function renderedPrintJob(doc: DocxDocument, pages: PageModel[], ctx: () => DocxRenderContext, i18n: I18n, notes: HTMLElement | null): PrintJob {
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  flushSync(() => root.render(<OffscreenPages doc={doc} pages={pages} indexes={pages.map((_, i) => i)} ctx={ctx()} i18n={i18n} />));
+  // The endnotes are always drawn in the list; print them after the pages, as for short documents.
+  if (notes) host.appendChild(notes.cloneNode(true));
+  const job = docxPrintJob(host);
+  root.unmount();
+  return job;
+}
+
+function Page({ doc, page, comments, block, drawn = true }: { doc: DocxDocument; page: PageModel; comments?: Map<string, DocxComment>; block?: number; drawn?: boolean }) {
   const pageRef = useRef<HTMLDivElement>(null);
   const { pageNumber, pageCount } = useContext(DocxContext);
   const { m } = useI18n();
@@ -430,12 +546,25 @@ function Page({ doc, page, comments }: { doc: DocxDocument; page: PageModel; com
     backgroundColor: doc.background,
   };
   const notes = page.footnotes.map((l) => doc.notes.find((n) => n.kind === 'footnote' && n.label === l)).filter((n) => !!n);
+  const rowStyle: CSSProperties = { contentVisibility: 'auto', containIntrinsicSize: `auto ${setup.width}px auto ${setup.height}px` };
+  const label = m.pageLabel(pageNumber, pageCount);
+  if (!drawn) {
+    return (
+      <div className="dp-docx__pagerow" data-block={block} style={rowStyle}>
+        <div className="dp-docx__page" style={style} role="region" aria-label={label} />
+        {comments && <aside className="dp-docx__comments" style={{ width: COMMENTS_WIDTH, marginLeft: COMMENTS_GAP }} aria-hidden />}
+      </div>
+    );
+  }
+  // Long documents search every page from text read at layout time, which leaves headers and
+  // footers out (they repeat on every page); the drawn pages match it.
+  const skip = block !== undefined || undefined;
   return (
-    // Off-screen pages skip layout and paint (they stay in the DOM for search, copy and print).
-    <div className="dp-docx__pagerow" style={{ contentVisibility: 'auto', containIntrinsicSize: `auto ${setup.width}px auto ${setup.height}px` }}>
-    <div ref={pageRef} className="dp-docx__page" style={style} role="region" aria-label={m.pageLabel(pageNumber, pageCount)}>
+    // Off-screen pages skip layout and paint (short documents keep them in the DOM for search, copy and print).
+    <div className="dp-docx__pagerow" data-block={block} style={rowStyle}>
+    <div ref={pageRef} className="dp-docx__page" style={style} role="region" aria-label={label} data-drawn={skip}>
       {header && (
-        <div className="dp-docx__header" style={{ top: setup.headerDistance, left: setup.marginLeft, right: setup.marginRight }}>
+        <div className="dp-docx__header" data-search-skip={skip} style={{ top: setup.headerDistance, left: setup.marginLeft, right: setup.marginRight }}>
           <Blocks blocks={header} />
         </div>
       )}
@@ -468,7 +597,7 @@ function Page({ doc, page, comments }: { doc: DocxDocument; page: PageModel; com
         </div>
       )}
       {footer && (
-        <div className="dp-docx__footer" style={{ bottom: setup.footerDistance, left: setup.marginLeft, right: setup.marginRight }}>
+        <div className="dp-docx__footer" data-search-skip={skip} style={{ bottom: setup.footerDistance, left: setup.marginLeft, right: setup.marginRight }}>
           <Blocks blocks={footer} />
         </div>
       )}
