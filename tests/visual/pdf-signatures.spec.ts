@@ -143,6 +143,9 @@ test('upload: an image file becomes the signature', async ({ page }) => {
   await openEditing(page);
   await tool(page, 'Signature').click();
   await dialog(page).getByRole('tab', { name: 'Upload' }).click();
+  // Only raster images are taken (they are redrawn as a PNG); anything else leaves Add disabled.
+  await dialog(page).getByLabel('Image of your signature').setInputFiles({ name: 'sig.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>') });
+  await expect(dialog(page).getByRole('button', { name: 'Add' })).toBeDisabled();
   await dialog(page).getByLabel('Image of your signature').setInputFiles(join(samples, 'landscape.png'));
   await expect(dialog(page).locator('img')).toBeVisible();
   await dialog(page).getByRole('textbox', { name: 'Description' }).fill('Company seal');

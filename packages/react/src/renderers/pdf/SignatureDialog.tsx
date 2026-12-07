@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useI18n } from '../../messages';
 
-/** A signature ready to place: a PNG (or the uploaded image), its description and shape. */
+/** A signature ready to place: a PNG, its description and shape. */
 export interface SignatureResult {
   file: File;
   description: string;
@@ -18,7 +18,10 @@ const INK = '#1a1a1a';
 const STROKE = 2.5;
 /** Signatures are drawn at this multiple of their CSS size, so they stay sharp when zoomed. */
 const EXPORT_SCALE = 3;
-const UPLOAD_TYPES = 'image/png,image/jpeg,image/webp,image/svg+xml';
+/** Raster images only: they are decoded and redrawn as a PNG before use. */
+const UPLOAD_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+/** Longest side of an uploaded signature after redrawing; plenty for a signature on a page. */
+const UPLOAD_MAX = 1600;
 
 type Point = [number, number];
 
@@ -33,7 +36,7 @@ export function SignatureDialog({ onDone, onCancel }: { onDone: (s: SignatureRes
   const [tab, setTab] = useState<Tab>('draw');
   const [strokes, setStrokes] = useState<Point[][]>([]);
   const [name, setName] = useState('');
-  const [upload, setUpload] = useState<{ file: File; url: string; aspect: number }>();
+  const [upload, setUpload] = useState<{ file: File; preview: string; aspect: number }>();
   const [description, setDescription] = useState('');
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
   const done = useRef(false);
@@ -43,7 +46,6 @@ export function SignatureDialog({ onDone, onCancel }: { onDone: (s: SignatureRes
     if (d && !d.open) d.showModal();
     return () => d?.close();
   }, []);
-  useEffect(() => () => upload && URL.revokeObjectURL(upload.url), [upload]);
 
   const labels: Record<Tab, string> = { draw: m.signatureDraw, type: m.signatureType, upload: m.signatureUpload };
   const ready = tab === 'draw' ? strokes.length > 0 : tab === 'type' ? name.trim() !== '' : !!upload;
@@ -130,19 +132,15 @@ export function SignatureDialog({ onDone, onCancel }: { onDone: (s: SignatureRes
                 <span>{m.signatureChooseImage}</span>
                 <input
                   type="file"
-                  accept={UPLOAD_TYPES}
+                  accept={UPLOAD_TYPES.join(',')}
                   onChange={(e) => {
                     const file = e.target.files?.[0];
-                    if (!file) return;
-                    const url = URL.createObjectURL(file);
-                    const img = new Image();
-                    img.onload = () => setUpload({ file, url, aspect: img.naturalWidth ? img.naturalHeight / img.naturalWidth : 1 / 3 });
-                    img.onerror = () => URL.revokeObjectURL(url);
-                    img.src = url;
+                    setUpload(undefined);
+                    if (file) void uploadedImage(file).then(setUpload);
                   }}
                 />
               </label>
-              <div className="dp-sigdialog__paper">{upload && <img src={upload.url} alt="" />}</div>
+              <div className="dp-sigdialog__paper">{upload && <img src={upload.preview} alt="" />}</div>
             </>
           )}
         </div>
@@ -260,9 +258,27 @@ function strokePaths(ctx: CanvasRenderingContext2D, strokes: Point[][]) {
  * seconds, and a signature is small.
  */
 function toPng(canvas: HTMLCanvasElement, name: string, cssWidth: number, cssHeight: number) {
-  const base64 = canvas.toDataURL('image/png').split(',')[1] ?? '';
-  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-  return { file: new File([bytes], name, { type: 'image/png' }), aspect: cssHeight / cssWidth };
+  const dataUrl = canvas.toDataURL('image/png');
+  const bytes = Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+  return { file: new File([bytes], name, { type: 'image/png' }), aspect: cssHeight / cssWidth, dataUrl };
+}
+
+/**
+ * An uploaded image, decoded (never loaded from a URL) and redrawn as a PNG no larger than
+ * UPLOAD_MAX: the same PNG is the preview and the stamp. Undefined if it is not a supported image.
+ */
+async function uploadedImage(file: File) {
+  if (!UPLOAD_TYPES.includes(file.type)) return undefined;
+  const bitmap = await createImageBitmap(file).catch(() => undefined);
+  if (!bitmap?.width || !bitmap.height) return undefined;
+  const scale = Math.min(1, UPLOAD_MAX / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const { file: png, aspect, dataUrl } = toPng(canvas, 'signature.png', canvas.width, canvas.height);
+  return { file: png, aspect, preview: dataUrl };
 }
 
 /** The drawing, cropped to its strokes, on a transparent background. */
