@@ -33,7 +33,8 @@ Published: `@anypreview/core` and `@anypreview/react` 0.4.1 on npm, released fro
 | ✅ Very wide sheets: columns windowed too (all 16,384 columns reachable; only those near the view are mounted; keys, search and links reach the rest) | M |
 | ✅ Highlight large code files in a worker, block by block (250 KB file: colours in 0.6 s instead of 1.4 s, no main-thread freeze over 50 ms instead of 0.4 s) | M |
 | ✅ Word: unmount far pages in long documents (181 pages: 705 elements instead of 19,660, heap 44 MB instead of 78 MB). Pagination itself takes 1–2 ms even at 721 pages, so it stays on the main thread | L |
-| Word: measure in chunks across frames and show the first pages sooner (721 pages: two freezes of about 0.4–0.6 s remain, from rendering and reading the measured copy) | M |
+| ✅ Word: measure in slices of about 40 ms, yielding between them; only the current slice is in the measured copy, and paragraphs cut across pages are drawn again to find their cut points (721 pages: longest freeze 85 ms instead of 479 ms, first page in 1.0 s instead of 1.17 s; 181 pages: 90 ms instead of 130 ms) | M |
+| Word: floating pictures that reach past the bottom of the page (the paginator counts a paragraph's own height, not a float hanging below it, so the page grows) | M |
 | ✅ PowerPoint: unmount far slides in very long decks (200 slides: 765 elements instead of 6,841, heap 8 MB instead of 23 MB) | S |
 | ✅ JSON: flat, windowed tree, parsed in a worker (every node expandable and searchable; 43 MB file: heap 34 MB instead of 47 MB, first rows 0.4 s later) | M |
 
@@ -51,10 +52,10 @@ Opt-in editing with lossless saving is built: refactors R1–R8, E0 (sessions, u
 ### 3. Phase 4: benchmarks and optimisation
 | Item | Size |
 | --- | --- |
-| Benchmark suite by size per format (time to first content, scroll smoothness, peak memory, bundle size), with comparisons | L |
+| ✅ Benchmark suite by size per format (time to first content, idle, scroll smoothness, peak heap), with comparisons between two runs and a manual workflow: `npm run bench`, results in [benchmarks.md](benchmarks.md). Bundle size is its own item below | L |
 | Decide React vs direct DOM/canvas for the heaviest views, and WebAssembly only where profiling shows a hot spot | M |
 | ✅ Per-format bundle-size budgets in CI (`npm run size`, `scripts/bundle-size/budgets.json`; table in the CI job summary) | S |
-| Benchmarks page on the docs site | S |
+| ✅ Benchmarks page on the docs site (`/docs/benchmarks`, tables generated from `benchmarks/baseline.json`) | S |
 | 1.0 release with a written deprecation policy | S |
 
 ### 4. Held for later
@@ -250,7 +251,7 @@ Goal: opening a 1,000-page PDF, a 500-page Word file, a 300-slide deck or a 1,00
 | Format | Approach |
 | --- | --- |
 | PDF | ✅ Pages drawn only within ~1.5 screens of the view, distant ones release canvas and text layer; real page sizes and text read in a background pass; search over a text index (works for undrawn pages). ✅ Large PDFs from a URL are read in pieces with range requests (own pdf.js range transport reusing the detected head bytes; text read on first search). |
-| DOCX | ✅ (first step) Off-screen pages skip layout and paint (`content-visibility`) while staying searchable. ✅ Documents of more than 30 pages draw only the pages near the view. Still to do: measure in chunks. |
+| DOCX | ✅ (first step) Off-screen pages skip layout and paint (`content-visibility`) while staying searchable. ✅ Documents of more than 30 pages draw only the pages near the view. ✅ Measured in slices of about 40 ms. Still to do: floats that reach past the page bottom. |
 | PPTX | ✅ Off-screen slides skip layout and paint; decks over 30 slides draw only the slides within two screens of the view (thumbnails, printing and search work from the model). |
 | XLSX / CSV | CSV ✅ windowed rows (blocks of 200, fixed column widths measured from a sample, search index over every row, up to 1M rows). XLSX ✅ row windowing (blocks of ~100 rows that never split merges, frozen rows always mounted, exact placeholder heights, scroll-to-row for keyboard / links / search, search index over cell text). ✅ Streaming sheetData reader: rows and cells are read straight from the XML text (no element tree) and cells carry no empty keys — a 100,000-row × 8-column workbook peaks at +163 MB while parsing instead of +736 MB, keeps 107 MB instead of 128 MB, parses in 0.7 s instead of 0.9 s, and the browser heap after opening is 188 MB instead of 521 MB. ✅ Parsed in the worker, one sheet at a time (a three-sheet, 100,000-row workbook shows its first sheet in 0.5 s instead of 0.94 s), cells packed into typed arrays (`CellStore`). ✅ Very wide sheets: columns are windowed as well (frozen columns always mounted, windows never split merges); a 3,000-column sheet mounts under 200 columns. |
 | Text / code | ✅ Plain view windowed by blocks of 500 lines (line numbers, search index, full-text print). ✅ Large files (over 64 KB) highlighted in a worker, 500 lines at a time, carrying the grammar state from block to block; the worker holds only Shiki's core (166 KB) and gets the one grammar it needs from the page. |

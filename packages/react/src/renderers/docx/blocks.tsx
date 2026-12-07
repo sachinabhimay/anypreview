@@ -173,7 +173,9 @@ function InlineView({ inline }: { inline: Inline }): ReactNode {
     case 'image': {
       const src = ctx.media.get(inline.src);
       return src ? (
-        <img className="dp-docx__img" src={src} alt={inline.alt ?? ''} width={inline.width} height={inline.height} style={floatCss(inline.wrap)} draggable={false} />
+        // The size in the file decides the shape (Word stretches pictures to it), loaded or not:
+        // otherwise a picture measured before it loads would take a different height when drawn.
+        <img className="dp-docx__img" src={src} alt={inline.alt ?? ''} width={inline.width} height={inline.height} style={{ ...floatCss(inline.wrap), aspectRatio: inline.width && inline.height ? `${inline.width} / ${inline.height}` : undefined }} draggable={false} />
       ) : null;
     }
     case 'placeholder':

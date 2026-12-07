@@ -4,6 +4,7 @@
 #
 #   text only (docs/, *.md, changesets, licence and community files)  → nothing heavy
 #   the docs site (apps/site/)                                         → checks + site
+#   the benchmark suite (benchmarks/, its manual workflow)              → checks
 #   anything else (library, tests, demo, lockfile, workflows, …)       → everything
 set -euo pipefail
 
@@ -14,6 +15,7 @@ while IFS= read -r f; do
     docs/* | *.md | .changeset/* | LICENSE | packages/*/LICENSE | .editorconfig | .gitguardian.yaml \
       | .github/ISSUE_TEMPLATE/* | .github/CODEOWNERS | .github/FUNDING.yml | .github/pull_request_template.md) ;;
     apps/site/*) checks=true site=true ;;
+    benchmarks/* | .github/workflows/benchmarks.yml) checks=true ;;
     *) checks=true site=true visual=true ;;
   esac
 done
