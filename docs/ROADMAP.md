@@ -7,9 +7,56 @@ Where the project stands and what comes next, in the order agreed:
 Sizes are rough: **S** ≈ a day, **M** ≈ a few days, **L** ≈ a week or more.
 Every item ships with sample files in the demo, parser tests, and a browser check.
 
-## Pending now (updated 6 Dec 2026)
+## Pending now (updated 7 Dec 2026)
 
-Published: `@anypreview/core` and `@anypreview/react` 0.4.1 on npm, released from CI by the "Version packages" pull request; docs and playground at https://anypreview.pages.dev. No changesets pending.
+Published: `@anypreview/core` and `@anypreview/react` 0.4.1 on npm, released from CI by the "Version packages" pull request; docs and playground at https://anypreview.pages.dev. Changesets pending on `main`: long Word documents, Word measuring in slices.
+
+### Next (agreed 7 Dec 2026)
+Specs, with requirements, acceptance criteria and error handling, are in [specs/citations.spec.md](specs/citations.spec.md) and [specs/excel.spec.md](specs/excel.spec.md).
+
+Order:
+1. **X1 + T1**: Excel title overflow bug, with its test suite.
+2. **C0 → C1**: citations core.
+3. **XE1 + X6**: Excel rows and columns, status bar.
+4. Then the rest, by the tables below.
+
+**Testing (T)**
+Local Docker runs are paused until the library is stable. Test natively on the Mac; CI's Linux run is the cross-check. New tests check behaviour and geometry, not screenshots.
+
+| Item | Size |
+| --- | --- |
+| T1: Excel behaviour suite. Workbooks are built inside each test from a small builder (`tests/visual/fixtures/xlsx.ts`) and served with `page.route`, so each condition costs one test, not one sample file. It covers overflow (alignment × neighbours × merges × frozen panes × windowed columns × zoom), editing (values, formulas, undo/redo, save then re-parse with core) and complex sheets (many sheets, large sheets, conditional formatting with edits). Aim: 150+ tests, Chromium on every PR, all browsers in CI | M, then grows with each X/XE item |
+| T2: CI "Update screenshots" workflow (manual dispatch on a PR branch). It runs `--update-snapshots` in CI's Playwright container and commits the Linux baselines, so intentional visual changes don't need local Docker | S |
+| T3: Fix the flaky "keyboard: Tab reaches editable paragraphs" Word editing test. It fails under heavy parallel load in Docker (8–14 of 15) and passes natively 20/20 | S |
+
+**Citations (C)**: show where an AI answer came from, in every format.
+
+| Item | Size |
+| --- | --- |
+| C0: `extractText()` in core: the text search sees, with per-page/sheet/slide offsets, so apps send models the same text the viewer matches | M |
+| C1: `citations` prop and controller (`goTo`, `next`, `prev`, statuses, events); quote and char resolver (normalised, prefix/suffix, approximate match); text highlights. PDF, Word, Markdown and text first | L |
+| C2: Region citations (boxes and polygons) on PDF, images, TIFF, and Word and PowerPoint pages | M |
+| C3: Cell-range citations for Excel, ODS and CSV; slide and shape citations | M |
+| C4: Adapters for Claude, OpenAI, Gemini, Azure Document Intelligence and Textract; W3C selector converters | M |
+| C5: Citations panel, keyboard and screen-reader support, `useCitations` hook, docs and playground | M |
+| C6: Remaining formats (email, notebook, HTML, JSON/XML, code); a quality corpus of 200+ misquoted citations | M |
+
+**Excel (X viewing, XE editing)**: XE1–XE5 replace E3b.
+
+| Item | Size |
+| --- | --- |
+| X1: Text overflow as in Excel: centred and right-aligned spill, Center Across Selection, stop at filled cells (the title bug) | M |
+| X2: Tables (ListObjects) with built-in and custom table styles | M |
+| X3: AutoFilter and sort state; view-only filter and sort menu | M |
+| X4: Grouped rows and columns with +/− and level buttons | S–M |
+| X5: Data validation (tooltip, dropdown when editing), saved zoom, headers toggle, right-to-left sheets | M |
+| X6: Status bar (Sum, Average, Count, Min, Max) and a name box with Go To and defined names | S |
+| X7: Fill, justify and distributed alignment, vertical text, shrink-to-fit | S |
+| XE1: Insert, delete and hide rows and columns, shifting every reference in the workbook; `#REF!` | L |
+| XE2: Formatting bar (font, fill, borders, alignment, number formats, merge) with minimal `styles.xml` additions | M |
+| XE3: Clipboard (within the workbook and from Excel/Sheets), Paste Special, fill handle and series | M |
+| XE4: Sort and AutoFilter editing, saved | M |
+| XE5: Sheets (add, delete, rename, duplicate, move, hide, tab colour) and freeze panes | M |
 
 ### 1. Release follow-ups (now)
 | Item | State |
@@ -43,10 +90,10 @@ Opt-in editing with lossless saving is built: refactors R1–R8, E0 (sessions, u
 
 | Item | Size |
 | --- | --- |
-| E1b: PDF signatures dialog | S–M |
+| E1b: PDF signatures dialog (PR #23, in review) | S–M |
 | E4c: DOCX tracked changes view, then Suggesting mode (`w:ins` / `w:del`) | L |
 | E4d: DOCX add and reply to comments | M |
-| E3b: XLSX insert/delete rows and columns, formatting (when asked for) | XL |
+| E3b: XLSX insert/delete rows and columns, formatting: now XE1–XE5 above | — |
 | E1c: PDF page operations: delete, rotate, reorder (when asked for) | M |
 
 ### 3. Phase 4: benchmarks and optimisation
@@ -63,7 +110,7 @@ Opt-in editing with lossless saving is built: refactors R1–R8, E0 (sessions, u
 | --- | --- |
 | New document types | EPUB, XLS / XLSB, DOC / PPT, Apple iWork previews, fonts, Visio, XPS |
 | Word | Tracked-changes view, more field types (DATE, REF), content controls |
-| Excel | "Show all comments" panel, shrink-to-fit text |
+| Excel | "Show all comments" panel (shrink-to-fit moved to X7) |
 | Charts | Office 2016 types (waterfall, treemap, sunburst, histogram, box and whisker, funnel), trendlines, error bars |
 | PowerPoint | Entrance and emphasis animations |
 | OpenDocument | ODS charts and images, ODT tracked changes |
