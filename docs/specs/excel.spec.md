@@ -1,0 +1,242 @@
+# Excel: the viewer and editor people expect
+
+Status: planned (7 Dec 2026). Roadmap items X1–X7 (viewing) and XE1–XE5 (editing, replacing E3b).
+
+## 1. Overview and user value
+
+People compare our grid with Excel for the web. They notice two kinds of gap:
+- **Wrong layout:** a report title squeezed into one cell instead of spanning the sheet.
+- **Missing everyday actions:** inserting a row, formatting a header, sorting a column.
+
+We don't aim for all of Excel. We aim for what a reader or light editor reaches for in the first ten
+minutes, saved back into the same file without losing anything else (the E0 patched save).
+
+### Found today (7 Dec 2026)
+
+Reproduced with a test workbook (`titles.xlsx`, to become a demo sample):
+
+| Title layout | Excel | AnyPreview now |
+| --- | --- | --- |
+| Left-aligned, empty cells to the right | Spills right | ✅ Spills right |
+| Centred (`center`), empty both sides | Spills both ways, centred on its cell | ❌ Clipped to its own cell |
+| Right-aligned | Spills left | ❌ Clipped |
+| Center Across Selection (`centerContinuous`) over A:H | Centred across A:H | ❌ Clipped to A |
+| Left-aligned, a value in D | Stops at D | ❌ Runs over D's value |
+| Merged A:H | Centred across the merge | ✅ |
+
+Cause (`XlsxRenderer.tsx`): only `cell.type === 'string'` with `textAlign === 'left'` may spill, and
+`centerContinuous` is drawn as plain `center` (`styles.ts`). Spilled text is never clipped at the
+next filled cell.
+
+Not yet supported at all:
+- tables (ListObjects) and their styles;
+- AutoFilter;
+- grouped rows and columns;
+- data validation;
+- the saved zoom (`zoomScale`);
+- named ranges;
+- any editing beyond cell values and formulas.
+
+## 2. Functional requirements (EARS)
+
+### X1. Text overflow (the title bug)
+
+- **XL-1** Where a text cell (string, or a formula with a text result) is not wrapped, not shrink-to-fit, not rotated and not merged, the grid shall let its text overflow into neighbouring cells as Excel does:
+  - **left or general:** to the right;
+  - **right:** to the left;
+  - **center:** both ways, centred on its own cell;
+  - **fill and justify:** never.
+- **XL-2** Overflow shall stop at the first cell in its direction that has a value (including a formula that returns ""), is merged, or is hidden by the frozen-pane edge. The text shall be clipped there.
+- **XL-3** Where a cell is `centerContinuous`, the grid shall centre its text across the run made of that cell and the following cells in the row that are `centerContinuous` and empty. Clipping follows XL-2 at the run's edges.
+- **XL-4** Overflow shall be computed from the sheet model, not from drawn cells, so it is the same in windowed rows and columns and at every zoom. Text spilling into a column that isn't drawn shall show when that column is drawn.
+- **XL-5** Overflowing text shall draw above empty neighbouring cells' fills but below their borders, selection and comment markers. Copy, search and screen readers shall still read the text from its own cell.
+- **XL-6** Numbers, dates, booleans and errors shall never overflow: numbers too wide shorten or show `####`, as today.
+
+### X2. Tables (ListObjects)
+
+- **XL-7** The parser shall read `xl/tables/tableN.xml`: name, ref, header and total rows, columns, style name and options (banded rows/columns, first/last column).
+- **XL-8** The grid shall draw the built-in table styles (`TableStyleLight1–21`, `Medium1–28`, `Dark1–11`) and custom `tableStyles` from `styles.xml`. Cell formatting shall layer over the table style as in Excel.
+- **XL-9** Where a table has AutoFilter, its header cells shall show filter buttons (see X3).
+
+### X3. Sort and filter (view)
+
+- **XL-10** The parser shall read sheet and table `autoFilter` (filters, custom filters, top 10, colour and dynamic filters) and `sortState`. Rows the saved filter hides shall stay hidden.
+- **XL-11** When the reader opens a filter button, the viewer shall offer:
+  - sort A→Z and Z→A;
+  - a searchable list of distinct values with Select all;
+  - clear filter.
+  In viewing mode this changes only the view, as in Excel for the web, and isn't saved.
+- **XL-12** Filtered views shall keep search, selection, copy (visible cells only) and keyboard movement consistent with what's shown.
+
+### X4. Grouping (outline)
+
+- **XL-13** The parser shall read row and column `outlineLevel`, `collapsed` and `hidden`, and the sheet's `outlinePr` (summary below/right).
+- **XL-14** The grid shall show outline bars with +/− buttons and level buttons (1, 2, 3 …) beside the headers. Clicking them collapses or expands groups in the view.
+
+### X5. Data validation and sheet view
+
+- **XL-15** The parser shall read `dataValidations`: type, operator, formulas, list source (inline or a range), input message and error message.
+- **XL-16** When a validated cell is selected, the viewer shall show its input message as a tooltip. In editing mode, list validation shall show a dropdown, and invalid input shall be rejected with the file's error message (stop, warning or information style).
+- **XL-17** The viewer shall open each sheet at its saved zoom (`sheetView zoomScale`), unless the app sets a zoom. It shall also honour `showRowColHeaders` and right-to-left sheets (`rightToLeft`).
+
+### X6. Status bar and Go To
+
+- **XL-18** When two or more cells are selected, a status bar shall show Count, plus Sum, Average, Min and Max of the numeric cells. Values are computed over the whole selection, including rows that aren't drawn, within 50 ms for 1 million cells (worker beyond that).
+- **XL-19** A name box shall show the selected reference. Typing an A1 reference, a range, `Sheet!A1` or a defined name and pressing Enter shall go there. The parser shall read `definedNames` (global and sheet-scoped) for this, for formulas and for citations (C3).
+
+### X7. Smaller viewer gaps
+
+- **XL-20** Draw these:
+  - `fill` alignment: text repeated across the cell;
+  - `justify` and `distributed`;
+  - vertical text and stacked text;
+  - shrink-to-fit (from "Held for later").
+
+### XE1. Rows and columns (editing)
+
+- **XL-21** In editing mode, the row and column header menus shall offer:
+  - insert above/below (rows) or left/right (columns), for one or the selected count;
+  - delete;
+  - hide and unhide;
+  - row height and column width.
+  Shortcuts: Ctrl+Shift+= inserts, Ctrl+− deletes.
+- **XL-22** When rows or columns are inserted or deleted, the editor shall shift, across the whole workbook:
+  - cell references in formulas on every sheet (relative, absolute and mixed, ranges, whole rows and columns, 3-D references);
+  - defined names;
+  - merges;
+  - conditional formatting and data validation ranges;
+  - hyperlinks;
+  - table and AutoFilter ranges;
+  - comments;
+  - drawing anchors;
+  - print areas and titles;
+  - row and column sizes and styles.
+- **XL-23** Where a deleted row or column is referenced, the editor shall turn the reference into `#REF!`, as Excel does. Formulas using it shall show `#REF!`.
+- **XL-24** The patched save shall rewrite only the parts that changed (sheet XML, `workbook.xml` names, tables, comments, drawings). After any sequence of edits, the saved file shall open in Excel without a repair prompt.
+- **XL-25** Every row and column edit shall be one undo step.
+
+### XE2. Cell formatting
+
+- **XL-26** In editing mode, a formatting bar shall offer:
+  - bold, italic, underline, strikethrough;
+  - font, size and colour;
+  - fill colour;
+  - borders (common presets);
+  - horizontal and vertical alignment, wrap, indent;
+  - number format (General, Number, Currency, Accounting, Percent, Date, Time, Text, Custom);
+  - merge and centre, unmerge;
+  - clear formats.
+- **XL-27** Formatting shall add the fewest new entries to `styles.xml`: reuse an existing font, fill, border or `xf` when one matches, and never change existing ones in place.
+
+### XE3. Clipboard and fill
+
+- **XL-28** Within a workbook, cut, copy and paste shall carry values, formulas (with relative references adjusted), formats and merges. Paste Special shall offer values, formats and formulas.
+- **XL-29** Pasting from Excel, Google Sheets or LibreOffice (HTML and TSV on the clipboard) shall bring values and basic formats.
+- **XL-30** The fill handle, Ctrl+D and Ctrl+R shall copy or continue series: numbers with a step, dates by day, month or year, weekdays, month names, and "Item 1, Item 2".
+
+### XE4. Sort and filter (editing)
+
+- **XL-31** In editing mode, sorting a range or table (by one or more columns, values A→Z, Z→A, custom order) shall move whole rows with their formats. It shall keep formulas pointing at the same cells they did before, as Excel does.
+- **XL-32** Adding or removing an AutoFilter, and filter choices made in editing mode, shall be saved (`autoFilter`, hidden rows).
+
+### XE5. Sheets and panes
+
+- **XL-33** In editing mode, the sheet tab menu shall offer:
+  - add, delete (with a confirmation), rename, duplicate;
+  - move (drag) a sheet;
+  - hide and unhide;
+  - tab colour.
+  Renaming shall update references to the sheet in formulas and defined names.
+- **XL-34** Freeze panes (top row, first column, at the selection) and unfreeze shall be saved in `sheetView`.
+
+## 3. Non-functional requirements
+
+- **Performance:**
+  - Inserting or deleting a row in a 100,000-row sheet with 10,000 formulas shall finish within 200 ms, with the grid ready.
+  - Overflow computation shall add no more than 2 ms per drawn row block.
+  - Sort of 100,000 rows shall take 1 s or less, in a worker.
+- **Fidelity:** every edit shall round-trip. Saving, re-parsing with `@anypreview/core` and comparing gives the same model, apart from the edit itself. A corpus of real workbooks (`tests/corpus/xlsx`) shall open in Excel without repair after scripted edits; this is checked manually before a release.
+- **Security:** formulas are parsed, never executed as code. Pasted HTML is parsed with a DOM parser into values and a short list of styles, never inserted into the page. Defined names and sheet names are escaped in XML.
+- **Accessibility:** menus and dialogs follow the WAI-ARIA menu and dialog patterns, every command has a keyboard path, and the status bar is a live region announced politely.
+- **Bundle:** editing code stays in the lazy editing chunk; the viewing chunk grows by no more than its budget plus 10 kB brotli for X1–X7 together.
+
+## 4. Acceptance criteria
+
+1. Given `titles.xlsx`, then:
+   - the centred title in D3 shows in full across C3:E3;
+   - the right-aligned title in F5 extends to the left;
+   - the Center Across Selection title is centred across A7:H7;
+   - the title in A11 is clipped at D11, with 42 fully visible.
+2. Given the same titles in a sheet with 3,000 columns (windowed),
+   when the reader scrolls so that the title cell is not drawn but its neighbours are,
+   then the spilled part of the title is still visible.
+3. Given a table styled `TableStyleMedium2` with banded rows,
+   then the header fill and alternating row fills match Excel's colours, and each header has a filter button.
+4. Given a sheet with an AutoFilter hiding rows 5–9,
+   then those rows are hidden when the sheet opens.
+   When the reader selects all values, they appear, and nothing is saved in viewing mode.
+5. Given grouped rows 2–10 collapsed,
+   then they are hidden with a + button beside row 11, and clicking it expands them.
+6. Given B2:B5 = 1, 2, 3, "x" selected,
+   then the status bar reads "Average: 2  Count: 4  Sum: 6".
+7. Given `=SUM(B2:B10)` in B11 and `=Sheet1!B5` on Sheet2,
+   when row 5 is deleted,
+   then B10 holds `=SUM(B2:B9)`, Sheet2 holds `=#REF!` and shows `#REF!`, and Undo restores both.
+8. Given a merged A1:D1 and a conditional format on B2:B20,
+   when a column is inserted before B,
+   then the merge is A1:E1, and the rule applies to C2:C20 after saving and reopening.
+9. Given a selection made bold with a yellow fill and saved,
+   then `styles.xml` gains one font, one fill and one `xf`, and no existing `xf` changes.
+10. Given cells copied from Excel (HTML clipboard) with bold headers,
+    when pasted,
+    then values and bold arrive, and no script or link from the clipboard is in the page.
+11. Given 1, 3 in A1:A2,
+    when the fill handle is dragged to A6,
+    then A3:A6 holds 5, 7, 9, 11.
+12. Given a sheet renamed from "Data" to "Data 2024",
+    then formulas `=Data!A1` become `='Data 2024'!A1`.
+
+## 5. Error handling
+
+| Case | Behaviour |
+| --- | --- |
+| Insert would push data past row 1,048,576 or column XFD | Refused with Excel's message; nothing changes |
+| Delete would split a merge or a table's header | Asks to confirm and adjusts as Excel does; refuses to delete only part of an array formula |
+| Formula the shifter can't tokenise | Left unchanged and listed in a warning; the save still works |
+| Sort across merged cells of different sizes | Refused with "All merged cells need to be the same size" |
+| Paste larger than the sheet | Refused with a message |
+| Rename to an existing or invalid sheet name | Refused inline (Excel's rules: ≤ 31 characters, no `[]:*?/\`) |
+| Data validation rejects input (stop) | Edit cancelled with the file's message; "warning" and "information" ask to continue |
+| Unknown table style | Drawn with `TableStyleMedium2`'s layout and no colours; a warning in the console |
+
+## 6. Implementation plan
+
+Order: **X1 now**, with the T1 test suite. Then:
+- XE1 and X6;
+- X2 + X3;
+- XE2;
+- X4 + X5 and X7;
+- XE3;
+- XE4 + XE5.
+
+| Item | What | Size |
+| --- | --- | --- |
+| **X1** | Overflow model (left, right, centre, Center Across Selection, stop at filled cells, frozen edge), drawn in windowed rows and columns; `titles.xlsx` demo sample; T1 tests | M |
+| **X2** | Tables: parse, built-in and custom table styles, header buttons | M |
+| **X3** | AutoFilter and sort state: parse, hidden rows, view-only filter and sort menu | M |
+| **X4** | Grouping: outline levels, bars, +/− and level buttons | S–M |
+| **X5** | Data validation (tooltip; dropdown in editing), saved zoom, `showRowColHeaders`, right-to-left sheets | M |
+| **X6** | Status bar (Sum/Average/Count/Min/Max) and name box with Go To and defined names | S |
+| **X7** | Fill, justify and distributed alignment, vertical and stacked text, shrink-to-fit | S |
+| **XE1** | Insert/delete/hide rows and columns with the reference shifter (formula tokeniser in core, shared with the evaluator), `#REF!`, patched save of every affected part | L |
+| **XE2** | Formatting bar and minimal `styles.xml` additions | M |
+| **XE3** | Clipboard within the workbook and from other apps, Paste Special, fill handle and series | M |
+| **XE4** | Sort and AutoFilter editing, saved | M |
+| **XE5** | Sheet add/delete/rename/duplicate/move/hide, tab colour, freeze panes | M |
+
+Each item ships with:
+- core unit tests (parser, shifter, styles) and behaviour-based Playwright tests (T1);
+- a demo sample;
+- a docs update and a changeset.
+
+Use the react-expert, typescript-pro and playwright-expert skills; review with code-reviewer before each PR.
