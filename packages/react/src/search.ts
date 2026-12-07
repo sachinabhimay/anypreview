@@ -74,13 +74,15 @@ export function countMatches(text: string, re: RegExp): number {
 /**
  * The searchable text under `root` as search reads it: text nodes in document order, "\n" between
  * blocks and at line breaks, skipped elements left out. `nodes` says where each text node starts.
+ * `extractText` (and `SearchText` in core) build the same text from the document model.
  */
 export function collectText(root: Element): { text: string; nodes: Array<{ node: Text; start: number }> } {
   // Elements are visited so skipped subtrees are rejected whole and <br> line ends (PDF text
   // layers) separate words; text nodes carry the content.
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
     acceptNode: (n) => {
-      if (n.nodeType === Node.TEXT_NODE) return n.nodeValue ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      // Empty paragraphs hold a zero-width space to keep their height: no text.
+      if (n.nodeType === Node.TEXT_NODE) return n.nodeValue && n.nodeValue !== '\u200b' ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
       const el = n as Element;
       if (skipByClass(el) || el.hasAttribute('data-search-skip') || el.getAttribute('aria-hidden') === 'true' || el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || (el as HTMLElement).hidden) {
         return NodeFilter.FILTER_REJECT;

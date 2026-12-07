@@ -1,0 +1,235 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * extractText (C0) must give exactly the text search reads from the drawn document, unit by unit,
+ * so character offsets over it can be mapped back to the page. Each test opens a demo sample,
+ * reads the DOM with search's own collectText, and compares.
+ */
+
+async function open(page: Page, file: string) {
+  await page.goto(`/harness.html?file=${encodeURIComponent(`/samples/${file}`)}&theme=light`);
+  await page.waitForFunction(() => window.__dp?.status !== 'loading', null, { timeout: 30_000 });
+  expect(await page.evaluate(() => window.__dp.status)).toBe('loaded');
+}
+
+const extract = (page: Page) => page.evaluate(() => window.__text.extract());
+const unitTexts = (r: { text: string; units: Array<{ start: number; end: number }> }) => r.units.map((u) => r.text.slice(u.start, u.end));
+
+test.describe('PDF: page by page, as the text layer draws it', () => {
+  for (const file of ['report.pdf', 'long.pdf', 'form.pdf']) {
+    test(file, async ({ page }) => {
+      await open(page, file);
+      await expect(page.locator('.dp-pdf__page .textLayer span').first()).toBeAttached({ timeout: 20_000 });
+      const pages = await page.locator('.dp-pdf__page').count();
+      // The first two pages are drawn at load.
+      const drawn = Math.min(2, pages);
+      await expect(page.locator(`.dp-pdf__page[data-page-number="${drawn}"] .textLayer span`).first()).toBeAttached({ timeout: 20_000 });
+      const result = await extract(page);
+      expect(result.units.every((u, i) => u.kind === 'page' && u.index === i)).toBe(true);
+      expect(result.units).toHaveLength(pages);
+      const dom = await page.evaluate((n) => Array.from({ length: n }, (_, i) => window.__text.collect(document.querySelector(`.dp-pdf__page[data-page-number="${i + 1}"] .textLayer`)!)), drawn);
+      expect(unitTexts(result).slice(0, drawn)).toEqual(dom);
+      expect(dom[0]!.length).toBeGreaterThan(20);
+    });
+  }
+});
+
+test.describe('Word, ODT, RTF: the body as one flow, then footnotes and endnotes', () => {
+  for (const file of ['report.docx', 'review.docx', 'textutil.docx', 'open.odt', 'rich.rtf', 'textutil.rtf']) {
+    test(file, async ({ page }) => {
+      await open(page, file);
+      await expect(page.locator('.dp-docx__page [data-key]').first()).toBeAttached({ timeout: 20_000 });
+      const result = await extract(page);
+      expect(result.units).toEqual([{ kind: 'document', index: 0, start: 0, end: result.text.length }]);
+      // Rebuild the flow from the pages: each block once (a paragraph split over two pages is drawn
+      // whole in both slices), table rows once (header rows repeat), headers and footers left out.
+      const dom = await page.evaluate(() => {
+        const collect = window.__text.collect;
+        const order: string[] = [];
+        const blocks = new Map<string, string | Map<number, string>>();
+        for (const el of document.querySelectorAll<HTMLElement>('.dp-docx__page [data-key]')) {
+          const key = el.dataset.key!;
+          const table = el.querySelector(':scope > table');
+          if (!blocks.has(key)) {
+            order.push(key);
+            blocks.set(key, table ? new Map() : collect(el));
+          }
+          const rows = blocks.get(key);
+          if (table && rows instanceof Map)
+            for (const tr of table.querySelectorAll<HTMLElement>(':scope > tbody > tr[data-row]')) {
+              const ri = Number(tr.dataset.row);
+              if (!rows.has(ri)) rows.set(ri, collect(tr));
+            }
+        }
+        const parts = order.map((k) => {
+          const b = blocks.get(k)!;
+          return typeof b === 'string' ? b : [...b.entries()].sort((x, y) => x[0] - y[0]).map(([, t]) => t).filter(Boolean).join('\n');
+        });
+        const seen = new Set<string>();
+        for (const note of document.querySelectorAll<HTMLElement>('.dp-docx__footnotes--page > [id]')) {
+          if (seen.has(note.id)) continue;
+          seen.add(note.id);
+          parts.push(collect(note));
+        }
+        for (const note of document.querySelectorAll('.dp-docx__notes .dp-docx__note')) parts.push(collect(note));
+        return parts.filter(Boolean).join('\n');
+      });
+      expect(result.text).toBe(dom);
+      expect(result.text.length).toBeGreaterThan(100);
+    });
+  }
+
+  test('long.docx: the flow holds every page of the long-document search', async ({ page }) => {
+    await open(page, 'long.docx');
+    const result = await extract(page);
+    expect(result.units).toHaveLength(1);
+    // The first page is drawn: its blocks appear in the flow, in order.
+    await expect(page.locator('.dp-docx__page [data-key]').first()).toBeAttached({ timeout: 30_000 });
+    const firstPage = await page.evaluate(() => [...document.querySelector('.dp-docx__page')!.querySelectorAll('[data-key]')].map((el) => window.__text.collect(el)).filter(Boolean));
+    let at = 0;
+    for (const block of firstPage.slice(0, -1)) {
+      const found = result.text.indexOf(block, at);
+      expect(found, block).toBeGreaterThanOrEqual(at);
+      at = found + block.length;
+    }
+  });
+});
+
+test.describe('PowerPoint, ODP: slide by slide', () => {
+  for (const file of ['slides.pptx', 'media.pptx', 'deck.odp', 'long.pptx']) {
+    test(file, async ({ page }) => {
+      await open(page, file);
+      await expect(page.locator('.dp-pptx__frame .dp-slide').first()).toBeAttached({ timeout: 20_000 });
+      const result = await extract(page);
+      expect(result.units.every((u, i) => u.kind === 'slide' && u.index === i)).toBe(true);
+      expect(result.units).toHaveLength(await page.locator('[data-slide]').count());
+      // Slides drawn now (long decks draw only those near the view): the frame, without number or notes.
+      const dom = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('[data-slide]')].map((fig) => {
+          const frame = fig.querySelector('.dp-pptx__frame');
+          return frame?.querySelector('.dp-slide') ? window.__text.collect(frame) : null;
+        }),
+      );
+      const texts = unitTexts(result);
+      const drawn = dom.flatMap((t, i) => (t === null ? [] : [i]));
+      expect(drawn.length).toBeGreaterThan(0);
+      for (const i of drawn) expect(texts[i], `slide ${i + 1}`).toBe(dom[i]);
+    });
+  }
+});
+
+test.describe('Excel, ODS: sheet by sheet', () => {
+  for (const file of ['budget.xlsx', 'sheets.xlsx', 'budget.ods']) {
+    test(file, async ({ page }) => {
+      await open(page, file);
+      const result = await extract(page);
+      expect(result.units.every((u) => u.kind === 'sheet' && typeof u.name === 'string')).toBe(true);
+      const texts = unitTexts(result);
+      const tabs = page.getByRole('tablist', { name: 'Sheets' }).getByRole('tab');
+      await expect(tabs).toHaveCount(result.units.length, { timeout: 20_000 });
+      for (const [i, unit] of result.units.entries()) {
+        await tabs.nth(i).click();
+        await expect(tabs.nth(i)).toHaveAttribute('aria-selected', 'true');
+        const grid = page.getByRole('grid');
+        await expect(grid.or(page.locator('.dp-xl__chartsheet'))).toBeVisible();
+        await expect(page.locator('.dp-spinner')).toHaveCount(0);
+        if (!(await grid.count())) {
+          // A chart sheet: no grid, no text.
+          expect(texts[i], unit.name).toBe('');
+          continue;
+        }
+        // Numbers too wide for their column are drawn shortened; their full text is on the cell.
+        const dom = await grid.evaluate((el) => {
+          const copy = el.cloneNode(true) as Element;
+          for (const td of copy.querySelectorAll<HTMLElement>('td[data-full]')) td.textContent = td.dataset.full!;
+          return window.__text.collect(copy);
+        });
+        // Long sheets draw only the rows near the view (the first ones here): those come first.
+        if (await grid.locator('tbody[aria-hidden]').count()) expect(texts[i]!.startsWith(dom), unit.name).toBe(true);
+        else expect(texts[i], unit.name).toBe(dom);
+        expect(dom.length, unit.name).toBeGreaterThan(0);
+      }
+    });
+  }
+});
+
+test.describe('CSV, TSV: every cell, header first', () => {
+  for (const file of ['people.csv', 'prices-semicolon.csv', 'inventory.tsv']) {
+    test(file, async ({ page }) => {
+      await open(page, file);
+      const result = await extract(page);
+      expect(result.units).toEqual([{ kind: 'sheet', index: 0, start: 0, end: result.text.length }]);
+      const dom = await page.locator('table.dp-table').evaluate((el) => window.__text.collect(el));
+      expect(result.text).toBe(dom);
+    });
+  }
+});
+
+test.describe('Large files: read in the parse worker; the drawn rows come first', () => {
+  for (const [file, body] of [
+    ['large.csv', 'table.dp-table'],
+    ['large.log', '.dp-code__body'],
+    ['large.json', '.dp-json__tree'],
+  ] as const) {
+    test(file, async ({ page }) => {
+      await open(page, file);
+      await expect(page.locator(body)).toBeVisible({ timeout: 20_000 });
+      const result = await extract(page);
+      const dom = await page.locator(body).evaluate((el) => window.__text.collect(el));
+      expect(dom.length).toBeGreaterThan(1000);
+      if (file === 'large.json') {
+        // The tree starts with its second level open; the first rows match the expanded text.
+        const lines = dom.split('\n');
+        expect(result.text.split('\n').slice(0, 3)).toEqual(lines.slice(0, 3));
+      } else expect(result.text.startsWith(dom.replace(/\n+$/, ''))).toBe(true);
+    });
+  }
+});
+
+test('JSON: the tree fully expanded, one row per line', async ({ page }) => {
+  await open(page, 'data.json');
+  await page.getByRole('button', { name: 'Expand all' }).click();
+  const result = await extract(page);
+  const dom = await page.locator('.dp-json__tree').evaluate((el) => window.__text.collect(el));
+  expect(result.text).toBe(dom);
+});
+
+test.describe('Text and code: the decoded text', () => {
+  for (const file of ['notes.txt', 'app.ts', 'script.py', 'feed.xml']) {
+    test(file, async ({ page }) => {
+      await open(page, file);
+      const result = await extract(page);
+      const dom = await page.locator('.dp-code__body').evaluate((el) => window.__text.collect(el));
+      // Lines end with "\n" in the view; the text has the file's own final newlines.
+      expect(result.text.replace(/\n+$/, '')).toBe(dom.replace(/\n+$/, ''));
+    });
+  }
+});
+
+test('Markdown: the rendered view', async ({ page }) => {
+  await open(page, 'README.md');
+  const result = await extract(page);
+  const dom = await page.locator('article.dp-markdown').evaluate((el) => window.__text.collect(el));
+  expect(result.text).toBe(dom);
+});
+
+test('Notebook: cells and saved outputs, without prompts', async ({ page }) => {
+  await open(page, 'analysis.ipynb');
+  const result = await extract(page);
+  const dom = await page.locator('.dp-nb__cells').evaluate((el) => window.__text.collect(el));
+  expect(result.text).toBe(dom);
+});
+
+test('Email: subject, then the body', async ({ page }) => {
+  await open(page, 'message.eml');
+  const result = await extract(page);
+  const subject = await page.locator('.dp-email__subject').evaluate((el) => window.__text.collect(el));
+  const frame = page.locator('iframe.dp-email__frame');
+  const body = (await frame.count())
+    ? await frame.evaluate(async (f: HTMLIFrameElement) => {
+        if (f.contentDocument?.readyState !== 'complete') await new Promise((r) => f.addEventListener('load', r, { once: true }));
+        return window.__text.collect(f.contentDocument!.body);
+      })
+    : await page.locator('.dp-email__text').evaluate((el) => window.__text.collect(el));
+  expect(result.text).toBe([subject, body].filter(Boolean).join('\n'));
+});

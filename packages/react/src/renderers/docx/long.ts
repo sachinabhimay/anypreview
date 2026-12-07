@@ -137,7 +137,8 @@ export function assembleLongIndex(
       // As TableView draws it: repeated header rows first, then this piece's other rows.
       const headers = item.repeatHeader ? block.rows.flatMap((r, i) => (r.header ? [i] : [])) : [];
       const own = Array.from({ length: item.rows[1] - item.rows[0] }, (_, k) => item.rows![0] + k).filter((i) => !headers.includes(i));
-      return [...headers, ...own].map((i) => read.rows?.[i] ?? '').join('\n');
+      // Empty rows add no line, as search over the drawn table reads it.
+      return [...headers, ...own].map((i) => read.rows?.[i] ?? '').filter(Boolean).join('\n');
     }
     if (!item.clip) return read.text;
     const at = (y: number) => offsets.get(`${key}@${y}`);
@@ -156,7 +157,7 @@ export function assembleLongIndex(
         parts.push(itemText(item));
       }
     for (const label of page.footnotes) parts.push(notes.get(label) ?? '');
-    return parts.join('\n');
+    return parts.filter(Boolean).join('\n');
   });
 
   const heads: Array<{ title: string; level: number; page: number }> = [];

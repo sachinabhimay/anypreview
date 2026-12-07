@@ -43,3 +43,5 @@ export type { I18n, Messages, PageKind } from './messages';
 export type { PositionStorage, RememberPositionOptions, SavedPosition } from './position';
 export { detect } from '@anypreview/core';
 export type { DetectionResult, DocKind, DocSource } from '@anypreview/core';
+export { extractText } from './extract';
+export type { ExtractTextOptions, ExtractedText, TextUnit, TextUnitKind } from './extract';

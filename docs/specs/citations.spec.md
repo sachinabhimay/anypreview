@@ -102,8 +102,8 @@ A target the format can't show resolves as `unsupported` (see §6), never as a w
 - **CIT-21** Each highlighted citation shall be announced to screen readers as "Citation 2 of 5", followed by its label.
 
 **Text export (C0)**
-- **CIT-22** `@anypreview/core` shall export `extractText(bytes, { type })`, returning `{ text, units: [{ kind: 'page' | 'sheet' | 'slide', index, start, end }] }`. Its text shall match what search sees.
-- **CIT-23** `extractText` shall run in the parse worker for large files and shall not render anything.
+- **CIT-22** `@anypreview/core` shall export `extractText(bytes, { type })`, returning `{ text, units: [{ kind: 'page' | 'sheet' | 'slide' | 'document', index, start, end }] }`. Its text shall match what search sees (the contract is in §3.1).
+- **CIT-23** `extractText` shall run in the parse worker for large files and shall not render anything. Formats whose text needs the browser (PDF, Markdown, notebooks, email, HTML) are read by `extractText` from `@anypreview/react`, which also covers every core format.
 
 **Provider adapters (C4)**
 - **CIT-24** `@anypreview/react/citations` shall export converters that return `Citation[]`:
@@ -119,6 +119,47 @@ A target the format can't show resolves as `unsupported` (see §6), never as a w
 - **CIT-26** `fromOpenAI` and `fromGemini` shall build a `quote` from the retrieved chunk text (`file_search_call.results`; `groundingChunks[*].retrievedContext.text`). They shall never trust bare indexes alone:
   - OpenAI's `index` is documented both as a file position and as a text offset.
   - Gemini segment offsets are byte offsets.
+
+### 3.1 The extracted text (C0 contract)
+
+`extractText` returns exactly the text search reads from the drawn document (`collectText` in
+`packages/react/src/search.ts`), so offsets over it map to the view with no fuzzy matching.
+
+**Shape**
+- `text` is the units' texts joined with one `"\n"`. A unit is `text.slice(start, end)`; the separator belongs to no unit. An empty unit has `start === end`.
+- `index` is 0-based: the page, the slide, or the sheet's index in the workbook (hidden sheets are skipped, so sheet indexes can jump). Sheets also carry their `name`.
+
+**Normalisation** (the same rules as `collectText`)
+- Text is kept as drawn: no Unicode normalisation, no whitespace collapsing, no case change. Citation matching normalises later (CIT-8), on both sides.
+- `"\n"` goes between text in different block elements (paragraph, cell, list item, table row…) and at every line break. An empty block adds nothing, so empty paragraphs and cells leave no blank line.
+- The zero-width space that keeps an empty paragraph's height is not text.
+- Elements marked `data-search-skip` or `aria-hidden` are not text: row and column headers, prompts, toggles, captions, page fields.
+
+**Per format**
+
+| Format | Units | Read by | What is in it | Left out |
+| --- | --- | --- | --- | --- |
+| PDF | `page` each | react (pdf.js `getTextContent`) | each item's `str`, `"\n"` after items with `hasEOL`: the text layer's own order and breaks | annotations, form field values |
+| Word, ODT, RTF | one `document` | core | body blocks of every section in order, then footnotes, then endnotes; list markers with their tab or space; tabs as `"\t"`; note marks; text boxes and SmartArt text where they sit | headers and footers (as long-document search), page-number fields, comments, pictures, charts. Pages come from the layout, so Word has no page units: C0D maps offsets to pages |
+| PowerPoint, ODP | `slide` each | core | shape text paragraph by paragraph (bullet, `"\t"`, runs), table cells, placeholders' labels, in drawing order | speaker notes, slide numbers under the slide, pictures, charts |
+| Excel, ODS | `sheet` per visible sheet | core | each shown cell's text (conditional formats applied), row by row, one per line | hidden rows and columns, cells covered by a merge, values a data bar or icon set hides, row and column headers, drawings, comments. A number too wide for its column is drawn shortened (`1.2E+07`, `####`); the text has the full value |
+| CSV, TSV | one `sheet` | core | non-empty cells, header row first, one per line | row numbers, generated column names (A, B…) |
+| JSON | one `document` | core | the tree fully expanded, one row per line without indentation (`"key": value,`) | toggles. Collapsed rows show "3 items" in the view: a resolver opens the path first |
+| Text, code, XML | one `document` | core | the decoded text | line numbers. The view ends every line with `"\n"`, so it may have one more final newline |
+| Markdown | one `document` | react (markdown-it, sanitised, in an inert document) | the rendered view | the source view |
+| Notebook | one `document` | react | Markdown cells as rendered, code cell sources, outputs (text, HTML, Markdown, errors) | prompts (`In [1]:`), images |
+| Email | one `document` | react | the subject, then the plain-text body, or the HTML body's text after sanitising | header fields (their labels and date format follow the viewer's language), attachments. Search does not see HTML bodies yet (C0B) |
+| HTML | one `document` | react | the page body's text | scripts, styles, templates. The view has search off (C0E) |
+
+Images, media and archives have no text: `extractText` throws `TextExtractionUnsupportedError`.
+
+**Where it runs.** Core's `extractText` is synchronous and draws nothing. React's `extractText`
+reads files of 512 KB or more in the parse worker; PDF text comes from the pdf.js worker; the
+HTML-based formats are parsed into a document that never loads or runs anything.
+
+**Kept in step.** The same functions build the long-deck search index (`slideText`), and
+`tests/visual/extract-text.spec.ts` compares `extractText` with the DOM search text of every demo
+sample, unit by unit, in Chromium, Firefox and WebKit.
 
 ## 4. Non-functional requirements
 
@@ -183,7 +224,7 @@ A target the format can't show resolves as `unsupported` (see §6), never as a w
 
 | Item | What | Size |
 | --- | --- | --- |
-| **C0** | `extractText` in core for every text format, with per-unit offsets matching `SearchIndex`; tests that compare it with DOM search text per format | M |
+| **C0** | `extractText` in core for every text format, with per-unit offsets matching `SearchIndex`; tests that compare it with DOM search text per format (contract in §3.1). Follow-ups: C0B (HTML email bodies), C0C (chart text), C0D (Word offsets → pages), C0E (HTML page parity) | M |
 | **C1** | Types, `citations` prop, controller API (`set`, `goTo`, `next`, `prev`, `active`, statuses), events; the quote and chars resolver (normalisation, prefix/suffix, approximate match in slices or a worker); text highlights through the Custom Highlight API with overlay fallback. PDF, Word, Markdown and text first | L |
 | **C2** | Regions: overlay layer per page for PDF (pt and bottom-left origin, rotation, CropBox), images and TIFF (px), Word and PowerPoint pages (fractions) | M |
 | **C3** | Cells and slides: Excel and ODS range outline (sheet switch, merges, windowed rows and columns), CSV; PowerPoint slide and shape outline | M |

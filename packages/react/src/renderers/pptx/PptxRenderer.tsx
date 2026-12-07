@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { type Presentation, type Slide, type SlideElement, type TextBody } from '@anypreview/core';
+import { slideText, type Presentation, type Slide } from '@anypreview/core';
 import type { RendererProps, ThumbnailProvider } from '../../types';
 import { useNearBlocks } from '../../virtual';
 import { useBlobUrls } from '../../useObjectUrl';
@@ -14,21 +14,6 @@ import { useParsed } from '../../parse';
 
 /** Decks with more slides than this draw only the slides near the view (the rest keep their size). */
 const LONG_DECK = 30;
-
-/** A slide's text from the model, paragraph by paragraph (for search when slides are not drawn). */
-function slideText(slide: Slide): string {
-  const out: string[] = [];
-  const body = (b: TextBody | undefined) => b?.paragraphs.forEach((p) => out.push(p.runs.map((r) => r.text).join('')));
-  const walk = (els: SlideElement[]) => {
-    for (const el of els) {
-      if (el.type === 'shape') body(el.text);
-      else if (el.type === 'table') for (const row of el.rows) for (const cell of row.cells) body(cell?.text);
-      else if (el.type === 'group') walk(el.children);
-    }
-  };
-  walk(slide.elements);
-  return out.filter(Boolean).join('\n');
-}
 
 /** A slide drawn at its own size, scaled by `scale`, outside the slide list (thumbnails, printing). */
 function ScaledSlide({ ctx, slide, pres, scale }: { ctx: SlideRenderContext; slide: Slide; pres: Presentation; scale: number }) {

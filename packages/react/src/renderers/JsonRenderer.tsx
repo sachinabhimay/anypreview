@@ -175,7 +175,7 @@ function JsonRow({ tree, row, open, onToggle }: { tree: JsonTree; row: number; o
   const isOpen = !!open[i];
   return (
     <div className="dp-json__line" style={style} role="treeitem" aria-level={depth + 1} aria-expanded={isOpen}>
-      <button type="button" className="dp-json__toggle" onClick={() => onToggle(i)} aria-label={isOpen ? m.collapse : m.expand}>
+      <button type="button" className="dp-json__toggle" data-search-skip onClick={() => onToggle(i)} aria-label={isOpen ? m.collapse : m.expand}>
         {isOpen ? '▾' : '▸'}
       </button>
       {label}

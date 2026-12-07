@@ -357,7 +357,7 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
           {endnotes.length > 0 && (
             <DocxContext.Provider value={baseCtx}>
               <section className="dp-docx__notes" style={{ width: doc.sections[doc.sections.length - 1]!.page.width }} aria-label={m.endnotes}>
-                <h2>{m.endnotes}</h2>
+                <h2 data-search-skip>{m.endnotes}</h2>
                 {endnotes.map((n) => (
                   <div key={n.label} id={`dp-note-endnote-${n.label}`} className="dp-docx__note">
                     <Blocks blocks={n.blocks} />
@@ -649,9 +649,11 @@ function CommentsMargin({ pageRef, comments }: { pageRef: React.RefObject<HTMLDi
 /** One placed piece: a block, some table rows, or a slice of a paragraph that continues elsewhere. */
 function PageItemView({ doc, item }: { doc: DocxDocument; item: PageItem }) {
   const block = doc.sections[item.section]!.blocks[item.block] as Block;
+  // Which block this is ("section:block"), for mapping text offsets to pages.
+  const key = `${item.section}:${item.block}`;
   if (item.rows && block.type === 'table') {
     return (
-      <BlockBox block={block}>
+      <BlockBox block={block} data-key={key}>
         <TableView table={block} rowStart={item.rows[0]} rowEnd={item.rows[1]} repeatHeader={item.repeatHeader} />
       </BlockBox>
     );
@@ -667,10 +669,10 @@ function PageItemView({ doc, item }: { doc: DocxDocument; item: PageItem }) {
               <span className="dp-docx__wrap" style={{ float: w.side, clear: w.side, width: w.width, height: w.height }} />
             </Fragment>
           ))}
-          <BlockBox block={block} />
+          <BlockBox block={block} data-key={key} />
         </div>
       </div>
     );
   }
-  return <BlockBox block={block} />;
+  return <BlockBox block={block} data-key={key} />;
 }

@@ -65,3 +65,5 @@ export { parseChartXml, parseChartPart } from './chart/parse';
 export type * from './chart/types';
 export { fingerprint } from './fingerprint';
 export { parseRtf, isRtf } from './rtf/parse';
+export { extractText, joinUnits, SearchText, docxBlocks, docxText, slideText, sheetText, csvText, jsonText as jsonSearchText, CORE_TEXT_KINDS, TextExtractionUnsupportedError } from './extract/index';
+export type { ExtractedText, ExtractTextOptions, TextUnit, TextUnitKind } from './extract/index';

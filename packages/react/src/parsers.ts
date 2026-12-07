@@ -2,7 +2,7 @@
  * The document parsers that run in the parse worker (or on the main thread for small files, or
  * where workers are unavailable). Shared by both sides so they always agree.
  */
-import { decodeText, isRtf, openXlsx, parseCsv, parseJsonTree, parseDocx, parseOdp, parseOds, parseOdt, parsePptx, parseRtf, parseXlsx, type Sheet, type Workbook } from '@anypreview/core';
+import { decodeText, extractText, isRtf, openXlsx, parseCsv, parseJsonTree, parseDocx, parseOdp, parseOds, parseOdt, parsePptx, parseRtf, parseXlsx, type ExtractTextOptions, type Sheet, type Workbook } from '@anypreview/core';
 
 export const PARSERS = {
   xlsx: (bytes: Uint8Array) => parseXlsx(bytes),
@@ -16,6 +16,8 @@ export const PARSERS = {
   json: (bytes: Uint8Array, args: { encoding?: string }) => parseJsonTree(decodeText(bytes, args.encoding).text),
   csv: (bytes: Uint8Array, args: { encoding?: string; delimiter?: string; maxRows?: number; sources?: boolean }) =>
     parseCsv(decodeText(bytes, args.encoding).text, { delimiter: args.delimiter, maxRows: args.maxRows, sources: args.sources }),
+  // Search text for extractText (formats core reads from the model).
+  extract: (bytes: Uint8Array, args: ExtractTextOptions) => extractText(bytes, args),
 };
 
 export type ParseKind = keyof typeof PARSERS;
