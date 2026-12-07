@@ -21,6 +21,7 @@ export const SAMPLES: Sample[] = [
   { group: 'OpenDocument', file: 'open.odt', label: 'Text (ODT)' },
   { group: 'OpenDocument', file: 'budget.ods', label: 'Spreadsheet (ODS)' },
   { group: 'OpenDocument', file: 'deck.odp', label: 'Presentation (ODP)' },
+  { group: 'Rich Text', file: 'rich.rtf', label: 'RTF', note: 'lists, table, picture' },
   { group: 'Data', file: 'people.csv', label: 'CSV', note: 'quotes, newlines' },
   { group: 'Data', file: 'large.csv', label: 'Large CSV', note: '100,000 rows' },
   { group: 'Data', file: 'data.json', label: 'JSON', note: 'tree view' },

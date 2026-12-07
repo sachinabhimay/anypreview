@@ -19,6 +19,7 @@ const expected: Record<string, [kind: string, ext: string]> = {
   'legacy.doc': ['doc', 'doc'],
   'open.odt': ['odt', 'odt'],
   'rich.rtf': ['rtf', 'rtf'],
+  'textutil.rtf': ['rtf', 'rtf'],
   'budget.xlsx': ['xlsx', 'xlsx'],
   'slides.pptx': ['pptx', 'pptx'],
   'tone.wav': ['audio', 'wav'],

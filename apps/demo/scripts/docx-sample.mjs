@@ -298,9 +298,11 @@ export function buildReviewDocx() {
 /**
  * A long document for testing large-file handling: `chapters` chapters, each a heading, body text
  * (some paragraphs long enough to split across pages), a small table and a bulleted list, with a
- * page-number footer. About four pages a chapter.
+ * page-number footer. About four pages a chapter. With `floatPng`, each chapter's first paragraph
+ * also carries a tall picture floating at the right, which text in the next paragraphs wraps around
+ * (`floatAt` picks another paragraph of the chapter).
  */
-export function buildLongDocx(chapters = 120) {
+export function buildLongDocx(chapters = 120, { floatPng, floatAt = 0 } = {}) {
   const OFFICE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const last = Math.max(1, chapters - 10);
   const body = [
@@ -313,7 +315,8 @@ export function buildLongDocx(chapters = 120) {
       const text = `Chapter ${c}, paragraph ${i + 1}. ${LOREM[(c + i) % LOREM.length]}`;
       // One word found nowhere else, far into the document (for search tests).
       const needle = c === Math.ceil(chapters * 0.8) && i === 1 ? ' needle-wombat' : '';
-      body.push(p(run((i % 4 === 3 ? `${text} ${LOREM.join(' ')}` : text) + needle), '<w:jc w:val="both"/>'));
+      const figure = floatPng && i === floatAt ? drawing('rIdFloat', 1828800, 3657600, `Figure ${c}`, true) : '';
+      body.push(p(figure + run((i % 4 === 3 ? `${text} ${LOREM.join(' ')}` : text) + needle), '<w:jc w:val="both"/>'));
     }
     body.push(styled('Heading2', run(`Figures for chapter ${c}`)));
     const rows = [['Item', 'Planned', 'Actual'], ...Array.from({ length: 6 }, (_, r) => [`Line ${c}.${r + 1}`, String(100 + ((c * 7 + r * 13) % 90)), String(95 + ((c * 11 + r * 5) % 99))])];
@@ -331,9 +334,10 @@ export function buildLongDocx(chapters = 120) {
     ['rIdNumbering', 'numbering', 'numbering.xml'],
     ['rIdTheme', 'theme', 'theme/theme1.xml'],
     ['rIdFooter', 'footer', 'footer1.xml'],
+    ...(floatPng ? [['rIdFloat', 'image', 'media/float.png']] : []),
   ];
   const files = {
-    '[Content_Types].xml': `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/word/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>`,
+    '[Content_Types].xml': `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/word/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>`,
     '_rels/.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${OFFICE}/officeDocument" Target="word/document.xml"/></Relationships>`,
     'word/document.xml': `${XML}<w:document ${W}><w:body>${body.join('')}${sect}</w:body></w:document>`,
     'word/_rels/document.xml.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.map(([id, type, target]) => `<Relationship Id="${id}" Type="${OFFICE}/${type}" Target="${target}"/>`).join('')}</Relationships>`,
@@ -342,5 +346,7 @@ export function buildLongDocx(chapters = 120) {
     'word/theme/theme1.xml': THEME,
     'word/footer1.xml': footer,
   };
-  return zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])));
+  const out = Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)]));
+  if (floatPng) out['word/media/float.png'] = new Uint8Array(floatPng);
+  return zipSync(out);
 }

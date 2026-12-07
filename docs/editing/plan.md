@@ -35,7 +35,7 @@ R1, R3, R7 and R8 are independent and can run in parallel; R4 before R5. R2 beca
 | E4b | DOCX: split and join paragraphs; bold, italic, underline | M | E4a |
 | E4c | DOCX: show tracked changes, then Suggesting mode (`w:ins` / `w:del`) | L | E4a |
 | E4d | DOCX: add and reply to comments | M | E4a |
-| E3b | XLSX: insert/delete rows and columns, formatting | XL | E3 |
+| E3b | XLSX: insert/delete rows and columns, formatting. Split into XE1–XE5 in [../specs/excel.spec.md](../specs/excel.spec.md) | XL | E3 |
 | E1c | PDF: page operations (delete, rotate, reorder) | M | E1a |
 
 Suggested order: **R (parallel) → E0 → E1a → E2 → E5 → E1b → E3 → E4**, then E3b and E1c when

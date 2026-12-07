@@ -52,7 +52,8 @@ import '@anypreview/react/styles.css';
 | ZIP | ✅ | Own central-directory reader (ZIP64, UTF-8 names): folder tree, and any file inside opens in a nested viewer with all its features. Entries are inflated on demand, never past their declared size |
 | Email: EML, MSG | ✅ | Own MIME parser (multipart, base64, quoted-printable, RFC 2047 / 2231 headers and names, charsets) and Outlook reader (MS-OXMSG over our CFB reader, code pages, internet headers). HTML body in a sandboxed, sanitised frame with remote images blocked until asked; inline `cid:` images; attachments preview in a nested viewer |
 | OpenDocument: ODT, ODS, ODP | ✅ | Own parsers map ODF onto the Word / Excel / PowerPoint models, so the same renderers draw them. ODT: page styles, headers and footers, paragraph and text styles, lists with ODF numbering, tables, images, text boxes, links, notes, page fields, annotations as comments. ODS: sheets, column widths, styles, merges, typed values with LibreOffice's formatted text, huge repeated rows trimmed. ODP: master pages, backgrounds, text boxes, lists, images, tables, LibreOffice custom shapes (enhanced geometry formulas), lines and connectors, groups, notes, transitions. Not yet: ODS charts and images, ODT tracked changes |
-| DOC, XLS, PPT, RTF, EPUB | 🔜 detected | Later phases |
+| RTF | ✅ | Own parser maps RTF onto the Word model, so the Word page layout draws it: font and colour tables, character and paragraph formatting, tabs, borders, lists (`\ls` list tables and Word 6 `\pn`), tables with merged cells, PNG / JPEG / EMF / WMF pictures, hyperlink and page fields, bookmarks, footnotes, headers and footers, sections, Unicode and code-page text (double-byte included); unknown `{\*…}` destinations skipped. Not yet: nested tables, drawing objects, comments |
+| DOC, XLS, PPT, EPUB | 🔜 detected | Later phases |
 
 ### Editing (experimental)
 
@@ -299,6 +300,6 @@ const de: Partial<Messages> = {
 2. **Headless hooks API ✅:** `useDocViewer` and building blocks for custom toolbars, sidebars or whole UIs.
 3. **Large documents (now):** virtualized PDF pages, canvas grid for spreadsheets, virtualized code view, range requests.
 4. **Benchmarks, optimisation and the npm release.**
-5. **Held for later:** more document types (RTF, EPUB, XLS / XLSB, DOC / PPT, iWork, fonts) and remaining per-format gaps.
+5. **Held for later:** more document types (EPUB, XLS / XLSB, DOC / PPT, iWork, fonts) and remaining per-format gaps.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for detail.

@@ -20,8 +20,9 @@ npm run lint         # oxlint (warnings fail)
 npm test             # unit tests (core and react)
 npm run typecheck
 npm run test:visual  # browser tests (run `npx playwright install` once)
-npm run test:docker  # the same tests in CI's Linux container, on a snapshot: run before pushing
+npm run test:docker  # the same tests in CI's Linux container (optional for now; CI runs them on every PR)
 npm run size         # bundle size per format against the budgets (build the packages first)
+npm run bench        # performance benchmarks (manual, see docs/benchmarks.md)
 ```
 
 ### Bundle-size budgets
@@ -32,11 +33,11 @@ CI fails when a format goes over its budget in `scripts/bundle-size/budgets.json
 
 ## Pull requests
 
-CI runs only what a change needs: pull requests that touch only text (`docs/`, Markdown, changesets) skip the builds and browser tests, and changes to the docs site (`apps/site/`) skip the visual tests. Everything runs on `main` and for any change to the library, tests, demo, dependencies or workflows. The rules are in `scripts/ci-changes.sh`; the "CI passed" check sums up the jobs that ran.
+CI runs only what a change needs: pull requests that touch only text (`docs/`, Markdown, changesets) skip the builds and browser tests, and changes to the docs site (`apps/site/`) skip the visual tests, and changes to the benchmark suite (`benchmarks/`) run only the checks. Everything runs on `main` and for any change to the library, tests, demo, dependencies or workflows. The rules are in `scripts/ci-changes.sh`; the "CI passed" check sums up the jobs that ran.
 
 
 1. Branch from `main` and keep each pull request to one change.
-2. Add or update tests. Rendering fixes need a sample file and a visual test. If the rendering changes on purpose, refresh the Linux baselines with `npm run test:docker:update` and commit them.
+2. Add or update tests. Prefer behaviour and geometry checks (text, positions, sizes, saved file contents) over screenshots; rendering fixes need a sample file. Run the tests natively; CI runs them on Linux. If the rendering changes on purpose, refresh the Linux baselines with `npm run test:docker:update` (or the CI "Update screenshots" workflow, once it exists) and commit them.
 3. Run `npx changeset` and describe the change for the changelog, unless it only touches docs, tests or the apps.
 4. Keep dependencies minimal: no deprecated or unmaintained packages, nothing under AGPL or non-commercial licences.
 

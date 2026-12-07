@@ -23,7 +23,8 @@ export const defaultRenderers: RendererDefinition[] = [
   },
   {
     id: 'docx',
-    kinds: ['docx', 'odt'],
+    // ODT and RTF are read into the Word document model and laid out the same way.
+    kinds: ['docx', 'odt', 'rtf'],
     test: (d) => !d.encrypted,
     load: () => import('./renderers/docx/DocxRenderer'),
     // Zoom scales the pages; layout is measured at 100% so page breaks don't move.

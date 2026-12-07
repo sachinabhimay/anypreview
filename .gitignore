@@ -20,3 +20,6 @@ private/
 # Local SonarQube scans (scripts/sonar.sh): token and scanner work files.
 .sonar/
 .scannerwork/
+# Benchmark files (generated, large) and local result files; benchmarks/baseline.json is committed.
+benchmarks/files/
+benchmarks/results/
