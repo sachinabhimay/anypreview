@@ -7,7 +7,7 @@ Where the project stands and what comes next, in the order agreed:
 Sizes are rough: **S** ≈ a day, **M** ≈ a few days, **L** ≈ a week or more.
 Every item ships with sample files in the demo, parser tests, and a browser check.
 
-**Deferred work goes here.** Anything left for later (a follow-up, a known limit, a bug found in another area, a tooling workaround, a cost to remove later) gets a row in the matching table below in the same change, with what, where and why. A mention in a reply, a PR body or a session note is not enough on its own.
+**Status, priority and what comes next live in [`plan/`](../plan/README.md)**, one file per item: run `npm run plan -- next` or `npm run plan -- board`. This file keeps the narrative and the history. **Deferred work becomes a plan item** (`npm run plan -- add …`) in the same change, with what, where and why; a mention in a reply, a PR body or a session note is not enough on its own.
 
 ## Pending now (updated 7 Dec 2026)
 

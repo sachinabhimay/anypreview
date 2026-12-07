@@ -72,6 +72,8 @@ jobs:
           v=$(node -p "require('@playwright/test/package.json').version")
           grep -q "playwright:v$v-noble" .github/workflows/ci.yml || { echo "Update the playwright:v…-noble image tags in ci.yml to v$v"; exit 1; }
       - run: npm run lint
+      - run: npm run plan -- check
+      - run: npm run test:plan
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
