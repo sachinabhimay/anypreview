@@ -7,6 +7,8 @@ Where the project stands and what comes next, in the order agreed:
 Sizes are rough: **S** ≈ a day, **M** ≈ a few days, **L** ≈ a week or more.
 Every item ships with sample files in the demo, parser tests, and a browser check.
 
+**Deferred work goes here.** Anything left for later (a follow-up, a known limit, a bug found in another area, a tooling workaround, a cost to remove later) gets a row in the matching table below in the same change, with what, where and why. A mention in a reply, a PR body or a session note is not enough on its own.
+
 ## Pending now (updated 7 Dec 2026)
 
 Published: `@anypreview/core` and `@anypreview/react` 0.4.1 on npm, released from CI by the "Version packages" pull request; docs and playground at https://anypreview.pages.dev. Changesets pending on `main`: long Word documents, Word measuring in slices.
@@ -71,6 +73,7 @@ Local Docker runs are paused until the library is stable. Test natively on the M
 | Dependabot PRs: #15 (11 minor and patch updates; fixed the Playwright image tag and aligned the Fumadocs packages), #16 (`@changesets/changelog-github` 1 → 2, major) | CI green on both: merge #15, then #16 |
 | Delete the old `openpreview` Cloudflare Pages project | ✅ (gone; `openpreview.pages.dev` no longer resolves) |
 | Custom domain for the docs site | Optional |
+| `scripts/docker-test.sh` exits 1 with no output when `corpus/files` is missing (a worktree without the corpus): `[ -d "$extra" ] && find …` is the last command of the `{ … }` group, so `pipefail` stops the script. Workaround: `mkdir -p corpus/files` (gitignored). Fix: `if [ -d … ]; then find …; fi` | To do (S) |
 
 ### 2. Phase 3: large documents (remaining)
 | Item | Size |
@@ -81,6 +84,7 @@ Local Docker runs are paused until the library is stable. Test natively on the M
 | ✅ Highlight large code files in a worker, block by block (250 KB file: colours in 0.6 s instead of 1.4 s, no main-thread freeze over 50 ms instead of 0.4 s) | M |
 | ✅ Word: unmount far pages in long documents (181 pages: 705 elements instead of 19,660, heap 44 MB instead of 78 MB). Pagination itself takes 1–2 ms even at 721 pages, so it stays on the main thread | L |
 | ✅ Word: measure in slices of about 40 ms, yielding between them; only the current slice is in the measured copy, and paragraphs cut across pages are drawn again to find their cut points (721 pages: longest freeze 85 ms instead of 479 ms, first page in 1.0 s instead of 1.17 s; 181 pages: 90 ms instead of 130 ms) | M |
+| Word: a vertically merged cell (`rowSpan`) split by a page break. On the next page, the continuation rows leave out the cells under the merge, and with `rowSpan` clipped at the page boundary the remaining cells shift left into the merged column. Affects DOCX `vMerge` and RTF `\clvmrg` alike (`packages/react/src/renderers/docx/` table drawing / `paginate.ts`). The RTF sample avoids it by keeping its table on one page | M |
 | ✅ Word: floating pictures that reach past the bottom of the page: a paragraph goes on the page together with the pictures hanging below it, a cut never goes through a picture, "keep with next" counts the next paragraph's picture, and a paragraph continued on the next page keeps the line breaks it had beside a picture (test document with 120 tall pictures: 0 pages grow past their size instead of 25) | M |
 | ✅ PowerPoint: unmount far slides in very long decks (200 slides: 765 elements instead of 6,841, heap 8 MB instead of 23 MB) | S |
 | ✅ JSON: flat, windowed tree, parsed in a worker (every node expandable and searchable; 43 MB file: heap 34 MB instead of 47 MB, first rows 0.4 s later) | M |
@@ -100,6 +104,7 @@ Opt-in editing with lossless saving is built: refactors R1–R8, E0 (sessions, u
 | Item | Size |
 | --- | --- |
 | ✅ Benchmark suite by size per format (time to first content, idle, scroll smoothness, peak heap), with comparisons between two runs and a manual workflow: `npm run bench`, results in [benchmarks.md](benchmarks.md). Bundle size is its own item below | L |
+| Split the parsers per format. `packages/react/src/parsers.ts` imports every parser into one `PARSERS` object, used by the parse worker and by each renderer's main-thread path, so every renderer chunk carries all of them: adding RTF put about 5–6 kB gzip on every unit in `budgets.json`. Give each renderer only its own parsers (and the worker a lazy import per kind), then lower the budgets. While there: `DocxRenderer` should ask for the `'rtf'` parser by kind instead of `PARSERS.docx` checking for `{\rtf` | M |
 | Decide React vs direct DOM/canvas for the heaviest views, and WebAssembly only where profiling shows a hot spot | M |
 | ✅ Per-format bundle-size budgets in CI (`npm run size`, `scripts/bundle-size/budgets.json`; table in the CI job summary) | S |
 | ✅ Benchmarks page on the docs site (`/docs/benchmarks`, tables generated from `benchmarks/baseline.json`) | S |
@@ -114,6 +119,7 @@ Opt-in editing with lossless saving is built: refactors R1–R8, E0 (sessions, u
 | Charts | Office 2016 types (waterfall, treemap, sunburst, histogram, box and whisker, funnel), trendlines, error bars |
 | PowerPoint | Entrance and emphasis animations |
 | OpenDocument | ODS charts and images, ODT tracked changes |
+| RTF | Nested tables (shown flattened into the outer cell), drawing objects (`\shp` without a picture result, `\do`), comments (`\annotation`), tracked changes, BMP and Mac PICT pictures, editing |
 | Images | HEIC without an HEVC decoder; TIFF old-style JPEG and floating-point samples; EMF+ (GDI+) pictures |
 | Passwords | Legacy Office encryption (RC4, .doc/.xls/.ppt) |
 | Email, archives, notebooks | RTF-only Outlook bodies, embedded .msg attachments; encrypted ZIP entries, 7z/RAR/TAR; LaTeX maths and widget outputs |
