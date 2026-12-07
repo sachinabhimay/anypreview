@@ -660,6 +660,13 @@ function PageItemView({ doc, item }: { doc: DocxDocument; item: PageItem }) {
     return (
       <div className="dp-docx__slice" style={{ height: item.clip[1] - item.clip[0] }}>
         <div style={{ marginTop: -item.clip[0] }}>
+          {item.wraps?.map((w, i) => (
+            // An empty float where a picture on the earlier page stood (pushed down to its top by a zero-width one).
+            <Fragment key={i}>
+              <span className="dp-docx__wrap" style={{ float: w.side, width: 0, height: w.top }} />
+              <span className="dp-docx__wrap" style={{ float: w.side, clear: w.side, width: w.width, height: w.height }} />
+            </Fragment>
+          ))}
           <BlockBox block={block} />
         </div>
       </div>

@@ -34,7 +34,7 @@ Published: `@anypreview/core` and `@anypreview/react` 0.4.1 on npm, released fro
 | ✅ Highlight large code files in a worker, block by block (250 KB file: colours in 0.6 s instead of 1.4 s, no main-thread freeze over 50 ms instead of 0.4 s) | M |
 | ✅ Word: unmount far pages in long documents (181 pages: 705 elements instead of 19,660, heap 44 MB instead of 78 MB). Pagination itself takes 1–2 ms even at 721 pages, so it stays on the main thread | L |
 | ✅ Word: measure in slices of about 40 ms, yielding between them; only the current slice is in the measured copy, and paragraphs cut across pages are drawn again to find their cut points (721 pages: longest freeze 85 ms instead of 479 ms, first page in 1.0 s instead of 1.17 s; 181 pages: 90 ms instead of 130 ms) | M |
-| Word: floating pictures that reach past the bottom of the page (the paginator counts a paragraph's own height, not a float hanging below it, so the page grows) | M |
+| ✅ Word: floating pictures that reach past the bottom of the page: a paragraph goes on the page together with the pictures hanging below it, a cut never goes through a picture, "keep with next" counts the next paragraph's picture, and a paragraph continued on the next page keeps the line breaks it had beside a picture (test document with 120 tall pictures: 0 pages grow past their size instead of 25) | M |
 | ✅ PowerPoint: unmount far slides in very long decks (200 slides: 765 elements instead of 6,841, heap 8 MB instead of 23 MB) | S |
 | ✅ JSON: flat, windowed tree, parsed in a worker (every node expandable and searchable; 43 MB file: heap 34 MB instead of 47 MB, first rows 0.4 s later) | M |
 

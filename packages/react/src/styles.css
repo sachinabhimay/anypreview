@@ -1137,6 +1137,11 @@
   overflow: hidden;
 }
 
+/* Stand-ins for floating pictures a continued paragraph wrapped around on the page before. */
+.dp-docx__wrap {
+  display: block;
+}
+
 .dp-docx__tab {
   display: inline-block;
   white-space: pre;

@@ -12,6 +12,20 @@ export interface PageItem {
   repeatHeader?: boolean;
   /** Paragraph slice in px from the top of the block: [from, to). */
   clip?: [number, number];
+  /**
+   * A paragraph continued from an earlier page: floating pictures of earlier blocks it wrapped
+   * around, drawn as empty floats so its lines break where they were measured.
+   */
+  wraps?: Wrap[];
+}
+
+/** A floating picture's margin box beside a block, in px from the block's top-left. */
+export interface Wrap {
+  side: 'left' | 'right';
+  top: number;
+  height: number;
+  /** From the picture's inner edge to the side of the flow it floats on. */
+  width: number;
 }
 
 /** A band of the page laid out in one section's columns (a page holds several after continuous section breaks). */
@@ -44,6 +58,10 @@ export interface Measurements {
   notes: Map<string, number>;
   /** Footnote references inside each paragraph ("section:block"): label and y offset in the block. */
   refs: Map<string, Array<{ label: string; y: number }>>;
+  /** A block's own floating pictures: [top, bottom] in px from its top; the bottom may lie below the block. */
+  floats?: Map<string, Array<[number, number]>>;
+  /** Floating pictures of earlier blocks that a block wraps around, by "section:block". */
+  wraps?: Map<string, Wrap[]>;
 }
 
 /** Height of the separator line above a page's footnotes. */
@@ -99,11 +117,17 @@ export function paginate(doc: DocxDocument, m: Measurements): PageModel[] {
   const columnCount = (si: number) => columnLayout(doc.sections[si]!).widths.length;
 
   const notesHeight = (labels: string[]) => (labels.length ? NOTE_SEPARATOR + labels.reduce((a, l) => a + (m.notes.get(l) ?? 0), 0) : 0);
+  /** Where a block's own floating pictures end: a block and its pictures go on one page. */
+  const floatsOf = (si: number, bi: number) => m.floats?.get(`${si}:${bi}`) ?? [];
+  const floatEnd = (si: number, bi: number) => Math.max(0, ...floatsOf(si, bi).map(([, b]) => b));
+  /** Lowest point reached in the current column by pictures hanging below their blocks. */
+  let floatBottom = 0;
   const startRegion = (section: number) => {
     region = { section, columns: [[]], heights: [0] };
     page.regions.push(region);
     col = 0;
     used = 0;
+    floatBottom = 0;
   };
   const newPage = (section: number) => {
     page = { section, indexInSection: pageInSection++, regions: [], footnotes: [] };
@@ -114,18 +138,20 @@ export function paginate(doc: DocxDocument, m: Measurements): PageModel[] {
   /** Continue in the next column, or on a new page after the last one. */
   const advance = (section: number) => {
     if (col + 1 < columnCount(region.section)) {
-      region.heights[col] = used;
+      region.heights[col] = Math.max(used, floatBottom);
       col++;
       region.columns.push([]);
       region.heights.push(0);
       used = 0;
+      floatBottom = 0;
     } else newPage(section);
   };
   const column = () => region.columns[col]!;
   /** Nothing placed yet at the top of the page: a block that doesn't fit here won't fit anywhere. */
   const fresh = () => !column().length && regionTop === 0;
-  const place = (item: PageItem, h: number) => {
+  const place = (item: PageItem, h: number, reach = h) => {
     column().push(item);
+    floatBottom = Math.max(floatBottom, used + reach);
     used += h;
   };
   /** Room left in the current column if these extra footnotes were added. */
@@ -137,7 +163,7 @@ export function paginate(doc: DocxDocument, m: Measurements): PageModel[] {
     else {
       // Continuous section break: the new section continues below on the same page. Columns of
       // the section that ended are balanced first, as Word does.
-      region.heights[col] = used;
+      region.heights[col] = Math.max(used, floatBottom);
       if (!region.forced && columnCount(region.section) > 1) balance(region);
       regionTop += Math.max(0, ...region.heights);
       startRegion(si);
@@ -163,10 +189,12 @@ export function paginate(doc: DocxDocument, m: Measurements): PageModel[] {
       }
 
       // "Keep with next": this block must share the column with the start of the next one.
-      const need = h + (block.keepNext ? firstChunk(si, bi + 1) : 0);
+      // Floating pictures hanging below the block must fit on the page with it.
+      const reach = Math.max(h, floatEnd(si, bi));
+      const need = Math.max(reach, h + (block.keepNext ? firstChunk(si, bi + 1) : 0));
       if (block.keepNext && need > room(si, notes) && column().length) advance(si);
-      if (need <= room(si, notes) || (block.keepNext && h <= room(si, notes))) {
-        place({ section: si, block: bi }, h);
+      if (need <= room(si, notes) || (block.keepNext && reach <= room(si, notes))) {
+        place({ section: si, block: bi }, h, reach);
         page.footnotes.push(...notes);
         return;
       }
@@ -266,13 +294,19 @@ export function paginate(doc: DocxDocument, m: Measurements): PageModel[] {
     }
     const cuts = m.cuts.get(`${si}:${bi}`) ?? [];
     const lines = next.style.widowControl ? 2 : 1;
-    return next.style.keepLines || cuts.length < lines ? h : cuts[lines - 1]!;
+    // Floating pictures that start within its first lines come along with them.
+    let chunk = next.style.keepLines || cuts.length < lines ? h : cuts[lines - 1]!;
+    for (const [t, b] of floatsOf(si, bi)) if (t < chunk) chunk = Math.max(chunk, b);
+    return chunk;
   }
 
   /** Cut a paragraph between lines across as many pages as it needs. */
   function placeParagraph(si: number, bi: number, h: number, widowControl: boolean, keepTogether: boolean) {
     const key = `${si}:${bi}`;
-    const cuts = keepTogether ? [] : (m.cuts.get(key) ?? []);
+    // No cuts through the block's own floating pictures (they would be sliced in two).
+    const floats = floatsOf(si, bi);
+    const cuts = keepTogether ? [] : (m.cuts.get(key) ?? []).filter((c) => !floats.some(([t, b]) => c > t + 0.5 && c < b - 0.5));
+    const reachOf = (from: number) => Math.max(h, floatEnd(si, bi)) - from;
     const refs = m.refs.get(key) ?? [];
     // Footnotes go on the page holding their reference, i.e. with the slice containing it.
     const notesIn = (from: number, to: number) => refs.filter((r) => r.y >= from && r.y < to).map((r) => r.label);
@@ -283,8 +317,8 @@ export function paginate(doc: DocxDocument, m: Measurements): PageModel[] {
     for (;;) {
       const rest = h - from;
       const tailNotes = notesIn(from, Infinity);
-      if (rest <= room(si, tailNotes)) {
-        place({ section: si, block: bi, clip: from ? [from, h] : undefined }, rest);
+      if (reachOf(from) <= room(si, tailNotes)) {
+        place({ section: si, block: bi, clip: from ? [from, h] : undefined }, rest, reachOf(from));
         page.footnotes.push(...tailNotes);
         return;
       }
@@ -295,7 +329,7 @@ export function paginate(doc: DocxDocument, m: Measurements): PageModel[] {
       if (k - lineFrom < (lineFrom === 0 ? minLines : 1)) {
         if (fresh()) {
           // Nothing fits even at the top of an empty page (e.g. a huge image): let it overflow.
-          place({ section: si, block: bi, clip: from ? [from, h] : undefined }, rest);
+          place({ section: si, block: bi, clip: from ? [from, h] : undefined }, rest, reachOf(from));
           page.footnotes.push(...tailNotes);
           return;
         }
@@ -339,6 +373,15 @@ export function paginate(doc: DocxDocument, m: Measurements): PageModel[] {
       if (start < table.rows.length) advance(si);
     }
   }
+
+  // Paragraphs continued from an earlier page keep the pictures they wrapped around there.
+  if (m.wraps?.size)
+    for (const p of pages)
+      for (const r of p.regions)
+        for (const item of r.columns.flat()) {
+          const wraps = item.clip && item.clip[0] > 0 ? m.wraps.get(`${item.section}:${item.block}`) : undefined;
+          if (wraps) item.wraps = wraps;
+        }
 
   return pages.length ? pages : [{ section: 0, indexInSection: 0, regions: [], footnotes: [] }];
 }

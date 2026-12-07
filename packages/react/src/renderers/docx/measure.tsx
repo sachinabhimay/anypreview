@@ -45,6 +45,15 @@ interface Job {
   offsets: Map<string, number>;
 }
 
+/** A floating picture that hangs below its block, in viewport px. */
+interface Float {
+  i: number;
+  top: number;
+  bottom: number;
+  side: 'left' | 'right';
+  width: number;
+}
+
 interface Slice {
   job: Job;
   /** Runs of blocks drawn together, [from, to) in `job.flat`; each in its own float-containing box. */
@@ -167,14 +176,25 @@ export function useDocxLayout(doc: DocxDocument, epoch: number) {
     const els = new Map<number, HTMLElement>();
     root.querySelectorAll<HTMLElement>('[data-measure-flat]').forEach((el) => els.set(Number(el.dataset.measureFlat), el));
     if (slice.phase === 'measure') {
-      // Floats that reach below their own block (they flow on into the blocks after it).
-      const floats: Array<{ i: number; bottom: number }> = [];
+      // Each block's floating pictures (margin boxes); those that reach below their own block flow
+      // on into the blocks after it.
+      const floats: Float[] = [];
       for (const [i, el] of els) {
-        const own = el.getBoundingClientRect().bottom;
+        const box = el.getBoundingClientRect();
+        const flow = (el.parentElement ?? el).getBoundingClientRect();
+        const own: Array<[number, number]> = [];
         for (const f of el.querySelectorAll<HTMLElement>('[style*="float"]')) {
-          const bottom = f.getBoundingClientRect().bottom;
-          if (bottom > own + 0.5) floats.push({ i, bottom });
+          const r = f.getBoundingClientRect();
+          const cs = getComputedStyle(f);
+          if (cs.float !== 'left' && cs.float !== 'right') continue;
+          const px = (v: string) => Number.parseFloat(v) || 0;
+          const top = r.top - px(cs.marginTop);
+          const bottom = r.bottom + px(cs.marginBottom);
+          own.push([top - box.top, bottom - box.top]);
+          if (bottom > box.bottom + 0.5)
+            floats.push({ i, top, bottom, side: cs.float, width: cs.float === 'right' ? flow.right - (r.left - px(cs.marginLeft)) : r.right + px(cs.marginRight) - flow.left });
         }
+        if (own.length) (job.m.floats ??= new Map()).set(el.dataset.measureBlock!, own);
       }
       for (const i of slice.read) {
         const el = els.get(i);
@@ -182,9 +202,16 @@ export function useDocxLayout(doc: DocxDocument, epoch: number) {
         const key = el.dataset.measureBlock!;
         measureBlock(job.m, key, el);
         job.reads.set(key, readBlock(el));
-        // Drawn again later (paragraphs cut across pages) with the earlier blocks whose floats reach it.
+        // Drawn again later (paragraphs cut across pages) with the earlier blocks whose floats reach
+        // it; a slice continued on a later page draws those floats as empty boxes.
         const top = floats.length ? el.getBoundingClientRect().top : 0;
-        job.ctx[i] = floats.reduce((c, f) => (f.i < i && f.bottom > top + 0.5 ? Math.min(c, f.i) : c), i);
+        const beside = floats.filter((f) => f.i < i && f.bottom > top + 0.5);
+        job.ctx[i] = beside.reduce((c, f) => Math.min(c, f.i), i);
+        if (beside.length)
+          (job.m.wraps ??= new Map()).set(
+            key,
+            beside.map((f) => ({ side: f.side, top: Math.max(0, f.top - top), height: f.bottom - Math.max(f.top, top), width: f.width })),
+          );
       }
       if (slice.notes)
         root.querySelectorAll<HTMLElement>('[data-measure-note]').forEach((el) => {
