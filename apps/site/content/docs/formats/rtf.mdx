@@ -22,18 +22,17 @@ RTF files are read by our own parser and mapped onto the Word document model, so
 
 Parts the format marks as optional (`{\*\…}`) that the parser does not know are skipped, as the RTF specification asks.
 
-## Controller and headless
+## Controller
 
-RTF uses the [Word](/docs/formats/word#controller) renderer, so the controller reports what it does for Word documents (`pageKind: 'page'`, an outline from headings, thumbnails). `detection.kind` is `'rtf'`.
+RTF uses the [Word](/docs/formats/word#controller) renderer, so the controller reports what it does for Word documents: `pageKind: 'page'`, an outline from headings, and thumbnails. `detection.kind` is `'rtf'`.
 
-Without React, `parseRtf` from `@anypreview/core` returns the same `DocxDocument` model as `parseDocx`, so the [Word headless example](/docs/formats/word#headless) works unchanged:
+<ControllerInspector file="rich.rtf" query="table" />
 
-```ts
-import { parseRtf } from '@anypreview/core';
+## Headless
 
-const doc = parseRtf(new Uint8Array(await file.arrayBuffer()));
-console.log(doc.sections[0].blocks.length);
-```
+`parseRtf` from `@anypreview/core` returns the same `DocxDocument` model as `parseDocx`, and the [Word headless example](/docs/formats/word#headless) works unchanged on RTF files:
+
+<HeadlessExample name="word" file="rich.rtf" height={540} />
 
 ## Not yet
 

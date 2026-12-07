@@ -42,7 +42,7 @@ test('sitemap and robots are published', async ({ request }) => {
 });
 
 /** Every format page carries a live controller inspector and a headless example; both must load. */
-const FORMAT_PAGES = ['pdf', 'word', 'powerpoint', 'excel', 'opendocument', 'data', 'text-and-code', 'images', 'email-and-archives', 'web-and-media'];
+const FORMAT_PAGES = ['pdf', 'word', 'powerpoint', 'excel', 'opendocument', 'rtf', 'data', 'text-and-code', 'images', 'email-and-archives', 'web-and-media'];
 for (const name of FORMAT_PAGES) {
   test(`format page ${name}: inspector and headless example run`, async ({ page }) => {
     const errors: string[] = [];
