@@ -65,5 +65,11 @@ export { parseChartXml, parseChartPart } from './chart/parse';
 export type * from './chart/types';
 export { fingerprint } from './fingerprint';
 export { parseRtf, isRtf } from './rtf/parse';
-export { extractText, joinUnits, SearchText, docxBlocks, docxText, slideText, sheetText, csvText, jsonText as jsonSearchText, CORE_TEXT_KINDS, TextExtractionUnsupportedError } from './extract/index';
+export { extractText, joinUnits, CORE_TEXT_KINDS, TextExtractionUnsupportedError } from './extract/index';
+// Each format's text on its own module, so a renderer that reuses one loads only that format.
+export { SearchText } from './extract/sink';
+export { docxBlocks, docxText } from './extract/docx';
+export { slideText } from './extract/slides';
+export { sheetText } from './extract/sheets';
+export { csvText, jsonText as jsonSearchText } from './extract/data';
 export type { ExtractedText, ExtractTextOptions, TextUnit, TextUnitKind } from './extract/index';

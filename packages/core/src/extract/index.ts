@@ -14,10 +14,16 @@ import { parseOdp } from '../odf/odp';
 import { parseDocx } from '../docx/parse';
 import { parsePptx } from '../pptx/parse';
 import { isRtf, parseRtf } from '../rtf/parse';
-import { csvText, docxText, jsonText, presentationTexts, workbookTexts } from './models';
+import { docxText } from './docx';
+import { presentationTexts } from './slides';
+import { workbookTexts } from './sheets';
+import { csvText, jsonText } from './data';
 
 export { SearchText } from './sink';
-export { csvText, docxBlocks, docxText, jsonText, sheetText, slideText } from './models';
+export { docxBlocks, docxText } from './docx';
+export { slideText } from './slides';
+export { sheetText } from './sheets';
+export { csvText, jsonText } from './data';
 
 /** What a unit of the text is: a page (PDF), sheet, slide, or the whole document when it has no fixed pages. */
 export type TextUnitKind = 'page' | 'sheet' | 'slide' | 'document';

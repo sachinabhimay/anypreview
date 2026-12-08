@@ -129,8 +129,10 @@ function measure(manifest) {
     for (const x of [...extras].sort()) units.push({ name: `${formatName(r)}+${chunkName(x)}`, files: subtract(closure(x), parentFiles) });
   }
 
-  // Parser chunks belong to the renderer that loads them.
-  for (const p of units.filter((u) => u.name.endsWith('-parsers'))) {
+  // Parser chunks belong to the renderer that loads them. extractText's parsers are loaded by
+  // extractText alone, so they keep a unit (and a budget) of their own.
+  const OWN_UNIT = new Set(['extract-parsers']);
+  for (const p of units.filter((u) => u.name.endsWith('-parsers') && !OWN_UNIT.has(u.name))) {
     const owner = units.find((u) => u.name === p.name.slice(0, -'-parsers'.length));
     if (!owner) throw new Error(`${p.name}: no renderer unit named ${p.name.slice(0, -'-parsers'.length)}`);
     for (const f of p.files) owner.files.add(f);
