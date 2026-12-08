@@ -1,0 +1,55 @@
+{
+  "id": "resp_fixture_not_a_real_response",
+  "object": "response",
+  "model": "gpt-5",
+  "output": [
+    {
+      "type": "file_search_call",
+      "id": "fs_fixture_1",
+      "status": "completed",
+      "queries": ["revenue growth third quarter"],
+      "results": [
+        {
+          "file_id": "file-Report1",
+          "filename": "report.pdf",
+          "score": 0.91,
+          "text": "Quarterly report. Revenue grew by 12 percent in the third quarter, driven by strong subscription sales.",
+          "attributes": {}
+        },
+        {
+          "file_id": "file-Report1",
+          "filename": "report.pdf",
+          "score": 0.42,
+          "text": "Costs were flat. The board approved a new hiring plan for the engineering team next year.",
+          "attributes": {}
+        },
+        {
+          "file_id": "file-Memo2",
+          "filename": "memo.txt",
+          "score": 0.38,
+          "text": "Hiring starts in March.",
+          "attributes": {}
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg_fixture_1",
+      "role": "assistant",
+      "status": "completed",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "Revenue grew 12% in Q3. Hiring starts in March. See also the press page.",
+          "annotations": [
+            { "type": "file_citation", "index": 23, "file_id": "file-Report1", "filename": "report.pdf" },
+            { "type": "file_citation", "index": 23, "file_id": "file-Report1", "filename": "report.pdf" },
+            { "type": "file_citation", "index": 47, "file_id": "file-Memo2", "filename": "memo.txt" },
+            { "type": "file_citation", "index": 47, "file_id": "file-Unknown9", "filename": "missing.pdf" },
+            { "type": "url_citation", "start_index": 48, "end_index": 72, "url": "https://example.com/press", "title": "Press" }
+          ]
+        }
+      ]
+    }
+  ]
+}
