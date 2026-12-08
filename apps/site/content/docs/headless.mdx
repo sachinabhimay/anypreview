@@ -157,8 +157,8 @@ All commands are stable functions: safe in dependency arrays and as event handle
     'download()': { type: '() => void', description: 'Save the original file. Protected files download in their protected form.' },
     'toggleFullscreen()': { type: '() => void', description: 'Enter or leave full screen with the document (or the whole viewer, when rendered by <DocViewer>).' },
     'setSearchOpen(open)': { type: '(open: boolean) => void', description: 'Open or close the stock search bar. Closing clears the highlights.' },
-    'toggleSidebar(open?, tab?)': { type: "(open?: boolean, tab?: 'pages' | 'outline') => void", description: 'Open, close or toggle the stock side panel.' },
-    'setSidebarTab(tab)': { type: "('pages' | 'outline') => void", description: 'Switch the stock side panel tab.' },
+    'toggleSidebar(open?, tab?)': { type: "(open?: boolean, tab?: 'pages' | 'outline' | 'citations') => void", description: 'Open, close or toggle the stock side panel.' },
+    'setSidebarTab(tab)': { type: "('pages' | 'outline' | 'citations') => void", description: 'Switch the stock side panel tab.' },
     'onKeyDown(event)': { type: '(event: React.KeyboardEvent) => void', description: "The viewer's shortcuts (Ctrl/⌘+F, Ctrl/⌘+P, PgUp/PgDn, Home/End, Ctrl+plus/minus/0). Attach it to the element that wraps your UI so they work from your controls too. The surface handles them on its own." },
     'can.edit, editing': { type: 'boolean, EditingState | undefined', description: 'Editing (experimental): mode and modes, tools, tool and setTool, dirty, undo/redo, save(), saveStatus and saveError, discard(), exportChanges()/applyChanges(), draft (a waiting draft: restore, discard). See Editing.' },
     commands: { type: 'Record<CommandId, { run, enabled, shortcuts }>', description: 'Every command with its current shortcuts (after the shortcuts option) and whether it can run now; use shortcuts for tooltips in your own toolbar. Experimental.' },
@@ -176,6 +176,8 @@ All commands are stable functions: safe in dependency arrays and as event handle
     'useThumbnails(viewer)': { type: 'ThumbnailProvider | undefined', description: 'The page previews (same as viewer.thumbnails).' },
     '<Thumbnail viewer index width />': { type: 'component', description: 'One page preview, drawn when it scrolls into view. index is 0-based; width in CSS pixels (default 120).' },
     '<DocViewerToolbar>, <DocViewerSearchBar>, <DocViewerSidebar>': { type: 'components', description: 'The stock parts, to mix with your own. Each takes viewer.' },
+    'useCitations(viewer)': { type: 'CitationsView', description: 'The citations in document order with their statuses in words, the active one, and goTo / next / prev / set: for a citations list of your own. See Citations.' },
+    '<DocViewerCitations viewer />': { type: 'component', description: 'The stock citations list on its own (loaded on demand).' },
     'useDocument(source, options?)': { type: 'UseDocumentResult', description: 'Load and detect only, without rendering: for upload checks or your own renderer.' },
   }}
 />

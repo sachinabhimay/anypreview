@@ -2,7 +2,7 @@
  * Building blocks for custom viewer UIs, all driven by a `useDocViewer` controller: the document
  * surface, the stock toolbar / search bar / side panel, thumbnails, and small hooks.
  */
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { rootProps, ViewerBody, type BodySlots, type DocViewerController } from './controller';
 import { I18nContext } from './messages';
 import { SearchBar } from './SearchBar';
@@ -151,7 +151,24 @@ export function DocViewerSearchBar({ viewer }: { viewer: DocViewerController }) 
   );
 }
 
-/** The stock side panel (thumbnails and outline); shows while open and the document has either. */
+// The Citations panel is its own chunk: viewers without `showCitations` never load it.
+const LazyCitationsPanel = lazy(() => import('./citations/CitationsPanel'));
+
+/**
+ * The citations list on its own, for custom layouts: each citation's label, text and status, with
+ * next and previous. Clicking an entry goes to it. Loads on demand. Build your own with `useCitations`.
+ */
+export function DocViewerCitations({ viewer, onJump }: { viewer: DocViewerController; onJump?: () => void }) {
+  return (
+    <I18nContext.Provider value={viewer.i18n}>
+      <Suspense fallback={null}>
+        <LazyCitationsPanel viewer={viewer} onJump={onJump} />
+      </Suspense>
+    </I18nContext.Provider>
+  );
+}
+
+/** The stock side panel (thumbnails, outline, citations); shows while open and the document has any. */
 export function DocViewerSidebar({ viewer }: { viewer: DocViewerController }) {
   const v = viewer;
   if (!v.sidebar.open || !v.can.sidebar) return null;
@@ -176,6 +193,7 @@ export function DocViewerSidebar({ viewer }: { viewer: DocViewerController }) {
           v.goToOutline(item);
           closeIfFloating();
         }}
+        citations={v.internal.citationsPanel ? <DocViewerCitations viewer={v} onJump={closeIfFloating} /> : undefined}
       />
     </I18nContext.Provider>
   );

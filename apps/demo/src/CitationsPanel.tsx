@@ -1,25 +1,12 @@
-// Citations demo: a made-up answer about the open sample, with the places it came from. Each
-// citation shows its status; clicking one goes there. A quote of your own can be added to the list.
-import { useState, type FormEvent } from 'react';
-import type { Citation, CitationResult } from '@anypreview/react';
+// Citations demo: a made-up answer about the open sample, with the places it came from. The viewer's
+// own Citations panel (`showCitations`) lists them with their statuses. This card shows the answer,
+// whose [n] markers go to their citations, and a playground to edit the citations as JSON.
+import { useEffect, useId, useState, type FormEvent, type KeyboardEvent } from 'react';
+import type { Citation } from '@anypreview/react';
 
 interface Answer {
   text: string;
   citations: Citation[];
-}
-
-/** What a citation points at, for the list. */
-function describe(t: Citation['target']): string {
-  switch (t.type) {
-    case 'quote':
-      return t.quote;
-    case 'region':
-      return `${t.polygon ? 'Polygon' : 'Box'} on page ${t.page} (${t.units})`;
-    case 'pages':
-      return t.to && t.to !== t.from ? `Pages ${t.from}–${t.to}` : `Page ${t.from}`;
-    default:
-      return t.type;
-  }
 }
 
 /** Sample answers, by sample file. */
@@ -88,80 +75,140 @@ export const SAMPLE_ANSWERS: Record<string, Answer> = {
   },
 };
 
-const STATUS: Record<CitationResult['status'], string> = {
-  pending: 'Looking…',
-  found: 'Found',
-  approximate: 'Approximate match',
-  ambiguous: 'Several matches',
-  'not-found': 'Not found',
-  unsupported: 'Not supported here',
-};
+/** The answer's text with each `[n]` marker as a button that goes to the citation labelled `[n]`. */
+function AnswerText({ text, citations, active, onGoTo }: { text: string; citations: Citation[]; active?: string; onGoTo: (id: string) => void }) {
+  return (
+    <p className="demo__answer">
+      {text.split(/(\[\d+\])/).map((part, i) => {
+        const c = citations.find((x) => x.label === part);
+        return c ? (
+          <button key={i} type="button" className="demo__cite" aria-current={active === c.id || undefined} aria-label={`Citation ${part}`} onClick={() => onGoTo(c.id)}>
+            {part}
+          </button>
+        ) : (
+          part
+        );
+      })}
+    </p>
+  );
+}
+
+type Tab = 'answer' | 'playground';
 
 export function CitationsPanel({
   answer,
   citations,
-  results,
   active,
   onGoTo,
   onStep,
-  onAdd,
+  onSet,
 }: {
   answer?: Answer;
   citations: Citation[];
-  results: CitationResult[];
   active?: string;
   onGoTo: (id: string) => void;
   onStep: (dir: 'next' | 'prev') => void;
-  onAdd: (citation: Citation) => void;
+  onSet: (list: Citation[]) => void;
 }) {
+  const [tab, setTab] = useState<Tab>('answer');
   const [quote, setQuote] = useState('');
+  const [json, setJson] = useState(() => JSON.stringify(citations, null, 2));
+  const [error, setError] = useState<string>();
+  const ids = useId();
+  // A new sample, or a quote added: show its citations in the editor.
+  useEffect(() => {
+    setJson(JSON.stringify(citations, null, 2));
+    setError(undefined);
+  }, [citations]);
+
   const add = (e: FormEvent) => {
     e.preventDefault();
     const q = quote.trim();
     if (!q) return;
-    onAdd({ id: `own-${citations.length + 1}`, label: `[${citations.length + 1}]`, target: { type: 'quote', quote: q } });
+    onSet([...citations, { id: `own-${citations.length + 1}`, label: `[${citations.length + 1}]`, target: { type: 'quote', quote: q } }]);
     setQuote('');
   };
+  const apply = (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      const list = JSON.parse(json) as unknown;
+      if (!Array.isArray(list) || !list.every((c) => c && typeof c === 'object' && typeof c.id === 'string' && c.target && typeof c.target.type === 'string'))
+        throw new Error('Expected an array of { id, label?, target: { type, … } }.');
+      setError(undefined);
+      onSet(list as Citation[]);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  const tabs: Array<[Tab, string]> = [
+    ['answer', 'Answer'],
+    ['playground', 'Playground'],
+  ];
+  const onTabKey = (e: KeyboardEvent) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const next = tab === 'answer' ? 'playground' : 'answer';
+    setTab(next);
+    document.getElementById(`${ids}-${next}`)?.focus();
+  };
+
   return (
     <section className="demo__card demo__citations">
       <h2>Citations</h2>
-      {answer ? <p className="demo__answer">{answer.text}</p> : <p className="demo__muted">Quote some text from the document to highlight it.</p>}
-      {citations.length > 0 && (
-        <>
-          <ol className="demo__citelist">
-            {citations.map((c) => {
-              const r = results.find((x) => x.id === c.id);
-              const status = r?.status ?? 'pending';
-              const quoteText = describe(c.target);
-              return (
-                <li key={c.id}>
-                  <button type="button" aria-current={active === c.id || undefined} data-status={status} onClick={() => onGoTo(c.id)}>
-                    <strong>{c.label ?? c.id}</strong> <span>{quoteText}</span>
-                    <small>
-                      {STATUS[status]}
-                      {r?.page ? ` · page ${r.page}` : ''}
-                      {r?.alsoOn?.length ? ` · also on ${r.alsoOn.join(', ')}` : ''}
-                      {r?.reason === 'out-of-range' || r?.reason === 'invalid' ? ` · ${r.reason}` : ''}
-                    </small>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-          <div className="demo__citenav">
-            <button type="button" onClick={() => onStep('prev')}>
-              ← Previous
-            </button>
-            <button type="button" onClick={() => onStep('next')}>
-              Next →
-            </button>
-          </div>
-        </>
+      <div className="demo__seg demo__tabs" role="tablist" aria-label="Citations demo">
+        {tabs.map(([id, label]) => (
+          <button
+            key={id}
+            id={`${ids}-${id}`}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            aria-controls={`${ids}-${id}-panel`}
+            tabIndex={tab === id ? 0 : -1}
+            onKeyDown={onTabKey}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'answer' ? (
+        <div role="tabpanel" id={`${ids}-answer-panel`} aria-labelledby={`${ids}-answer`}>
+          {answer ? (
+            <AnswerText text={answer.text} citations={citations} active={active} onGoTo={onGoTo} />
+          ) : (
+            <p className="demo__muted">No sample answer for this file. Quote some text from it below, or use the playground.</p>
+          )}
+          {citations.length > 0 && (
+            <div className="demo__citenav">
+              <button type="button" onClick={() => onStep('prev')}>
+                ← Previous
+              </button>
+              <button type="button" onClick={() => onStep('next')}>
+                Next →
+              </button>
+            </div>
+          )}
+          <p className="demo__fineprint">
+            The viewer's side panel lists every citation and its status. In the document, <kbd>]</kbd> and <kbd>[</kbd> go to the next and previous citation, and Tab reaches each highlight.
+          </p>
+          <form className="demo__url" onSubmit={add}>
+            <input value={quote} onChange={(e) => setQuote(e.target.value)} placeholder="Quote text to cite…" aria-label="Quote to cite" />
+            <button type="submit">Cite</button>
+          </form>
+        </div>
+      ) : (
+        <form role="tabpanel" id={`${ids}-playground-panel`} aria-labelledby={`${ids}-playground`} className="demo__playground" onSubmit={apply}>
+          <label htmlFor={`${ids}-json`}>Citations (JSON)</label>
+          <textarea id={`${ids}-json`} value={json} onChange={(e) => setJson(e.target.value)} spellCheck={false} rows={14} aria-invalid={!!error || undefined} aria-describedby={error ? `${ids}-error` : undefined} />
+          {error && (
+            <p id={`${ids}-error`} className="demo__error" role="alert">
+              {error}
+            </p>
+          )}
+          <button type="submit">Apply</button>
+        </form>
       )}
-      <form className="demo__url" onSubmit={add}>
-        <input value={quote} onChange={(e) => setQuote(e.target.value)} placeholder="Quote text to cite…" aria-label="Quote to cite" />
-        <button type="submit">Cite</button>
-      </form>
     </section>
   );
 }

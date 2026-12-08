@@ -96,6 +96,14 @@
     "matcher+region": {
       "gzip": 1700,
       "brotli": 1600
+    },
+    "citationspanel": {
+      "gzip": 1900,
+      "brotli": 1800
+    },
+    "marks": {
+      "gzip": 1500,
+      "brotli": 1400
     }
   }
 }

@@ -107,8 +107,13 @@ export interface DocViewerOptions extends ViewerOptions {
   citations?: Citation[];
   /** Every citation has a status (found, approximate, ambiguous, not-found, unsupported). */
   onCitationsResolved?: (results: CitationResult[]) => void;
-  /** The reader clicked a highlighted citation. */
+  /** The reader clicked a highlighted citation, or pressed Enter on it. */
   onCitationClick?: (citation: Citation, result: CitationResult) => void;
+  /**
+   * Add a Citations tab to the side panel, listing each citation with its status; it opens when
+   * citations arrive (on wide viewers). The panel loads on demand. Off by default.
+   */
+  showCitations?: boolean;
 }
 
 /** What a viewer knows and can do. Re-created on every change; read it during render. */
@@ -195,6 +200,10 @@ export interface ViewerInternals {
   onError?: (error: Error) => void;
   searchApi: ReturnType<typeof useSearch>;
   onBodyClick: (e: ReactMouseEvent<HTMLDivElement>) => void;
+  /** What the citations live region says (CIT-21). */
+  citationAnnouncement: string;
+  /** The side panel has a Citations tab. */
+  citationsPanel: boolean;
 }
 
 // One lazy component per renderer definition, so React keeps component identity stable.
@@ -343,7 +352,15 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
     rotation: renderer?.rotate ? view.rotation : 0,
     goToPage: nav.goTo,
     callbacks,
+    m,
+    pageKind: nav.pageKind,
   });
+  const citationsPanel = !!options.showCitations && citations.state.list.length > 0;
+  // The Citations tab opens when citations arrive, unless the panel would cover a narrow viewer.
+  const toggleSidebar = sidebar.toggle;
+  useEffect(() => {
+    if (citationsPanel && (rootRef.current?.offsetWidth ?? 0) > 560) toggleSidebar(true, 'citations');
+  }, [citationsPanel, toggleSidebar]);
 
   const output = useOutput({ doc, locked, source, info, rootRef, bodyRef, i18n, announce: nav.announce, onError: (e) => callbacks.current.onError?.(e) });
 
@@ -397,6 +414,8 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
     command('undo', () => editing?.undo(), editable && !!editing?.canUndo),
     command('redo', () => editing?.redo(), editable && !!editing?.canRedo),
     command('save', () => void editing?.save().catch(() => undefined), editable, true),
+    command('nextCitation', () => citations.stepFromKeys(1), citations.state.list.length > 0),
+    command('previousCitation', () => citations.stepFromKeys(-1), citations.state.list.length > 0),
   ];
   const onKeyDown = (e: KeyboardEvent) => handleViewerKey(e, bodyRef, commandList);
 
@@ -437,7 +456,7 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
       search: canSearch,
       print: ready && !locked,
       download: ready,
-      sidebar: ready && (!!info.thumbnails || !!info.outline?.length),
+      sidebar: ready && (!!info.thumbnails || !!info.outline?.length || citationsPanel),
       edit: !!editing,
     },
     editing,
@@ -484,6 +503,8 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
       onError,
       searchApi: search.searchApi,
       onBodyClick,
+      citationAnnouncement: citations.announcement,
+      citationsPanel,
     },
   };
 }
