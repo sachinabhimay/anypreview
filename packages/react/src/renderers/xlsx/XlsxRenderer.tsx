@@ -13,7 +13,8 @@ import {
   type Workbook,
 } from '@anypreview/core';
 import type { RendererEditing, RendererProps } from '../../types';
-import { cellViewFor, inputText, useEdits, useXlsxEditing, type XlsxEditing } from './editing';
+import { cellViewFor, inputText, useXlsxEditing, useXlsxModel, type XlsxEditing } from './editing';
+import { HeaderMenu, type StructureAction } from './HeaderMenu';
 import { useBlobUrls } from '../../useObjectUrl';
 import { CfIcon } from './CfIcon';
 import { fitNumber, fontString, measureText, useFontsVersion } from './cellFit';
@@ -68,9 +69,15 @@ export default function XlsxRenderer({ data, detection, zoom: zoomRequest, optio
   // The sheet on screen (undefined: the first visible one). Kept here so the workbook hook can read
   // it in place during render.
   const [active, setActive] = useState<number>();
-  const book = useWorkbook(detection.kind === 'ods' ? 'ods' : 'xlsx', data, options, active);
   // Editing (E3): XLSX values and formulas, loaded only when editing is on.
   const xl = useXlsxEditing(data, detection.kind, editing, onInfo);
+  // Once rows or columns change (XE1), the grid reads the restructured file, in place so the view
+  // (selection, scroll) stays as it is.
+  const model = useXlsxModel(xl?.session);
+  const shown = xl && model.structure?.length ? xl.viewBytes(model) : data;
+  const restructured = shown !== data;
+  const parseOptions = useMemo(() => (restructured ? { ...options, workers: false } : options), [restructured, options]);
+  const book = useWorkbook(detection.kind === 'ods' ? 'ods' : 'xlsx', shown, parseOptions, active);
   if (book.status === 'pending' || !book.workbook) {
     if (book.status === 'error') return <ReadFailed error={book.error!} />;
     return (
@@ -164,9 +171,25 @@ function WorkbookView({
   };
 
   // ---- editing: an edit layer over the sheet, a cell editor and the formula bar share one text ----
-  const edits = useEdits(xl?.session);
-  const sheetEdits = edits.get(active);
-  const cellView = useMemo(() => (sheet ? cellViewFor(wb, sheet, sheetEdits) : () => undefined), [wb, sheet, sheetEdits]);
+  const model = useXlsxModel(xl?.session);
+  const sheetEdits = model.edits.get(active);
+  const restructured = !!model.structure?.length;
+  const cellView = useMemo(() => (sheet ? cellViewFor(wb, sheet, sheetEdits, restructured) : () => undefined), [wb, sheet, sheetEdits, restructured]);
+  // A change the editor refused (Excel's message), until the next change or dismissed.
+  const [notice, setNotice] = useState<string>();
+  const structure = useCallback(
+    (type: StructureOpType, axis: 'row' | 'col', at: number, count: number) => {
+      if (!xl) return;
+      try {
+        xl.session.dispatch({ type, sheet: active, axis, at, count });
+        setNotice(undefined);
+      } catch (err) {
+        if (!xl.isEditError(err)) throw err;
+        setNotice(err.message);
+      }
+    },
+    [xl, active],
+  );
   const writable = !!xl && !!editing && editing.mode !== 'view' && !!xl.sheetPaths[active] && !!sheet && !sheet.pending && !sheet.isChartSheet;
   const [editor, setEditorState] = useState<CellEditor>();
   // Also a ref: closing the editor moves focus, and the blur that follows must not commit again.
@@ -220,6 +243,7 @@ function WorkbookView({
         toggleMode: () => editorRef.current && setEditor({ ...editorRef.current, mode: editorRef.current.mode === 'enter' ? 'edit' : 'enter' }),
         commit: commitEdit,
         cancel: cancelEdit,
+        structure,
         clear: (range) => {
           const cells: XlsxOpCells = [];
           // The selection stays within the sheet's cells, so this visits at most the used range.
@@ -268,6 +292,14 @@ function WorkbookView({
           </span>
         )}
       </div>
+      {notice && (
+        <div className="dp-xl__notice dp-xl__notice--error" role="alert">
+          <span>{notice}</span>
+          <button type="button" className="dp-btn dp-btn--text" onClick={() => setNotice(undefined)}>
+            {m.dismiss}
+          </button>
+        </div>
+      )}
       {!sheet.pending && sheet.unsupported.length > 0 && (
         <div className="dp-xl__notice">{m.notShownYet(sheet.unsupported)}</div>
       )}
@@ -338,6 +370,7 @@ interface CellEditor {
   where: 'cell' | 'bar';
 }
 type XlsxOpCells = Array<[number, number, { kind: 'blank' }]>;
+type StructureOpType = 'xlsx.insert' | 'xlsx.delete' | 'xlsx.hide' | 'xlsx.unhide';
 
 /** What the grid needs for editing, from the workbook view. */
 interface GridEdit {
@@ -349,6 +382,8 @@ interface GridEdit {
   commit: (move?: [number, number]) => void;
   cancel: () => void;
   clear: (range: CellRange) => void;
+  /** Insert, delete, hide or show rows or columns (XE1). */
+  structure: (type: StructureOpType, axis: 'row' | 'col', at: number, count: number) => void;
 }
 
 /** What the workbook view can ask of the grid. */
@@ -565,6 +600,24 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
         edit.clear(range);
         return;
       }
+      // Excel's Ctrl+Shift+= (Ctrl++) inserts and Ctrl+- deletes the selected rows or columns.
+      if (mod && (e.key === '+' || (e.shiftKey && e.key === '='))) {
+        e.preventDefault();
+        runStructure(selectionAxis(), 'insertBefore');
+        return;
+      }
+      if (mod && !e.shiftKey && (e.key === '-' || e.key === 'Subtract')) {
+        e.preventDefault();
+        runStructure(selectionAxis(), 'delete');
+        return;
+      }
+      if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+        e.preventDefault();
+        const td = scrollRef.current?.querySelector<HTMLElement>(`[data-cell="${cur.row},${cur.col}"]`);
+        const box = (td ?? tableRef.current!).getBoundingClientRect();
+        setMenu({ axis: selectionAxis(), x: box.left, y: box.bottom });
+        return;
+      }
       if (e.key === 'Backspace') {
         e.preventDefault();
         edit.start('enter', '');
@@ -635,6 +688,41 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
     if (dragRef.current !== kind) return;
     select({ row: selRef.current.row, col: selRef.current.col, end: kind === 'cols' ? { row: lastRow, col: index } : { row: index, col: lastCol } });
   };
+
+  // ---------- rows and columns (editing, XE1) ----------
+  const [menu, setMenu] = useState<{ axis: 'row' | 'col'; x: number; y: number }>();
+  // The rows and columns picked, not widened to merged cells as the range outline is.
+  const picked = rangeOf(selection, selection.end ?? selection);
+  const wholeRows = picked.c1 <= firstCol && picked.c2 >= lastCol;
+  const wholeCols = picked.r1 <= firstRow && picked.r2 >= lastRow;
+  /** Shortcuts act on columns when whole columns are selected, otherwise on the selected rows. */
+  const selectionAxis = (): 'row' | 'col' => (wholeCols && !wholeRows ? 'col' : 'row');
+  const runStructure = (axis: 'row' | 'col', action: StructureAction) => {
+    if (!edit) return;
+    const [a, b] = axis === 'row' ? [picked.r1, picked.r2] : [picked.c1, picked.c2];
+    const count = b - a + 1;
+    if (action === 'insertBefore') edit.structure('xlsx.insert', axis, a, count);
+    else if (action === 'insertAfter') edit.structure('xlsx.insert', axis, b + 1, count);
+    else edit.structure(action === 'delete' ? 'xlsx.delete' : action === 'hide' ? 'xlsx.hide' : 'xlsx.unhide', axis, a, count);
+  };
+  const hiddenIn = (axis: 'row' | 'col') => {
+    const [a, b] = axis === 'row' ? [picked.r1, picked.r2] : [picked.c1, picked.c2];
+    for (const [i, info] of axis === 'row' ? sheet.rows : sheet.cols) if (info.hidden && i >= a && i <= b) return true;
+    return false;
+  };
+  const headerContextMenu = (e: React.MouseEvent, kind: 'cols' | 'rows', index: number) => {
+    if (!edit) return;
+    e.preventDefault();
+    const cols = kind === 'cols';
+    // A header outside the selected rows or columns selects its own first, as in Excel.
+    const inside = cols ? wholeCols && index >= picked.c1 && index <= picked.c2 : wholeRows && index >= picked.r1 && index <= picked.r2;
+    if (!inside) select(cols ? { row: firstRow, col: index, end: { row: lastRow, col: index } } : { row: index, col: firstCol, end: { row: index, col: lastCol } });
+    setMenu({ axis: cols ? 'col' : 'row', x: e.clientX, y: e.clientY });
+  };
+  const closeMenu = useCallback((refocus: boolean) => {
+    setMenu(undefined);
+    if (refocus) tableRef.current?.focus({ preventScroll: true });
+  }, []);
 
   // The range outline, measured from the corner cells after layout.
   const outlineRef = useRef<HTMLDivElement>(null);
@@ -1098,6 +1186,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                 data-active={(c >= range.c1 && c <= range.c2) || undefined}
                 onPointerDown={(e) => headerPointerDown(e, 'cols', c)}
                 onPointerEnter={() => headerPointerEnter('cols', c)}
+                onContextMenu={(e) => headerContextMenu(e, 'cols', c)}
                 // Above the other column headers, which scroll underneath.
                 style={stickyLeft.has(c) ? { left: stickyLeft.get(c), zIndex: 6 } : undefined}
               >
@@ -1124,6 +1213,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                   data-active={(r >= range.r1 && r <= range.r2) || undefined}
                   onPointerDown={(e) => headerPointerDown(e, 'rows', r)}
                   onPointerEnter={() => headerPointerEnter('rows', r)}
+                  onContextMenu={(e) => headerContextMenu(e, 'rows', r)}
                   style={top !== undefined ? { top, zIndex: 5 } : undefined}
                 >
                   {r + 1}
@@ -1345,6 +1435,17 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
         <CommentPopover key={shownComment} comment={comments.get(shownComment)!} table={tableRef} canvas={canvasRef} rtl={sheet.rightToLeft} />
       )}
       <div ref={guideRef} className="dp-xl__sizeguide" hidden aria-hidden data-search-skip />
+      {menu && edit && (
+        <HeaderMenu
+          axis={menu.axis}
+          x={menu.x}
+          y={menu.y}
+          count={menu.axis === 'row' ? picked.r2 - picked.r1 + 1 : picked.c2 - picked.c1 + 1}
+          canUnhide={hiddenIn(menu.axis)}
+          onAction={(action) => runStructure(menu.axis, action)}
+          onClose={closeMenu}
+        />
+      )}
       {(layout.truncatedRows || layout.truncatedCols) && (
         <div className="dp-xl__truncated">
           {m.largeSheet(layout.rows.length, layout.cols.length)}
