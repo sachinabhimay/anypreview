@@ -350,3 +350,32 @@ export function buildLongDocx(chapters = 120, { floatPng, floatAt = 0 } = {}) {
   if (floatPng) out['word/media/float.png'] = new Uint8Array(floatPng);
   return zipSync(out);
 }
+
+/**
+ * A document with one long three-column table (a repeated header row, then `rows` body rows of
+ * `rowHeight` twips each) whose middle column is merged down from body row `mergeFrom` for
+ * `mergeRows` rows. With the defaults the merge spans the break onto page 2.
+ */
+export function buildMergedTableDocx({ rows = 30, rowHeight = 600, mergeFrom = 1, mergeRows = rows - mergeFrom + 1 } = {}) {
+  const OFFICE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const widths = [3120, 3120, 3120];
+  const borders = `<w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((s) => `<w:${s} w:val="single" w:sz="8" w:space="0" w:color="000000"/>`).join('')}</w:tblBorders>`;
+  const tc = (text, extra = '') => `<w:tc><w:tcPr><w:tcW w:w="3120" w:type="dxa"/>${extra}</w:tcPr>${p(text ? run(text) : '', '<w:spacing w:after="0"/>')}</w:tc>`;
+  const trs = [`<w:tr><w:trPr><w:tblHeader/><w:trHeight w:val="${rowHeight}" w:hRule="exact"/></w:trPr>${tc('Left head')}${tc('Middle head')}${tc('Right head')}</w:tr>`];
+  for (let r = 1; r <= rows; r++) {
+    const inMerge = r >= mergeFrom && r < mergeFrom + mergeRows;
+    const middle = !inMerge ? tc(`Middle ${r}`) : r === mergeFrom ? tc('Merged', '<w:vMerge w:val="restart"/><w:shd w:val="clear" w:color="auto" w:fill="FFF2CC"/>') : tc('', '<w:vMerge/><w:shd w:val="clear" w:color="auto" w:fill="FFF2CC"/>');
+    trs.push(`<w:tr><w:trPr><w:trHeight w:val="${rowHeight}" w:hRule="exact"/></w:trPr>${tc(`Left ${r}`)}${middle}${tc(`Right ${r}`)}</w:tr>`);
+  }
+  const table = `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>${borders}<w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${trs.join('')}</w:tbl>`;
+  const body = [p(run('A table with a merged cell across a page break.')), table, p(run('After the table.'))];
+  const sect = `<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>`;
+  const files = {
+    '[Content_Types].xml': `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`,
+    '_rels/.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${OFFICE}/officeDocument" Target="word/document.xml"/></Relationships>`,
+    'word/document.xml': `${XML}<w:document ${W}><w:body>${body.join('')}${sect}</w:body></w:document>`,
+    'word/_rels/document.xml.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="${OFFICE}/styles" Target="styles.xml"/></Relationships>`,
+    'word/styles.xml': STYLES,
+  };
+  return zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])));
+}
