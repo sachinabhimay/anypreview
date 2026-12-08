@@ -6,7 +6,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Sheet, Workbook } from '@anypreview/core';
-import { openWorkbook, PARSERS, type ParseArgs, type ParseKind, type ParseRequest, type ParseResponse, type ParseResult, type SessionRequest, type SheetResult, type WorkbookReader } from './parsers';
+import type { ParseArgs, ParseKind, ParseRequest, ParseResponse, ParseResult, Parsers, SessionRequest, SheetResult, WorkbookReader } from './parsers';
+import { loadedParser, loadedWorkbookOpener, loadParser, loadWorkbookOpener } from './parser-loaders';
 import type { ViewerOptions } from './types';
 import { toError } from './util';
 
@@ -49,28 +50,23 @@ function getWorker(create?: () => Worker): Worker | undefined {
   return worker;
 }
 
-function parseHere<K extends ParseKind>(kind: K, bytes: Uint8Array, args?: ParseArgs<K>): ParseResult<K> {
-  return (PARSERS[kind] as (b: Uint8Array, a: unknown) => ParseResult<K>)(bytes, args ?? {});
+function run<K extends ParseKind>(parser: Parsers[K], bytes: Uint8Array, args?: ParseArgs<K>): ParseResult<K> {
+  return (parser as (b: Uint8Array, a: unknown) => ParseResult<K>)(bytes, args ?? {});
+}
+
+/** Parse on this thread, once the parser's chunk has loaded. */
+function parseHere<K extends ParseKind>(kind: K, bytes: Uint8Array, args?: ParseArgs<K>): Promise<ParseResult<K>> {
+  return loadParser(kind).then((parser) => run(parser, bytes, args));
 }
 
 /** Parse a document, in the worker when it is large enough and workers are allowed. */
 export function parseDocument<K extends ParseKind>(kind: K, bytes: Uint8Array, args: ParseArgs<K> | undefined, options: ViewerOptions = {}): Promise<ParseResult<K>> {
   const w = options.workers !== false && bytes.length >= WORKER_MIN_BYTES ? getWorker(options.createParseWorker) : undefined;
-  if (!w) {
-    try {
-      return Promise.resolve(parseHere(kind, bytes, args));
-    } catch (err) {
-      return Promise.reject(err);
-    }
-  }
+  if (!w) return parseHere(kind, bytes, args);
   return new Promise((resolve, reject) => {
     const id = nextId++;
     const fallback = () => {
-      try {
-        resolve(parseHere(kind, bytes, args));
-      } catch (err) {
-        reject(toError(err));
-      }
+      parseHere(kind, bytes, args).then(resolve, (err: unknown) => reject(toError(err)));
     };
     pending.set(id, { resolve: resolve as (v: unknown) => void, reject, fallback });
     // The renderer keeps its bytes (download, print), so they are copied, not transferred.
@@ -87,19 +83,23 @@ export type Parsed<T> = { status: 'pending' } | { status: 'ready'; model: T } | 
 export function useParsed<K extends ParseKind>(kind: K, bytes: Uint8Array, options: ViewerOptions, args?: ParseArgs<K>): Parsed<ParseResult<K>> {
   const argsKey = JSON.stringify(args ?? {});
   const inPlace = options.workers === false || bytes.length < WORKER_MIN_BYTES || typeof Worker === 'undefined';
+  const key = useMemo(() => ({}), [kind, bytes, argsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The registry loads a renderer's parsers with its chunk, so this is normally there. Decided once
+  // per document: if it arrives later, the effect below parses, and this must not parse again.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const parser = useMemo(() => (inPlace ? loadedParser(kind) : undefined), [key, inPlace]);
   const sync = useMemo((): Parsed<ParseResult<K>> | undefined => {
-    if (!inPlace) return undefined;
+    if (!parser) return undefined;
     try {
-      return { status: 'ready', model: parseHere(kind, bytes, args) };
+      return { status: 'ready', model: run(parser, bytes, args) };
     } catch (err) {
       return { status: 'error', error: toError(err) };
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inPlace, kind, bytes, argsKey]);
+  }, [parser, key]);
   const [async, setAsync] = useState<{ key: unknown; result: Parsed<ParseResult<K>> }>();
-  const key = useMemo(() => ({}), [kind, bytes, argsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (inPlace) return;
+    if (parser) return;
     let alive = true;
     parseDocument(kind, bytes, args, options).then(
       (model) => alive && setAsync({ key, result: { status: 'ready', model } }),
@@ -109,7 +109,7 @@ export function useParsed<K extends ParseKind>(kind: K, bytes: Uint8Array, optio
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, inPlace]);
+  }, [key, parser]);
   if (sync) return sync;
   return async && async.key === key ? async.result : { status: 'pending' };
 }
@@ -169,6 +169,9 @@ export function useWorkbook(kind: 'xlsx' | 'ods', bytes: Uint8Array, options: Vi
   // In place: opened during render (no spinner flash), sheets read on demand.
   const local = useRef<{ key: object; reader?: WorkbookReader }>(undefined);
   const openHere = useCallback((): Loaded => {
+    const openWorkbook = loadedWorkbookOpener();
+    // Not loaded yet (normally it comes with the renderer): pending until openLater has it.
+    if (!openWorkbook) return { key, media: new Map(), sheetErrors: new Map() };
     try {
       const reader = openWorkbook(kind, bytes);
       local.current = { key, reader };
@@ -178,6 +181,13 @@ export function useWorkbook(kind: 'xlsx' | 'ods', bytes: Uint8Array, options: Vi
       return { key, error: toError(err), media: new Map(), sheetErrors: new Map() };
     }
   }, [kind, bytes, key]);
+  /** Open here once the spreadsheet parsers have loaded. */
+  const openLater = useCallback(() => {
+    loadWorkbookOpener().then(
+      () => setState((s) => (s.key === key ? openHere() : s)),
+      (err: unknown) => setState((s) => (s.key === key ? { key, error: toError(err), media: new Map(), sheetErrors: new Map() } : s)),
+    );
+  }, [key, openHere]);
   const [state, setState] = useState<Loaded>(() => (inPlace ? openHere() : { key, media: new Map(), sheetErrors: new Map() }));
   let current = state;
   if (state.key !== key) {
@@ -197,10 +207,13 @@ export function useWorkbook(kind: 'xlsx' | 'ods', bytes: Uint8Array, options: Vi
   const handle = useRef<{ key: object; w: Worker; handle: number; asked: Set<number> } | undefined>(undefined);
 
   useEffect(() => {
-    if (inPlace) return;
+    if (inPlace) {
+      if (!loadedWorkbookOpener()) openLater();
+      return;
+    }
     const w = getWorker(options.createParseWorker);
     if (!w) {
-      setState(openHere());
+      openLater();
       return;
     }
     let alive = true;
@@ -213,7 +226,7 @@ export function useWorkbook(kind: 'xlsx' | 'ods', bytes: Uint8Array, options: Vi
       },
       (err: unknown) => {
         if (!alive) return;
-        if (err instanceof WorkerLost) setState(openHere());
+        if (err instanceof WorkerLost) openLater();
         else setState({ key, error: toError(err), media: new Map(), sheetErrors: new Map() });
       },
     );
@@ -254,11 +267,11 @@ export function useWorkbook(kind: 'xlsx' | 'ods', bytes: Uint8Array, options: Vi
           if (!(err instanceof WorkerLost)) return fail(err);
           // The worker went away: reopen the file here. Its sheets are then read in place on demand.
           handle.current = undefined;
-          setState(openHere());
+          openLater();
         },
       );
     },
-    [current, key, openHere],
+    [current, key, openLater],
   );
 
   const sheetError = useCallback((index: number) => current.sheetErrors.get(index), [current]);
