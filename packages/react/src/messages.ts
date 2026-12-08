@@ -164,6 +164,17 @@ export interface Messages {
   pageLabel: (page: number, count: number) => string;
   diagram: string;
   chart: string;
+  /** Tracked changes (Word Review). */
+  changeCount: (n: number) => string;
+  markup: string;
+  markupMode: (mode: 'all' | 'simple' | 'final' | 'original') => string;
+  /** What a tracked change did, e.g. "Inserted", "Deleted row". */
+  changeKind: (kind: 'ins' | 'del' | 'moveFrom' | 'moveTo' | 'format', target: 'text' | 'mark' | 'paragraph' | 'row') => string;
+  trackedChange: string;
+  accept: string;
+  reject: string;
+  acceptAll: string;
+  rejectAll: string;
 
   // ---- PowerPoint ----
   slideCount: (n: number) => string;
@@ -417,6 +428,19 @@ export const en: Messages = {
   pageLabel: (p, n) => `Page ${p} of ${n}`,
   diagram: 'Diagram',
   chart: 'Chart',
+  changeCount: (n) => plural(n, 'tracked change', 'tracked changes'),
+  markup: 'Markup',
+  markupMode: (mode) => ({ all: 'All Markup', simple: 'Simple Markup', final: 'No Markup', original: 'Original' })[mode],
+  changeKind: (kind, target) => {
+    if (kind === 'format') return target === 'paragraph' ? 'Paragraph formatted' : 'Formatted';
+    const verb = { ins: 'Inserted', del: 'Deleted', moveFrom: 'Moved away', moveTo: 'Moved here' }[kind];
+    return target === 'mark' ? `${verb} paragraph mark` : target === 'row' ? `${verb} row` : verb;
+  },
+  trackedChange: 'Tracked change',
+  accept: 'Accept',
+  reject: 'Reject',
+  acceptAll: 'Accept all',
+  rejectAll: 'Reject all',
 
   slideCount: (n) => plural(n, 'slide', 'slides'),
   speakerNotes: 'Speaker notes',

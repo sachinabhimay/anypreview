@@ -11,7 +11,7 @@ Editing is being added format by format (see the [plan](https://github.com/sachi
 | CSV, TSV | Cells, rows and columns. Saved in the file's own style; untouched rows are kept byte for byte. |
 | Excel (XLSX) | Cell values and formulas, with the formula bar. Only the edited cells change in the saved file. |
 | Word (DOCX) | Text inside paragraphs, keeping each run's formatting; splitting and joining paragraphs; bold, italic and underline. Only the edited paragraphs change in the saved file. |
-| Others | Coming: Excel rows, columns and formatting, Word tracked changes (Suggesting) and comments. A [custom renderer](/docs/guides/custom-renderers) can use the same API, as shown below. |
+| Others | Coming: Excel rows, columns and formatting, Word Suggesting mode and comments. A [custom renderer](/docs/guides/custom-renderers) can use the same API, as shown below. |
 
 ## Turning it on
 
@@ -87,7 +87,13 @@ Each change to a paragraph is one undo step (a split or a join too), and the pag
 
 Saving rewrites only the edited paragraphs in the file: every run keeps its own formatting XML, with only bold, italic or underline changed where you switched them; the paragraph keeps its style, numbering and bookmarks; and everything else is kept byte for byte.
 
-For now, paragraphs that hold links, fields (page numbers, tables of contents), pictures, footnote marks, comment ranges or tracked changes are not editable, nor are headers, footers and notes. Tracked changes (Suggesting) and comments come next. OpenDocument text (ODT) opens read-only.
+### Tracked changes
+
+A document with tracked changes opens in Simple Markup; the bar above the pages switches between All Markup, Simple Markup, No Markup and Original, and the pages are laid out again for the text each shows. In All Markup, click a change (or Tab to it and press Enter) for its card: who made it and when, with **Accept** and **Reject** in Editing mode. **Accept all** and **Reject all** sit beside the mode. Each is one undo step, and the halves of a move are decided together.
+
+Saving rewrites only what holds a decided change: an accepted insertion is unwrapped, a rejected one removed; an accepted deletion is removed, a rejected one restored as text; formatting changes keep the new or the old formatting; a paragraph whose mark goes joins the next one (keeping the first one's properties); inserted or deleted table rows stay or go. Everything else is kept byte for byte.
+
+For now, paragraphs that hold links, fields (page numbers, tables of contents), pictures, footnote marks, comment ranges or tracked changes are not editable, nor are headers, footers and notes. A paragraph whose changes you accepted or rejected becomes editable once the saved file is opened again. Suggesting mode and comments come next. OpenDocument text (ODT) opens read-only.
 
 ## Excel
 

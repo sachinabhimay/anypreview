@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 5199;
+// PW_PORT: another port, when parallel checkouts each run their own dev server.
+const PORT = Number(process.env.PW_PORT) || 5199;
 
 /**
  * Visual regression and robustness tests over the real-file corpus and the demo samples.
