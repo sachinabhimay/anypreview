@@ -28,6 +28,7 @@ import { CommentPopover } from './CommentPopover';
 import { drawingBox, DrawingView } from './drawings';
 import { sheetPrintJob } from './print';
 import { ChartSheetView } from './ChartSheetView';
+import { spillAt, spillsFromOutside, textAnchor, type OverflowModel, type Spill } from './overflow';
 
 /** Sheets with more visible rows than this mount groups of rows only near the view. */
 const VIRTUAL_MIN_ROWS = 2000;
@@ -927,6 +928,70 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
     if (next !== cur) el.scrollLeft = sheet.rightToLeft ? -next : next;
   };
 
+  // ---------- text overflow (XL-1…XL-6), from the sheet model ----------
+  const overflow: OverflowModel = {
+    cols: layout.cols,
+    lefts: colLefts,
+    frozen: nFrozen,
+    cell: cellOfSheet,
+    style: (r, c, cell) => wb.styles[styleOf(r, c, cell)] ?? wb.styles[0]!,
+    merged: (r, c) => layout.spans.has(`${r},${c}`) || layout.covered.has(`${r},${c}`),
+    need: (r, c, cell, style) => {
+      const text = sheet.conditional.get(r)?.get(c)?.text ?? cell.text;
+      return measureText(text, styleFont[styleOf(r, c, cell)]!) + CELL_CHROME + (style.align.indent ? style.align.indent * 9 - 1 : 0);
+    },
+    decorated: (r, c) => {
+      const cf = sheet.conditional.get(r)?.get(c);
+      return !!(cf?.dataBar || cf?.icon || cf?.showValue === false);
+    },
+    rtl: sheet.rightToLeft,
+  };
+  /** The box an overflowing text is drawn in, placed from the cell `host` (sheet px, so any zoom). */
+  const spillBox = (r: number, s: Spill, host: number, content: ReactNode, copy: boolean) => {
+    const c = layout.cols[s.owner]!;
+    const cell = cellOfSheet(r, c);
+    const si = styleOf(r, c, cell);
+    const style = wb.styles[si] ?? wb.styles[0]!;
+    // Padding on screen (physical sides), then in column order: right-to-left sheets mirror it.
+    const indent = style.align.indent ? 2 + style.align.indent * 9 : 3;
+    const padLeft = style.align.horizontal === 'right' ? 3 : indent;
+    const padRight = style.align.horizontal === 'right' ? indent : 3;
+    const rtl = sheet.rightToLeft;
+    const at = textAnchor(s, colLefts, rtl ? { left: padRight, right: padLeft } : { left: padLeft, right: padRight });
+    // The box and its text stay in the flow, so a tall overflowing text (a big rich-text run, say)
+    // still sizes its row. The host cell has no horizontal padding; the box starts at the column
+    // where the overflow starts (a negative margin) and takes no room on the line itself, so two
+    // boxes in one cell each start at the cell's edge. Offsets are along the line: mirrored in
+    // right-to-left sheets.
+    const width = colLefts[s.b + 1]! - colLefts[s.a]!;
+    const shift = colLefts[s.a]! - colLefts[host]!;
+    const [x, k] = at.center !== undefined ? [at.center, 50] : at.left !== undefined ? [at.left, 0] : [width - at.right!, 100];
+    const textCss: CSSProperties = { [rtl ? 'right' : 'left']: x, transform: k ? `translateX(${rtl ? k : -k}%)` : undefined };
+    const boxCss: CSSProperties = { width, marginInlineStart: shift, marginInlineEnd: -(width + shift) };
+    if (copy) {
+      const own = styleCss[si] ?? {};
+      for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'textDecoration', 'textDecorationStyle', 'color'] as const) if (own[k] !== undefined) (boxCss as Record<string, unknown>)[k] = own[k];
+      if (cell?.formatColor) boxCss.color = cell.formatColor;
+      const cfColor = sheet.conditional.get(r)?.get(c)?.textColor;
+      if (cfColor) boxCss.color = cfColor;
+    }
+    return (
+      <span
+        key={`spill-${s.owner}`}
+        className="dp-xl__spillbox"
+        data-spill={`${r},${c}`}
+        data-spill-mode={s.mode}
+        aria-hidden={copy || undefined}
+        data-search-skip={copy || undefined}
+        style={boxCss}
+      >
+        <span className="dp-xl__spilltext" style={textCss}>
+          {content}
+        </span>
+      </span>
+    );
+  };
+
   // Windowed sheets: search reads every cell's shown text from the sheet, block by block. With
   // windowed columns, matches are found cell by cell, so ones in unmounted columns can be revealed.
   useEffect(() => {
@@ -1069,7 +1134,15 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                     onDoubleClick={() => autoFit('rows', r)}
                   />
                 </th>
-                {slots((c, ci) => {
+                {(() => {
+                  // Overflow from cells outside the column window, drawn by the window's edge cells.
+                  const outside = colsVirtual ? spillsFromOutside(overflow, r, win[0], win[1]) : [];
+                  const hosted = new Map<number, Spill[]>();
+                  for (const s of outside) {
+                    const h = s.owner < win[0] ? win[0] : win[1] - 1;
+                    hosted.set(h, [...(hosted.get(h) ?? []), s]);
+                  }
+                  return slots((c, ci) => {
                   const key = `${r},${c}`;
                   if (layout.covered.has(key)) return null;
                   const cell = cellOfSheet(r, c);
@@ -1113,11 +1186,17 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                     if (cfBorder.top) css.borderTop = edgeCss(cfBorder.top);
                   }
 
-                  // Text that doesn't fit spills into empty cells to the right, as in Excel.
+                  // Text that doesn't fit overflows into empty neighbours, as in Excel (overflow.ts).
                   const text = cf?.text ?? cell?.text ?? '';
-                  const nextEmpty = rightNeighbor === undefined || !cellOfSheet(r, rightNeighbor)?.text;
-                  const spills =
-                    !!text && !span && !style.align.wrap && cell?.type === 'string' && css.textAlign === 'left' && nextEmpty;
+                  const spill = text && !span && cell?.type === 'string' ? spillAt(overflow, r, ci) : undefined;
+                  const guests = hosted.get(ci);
+                  if (spill || guests) {
+                    // The overflow box places itself from the cell's edge (see spillBox).
+                    css.paddingLeft = 0;
+                    css.paddingRight = 0;
+                    css.textAlign = 'start';
+                    if (!spill && guests) css.verticalAlign = styleCss[styleOf(r, layout.cols[guests[0]!.owner]!, cellOfSheet(r, layout.cols[guests[0]!.owner]!))]?.verticalAlign;
+                  }
 
                   const top = stickyTop.get(r);
                   const left = stickyLeft.get(c);
@@ -1206,7 +1285,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                   const classes = [
                     isSelected && 'dp-xl__sel',
                     inRange(r, c) && !isSelected && 'dp-xl__inrange',
-                    spills && 'dp-xl__spill',
+                    (spill || guests) && 'dp-xl__spillhost',
                     (cf?.dataBar || cf?.icon) && 'dp-xl__cfcell',
                     comment && (comment.threaded ? 'dp-xl__hasthread' : 'dp-xl__hasnote'),
                   ];
@@ -1234,14 +1313,21 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                     >
                       {edit?.editor?.where === 'cell' && edit.editor.row === r && edit.editor.col === c ? (
                         <CellTextarea edit={edit} label={m.cellEditor(`${columnLetters(c)}${r + 1}`)} />
-                      ) : spills ? (
-                        <span className="dp-xl__spilltext">{content}</span>
+                      ) : spill ? (
+                        spillBox(r, spill, ci, content, false)
                       ) : (
                         content
                       )}
+                      {guests?.map((s) => {
+                        const oc = layout.cols[s.owner]!;
+                        const owner = cellOfSheet(r, oc);
+                        const t = sheet.conditional.get(r)?.get(oc)?.text ?? owner?.text ?? '';
+                        return spillBox(r, s, ci, owner?.runs && t === owner.text ? <Runs runs={owner.runs} /> : t, true);
+                      })}
                     </td>
                   );
-                }, (side) => <td key={`gap-${side}`} className="dp-xl__colgap" />)}
+                }, (side) => <td key={`gap-${side}`} className="dp-xl__colgap" />);
+                })()}
               </tr>
             );
           })}

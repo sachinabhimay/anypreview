@@ -1051,18 +1051,46 @@
   cursor: cell;
 }
 
-.dp-xl__grid td.dp-xl__spill {
+/* Text overflow (XL-1…XL-6): the text is drawn in a box over the empty neighbours it may use,
+   clipped at the box's edges (the next filled cell, a merge or the frozen edge). The box is placed
+   in sheet px, so it is the same at every zoom. Clicks go through to the cells underneath. */
+.dp-xl__grid td.dp-xl__spillhost {
   overflow: visible;
+}
+
+/* In the flow (so it sizes the row) but clipped at its sides only; clip-path, unlike overflow,
+   keeps the text's baseline. Positioned, so it draws above empty neighbours' fills. */
+.dp-xl__spillbox {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  clip-path: inset(-100vh 0);
+  text-align: start;
+  pointer-events: none;
 }
 
 .dp-xl__spilltext {
   position: relative;
-  z-index: 1;
+  display: inline-block;
+  white-space: pre;
 }
 
-.dp-xl__grid td.dp-xl__sel {
-  outline: 2px solid #107c41;
-  outline-offset: -2px;
+.dp-xl__spilltext a {
+  pointer-events: auto;
+}
+
+/* The active cell's frame is drawn above overflowing text from its neighbours (XL-5). */
+.dp-xl__grid td.dp-xl__sel:not([style*='sticky']) {
+  position: relative;
+}
+
+.dp-xl__grid td.dp-xl__sel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 2px solid #107c41;
+  pointer-events: none;
 }
 
 .dp-xl__grid a {
@@ -2597,8 +2625,8 @@ pre.dp-nb__input {
   outline: none;
 }
 
-.dp-xl__grid:focus-visible td.dp-xl__sel {
-  outline-width: 3px;
+.dp-xl__grid:focus-visible td.dp-xl__sel::before {
+  border-width: 3px;
 }
 
 .dp-xl__grid td.dp-xl__inrange:not([style*='sticky']) {

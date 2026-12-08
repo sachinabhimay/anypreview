@@ -123,6 +123,10 @@ jobs:
       options: --ipc=host
     env:
       HOME: /root
+    defaults:
+      run:
+        # A job in a container runs `sh` by default; the steps below use bash (process substitution).
+        shell: bash
     strategy:
       fail-fast: true
       matrix:
