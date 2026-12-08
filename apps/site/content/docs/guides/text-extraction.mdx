@@ -45,4 +45,6 @@ const { text, units } = extractText(bytes, { type: 'docx' });
 | Email | one `document` | Subject, then the body |
 | Text, code, XML, HTML | one `document` | The decoded text; for HTML, the page's visible text |
 
+To highlight what a model cites, pass its quotes or offsets to the viewer: see [Citations](/docs/guides/citations).
+
 Charts and pictures add no text. The full contract is in the [citations spec](https://github.com/sachinabhimay/anypreview/blob/main/docs/specs/citations.spec.md#31-the-extracted-text-c0-contract).

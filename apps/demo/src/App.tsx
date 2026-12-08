@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { CustomViewer } from './CustomViewer';
-import { DocViewer, formatBytes, type DetectionResult, type DocKind, type DocSource, type ThemeMode, pseudoMessages } from '@anypreview/react';
+import { DocViewer, formatBytes, type Citation, type CitationResult, type DetectionResult, type DocKind, type DocSource, type DocViewerHandle, type ThemeMode, pseudoMessages } from '@anypreview/react';
 import { SAMPLE_GROUPS } from './samples';
+import { CitationsPanel, SAMPLE_ANSWERS } from './CitationsPanel';
 
 const SAMPLE_BASE = `${import.meta.env.BASE_URL}samples/`;
 const PDF_ASSETS = `${import.meta.env.BASE_URL}pdfjs/`;
@@ -37,12 +38,20 @@ export function App() {
   const [url, setUrl] = useState('');
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  // Citations: the sample answer's, plus quotes added in the panel.
+  const viewerRef = useRef<DocViewerHandle>(null);
+  const answer = SAMPLE_ANSWERS[current.label];
+  const [citations, setCitations] = useState<Citation[]>(answer?.citations ?? []);
+  const [cited, setCited] = useState<{ results: CitationResult[]; active?: string }>({ results: [] });
 
   const open = useCallback((next: Current) => {
     setInfo(undefined);
     setError(undefined);
     setCurrent(next);
+    setCitations(SAMPLE_ANSWERS[next.label]?.citations ?? []);
+    setCited({ results: [] });
   }, []);
+  const syncCitations = useCallback(() => setCited(viewerRef.current?.getState().citations ?? { results: [] }), []);
 
   const openFile = (file: File) => open({ id: `file:${file.name}:${file.size}:${file.lastModified}`, source: file, label: file.name });
 
@@ -166,7 +175,11 @@ export function App() {
             />
           ) : (
             <DocViewer
+              ref={viewerRef}
               key={current.id}
+              citations={citations}
+              onCitationsResolved={(results) => setCited((c) => ({ ...c, results }))}
+              onCitationClick={(c) => setCited((s) => ({ ...s, active: c.id }))}
               source={current.source}
               type={override || undefined}
               theme={theme}
@@ -183,6 +196,24 @@ export function App() {
         </main>
 
         <aside className="demo__inspector">
+          {ui === 'stock' && (
+            <CitationsPanel
+              answer={answer}
+              citations={citations}
+              results={cited.results}
+              active={cited.active}
+              onGoTo={(id) => {
+                viewerRef.current?.citations.goTo(id);
+                setCited((c) => ({ ...c, active: id }));
+              }}
+              onStep={(dir) => {
+                viewerRef.current?.citations[dir]();
+                // The handle's state is read after the viewer re-renders.
+                requestAnimationFrame(syncCitations);
+              }}
+              onAdd={(c) => setCitations((list) => [...list, c])}
+            />
+          )}
           <section className="demo__card">
             <h2>Detection</h2>
             {info ? (

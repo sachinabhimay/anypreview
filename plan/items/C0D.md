@@ -1,7 +1,7 @@
 ---
 id: C0D
 title: "Word: map extractText offsets to laid-out pages"
-status: in-progress
+status: done
 priority: P1
 size: S
 area: citations
@@ -9,6 +9,7 @@ depends: [C0]
 spec: docs/specs/citations.spec.md
 owner: citations-c1
 branch: claude/citations-c1
+pr: 36
 created: 2026-12-07
 updated: 2026-12-08
 ---
@@ -18,3 +19,4 @@ extractText gives Word, ODT and RTF as one 'document' unit: pages come from the 
 ## Log
 
 - 2026-12-08: claimed by citations-c1
+- 2026-12-08: done (#36)

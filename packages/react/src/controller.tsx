@@ -4,7 +4,7 @@
  * Each concern lives in its own hook under `viewer/`; this file composes them. `ViewerBody` (in
  * `viewer/body.tsx`) draws the document for it.
  */
-import { lazy, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type LazyExoticComponent, type RefObject } from 'react';
+import { lazy, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type LazyExoticComponent, type RefObject } from 'react';
 import { detect, fingerprint, isEncryptedOffice, type DetectionResult, type DocKind, type DocSource, type RangeOptions } from '@anypreview/core';
 import { defaultRenderers, pickRenderer } from './registry';
 import type { SearchState, useSearch } from './SearchBar';
@@ -23,10 +23,13 @@ import { useOutput } from './viewer/output';
 import { handleViewerKey } from './viewer/keyboard';
 import { shortcutsFor, type Command, type CommandId, type ShortcutOverrides } from './viewer/commands';
 import { useEditing, useEditMode, useRendererEditing, type EditChange, type EditingState, type EditOptions, type SaveInfo, type SaveStatus } from './viewer/editing';
+import { useCitationsState, type CitationsState } from './viewer/citations';
+import type { Citation, CitationResult } from './citations/types';
 
 export { ZOOM_STEPS } from './viewer/view';
 export type { Command, CommandId, Shortcut, ShortcutOverrides } from './viewer/commands';
 export type { DraftOffer, DraftOptions, EditChange, EditingState, EditOptions, SaveInfo, SaveStatus } from './viewer/editing';
+export type { CitationsState } from './viewer/citations';
 export { ViewerBody, rootProps, type BodySlots } from './viewer/body';
 
 /** Everything that configures a viewer (all `<DocViewer>` props except its layout and look). */
@@ -97,6 +100,15 @@ export interface DocViewerOptions extends ViewerOptions {
   onChange?: (change: EditChange) => void;
   /** The save status changed: clean, unsaved, saving, saved or error. */
   onSaveStateChange?: (status: SaveStatus) => void;
+  /**
+   * Places in the document to highlight, e.g. where an AI answer came from: quoted text, character
+   * offsets into `extractText()`'s text, or pages. Keep the array stable, or at least its content.
+   */
+  citations?: Citation[];
+  /** Every citation has a status (found, approximate, ambiguous, not-found, unsupported). */
+  onCitationsResolved?: (results: CitationResult[]) => void;
+  /** The reader clicked a highlighted citation. */
+  onCitationClick?: (citation: Citation, result: CitationResult) => void;
 }
 
 /** What a viewer knows and can do. Re-created on every change; read it during render. */
@@ -129,6 +141,8 @@ export interface DocViewerController {
   thumbnails?: ThumbnailProvider;
   search: SearchState & { open: boolean };
   sidebar: { open: boolean; tab: SidebarTab };
+  /** Citations: their statuses, the active one, and going to them. */
+  citations: CitationsState;
   printing: boolean;
   theme: ResolvedTheme;
   i18n: I18n;
@@ -315,17 +329,34 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
   });
   const editable = !!editing && editing.mode !== 'view';
 
+  const citationsId = useId();
+  const citations = useCitationsState({
+    id: citationsId,
+    bodyRef,
+    ready: ready && !!Renderer,
+    hasText: canSearch,
+    ownText: renderer?.id === 'docx',
+    info,
+    pageCount: nav.pageCount,
+    resetKey,
+    scale: view.scale,
+    goToPage: nav.goTo,
+    callbacks,
+  });
+
   const output = useOutput({ doc, locked, source, info, rootRef, bodyRef, i18n, announce: nav.announce, onError: (e) => callbacks.current.onError?.(e) });
 
   // Outbound links: the document area's click handler sees every renderer's links.
+  const citationClick = citations.onClick;
   const onBodyClick = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
+    if (citationClick(e.clientX, e.clientY)) return;
     const handler = callbacks.current.onLinkClick;
     const a = (e.target as Element | null)?.closest?.('a[href]');
     if (!handler || !a || !e.currentTarget.contains(a)) return;
     const href = a.getAttribute('href')!;
     if (href.startsWith('#')) return; // inside the document
     handler((a as HTMLAnchorElement).href || href, e.nativeEvent);
-  }, []);
+  }, [citationClick]);
 
   const { page, pageCount } = nav;
   usePositionMemory({ enabled: !!rememberPosition, docKey, saved, bodyRef, navRef: nav.navRef, tracked: { zoom: view.zoom, rotation: view.rotation, page }, ready: !!Renderer, options: memory });
@@ -413,6 +444,7 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
     thumbnails: info.thumbnails,
     search: { ...search.searchApi.state, open: search.open },
     sidebar: { open: sidebar.open, tab: sidebar.tab },
+    citations: citations.state,
     printing: output.printing,
     theme: resolvedTheme,
     i18n,

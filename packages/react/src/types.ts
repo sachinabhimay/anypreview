@@ -2,6 +2,7 @@ import type { BaseOp, EditSession, EditSessionOptions } from '@anypreview/core/e
 import type { ComponentType } from 'react';
 import type { DetectionResult, DocKind, RemoteFile } from '@anypreview/core';
 import type { PrintJob } from './print';
+import type { CitationText } from './citations/types';
 
 export type ThemeMode = 'light' | 'dark' | 'auto';
 
@@ -184,6 +185,11 @@ export interface RendererInfo {
    * (virtualized renderers). Send a new object when more text becomes available.
    */
   searchIndex?: SearchIndex;
+  /**
+   * The document's text for citations (as `extractText` gives it) and how it maps to the drawn
+   * pages, for renderers that lay text out themselves (Word). Others use the DOM or `searchIndex`.
+   */
+  citationText?: CitationText;
   /** What to print. Without it the viewer prints a copy of what is on screen. */
   print?: () => PrintJob | Promise<PrintJob>;
   /** The editing session, when editing is on and the renderer can edit this document. */

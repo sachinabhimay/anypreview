@@ -2,10 +2,12 @@
 //   /harness.html?file=/corpus/poi/sample.docx&theme=light&toolbar=0[&password=...][&remember=1][&lang=pseudo|pseudo-rtl][&locale=ar]
 //   [&ui=custom][&slot=toolbar][&toolbar=custom][&links=intercept][&workers=0|broken]
 //   [&edit=1|lines][&mode=edit][&save=ok|fail|download][&autosave=debounced|immediate][&leave=1][&drafts=idb][&docid=…]
+//   Citations: window.__cite drives the viewer's citations and records its events.
 import { createRoot } from 'react-dom/client';
 import '@anypreview/react/styles.css';
 import '@anypreview/react/office-fonts';
-import { defaultRenderers, DocViewer, pseudoMessages, type DocViewerController, type ThemeMode } from '@anypreview/react';
+import { createRef } from 'react';
+import { defaultRenderers, DocViewer, pseudoMessages, type Citation, type CitationResult, type DocViewerController, type DocViewerHandle, type ThemeMode } from '@anypreview/react';
 import { linesRenderer } from './LinesEditor';
 import { indexedDbDraftStore } from '@anypreview/react/drafts-indexeddb';
 import { CustomViewer } from './CustomViewer';
@@ -23,6 +25,12 @@ declare global {
     __edit: { saved: string[]; savedBase64: string[]; statuses: string[]; changes: string[]; failSaves: number };
     /** Text checks: extractText over the open file, and search's text of an element. */
     __text: { extract: () => Promise<ExtractedText>; collect: (el: Element) => string };
+    /** Citation checks: the viewer's citations API, and what its events reported. */
+    __cite: {
+      handle: () => DocViewerHandle | null;
+      resolved: CitationResult[][];
+      clicks: string[];
+    };
   }
 }
 
@@ -36,6 +44,12 @@ window.__text = {
 };
 
 const Viewer = params.get('ui') === 'custom' ? CustomViewer : DocViewer;
+const viewerRef = createRef<DocViewerHandle>();
+window.__cite = { handle: () => viewerRef.current, resolved: [], clicks: [] };
+const citationProps = {
+  onCitationsResolved: (results: CitationResult[]) => window.__cite.resolved.push(results),
+  onCitationClick: (c: Citation) => window.__cite.clicks.push(c.id),
+};
 
 // Editing checks: a plain-text file becomes editable line by line. `save=fail` rejects the next
 // `failSaves` saves (default: all), to check the error banner, retry and autosave back-off.
@@ -66,6 +80,8 @@ const editParams = params.get('edit')
 
 createRoot(document.getElementById('root')!).render(
   <Viewer
+    ref={viewerRef}
+    {...citationProps}
     source={file}
     theme={theme}
     password={params.get('password') ?? undefined}

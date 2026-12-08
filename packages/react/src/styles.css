@@ -1693,6 +1693,64 @@ img.dp-xl__drawing {
   color: inherit;
 }
 
+/* Citations (CIT-14, CIT-15): blue, under search's yellow, the active one stronger. */
+::highlight(dp-citation) {
+  background-color: rgba(56, 132, 255, 0.24);
+  color: inherit;
+}
+
+::highlight(dp-citation-active) {
+  background-color: rgba(56, 132, 255, 0.5);
+  color: inherit;
+}
+
+/* Without the Highlight API: boxes in a layer over the text. */
+.dp-citations-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.dp-citation-box {
+  position: absolute;
+  background-color: rgba(56, 132, 255, 0.24);
+  mix-blend-mode: multiply;
+}
+
+.dp-citation-box--active {
+  background-color: rgba(56, 132, 255, 0.5);
+}
+
+.dp-root[data-theme='dark'] .dp-citation-box {
+  mix-blend-mode: normal;
+}
+
+@media (forced-colors: active) {
+  ::highlight(dp-citation) {
+    background-color: Mark;
+    color: MarkText;
+  }
+
+  ::highlight(dp-citation-active) {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+
+  .dp-citation-box {
+    background-color: transparent;
+    outline: 2px solid Mark;
+    forced-color-adjust: none;
+  }
+
+  .dp-citation-box--active {
+    outline: 3px solid Highlight;
+  }
+}
+
 /* Column / row resize handles on the sheet headers. */
 .dp-xl__colhead,
 .dp-xl__rowhead {

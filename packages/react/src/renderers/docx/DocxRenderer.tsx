@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { type Block, type DocxComment, type DocxDocument } from '@anypreview/core';
+import { docxTextMap, type Block, type DocxComment, type DocxDocument } from '@anypreview/core';
 import type { RendererProps, ThumbnailProvider } from '../../types';
 import { BlockBox, Blocks, DocxContext, TableView, type DocxRenderContext } from './blocks';
 import { useBlobUrls } from '../../useObjectUrl';
@@ -16,6 +16,7 @@ import type { DocxOp, DocxPart, DocxRun } from '@anypreview/core/edit';
 import { applyEdits, caretLength, editableEntries, editKey, offsetAt, originalsOf, ParagraphEditor, useDocxEditing, useDocxEdits, type CommitAction, type DocxEditing, type EditKey, type EditableEntry, type Originals } from './editing';
 import { columnLayout, contentWidth, type PageItem, type PageModel } from './paginate';
 import { MeasureCopy, useDocxLayout } from './measure';
+import { docxCitationText, domEdges, pageFlows } from './flow';
 
 /** Width of the comment margin beside each page, and its gap. */
 const COMMENTS_WIDTH = 248;
@@ -135,6 +136,9 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
   const near = useNearBlocks(pagesRef, long ? (pages?.length ?? 0) : 0, '200%', 2);
   const i18n = useI18n();
 
+  // The text extractText gives, and where each block lies in it: citations map it to the pages.
+  const flowMap = useMemo(() => (layout ? docxTextMap(layout.doc) : undefined), [layout]);
+
   // Headings make the outline; laid-out pages make the thumbnails. Both follow re-layouts. Long
   // documents take them, and a search index, from what was read at layout time instead.
   useEffect(() => {
@@ -155,8 +159,9 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
           element: (u) => (u < pages.length ? root.querySelector(`[data-block="${u}"] > .dp-docx__page[data-drawn]`) : notes()),
           reveal: (u) => (u < pages.length ? root.querySelector(`[data-block="${u}"]`) : notes())?.scrollIntoView({ block: 'start' }),
         },
+        citationText: flowMap && docxCitationText(flowMap, pageFlows(flowMap, pages, (key, y) => long.offsets.get(`${key}@${y}`)), root),
       });
-      return () => onInfo?.({ searchIndex: undefined });
+      return () => onInfo?.({ searchIndex: undefined, citationText: undefined });
     }
     const heads: HTMLElement[] = [];
     for (const el of root.querySelectorAll<HTMLElement>('.dp-docx__page [role="heading"]')) {
@@ -170,9 +175,10 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
       outline: domOutline(heads, (el) => Number(el.getAttribute('aria-level')) || 1, (el) => pageIndexOf(el, root, '.dp-docx__page')),
       thumbnails: domThumbnails(root, '.dp-docx__page', pages.length),
       print: () => docxPrintJob(root),
+      citationText: flowMap && docxCitationText(flowMap, pageFlows(flowMap, pages, domEdges(root)), root),
     });
-    return undefined;
-  }, [pages, onInfo, long, layout, i18n]);
+    return () => onInfo?.({ citationText: undefined });
+  }, [pages, onInfo, long, layout, i18n, flowMap]);
 
   const onInternalLink = useCallback((anchor: string) => {
     const root = rootRef.current?.querySelector('.dp-docx__pages');

@@ -75,9 +75,48 @@ export function docxBlocks(t: SearchText, blocks: Block[]): void {
  * they repeat on every page). Page boundaries come from the layout, so they are not part of it.
  */
 export function docxText(doc: DocxDocument): string {
+  return docxTextMap(doc).text;
+}
+
+/** Where a piece of the flow lies in `docxText`: [start, end). */
+export interface FlowSpan {
+  start: number;
+  end: number;
+}
+
+/** A body block's place in the flow; tables also give each row's. */
+export interface FlowBlock extends FlowSpan {
+  rows?: FlowSpan[];
+}
+
+/** `docxText` and where each body block, table row and note lies in it. */
+export interface DocxTextMap {
+  text: string;
+  /** By section, then block index (page breaks get an empty span). */
+  blocks: FlowBlock[][];
+  /** Footnotes and endnotes by label. */
+  footnotes: Map<string, FlowSpan>;
+  endnotes: Map<string, FlowSpan>;
+}
+
+/**
+ * The flow `docxText` returns, with the span of every body block (as drawn with `data-key`), every
+ * table row (`data-row`) and every note, so offsets in it can be mapped to the laid-out pages.
+ */
+export function docxTextMap(doc: DocxDocument): DocxTextMap {
   const t = new SearchText();
-  for (const s of doc.sections) docxBlocks(t, s.blocks);
+  const blocks = doc.sections.map((s) =>
+    s.blocks.map((b): FlowBlock => {
+      if (b.type !== 'table') return t.span(() => docxBlocks(t, [b]));
+      const rows: FlowSpan[] = [];
+      const span = t.span(() => t.block(() => {
+        for (const row of b.rows) rows.push(t.span(() => t.block(() => row.cells.forEach((cell) => t.block(() => docxBlocks(t, cell.blocks))))));
+      }));
+      return { ...span, rows };
+    }),
+  );
+  const notes = { footnote: new Map<string, FlowSpan>(), endnote: new Map<string, FlowSpan>() };
   for (const kind of ['footnote', 'endnote'] as const)
-    for (const n of doc.notes) if (n.kind === kind) t.block(() => docxBlocks(t, n.blocks));
-  return t.toString();
+    for (const n of doc.notes) if (n.kind === kind) notes[kind].set(n.label, t.span(() => t.block(() => docxBlocks(t, n.blocks))));
+  return { text: t.toString(), blocks, footnotes: notes.footnote, endnotes: notes.endnote };
 }
