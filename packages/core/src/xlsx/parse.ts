@@ -13,6 +13,7 @@ import { metafileToSvgBytes } from '../metafile';
 import { readShapeTree } from '../pptx/parse';
 import { evaluateConditionalFormats, readConditionalFormats } from './conditional';
 import { readTable } from './tables';
+import { readDefinedNames } from './names';
 import type { Cell, CellAnchor, ColInfo, DiffStyle, FontStyle, MergeRange, RowInfo, Sheet, SheetComment, SheetDrawing, SheetTable, TableStyleElements, TextRun, Workbook } from './types';
 
 /** Column letters → 0-based index ("A" → 0, "AA" → 26). */
@@ -127,14 +128,19 @@ export function openXlsx(bytes: Uint8Array, options: ParseXlsxOptions = {}): Xls
 
   const rels = pkg.rels(workbookPath);
   const media = new Map<string, { bytes: Uint8Array; mime: string }>();
-  const workbook: Workbook = { sheets: [], styles, dxfs, date1904, defaultFont, media, tableStyles };
+  const workbook: Workbook = { sheets: [], styles, dxfs, date1904, defaultFont, media, tableStyles, definedNames: [] };
+  // Position of each <sheet> in the file → its index in workbook.sheets (for localSheetId).
+  const sheetAt = new Map<number, number>();
+  let position = -1;
   const sources: Array<{ name: string; state: Sheet['state']; rel?: Relationship }> = [];
   for (const s of elements(element(workbookXml, 'sheets'), 'sheet')) {
+    position++;
     const rel = rels.get(relId(s) ?? '');
     const name = attr(s, 'name') ?? `Sheet${sources.length + 1}`;
     const state = (attr(s, 'state') ?? 'visible') as Sheet['state'];
     // A worksheet part that is missing from the package is left out, as Excel does.
     if (rel?.type.endsWith('/worksheet') && !pkg.has(rel.target)) continue;
+    sheetAt.set(position, sources.length);
     sources.push({ name, state, rel });
     const placeholder = emptySheet(name, state, defaultFont);
     placeholder.pending = true;
@@ -148,6 +154,7 @@ export function openXlsx(bytes: Uint8Array, options: ParseXlsxOptions = {}): Xls
     }
     workbook.sheets.push(placeholder);
   }
+  workbook.definedNames = readDefinedNames(workbookXml, workbook.sheets, (i) => sheetAt.get(i));
 
   // Shared strings and comment authors are read with the first sheet that needs them.
   let shared: SharedString[] | undefined;
