@@ -19,7 +19,9 @@ With `edit` on, cell values and formulas can be edited, and rows and columns ins
 - **Conditional formatting:** highlight rules (values, text, blanks, errors, duplicates, top and bottom, above average, dates, formulas through a built-in evaluator), colour scales, data bars and every icon set.
 - **Objects:** charts, pictures, shapes and text boxes on sheets.
 - **Comments:** notes and threaded comments, with a corner marker and a card on hover, click or keyboard focus.
-- **Interaction:** select by dragging, Shift+click, row and column headers or the keyboard; Ctrl+Arrow jumps to the edge of the data; drag a column or row edge to resize, double-click to fit. Copy pastes into Excel and Google Sheets as cells.
+- **Interaction:** select by dragging, Shift+click, row and column headers or the keyboard, and add more ranges with Ctrl+click (Cmd+click on a Mac); Ctrl+Arrow jumps to the edge of the data; drag a column or row edge to resize, double-click to fit. Copy pastes into Excel and Google Sheets as cells.
+- **Status bar:** when two or more filled cells are selected, Average, Count and Sum, as Excel shows them: in the cells' number format, over every selected range, ignoring text and booleans, and only Count when an error is selected. Its ⋯ menu (or a right-click) adds Numerical Count, Min and Max. Figures are computed over the cells that exist, so a whole-column selection in a 100,000-row sheet is instant. Screen readers hear them once the selection rests.
+- **Name box:** shows the active cell, or the defined name the selection matches. Type `B3`, `A1:C4`, `C:E`, `2:5`, `Sheet2!A1`, `'Q1 data'!B2:B9`, `A1,C3:D4` or a defined name and press Enter to select it and scroll there; its list offers the workbook's names. A reference it can't go to is explained under the box.
 
 ## Large workbooks
 
@@ -36,6 +38,8 @@ Sheets with more than 64 columns are windowed sideways too, up to Excel's 16,384
 ### Reading workbooks yourself
 
 `@anypreview/core` reads a workbook whole with `parseXlsx(bytes)`, or sheet by sheet with `openXlsx(bytes)`, whose `readSheet(index)` reads one sheet on request. A sheet's cells are a packed `CellStore`: read one with `cellAt(sheet.cells, row, col)`, its shown text with `textAt(...)`, or all of them with `allCells(...)`.
+
+Defined names are in `workbook.definedNames`: each has its `name`, its `formula`, a `scope` (the sheet index for a sheet-level name) and, when it refers to cells, its `areas` (`{ sheet, range }`). `resolveGoTo(text, workbook.sheets, workbook.definedNames, sheet)` resolves a reference or name as the name box does, and `selectionStats(sheet.cells, ranges)` gives the status bar's figures.
 
 ## Controller
 

@@ -17,7 +17,7 @@ const cell = (page: Page, ref: string) => {
   return page.locator(`.dp-xl td[data-cell="${Number(m[2]) - 1},${col}"]`);
 };
 const status = (page: Page) => page.locator('.dp-toolbar__status');
-const bar = (page: Page) => page.locator('.dp-xl__formula input');
+const bar = (page: Page) => page.getByRole('textbox', { name: /^Formula bar/ });
 async function save(page: Page) {
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(status(page)).toHaveText('Saved');
@@ -33,7 +33,7 @@ test('typing a number keeps the cell format, and totals and formulas follow', as
   await page.keyboard.press('Enter');
   await expect(cell(page, 'B4')).toHaveText(/\$50,000\.00/);
   await expect(cell(page, 'B10')).toHaveText(/\$318,150\.75/);
-  await expect(page.locator('.dp-xl__ref')).toHaveText('B5');
+  await expect(page.getByRole('combobox', { name: 'Name box' })).toHaveValue('B5');
   await expect(status(page)).toHaveText('Unsaved changes');
 
   const saved = await save(page);
@@ -48,7 +48,7 @@ test('a formula is computed in the view and saved as a formula', async ({ page }
   await page.keyboard.type('=B4*2');
   await page.keyboard.press('Tab');
   await expect(cell(page, 'H4')).toHaveText('96400');
-  await expect(page.locator('.dp-xl__ref')).toHaveText('I4');
+  await expect(page.getByRole('combobox', { name: 'Name box' })).toHaveValue('I4');
   const saved = await save(page);
   expect(cellAt(parseXlsx(saved).sheets[0]!.cells, 3, 7)?.formula).toBe('B4*2');
 });
@@ -65,7 +65,7 @@ test('F2 edits in place, Escape cancels, and the formula bar edits the same cell
   await bar(page).fill('January');
   await bar(page).press('Enter');
   await expect(cell(page, 'A4')).toHaveText('January');
-  await expect(page.locator('.dp-xl__ref')).toHaveText('A5');
+  await expect(page.getByRole('combobox', { name: 'Name box' })).toHaveValue('A5');
 });
 
 test('in editing mode (F2) the arrows and Ctrl+A stay in the cell', async ({ page }) => {

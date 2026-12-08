@@ -3,7 +3,12 @@ import {
   columnLetters,
   copyRange,
   cellAt,
+  definedNameLabel,
   expandToMerges,
+  forEachCellIn,
+  formatValue,
+  resolveGoTo,
+  selectionStats,
   textAt,
   parseCellRef,
   rangeOf,
@@ -15,6 +20,8 @@ import {
 import type { RendererEditing, RendererProps } from '../../types';
 import { cellViewFor, inputText, useXlsxEditing, useXlsxModel, type XlsxEditing } from './editing';
 import { HeaderMenu, type StructureAction } from './HeaderMenu';
+import { NameBox } from './NameBox';
+import { StatusBar } from './StatusBar';
 import { useBlobUrls } from '../../useObjectUrl';
 import { CfIcon } from './CfIcon';
 import { fitNumber, fontString, measureText, useFontsVersion } from './cellFit';
@@ -60,6 +67,8 @@ interface Selection {
   col: number;
   /** The range's other corner when more than one cell is selected. */
   end?: { row: number; col: number };
+  /** Earlier ranges of a multi-range selection (Ctrl/Cmd+click, or `A1,C3:D4` in the name box). */
+  more?: CellRange[];
 }
 
 export default function XlsxRenderer({ data, detection, zoom: zoomRequest, options, onInfo, registerNavigation, editing }: RendererProps) {
@@ -175,6 +184,76 @@ function WorkbookView({
   const sheetEdits = model.edits.get(active);
   const restructured = !!model.structure?.length;
   const cellView = useMemo(() => (sheet ? cellViewFor(wb, sheet, sheetEdits, restructured) : () => undefined), [wb, sheet, sheetEdits, restructured]);
+  // Cells the edits touch, as [row, col] (edited cells may not be in the file's cells).
+  const editedPositions = useMemo(() => [...(sheetEdits?.keys() ?? [])].map((k) => k.split(',').map(Number) as [number, number]), [sheetEdits]);
+
+  // ---- status bar (X6): figures for the selection, over the cells that exist ----
+  const selectedRanges = useMemo(
+    () => (sheet ? [...(selection.more ?? []), expandToMerges(rangeOf(selection, selection.end ?? selection), sheet.merges)] : []),
+    [sheet, selection],
+  );
+  const stats = useMemo(() => {
+    if (!sheet || sheet.pending || sheet.isChartSheet) return undefined;
+    const one = selectedRanges.length === 1 && selectedRanges[0]!.r1 === selectedRanges[0]!.r2 && selectedRanges[0]!.c1 === selectedRanges[0]!.c2;
+    if (one) return undefined;
+    const edited = sheetEdits?.size || restructured;
+    return selectionStats(sheet.cells, selectedRanges, edited ? { cell: cellView, extra: editedPositions } : undefined);
+  }, [sheet, selectedRanges, sheetEdits, restructured, cellView, editedPositions]);
+  const formatStat = useCallback(
+    (n: number, style: number | undefined) => formatValue(n, (style !== undefined && wb.styles[style]?.numFmt) || 'General', { date1904: wb.date1904 }).text,
+    [wb],
+  );
+
+  // ---- name box (X6): the active cell, or the defined name the selection matches; Go To ----
+  // Rows and columns Go To reached beyond what each sheet lays out, so the target can be drawn.
+  const [reach, setReach] = useState<Record<number, { row: number; col: number }>>({});
+  const [focusGridSoon, setFocusGridSoon] = useState(0);
+  useEffect(() => {
+    if (focusGridSoon) rootRef.current?.querySelector<HTMLElement>('table[role="grid"]')?.focus({ preventScroll: true });
+  }, [focusGridSoon, active, sheet?.pending]);
+  const nameList = useMemo(
+    () =>
+      wb.definedNames
+        .filter((n) => !n.hidden && n.areas.length > 0 && (n.scope === undefined || n.scope === active))
+        .map((n) => definedNameLabel(n))
+        .filter((label, i, all) => all.indexOf(label) === i)
+        .sort((a, b) => a.localeCompare(b)),
+    [wb, active],
+  );
+  const selectedName = useMemo(() => {
+    if (selectedRanges.length !== 1) return undefined;
+    const g = selectedRanges[0]!;
+    const same = (n: Workbook['definedNames'][number]) =>
+      !n.hidden && n.areas.length === 1 && n.areas[0]!.sheet === active && n.areas[0]!.range.r1 === g.r1 && n.areas[0]!.range.c1 === g.c1 && n.areas[0]!.range.r2 === g.r2 && n.areas[0]!.range.c2 === g.c2;
+    const hit = wb.definedNames.find((n) => n.scope === active && same(n)) ?? wb.definedNames.find((n) => n.scope === undefined && same(n));
+    return hit && definedNameLabel(hit);
+  }, [wb, active, selectedRanges]);
+  const goTo = (text: string): string | undefined => {
+    const result = resolveGoTo(text, wb.sheets, wb.definedNames, active);
+    if (!result.ok) {
+      const typed = text.trim();
+      return result.error === 'unknownName'
+        ? m.goToUnknownName(typed)
+        : result.error === 'notAReference'
+          ? m.goToNotARange(typed)
+          : result.error === 'unknownSheet'
+            ? m.goToUnknownSheet
+            : result.error === 'manySheets'
+              ? m.goToManySheets
+              : m.goToInvalid;
+    }
+    const last = result.ranges[result.ranges.length - 1]!;
+    const single = last.r1 === last.r2 && last.c1 === last.c2;
+    if (result.sheet !== active) setActive(result.sheet);
+    setSelection({ row: last.r1, col: last.c1, end: single ? undefined : { row: last.r2, col: last.c2 }, more: result.ranges.length > 1 ? result.ranges.slice(0, -1) : undefined });
+    setReach((all) => {
+      const cur = all[result.sheet];
+      return { ...all, [result.sheet]: { row: Math.max(cur?.row ?? 0, last.r1), col: Math.max(cur?.col ?? 0, last.c1) } };
+    });
+    setPendingScroll({ row: last.r1, col: last.c1 });
+    setFocusGridSoon((n) => n + 1);
+    return undefined;
+  };
   // A change the editor refused (Excel's message), until the next change or dismissed.
   const [notice, setNotice] = useState<string>();
   const structure = useCallback(
@@ -244,10 +323,20 @@ function WorkbookView({
         commit: commitEdit,
         cancel: cancelEdit,
         structure,
-        clear: (range) => {
+        clear: (ranges) => {
+          // Only cells that exist are visited (the file's and edited ones), so whole columns are cheap.
+          const seen = new Set<string>();
           const cells: XlsxOpCells = [];
-          // The selection stays within the sheet's cells, so this visits at most the used range.
-          for (let r = range.r1; r <= range.r2; r++) for (let c = range.c1; c <= range.c2; c++) if (cellView(r, c)?.text) cells.push([r, c, { kind: 'blank' }]);
+          const add = (r: number, c: number) => {
+            const k = `${r},${c}`;
+            if (seen.has(k) || !cellView(r, c)?.text) return;
+            seen.add(k);
+            cells.push([r, c, { kind: 'blank' }]);
+          };
+          for (const g of ranges) {
+            forEachCellIn(sheet!.cells, g, (_i, r, c) => add(r, c));
+            for (const [r, c] of editedPositions) if (r >= g.r1 && r <= g.r2 && c >= g.c1 && c <= g.c2) add(r, c);
+          }
           if (cells.length) xl!.session.dispatch({ type: 'xlsx.setCells', sheet: active, cells });
         },
       }
@@ -261,7 +350,7 @@ function WorkbookView({
   return (
     <div ref={rootRef} className="dp-xl">
       <div className="dp-xl__formula">
-        <span className="dp-xl__ref">{`${columnLetters(selection.col)}${selection.row + 1}`}</span>
+        <NameBox value={selectedName ?? `${columnLetters(selection.col)}${selection.row + 1}`} names={nameList} onGo={goTo} onDone={() => setFocusGridSoon((n) => n + 1)} />
         <span className="dp-xl__fx" aria-hidden>
           fx
         </span>
@@ -326,6 +415,7 @@ function WorkbookView({
         selection={selection}
         onSelect={setSelection}
         onLink={followLink}
+        reach={reach[active]}
         scrollTo={pendingScroll}
         onScrolled={() => setPendingScroll(undefined)}
         onInfo={onInfo}
@@ -334,6 +424,7 @@ function WorkbookView({
         api={gridApi}
       />
       )}
+      <div className="dp-xl__bottom">
       {visible.length > 0 && (
         <div className="dp-xl__tabs" role="tablist" aria-label={m.sheets}>
           {visible.map(({ s, i }) => (
@@ -356,6 +447,8 @@ function WorkbookView({
           ))}
         </div>
       )}
+        <StatusBar stats={stats} format={formatStat} />
+      </div>
     </div>
   );
 }
@@ -381,7 +474,7 @@ interface GridEdit {
   toggleMode: () => void;
   commit: (move?: [number, number]) => void;
   cancel: () => void;
-  clear: (range: CellRange) => void;
+  clear: (ranges: CellRange[]) => void;
   /** Insert, delete, hide or show rows or columns (XE1). */
   structure: (type: StructureOpType, axis: 'row' | 'col', at: number, count: number) => void;
 }
@@ -402,6 +495,8 @@ interface GridProps {
   selection: Selection;
   onSelect: (s: Selection) => void;
   onLink: (href: string) => void;
+  /** A cell Go To went to: rows and columns are laid out at least that far. */
+  reach?: { row: number; col: number };
   scrollTo?: Selection;
   onScrolled: () => void;
   onInfo?: RendererProps['onInfo'];
@@ -411,8 +506,10 @@ interface GridProps {
   api: React.RefObject<GridApi | null>;
 }
 
-function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelect, onLink, scrollTo, onScrolled, onInfo, cellView, edit, api }: GridProps) {
-  const layout = useMemo(() => computeLayout(sheet), [sheet]);
+function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelect, onLink, reach, scrollTo, onScrolled, onInfo, cellView, edit, api }: GridProps) {
+  const reachRow = reach?.row ?? 0;
+  const reachCol = reach?.col ?? 0;
+  const layout = useMemo(() => computeLayout(sheet, { row: reachRow, col: reachCol }), [sheet, reachRow, reachCol]);
   const { m } = useI18n();
   // Cell styles, with table styles laid under the cells of styled tables (tables.ts).
   const styler = useMemo(() => new SheetStyles(wb, sheet), [wb, sheet]);
@@ -475,8 +572,10 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
     () => expandToMerges(rangeOf(selection, selection.end ?? selection), sheet.merges),
     [selection, sheet.merges],
   );
-  const multi = range.r1 !== range.r2 || range.c1 !== range.c2;
-  const inRange = (r: number, c: number) => multi && r >= range.r1 && r <= range.r2 && c >= range.c1 && c <= range.c2;
+  const more = selection.more;
+  const multi = range.r1 !== range.r2 || range.c1 !== range.c2 || !!more?.length;
+  const within = (g: CellRange, r: number, c: number) => r >= g.r1 && r <= g.r2 && c >= g.c1 && c <= g.c2;
+  const inRange = (r: number, c: number) => multi && (within(range, r, c) || !!more?.some((g) => within(g, r, c)));
   const dragRef = useRef<'cells' | 'cols' | 'rows' | undefined>(undefined);
   // Latest selection, so fast key repeats and drags never act on a stale render.
   const selRef = useRef(selection);
@@ -597,7 +696,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
       }
       if (e.key === 'Delete') {
         e.preventDefault();
-        edit.clear(range);
+        edit.clear([...(more ?? []), range]);
         return;
       }
       // Excel's Ctrl+Shift+= (Ctrl++) inserts and Ctrl+- deletes the selected rows or columns.
@@ -646,7 +745,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
       const cur = selRef.current;
       const end = cur.end ?? cur;
       const next = step(end.row, end.col, dr, dc, mod);
-      select({ row: cur.row, col: cur.col, end: next });
+      select({ row: cur.row, col: cur.col, end: next, more: cur.more });
       reveal(next.row, next.col);
     } else {
       const next = step(selRef.current.row, selRef.current.col, dr, dc, mod);
@@ -664,13 +763,16 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
     if (e.button !== 0 || (e.target as HTMLElement).closest('a[href]')) return;
     if (e.pointerType === 'mouse') e.preventDefault(); // no text selection while dragging a range
     focusGrid();
-    if (e.shiftKey) select({ row: selRef.current.row, col: selRef.current.col, end: { row: r, col: c } });
+    const cur = selRef.current;
+    if (e.shiftKey) select({ row: cur.row, col: cur.col, end: { row: r, col: c }, more: cur.more });
+    // Ctrl/Cmd+click starts another range and keeps the ones selected so far, as in Excel.
+    else if (e.ctrlKey || e.metaKey) select({ row: r, col: c, more: [...(cur.more ?? []), expandToMerges(rangeOf(cur, cur.end ?? cur), sheet.merges)] });
     else select({ row: r, col: c });
     if (e.pointerType === 'mouse') dragRef.current = 'cells';
   };
   const cellPointerEnter = (r: number, c: number) => {
     if (dragRef.current !== 'cells') return;
-    select({ row: selRef.current.row, col: selRef.current.col, end: { row: r, col: c } });
+    select({ row: selRef.current.row, col: selRef.current.col, end: { row: r, col: c }, more: selRef.current.more });
   };
   const headerPointerDown = (e: ReactPointerEvent<HTMLElement>, kind: 'cols' | 'rows', index: number) => {
     if (e.button !== 0) return;

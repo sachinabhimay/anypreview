@@ -18,12 +18,16 @@ export interface Layout {
   covered: Set<string>;
 }
 
-export function computeLayout(sheet: Sheet): Layout {
+/**
+ * `reach`: a cell the reader went to (name box, Go To) beyond the used range; the grid then reaches
+ * past it, so it can be drawn and scrolled to.
+ */
+export function computeLayout(sheet: Sheet, reach?: { row: number; col: number }): Layout {
   // Show the used range plus some empty grid, like Excel does.
-  const wantCols = Math.min(MAX_COLS, Math.max(sheet.colCount + 3, 12));
+  const wantCols = Math.min(MAX_COLS, Math.max(sheet.colCount + 3, 12, (reach?.col ?? 0) + 4));
   const allCols: number[] = [];
   for (let c = 0; c < wantCols; c++) if (!sheet.cols.get(c)?.hidden) allCols.push(c);
-  const wantRows = Math.min(MAX_ROWS, Math.max(sheet.rowCount + 10, 40));
+  const wantRows = Math.min(MAX_ROWS, Math.max(sheet.rowCount + 10, 40, (reach?.row ?? 0) + 11));
   const rows: number[] = [];
   for (let r = 0; r < wantRows; r++) if (!sheet.rows.get(r)?.hidden) rows.push(r);
 

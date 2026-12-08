@@ -205,5 +205,5 @@ export function parseOds(bytes: Uint8Array): Workbook {
     sheets.push(sheet);
   }
   if (!sheets.length) throw new Error('This spreadsheet has no tables.');
-  return { sheets, styles, dxfs: [], date1904: false, defaultFont, media: new Map(), tableStyles: new Map() };
+  return { sheets, styles, dxfs: [], date1904: false, defaultFont, media: new Map(), tableStyles: new Map(), definedNames: [] };
 }

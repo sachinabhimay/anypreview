@@ -991,13 +991,128 @@
   min-height: 30px;
 }
 
+.dp-xl__namebox {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  flex: none;
+}
+
 .dp-xl__ref {
-  min-width: 64px;
+  box-sizing: border-box;
+  /* The width the old read-only box had for a short reference (64px of text, padding, borders). */
+  width: 78px;
   padding: 2px 6px;
   border: 1px solid var(--dp-border);
   border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   font-family: var(--dp-mono);
   text-align: center;
+}
+
+.dp-xl__ref:focus {
+  text-align: start;
+  outline: 2px solid var(--dp-accent);
+  outline-offset: -1px;
+}
+
+.dp-xl__ref[aria-invalid='true'] {
+  border-color: #c42b1c;
+}
+
+.dp-xl__namebtn {
+  margin-inline-start: -1px;
+  padding: 0 4px;
+  border: 1px solid var(--dp-border);
+  border-radius: 0 4px 4px 0;
+  background: transparent;
+  color: var(--dp-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dp-xl__namebox:has(.dp-xl__namebtn) .dp-xl__ref {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.dp-xl__names {
+  position: absolute;
+  top: calc(100% + 2px);
+  inset-inline-start: 0;
+  z-index: 30;
+  min-width: 100%;
+  max-height: 240px;
+  margin: 0;
+  padding: 4px 0;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid var(--dp-border);
+  border-radius: 6px;
+  background: var(--dp-bg);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+}
+
+.dp-xl__nameopt {
+  padding: 3px 10px;
+  font-family: var(--dp-mono);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dp-xl__nameopt[aria-selected='true'] {
+  background: var(--dp-hover, rgb(0 0 0 / 0.06));
+}
+
+.dp-xl__nameerror {
+  position: absolute;
+  top: calc(100% + 2px);
+  inset-inline-start: 0;
+  z-index: 30;
+  width: max-content;
+  max-width: 320px;
+  padding: 6px 10px;
+  border: 1px solid #c42b1c;
+  border-radius: 6px;
+  background: var(--dp-bg);
+  color: #c42b1c;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+}
+
+/* Sheet tabs and the status bar share the bottom row. */
+.dp-xl__bottom {
+  display: flex;
+  align-items: stretch;
+  border-top: 1px solid var(--dp-border);
+  background: var(--dp-surface);
+  flex: none;
+}
+
+.dp-xl__status {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-inline-start: auto;
+  padding-inline: 8px;
+  color: var(--dp-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  flex: none;
+}
+
+.dp-xl__status:not(:has(.dp-xl__stat, button)) {
+  padding: 0;
+}
+
+.dp-xl__statmenu {
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 .dp-xl__fx {
@@ -1199,9 +1314,8 @@
   gap: 2px;
   padding: 0 8px;
   overflow-x: auto;
-  border-top: 1px solid var(--dp-border);
-  background: var(--dp-surface);
-  flex: none;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .dp-xl__tab {
@@ -2960,6 +3074,7 @@ pre.dp-nb__input {
     .dp-xl__formula .dp-xl__ref,
     .dp-xl__fx,
     .dp-xl__tabs,
+    .dp-xl__status,
     .dp-xl__notice,
     .dp-email__notice,
     .dp-docx__comment-head,
@@ -3004,6 +3119,7 @@ pre.dp-nb__input {
     .dp-message,
     .dp-xl__formula,
     .dp-xl__tabs,
+    .dp-xl__status,
     .dp-xl__notice,
     .dp-docx__notice,
     .dp-email__head,

@@ -48,7 +48,7 @@ test('spreadsheet: drag selects a range and copies it as TSV and HTML', async ({
   await page.mouse.down();
   await c5.hover();
   await page.mouse.up();
-  await expect(page.locator('.dp-xl__ref')).toHaveText('A4');
+  await expect(page.getByRole('combobox', { name: 'Name box' })).toHaveValue('A4');
   await expect(page.locator('.dp-xl__range')).toBeVisible();
   // A4:C5 is 6 cells; the active cell keeps its own outline.
   await expect(page.locator('td.dp-xl__inrange')).toHaveCount(5);
@@ -69,15 +69,15 @@ test('spreadsheet: keyboard moves and extends the selection', async ({ page }) =
 
   // Moving into the merged title lands on its top-left cell; moving right leaves the merge.
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');
-  await expect(page.locator('.dp-xl__ref')).toHaveText('A1');
+  await expect(page.getByRole('combobox', { name: 'Name box' })).toHaveValue('A1');
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('.dp-xl__ref')).toHaveText('F1');
+  await expect(page.getByRole('combobox', { name: 'Name box' })).toHaveValue('F1');
 });
 
 test('spreadsheet: a column header selects the whole column, grown to the merges it crosses', async ({ page }) => {
   await open(page, 'budget.xlsx');
   await page.locator('.dp-xl__colhead').nth(1).click({ position: { x: 10, y: 8 } });
-  await expect(page.locator('.dp-xl__ref')).toHaveText('B1');
+  await expect(page.getByRole('combobox', { name: 'Name box' })).toHaveValue('B1');
   // The title is merged across A1:E1, so column B's selection widens to A:E, as in Excel.
   await expect(page.locator('.dp-xl__colhead[data-active]')).toHaveCount(5);
   const rows = (await copied(page)).text.split('\r\n');

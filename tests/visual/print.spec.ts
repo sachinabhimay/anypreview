@@ -68,7 +68,7 @@ async function print(page: Page): Promise<Printed> {
 }
 
 /** Viewer UI that must never reach paper. */
-const CHROME = ['dp-toolbar', 'dp-subbar', 'dp-sidebar', 'dp-search', 'dp-xl__formula', 'dp-xl__tabs', 'dp-xl__sel', 'dp-xl__range'];
+const CHROME = ['dp-toolbar', 'dp-subbar', 'dp-sidebar', 'dp-search', 'dp-xl__formula', 'dp-xl__tabs', 'dp-xl__status', 'dp-xl__sel', 'dp-xl__range'];
 const noChrome = (p: Printed) => {
   for (const c of CHROME) expect(p.html, c).not.toMatch(new RegExp(`class="[^"]*\\b${c}\\b`));
 };

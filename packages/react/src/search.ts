@@ -15,7 +15,7 @@ export interface SearchOptions {
 /** Viewer chrome that holds no document text. */
 const SKIP_CLASSES = [
   'dp-toolbar', 'dp-search', 'dp-subbar', 'dp-message', 'dp-image__info',
-  'dp-xl__formula', 'dp-xl__rowhead', 'dp-xl__colhead', 'dp-xl__corner', 'dp-xl__tabs', 'dp-xl__notice', 'dp-xl__truncated',
+  'dp-xl__formula', 'dp-xl__rowhead', 'dp-xl__colhead', 'dp-xl__corner', 'dp-xl__tabs', 'dp-xl__status', 'dp-xl__names', 'dp-xl__nameerror', 'dp-xl__notice', 'dp-xl__truncated',
   'dp-docx__notice', 'dp-docx__measure', 'dp-pptx__caption',
 ];
 const skipByClass = (el: Element) => SKIP_CLASSES.some((c) => el.classList.contains(c));

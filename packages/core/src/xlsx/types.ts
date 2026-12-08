@@ -16,6 +16,32 @@ export interface Workbook {
   dxfs: DiffStyle[];
   /** Custom table styles from styles.xml (`<tableStyles>`), by name. Built-in ones are generated per table. */
   tableStyles: Map<string, TableStyleElements>;
+  /** Names from `<definedNames>` in workbook.xml, workbook and sheet scope, in file order. */
+  definedNames: DefinedName[];
+}
+
+/** A range of cells on one sheet of the workbook. */
+export interface SheetArea {
+  /** Index into `Workbook.sheets`. */
+  sheet: number;
+  range: MergeRange;
+}
+
+/** A name from `<definedNames>`. */
+export interface DefinedName {
+  /** As written in the file, e.g. `Totals` or `_xlnm.Print_Area`. */
+  name: string;
+  /** The definition without a leading `=`, e.g. `Sheet1!$B$2:$B$5` or `0.07`. */
+  formula: string;
+  /** Index into `Workbook.sheets` for a sheet-scoped (local) name; undefined for a workbook name. */
+  scope?: number;
+  hidden: boolean;
+  comment?: string;
+  /**
+   * The cells the name refers to when its definition is one or more plain references; empty for
+   * constants, formulas (OFFSET, INDIRECT …), `#REF!` and references to other workbooks.
+   */
+  areas: SheetArea[];
 }
 
 /** The parts of a table a table style formats. `TABLE_STYLE_ELEMENTS` lists them in precedence order. */

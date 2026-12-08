@@ -38,7 +38,7 @@ test('keyboard reaches the last row; search finds a cell far down', async ({ pag
   await open(page, 'large.xlsx');
   await page.locator('td[data-cell="1,0"]').click();
   await page.keyboard.press('ControlOrMeta+ArrowDown');
-  await expect(page.locator('.dp-xl__ref')).toHaveText('A100001');
+  await expect(page.getByRole('combobox', { name: 'Name box' })).toHaveValue('A100001');
   await expect(page.locator('td[data-cell="100000,0"]')).toBeVisible();
 
   await page.getByRole('button', { name: 'Find in document' }).click();
