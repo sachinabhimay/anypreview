@@ -12,6 +12,7 @@ import { parseOds } from '../odf/ods';
 import { parseOdt } from '../odf/odt';
 import { parseOdp } from '../odf/odp';
 import { parseDocx } from '../docx/parse';
+import { revisionView } from '../docx/revisions';
 import { parsePptx } from '../pptx/parse';
 import { isRtf, parseRtf } from '../rtf/parse';
 import { docxText } from './docx';
@@ -52,6 +53,12 @@ export interface ExtractTextOptions {
   encoding?: string;
   /** CSV delimiter (default: detected; tab for `tsv`). */
   delimiter?: string;
+  /**
+   * Word tracked changes: which text to read, as the viewer's markup modes show it. `final` (the
+   * default, as No Markup and Simple Markup show it): every change accepted. `original`: every change
+   * rejected. `all` (All Markup): inserted and deleted text both.
+   */
+  markup?: 'final' | 'original' | 'all';
 }
 
 /** Formats whose text `@anypreview/core` reads itself. The others need `extractText` from `@anypreview/react`. */
@@ -97,7 +104,9 @@ export function extractText(bytes: Uint8Array, options: ExtractTextOptions): Ext
   const { type } = options;
   switch (type) {
     case 'docx':
-      return whole(docxText(isRtf(bytes) ? parseRtf(bytes) : parseDocx(bytes)));
+      if (isRtf(bytes)) return whole(docxText(parseRtf(bytes)));
+      if (!options.markup || options.markup === 'final') return whole(docxText(parseDocx(bytes)));
+      return whole(docxText(revisionView(parseDocx(bytes, { revisions: true }), options.markup)));
     case 'odt':
       return whole(docxText(parseOdt(bytes)));
     case 'rtf':

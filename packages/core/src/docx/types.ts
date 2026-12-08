@@ -9,6 +9,11 @@ export interface DocxDocument {
   notes: DocxNote[];
   /** Review comments; anchored in the text by `commentRef` inlines and `TextInline.comments`. */
   comments: DocxComment[];
+  /**
+   * Tracked changes (Word "Track Changes"), when read with `revisions: true`; inlines, paragraphs
+   * and table rows name theirs by index here. Absent or empty otherwise.
+   */
+  revisions?: DocxRevision[];
   /** Embedded media by package path. */
   media: Map<string, { bytes: Uint8Array; mime: string }>;
   /** Default tab stop width (px). */
@@ -81,6 +86,31 @@ export interface DocxComment {
   /** Id of the comment this one replies to. */
   parentId?: string;
   done?: boolean;
+}
+
+/**
+ * One tracked change. `kind` says what was done: text (or a paragraph mark, or a table row)
+ * inserted or deleted, moved away or moved here, or formatting changed.
+ */
+export interface DocxRevision {
+  /** Index in `DocxDocument.revisions`. */
+  id: number;
+  kind: 'ins' | 'del' | 'moveFrom' | 'moveTo' | 'format';
+  /** What it applies to: text and objects, a paragraph mark, a paragraph's properties, or a table row. */
+  target: 'text' | 'mark' | 'paragraph' | 'row';
+  author?: string;
+  /** ISO date-time. */
+  date?: string;
+  /** For moves: the move's name, shared by the text moved away and the text moved here. */
+  move?: string;
+  /** With `sources`, in the main part: where the change's element starts in document.xml (what accepting or rejecting it names). */
+  at?: number;
+}
+
+/** Formatting before a tracked formatting change (shown in the Original view). */
+export interface FormerStyle<S> {
+  rev: number;
+  style: S;
 }
 
 export interface BorderLine {
@@ -165,6 +195,12 @@ export interface Paragraph {
   source?: { start: number; end: number; /** After edits that split it: which part this is. */ part?: number };
   /** With `sources`: this paragraph ends a section (its properties hold the section break). */
   sectionBreak?: boolean;
+  /** Tracked change of the paragraph mark (inserted or deleted): the paragraph joins the next one when the mark is gone. */
+  markRev?: number;
+  /** Tracked change of the paragraph's properties, with the style before it. */
+  former?: FormerStyle<ParagraphStyle>;
+  /** Set by `revisionView`: the paragraph holds a change shown with markup (draws a change bar). */
+  changed?: boolean;
 }
 
 export type Inline = TextInline | LineBreak | TabStop | ImageInline | LinkInline | NoteRef | FieldInline | Placeholder | TextBox | ChartInline | CommentRef | DrawingInline;
@@ -198,10 +234,15 @@ export interface TextInline {
   comments?: string[];
   /** With `sources`: index of the run (`<w:r>`) in its paragraph this text came from. */
   run?: number;
+  /** Tracked change this text is part of (inserted, deleted or moved), by index in `DocxDocument.revisions`. */
+  rev?: number;
+  /** Tracked formatting change, with the style before it. */
+  former?: FormerStyle<RunStyle>;
 }
 
 export interface LineBreak {
   type: 'break';
+  rev?: number;
   /** With `sources`: the run it came from. */
   run?: number;
 }
@@ -209,6 +250,7 @@ export interface LineBreak {
 export interface TabStop {
   type: 'tab';
   style: RunStyle;
+  rev?: number;
   /** With `sources`: the run it came from. */
   run?: number;
 }
@@ -216,6 +258,8 @@ export interface TabStop {
 export interface Floating {
   /** How the object sits in the text: inline, floated to a side, or on its own line. */
   wrap: 'inline' | 'left' | 'right' | 'block';
+  /** Tracked change the object is part of. */
+  rev?: number;
 }
 
 export interface ImageInline extends Floating {
@@ -239,12 +283,14 @@ export interface NoteRef {
   kind: 'footnote' | 'endnote';
   label: string;
   style: RunStyle;
+  rev?: number;
 }
 
 export interface FieldInline {
   type: 'field';
   field: 'page' | 'pages';
   style: RunStyle;
+  rev?: number;
 }
 
 /** Something we can't draw yet (chart, SmartArt, EMF/WMF, OLE object): keeps the layout size. */
@@ -277,6 +323,8 @@ export interface TableRow {
   height?: { px: number; rule: 'atLeast' | 'exact' };
   /** Repeat as a header row on each page. */
   header: boolean;
+  /** Tracked insertion or deletion of the row. */
+  rev?: number;
   cells: TableCell[];
 }
 

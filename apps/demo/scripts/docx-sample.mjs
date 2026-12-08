@@ -379,3 +379,52 @@ export function buildMergedTableDocx({ rows = 30, rowHeight = 600, mergeFrom = 1
   };
   return zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])));
 }
+
+/**
+ * A document with tracked changes by two authors (E4C): inserted and deleted text, a formatting
+ * change, a deleted and an inserted paragraph mark, a move, a paragraph property change, inserted
+ * and deleted table rows, and `deletedParagraphs` whole paragraphs deleted (enough by default to
+ * fill a page, so the number of pages depends on the markup mode).
+ */
+export function buildTrackedChangesDocx({ deletedParagraphs = 8 } = {}) {
+  const OFFICE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const A = 'w:author="Alice Editor" w:date="2026-12-01T10:00:00Z"';
+  const B = 'w:author="Bob Reviewer" w:date="2026-12-02T11:30:00Z"';
+  let id = 100;
+  const ins = (who, content) => `<w:ins w:id="${id++}" ${who}>${content}</w:ins>`;
+  const del = (who, text, rPr = '') => `<w:del w:id="${id++}" ${who}><w:r>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}<w:delText xml:space="preserve">${esc(text)}</w:delText></w:r></w:del>`;
+  const mark = (kind, who) => `<w:rPr><w:${kind} w:id="${id++}" ${who}/></w:rPr>`;
+  const deleted = Array.from({ length: deletedParagraphs }, (_, i) => p(del('w:author="Alice Editor" w:date="2026-12-01T10:05:00Z"', `Removed paragraph ${i + 1}. ${LOREM[i % LOREM.length]}`), mark('del', A)));
+  const tc = (text) => `<w:tc><w:tcPr><w:tcW w:w="4680" w:type="dxa"/></w:tcPr>${p(run(text))}</w:tc>`;
+  const tcDel = (text) => `<w:tc><w:tcPr><w:tcW w:w="4680" w:type="dxa"/></w:tcPr>${p(del(A, text))}</w:tc>`;
+  const tcIns = (text) => `<w:tc><w:tcPr><w:tcW w:w="4680" w:type="dxa"/></w:tcPr>${p(ins(B, run(text)))}</w:tc>`;
+  const table = `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((s) => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/>`).join('')}</w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="4680"/><w:gridCol w:w="4680"/></w:tblGrid>`
+    + `<w:tr>${tc('Item')}${tc('Price')}</w:tr>`
+    + `<w:tr><w:trPr><w:del w:id="${id++}" ${A}/></w:trPr>${tcDel('Old row')}${tcDel('10')}</w:tr>`
+    + `<w:tr><w:trPr><w:ins w:id="${id++}" ${B}/></w:trPr>${tcIns('New row')}${tcIns('20')}</w:tr>`
+    + `<w:tr>${tc('Kept row')}${tc('30')}</w:tr></w:tbl>`;
+  const body = [
+    styled('Title', run('Contract draft')),
+    p(run('The term is ') + del(A, 'twelve') + ins(A, run('eighteen')) + run(' months.')),
+    p(run('Payment is due ') + ins(B, run('within 30 days ')) + run('after delivery.')),
+    p(`<w:r><w:rPr><w:b/><w:rPrChange w:id="${id++}" ${B}><w:rPr/></w:rPrChange></w:rPr>${t('Important:')}</w:r>` + run(' read before signing.')),
+    ...deleted,
+    p(run('Notices go to the address above.')),
+    p(run('Split here, '), mark('ins', B)),
+    p(run('joined on reject.')),
+    p(`<w:moveFromRangeStart w:id="${id++}" ${A} w:name="move1"/><w:moveFrom w:id="${id++}" ${A}><w:r><w:delText xml:space="preserve">Moved sentence. </w:delText></w:r></w:moveFrom><w:moveFromRangeEnd w:id="${id - 2}"/>` + run('Stays here.')),
+    p(run('Destination: ') + `<w:moveToRangeStart w:id="${id++}" ${A} w:name="move1"/><w:moveTo w:id="${id++}" ${A}>${run('Moved sentence.')}</w:moveTo><w:moveToRangeEnd w:id="${id - 2}"/>`),
+    p(run('Centred now, left before.'), `<w:jc w:val="center"/><w:pPrChange w:id="${id++}" ${B}><w:pPr/></w:pPrChange>`),
+    table,
+    p(run('End of draft.')),
+  ].join('');
+  const sect = `<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>`;
+  const files = {
+    '[Content_Types].xml': `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`,
+    '_rels/.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${OFFICE}/officeDocument" Target="word/document.xml"/></Relationships>`,
+    'word/document.xml': `${XML}<w:document ${W}><w:body>${body}${sect}</w:body></w:document>`,
+    'word/_rels/document.xml.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="${OFFICE}/styles" Target="styles.xml"/></Relationships>`,
+    'word/styles.xml': STYLES,
+  };
+  return zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])));
+}

@@ -25,8 +25,10 @@ const openDocx = (edit: typeof import('@anypreview/core/edit'), data: Uint8Array
 /** Start editing when editing is on and the file is a DOCX (it is then read with sources). */
 export const useDocxEditing = (data: Uint8Array, kind: string, editing: RendererEditing | undefined, onInfo: RendererProps['onInfo']) => useEditingSession(kind === 'docx', data, editing, onInfo, openDocx);
 
-const NO_EDITS: DocxModel = { paragraphs: new Map() };
+const NO_EDITS: DocxModel = { paragraphs: new Map(), revisions: new Map() };
 export const useDocxEdits = (session: EditSession<DocxModel, DocxOp> | undefined): DocxModel['paragraphs'] => useSessionModel(session, NO_EDITS).paragraphs;
+/** Tracked changes accepted or rejected in the session, by `DocxRevision.at`. */
+export const useDocxDecisions = (session: EditSession<DocxModel, DocxOp> | undefined): DocxModel['revisions'] => useSessionModel(session, NO_EDITS).revisions;
 
 // ---- the file's own paragraphs and run styles ----
 
