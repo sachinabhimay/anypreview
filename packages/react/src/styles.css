@@ -3672,3 +3672,21 @@ del.dp-docx__rev {
   flex-wrap: wrap;
   gap: 8px 12px;
 }
+
+/* In tables, one change bar per changed row, beside the table (not inside the next cell). */
+.dp-docx__table .dp-docx__block[data-changed]::before {
+  content: none;
+}
+
+.dp-docx__table tr:has(.dp-docx__block[data-changed]) > td:first-child {
+  position: relative;
+}
+
+.dp-docx__table tr:has(.dp-docx__block[data-changed]) > td:first-child::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -20px;
+  border-left: 2px solid #7f7f7f;
+}
