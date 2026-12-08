@@ -1,0 +1,28 @@
+{
+  "status": "succeeded",
+  "analyzeResult": {
+    "apiVersion": "2024-11-30",
+    "modelId": "prebuilt-layout",
+    "content": "Quarterly report\nRevenue grew by 12 percent in the third quarter, driven by strong subscription sales.",
+    "pages": [
+      { "pageNumber": 1, "angle": 0, "width": 8.5, "height": 11, "unit": "inch" },
+      { "pageNumber": 2, "angle": 0, "width": 8.5, "height": 11, "unit": "inch" }
+    ],
+    "paragraphs": [
+      {
+        "role": "title",
+        "content": "Quarterly report",
+        "spans": [{ "offset": 0, "length": 16 }],
+        "boundingRegions": [{ "pageNumber": 1, "polygon": [1.0, 0.8, 3.5, 0.8, 3.5, 1.2, 1.0, 1.2] }]
+      },
+      {
+        "content": "Revenue grew by 12 percent in the third quarter, driven by strong subscription sales.",
+        "spans": [{ "offset": 17, "length": 85 }],
+        "boundingRegions": [
+          { "pageNumber": 1, "polygon": [1.0, 9.9, 7.5, 9.9, 7.5, 10.3, 1.0, 10.3] },
+          { "pageNumber": 2, "polygon": [1.0, 1.0, 4.25, 1.0, 4.25, 1.4, 1.0, 1.4] }
+        ]
+      }
+    ]
+  }
+}

@@ -55,7 +55,7 @@ This follows the W3C Web Annotation selectors without copying their JSON-LD:
 - `chars` is a TextPositionSelector.
 - `region` matches the `xywh` media fragment and PDF `viewrect`.
 
-Converters to and from W3C selectors are part of C5.
+Converters to and from W3C selectors are part of C4 (`toW3C`, `fromW3C`).
 
 ### Formats × targets
 
@@ -106,15 +106,16 @@ A target the format can't show resolves as `unsupported` (see §6), never as a w
 - **CIT-23** `extractText` shall run in the parse worker for large files and shall not render anything. Formats whose text needs the browser (PDF, Markdown, notebooks, email, HTML) are read by `extractText` from `@anypreview/react`, which also covers every core format.
 
 **Provider adapters (C4)**
-- **CIT-24** `@anypreview/react/citations` shall export converters that return `Citation[]`:
+- **CIT-24** `@anypreview/react/citations` shall export converters that return `{ citations: Citation[], skipped }`, where `skipped` lists each provider item that could not be converted with a reason (`other-document`, `unknown-source`, `no-text`, `unsupported-type`, `bad-value`):
   - `fromClaude(contentBlocks, { documentIndex })`
   - `fromOpenAI(annotations, { results })`
   - `fromGemini(groundingMetadata)`
-  - `fromAzureLayout(boundingRegions)`
-  - `fromTextract(blocks)`
+  - `fromAzureLayout(boundingRegions, { pages })`
+  - `fromTextract(blocks, { ids })`
+  - `toW3C(target)` and `fromW3C(selector)`
 - **CIT-25** `fromClaude` shall map the three location types:
   - `page_location`: a `quote` from `cited_text`, with a page hint from `start_page_number` (1-based) to `end_page_number`. The end is exclusive, so the hint covers `start` to `end − 1`.
-  - `char_location`: `chars` with `start_char_index` and `end_char_index`, plus the quote as a fallback.
+  - `char_location`: a `quote` from `cited_text` by default, since the offsets are into the text the app sent Claude; `chars` with `start_char_index` and `end_char_index` when the app asks (`charLocation: 'chars'`). A `chars` target that carries the quote as a fallback is C4B.
   - `content_block_location`: maps through a block → unit table the app passes in.
 - **CIT-26** `fromOpenAI` and `fromGemini` shall build a `quote` from the retrieved chunk text (`file_search_call.results`; `groundingChunks[*].retrievedContext.text`). They shall never trust bare indexes alone:
   - OpenAI's `index` is documented both as a file position and as a text offset.
