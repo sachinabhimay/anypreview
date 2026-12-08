@@ -1,7 +1,8 @@
 import { attr, boolAttr, element, elements, numAttr, type XmlElement } from '../xml/parse';
 import { resolveColor, type ColorContext } from './colors';
 import { builtinFormat } from './numfmt';
-import type { BorderEdge, BorderStyle, CellStyle, DiffStyle, Fill, FontStyle } from './types';
+import { readTableStyles } from './tables';
+import type { BorderEdge, BorderStyle, CellStyle, DiffStyle, Fill, FontStyle, TableStyleElements } from './types';
 
 export const FALLBACK_FONT: FontStyle = {
   name: 'Calibri',
@@ -122,6 +123,8 @@ export interface StyleSheet {
   styles: CellStyle[];
   dxfs: DiffStyle[];
   defaultFont: FontStyle;
+  /** Custom table styles, by name. */
+  tableStyles: Map<string, TableStyleElements>;
   /** Shared by rich-text parsing. */
   ctx: ColorContext;
 }
@@ -162,6 +165,8 @@ export function readStyles(doc: XmlElement | undefined, ctx: ColorContext): Styl
   if (!styles.length) {
     styles.push({ font: baseFont, border: {}, numFmt: 'General', align: { wrap: false, indent: 0, rotation: 0, shrink: false } });
   }
-  const dxfs = elements(element(doc, 'dxfs'), 'dxf').map((d) => readDxf(d, numFmts, ctx));
-  return { styles, dxfs, defaultFont: baseFont, ctx };
+  const dxfEls = elements(element(doc, 'dxfs'), 'dxf');
+  const dxfs = dxfEls.map((d) => readDxf(d, numFmts, ctx));
+  const tableStyles = readTableStyles(doc, dxfs, dxfEls, ctx);
+  return { styles, dxfs, defaultFont: baseFont, tableStyles, ctx };
 }

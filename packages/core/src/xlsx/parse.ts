@@ -12,7 +12,8 @@ import { readFont, readStyles } from './styles';
 import { metafileToSvgBytes } from '../metafile';
 import { readShapeTree } from '../pptx/parse';
 import { evaluateConditionalFormats, readConditionalFormats } from './conditional';
-import type { Cell, CellAnchor, ColInfo, DiffStyle, FontStyle, MergeRange, RowInfo, Sheet, SheetComment, SheetDrawing, TextRun, Workbook } from './types';
+import { readTable } from './tables';
+import type { Cell, CellAnchor, ColInfo, DiffStyle, FontStyle, MergeRange, RowInfo, Sheet, SheetComment, SheetDrawing, SheetTable, TableStyleElements, TextRun, Workbook } from './types';
 
 /** Column letters → 0-based index ("A" → 0, "AA" → 26). */
 export function columnIndex(letters: string): number {
@@ -121,12 +122,12 @@ export function openXlsx(bytes: Uint8Array, options: ParseXlsxOptions = {}): Xls
     theme: readThemeColors(themeRel ? pkg.xml(themeRel.target) : undefined),
     indexed: readIndexedPalette(stylesDoc),
   };
-  const { styles, dxfs, defaultFont } = readStyles(stylesDoc, ctx);
+  const { styles, dxfs, defaultFont, tableStyles } = readStyles(stylesDoc, ctx);
   const date1904 = boolAttr(element(workbookXml, 'workbookPr'), 'date1904');
 
   const rels = pkg.rels(workbookPath);
   const media = new Map<string, { bytes: Uint8Array; mime: string }>();
-  const workbook: Workbook = { sheets: [], styles, dxfs, date1904, defaultFont, media };
+  const workbook: Workbook = { sheets: [], styles, dxfs, date1904, defaultFont, media, tableStyles };
   const sources: Array<{ name: string; state: Sheet['state']; rel?: Relationship }> = [];
   for (const s of elements(element(workbookXml, 'sheets'), 'sheet')) {
     const rel = rels.get(relId(s) ?? '');
@@ -161,7 +162,7 @@ export function openXlsx(bytes: Uint8Array, options: ParseXlsxOptions = {}): Xls
         if (id) persons.set(id, attr(p, 'displayName') ?? '');
       }
     }
-    return { pkg, sheetPath, shared, styles, dxfs, persons, defaultFont, ctx, date1904, maxRows: options.maxRows ?? Infinity };
+    return { pkg, sheetPath, shared, styles, dxfs, tableStyles, persons, defaultFont, ctx, date1904, maxRows: options.maxRows ?? Infinity };
   };
   const drawingCtx = (sheetMedia: Workbook['media']): DrawingContext => ({
     pkg,
@@ -226,6 +227,7 @@ export function emptySheet(name: string, state: Sheet['state'], font: FontStyle,
     comments: [],
     conditionalFormats: [],
     conditional: new Map(),
+    tables: [],
   };
 }
 
@@ -349,6 +351,7 @@ interface SheetContext {
   shared: SharedString[];
   styles: Workbook['styles'];
   dxfs: DiffStyle[];
+  tableStyles: Map<string, TableStyleElements>;
   persons: Map<string, string>;
   defaultFont: FontStyle;
   ctx: ColorContext;
@@ -481,6 +484,11 @@ function readSheetXml(doc: XmlElement, sheetData: string | undefined, name: stri
   if (element(doc, 'dataValidations')) unsupported.add('data validation');
 
   sheet.comments = readComments(c, sheetRels);
+  sheet.tables = readTables(doc, c, sheetRels);
+  for (const t of sheet.tables) {
+    rowCount = Math.max(rowCount, t.ref.r2 + 1);
+    colCount = Math.max(colCount, t.ref.c2 + 1);
+  }
   for (const cm of sheet.comments) {
     rowCount = Math.max(rowCount, cm.row + 1);
     colCount = Math.max(colCount, cm.col + 1);
@@ -544,6 +552,18 @@ function readComments(c: SheetContext, sheetRels: ReturnType<OpcPackage['rels']>
     }
   }
   return [...byRef.values()].sort((a, b) => a.row - b.row || a.col - b.col);
+}
+
+/** The sheet's tables, from its `<tableParts>`. */
+function readTables(doc: XmlElement, c: SheetContext, sheetRels: Map<string, Relationship>): SheetTable[] {
+  const out: SheetTable[] = [];
+  for (const part of elements(element(doc, 'tableParts'), 'tablePart')) {
+    const rel = sheetRels.get(relId(part) ?? '');
+    if (!rel || rel.external || !rel.type.endsWith('/table')) continue;
+    const table = readTable(c.pkg.xml(rel.target), parseRange, c.tableStyles, c.ctx.theme);
+    if (table) out.push(table);
+  }
+  return out;
 }
 
 function resolveTab(el: XmlElement | undefined, ctx: ColorContext): string | undefined {

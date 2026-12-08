@@ -52,6 +52,7 @@ export { evaluateConditionalFormats, readConditionalFormats, iconCount, todaySer
 export { evaluateFormula, FormulaUnsupported } from './xlsx/formula';
 export type { FormulaContext, Scalar as FormulaScalar } from './xlsx/formula';
 export { applyTint, resolveColor, INDEXED_COLORS, DEFAULT_THEME } from './xlsx/colors';
+export { builtinTableStyle, tableAt, tableCellFormat, BUILTIN_TABLE_STYLES, TABLE_STYLE_ELEMENTS, type TableCellFormat } from './xlsx/tables';
 export type * from './xlsx/types';
 export { parseDocx } from './docx/parse';
 export type { ParseDocxOptions } from './docx/parse';
