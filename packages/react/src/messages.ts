@@ -93,6 +93,23 @@ export interface Messages {
   cellEditor: (address: string) => string;
   tableGrid: string;
   formulaBar: (address: string) => string;
+  /** Excel's name box: the active cell, and Go To. */
+  nameBox: string;
+  definedNames: string;
+  goToInvalid: string;
+  goToUnknownName: (name: string) => string;
+  goToNotARange: (name: string) => string;
+  goToUnknownSheet: string;
+  goToManySheets: string;
+  /** Status bar figures for a selection, e.g. `statValue(statSum, "6")` → "Sum: 6". */
+  statAverage: string;
+  statCount: string;
+  statNumericCount: string;
+  statMin: string;
+  statMax: string;
+  statSum: string;
+  statValue: (label: string, value: string) => string;
+  customizeStatusBar: string;
   paragraphEditor: string;
   textFormatting: string;
   bold: string;
@@ -353,6 +370,21 @@ export const en: Messages = {
   cellEditor: (address) => `Cell ${address}`,
   tableGrid: 'Table',
   formulaBar: (address) => `Formula bar, ${address}`,
+  nameBox: 'Name box',
+  definedNames: 'Defined names',
+  goToInvalid: 'Reference isn’t valid.',
+  goToUnknownName: (name) => `There is no name “${name}” in this workbook.`,
+  goToNotARange: (name) => `“${name}” doesn’t refer to cells.`,
+  goToUnknownSheet: 'There is no sheet with that name.',
+  goToManySheets: 'A selection can only be on one sheet.',
+  statAverage: 'Average',
+  statCount: 'Count',
+  statNumericCount: 'Numerical Count',
+  statMin: 'Min',
+  statMax: 'Max',
+  statSum: 'Sum',
+  statValue: (label, value) => `${label}: ${value}`,
+  customizeStatusBar: 'Status bar figures',
   paragraphEditor: 'Paragraph text',
   textFormatting: 'Text formatting',
   bold: 'Bold',

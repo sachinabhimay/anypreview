@@ -380,6 +380,13 @@ export class SheetBuilder {
   }
 }
 
+interface DefinedNameSpec {
+  name: string;
+  formula: string;
+  sheet?: string;
+  hidden?: boolean;
+}
+
 export class WorkbookBuilder {
   #styles = new Styles();
   #strings: string[] = [];
@@ -394,9 +401,27 @@ export class WorkbookBuilder {
     return s;
   }
 
+  #definedNamesXml(): string {
+    if (!this.#names.length) return '';
+    const one = (n: DefinedNameSpec) => {
+      const scope = n.sheet === undefined ? -1 : this.#sheets.findIndex((s) => s.name === n.sheet);
+      if (n.sheet !== undefined && scope < 0) throw new Error(`No sheet ${n.sheet}`);
+      return `<definedName name="${esc(n.name)}"${scope >= 0 ? ` localSheetId="${scope}"` : ''}${n.hidden ? ' hidden="1"' : ''}>${esc(n.formula)}</definedName>`;
+    };
+    return `<definedNames>${this.#names.map(one).join('')}</definedNames>`;
+  }
+
   /** Adds a custom table style for `SheetBuilder.table(…, { style: name })`. */
   tableStyle(name: string, elements: Partial<Record<TableStyleElementType, TableStyleElementSpec>>): this {
     this.#styles.tableStyle(name, elements);
+    return this;
+  }
+
+  #names: DefinedNameSpec[] = [];
+
+  /** Adds a defined name; `sheet` scopes it to that sheet (localSheetId). */
+  name(name: string, formula: string, opts: { sheet?: string; hidden?: boolean } = {}): this {
+    this.#names.push({ name, formula, ...opts });
     return this;
   }
 
@@ -428,7 +453,7 @@ export class WorkbookBuilder {
     put('_rels/.rels', `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
     put(
       'xl/workbook.xml',
-      `${XML}<workbook ${NS}><bookViews><workbookView/></bookViews><sheets>${this.#sheets.map((s, i) => `<sheet name="${esc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`,
+      `${XML}<workbook ${NS}><bookViews><workbookView/></bookViews><sheets>${this.#sheets.map((s, i) => `<sheet name="${esc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>${this.#definedNamesXml()}</workbook>`,
     );
     const n = this.#sheets.length;
     put(

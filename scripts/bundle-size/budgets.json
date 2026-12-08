@@ -90,8 +90,8 @@
       "brotli": 900
     },
     "xlsx": {
-      "gzip": 36100,
-      "brotli": 32600
+      "gzip": 40300,
+      "brotli": 36300
     },
     "xlsx-structure.js": {
       "gzip": 8400,
