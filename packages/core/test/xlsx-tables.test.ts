@@ -177,3 +177,36 @@ describe('tableCellFormat', () => {
     expect(tableAt([t], 3, 3)).toBeUndefined();
   });
 });
+
+describe('parseXlsx: tables', () => {
+  it('reads table parts and custom table styles from a workbook', async () => {
+    const { WorkbookBuilder } = await import('../../../tests/visual/fixtures/xlsx');
+    const { parseXlsx } = await import('../src/xlsx/parse');
+    const b = new WorkbookBuilder();
+    b.tableStyle('Brand', { headerRow: { fill: 'C00000', bold: true }, wholeTable: { border: { vertical: 'medium:7F7F7F' } }, firstRowStripe: { fill: 'FFF2CC', size: 2 } });
+    const s = b.sheet('Sales');
+    s.row('B2', ['Region', 'Q1']).row('B3', ['North', 1]).row('B4', ['Total', 1]);
+    s.table('B2:C4', { style: 'Brand', totals: true, hiddenButtons: [1] });
+    b.sheet('Other').row('A1', ['x', 'y']).row('A2', [1, 2]).table('A1:B2', { name: 'Other', style: 'TableStyleLight9', firstColumn: true });
+    const wb = parseXlsx(b.build());
+    const brand = wb.tableStyles.get('Brand')!;
+    expect(brand.headerRow).toEqual({ font: { bold: true }, fill: { color: '#c00000' } });
+    expect(brand.wholeTable?.border?.vertical).toEqual({ style: 'medium', color: '#7f7f7f' });
+    expect(brand.firstRowStripe?.size).toBe(2);
+    const [t] = wb.sheets[0]!.tables;
+    expect(t).toMatchObject({ name: 'Table1', ref: { r1: 1, c1: 1, r2: 3, c2: 2 }, headerRowCount: 1, totalsRowCount: 1, autoFilter: true, hiddenButtons: [1] });
+    expect(t!.columns.map((c) => c.name)).toEqual(['Region', 'Q1']);
+    expect(t!.style?.elements).toBe(brand);
+    const other = wb.sheets[1]!.tables[0]!;
+    expect(other).toMatchObject({ name: 'Other', style: { name: 'TableStyleLight9', showFirstColumn: true, showRowStripes: true } });
+    expect(other.style?.elements?.headerRow?.fill?.color).toBe(tint(ACCENT1));
+  });
+
+  it('gives sheets without tables an empty list', async () => {
+    const { WorkbookBuilder } = await import('../../../tests/visual/fixtures/xlsx');
+    const { parseXlsx } = await import('../src/xlsx/parse');
+    const b = new WorkbookBuilder();
+    b.sheet('A').set('A1', 1);
+    expect(parseXlsx(b.build()).sheets[0]!.tables).toEqual([]);
+  });
+});

@@ -235,8 +235,9 @@ test('header cells show filter buttons, view-only, except hidden ones', async ({
   expect(btn!.x + btn!.width).toBeLessThanOrEqual(td!.x + td!.width + 0.5);
   expect(btn!.x).toBeGreaterThan(td!.x + td!.width / 2);
   await expect(cell(page, 'D2')).toHaveText('Q2');
-  // Clicking it just selects the cell; nothing opens.
-  await cell(page, 'D2').locator('.dp-xl__filter').click();
+  // Clicking it just selects the cell under it; nothing opens.
+  await cell(page, 'D2').click({ position: { x: btn!.x - td!.x + btn!.width / 2, y: btn!.y - td!.y + btn!.height / 2 } });
+  await expect(cell(page, 'D2')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('menu')).toHaveCount(0);
 });
 

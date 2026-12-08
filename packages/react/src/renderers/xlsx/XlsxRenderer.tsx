@@ -21,7 +21,8 @@ import { onTabKeyDown } from '../../a11y';
 import { useI18n } from '../../messages';
 import { useBlockHeights, useNearBlocks } from '../../virtual';
 import { useWorkbook, type WorkbookState } from '../../parse';
-import { baseCss, edgeCss, fontCss, heavier, horizontalAlign } from './styles';
+import { edgeCss, fontCss, heavier, horizontalAlign } from './styles';
+import { SheetStyles } from './tables';
 import { computeLayout, HEADER_HEIGHT } from './layout';
 import { Runs } from './Runs';
 import { CommentPopover } from './CommentPopover';
@@ -378,8 +379,9 @@ interface GridProps {
 function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelect, onLink, scrollTo, onScrolled, onInfo, cellView, edit, api }: GridProps) {
   const layout = useMemo(() => computeLayout(sheet), [sheet]);
   const { m } = useI18n();
-  const styleCss = useMemo(() => wb.styles.map(baseCss), [wb]);
-  const styleFont = useMemo(() => wb.styles.map((st) => fontString(st.font)), [wb]);
+  // Cell styles, with table styles laid under the cells of styled tables (tables.ts).
+  const styler = useMemo(() => new SheetStyles(wb, sheet), [wb, sheet]);
+  const { styles: cellStyles, css: styleCss, fonts: styleFont } = styler;
   useFontsVersion();
   const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -665,8 +667,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
     box.style.width = `${(right - left) / scale}px`;
     box.style.height = `${(rb.bottom - ra.top) / scale}px`;
   });
-  const styleOf = (r: number, c: number, cell: Cell | undefined) =>
-    cell?.style ?? sheet.rows.get(r)?.style ?? sheet.cols.get(c)?.style ?? 0;
+  const styleOf = (r: number, c: number, cell: Cell | undefined) => styler.of(r, c, cell);
 
   const totalWidth = rowHeaderWidth + layout.cols.reduce((a, c) => a + colWidth(c), 0);
 
@@ -934,7 +935,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
     lefts: colLefts,
     frozen: nFrozen,
     cell: cellOfSheet,
-    style: (r, c, cell) => wb.styles[styleOf(r, c, cell)] ?? wb.styles[0]!,
+    style: (r, c, cell) => cellStyles[styleOf(r, c, cell)] ?? cellStyles[0]!,
     merged: (r, c) => layout.spans.has(`${r},${c}`) || layout.covered.has(`${r},${c}`),
     need: (r, c, cell, style) => {
       const text = sheet.conditional.get(r)?.get(c)?.text ?? cell.text;
@@ -951,7 +952,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
     const c = layout.cols[s.owner]!;
     const cell = cellOfSheet(r, c);
     const si = styleOf(r, c, cell);
-    const style = wb.styles[si] ?? wb.styles[0]!;
+    const style = cellStyles[si] ?? cellStyles[0]!;
     // Padding on screen (physical sides), then in column order: right-to-left sheets mirror it.
     const indent = style.align.indent ? 2 + style.align.indent * 9 : 3;
     const padLeft = style.align.horizontal === 'right' ? 3 : indent;
@@ -1147,7 +1148,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                   if (layout.covered.has(key)) return null;
                   const cell = cellOfSheet(r, c);
                   const span = layout.spans.get(key);
-                  const style = wb.styles[styleOf(r, c, cell)] ?? wb.styles[0]!;
+                  const style = cellStyles[styleOf(r, c, cell)] ?? cellStyles[0]!;
                   const css: CSSProperties = { ...styleCss[styleOf(r, c, cell)] };
                   css.textAlign = horizontalAlign(style, cell);
                   if (cell?.formatColor) css.color = cell.formatColor;
@@ -1168,8 +1169,8 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                   // Each grid line is drawn once, by the cell on its left / above.
                   const spanEnd = span ? span.r2 : r;
                   const rightNeighbor = layout.cols[ci + (span?.colSpan ?? 1)];
-                  const rightNStyle = rightNeighbor !== undefined ? wb.styles[styleOf(r, rightNeighbor, cellOfSheet(r, rightNeighbor))] : undefined;
-                  const belowStyle = wb.styles[styleOf(spanEnd + 1, c, cellOfSheet(spanEnd + 1, c))];
+                  const rightNStyle = rightNeighbor !== undefined ? cellStyles[styleOf(r, rightNeighbor, cellOfSheet(r, rightNeighbor))] : undefined;
+                  const belowStyle = cellStyles[styleOf(spanEnd + 1, c, cellOfSheet(spanEnd + 1, c))];
                   const right = heavier(style.border.right, rightNStyle?.border.left);
                   const bottom = heavier(style.border.bottom, belowStyle?.border.top);
                   const filled = !!(style.fill?.color || style.fill?.gradient);
@@ -1287,6 +1288,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                     inRange(r, c) && !isSelected && 'dp-xl__inrange',
                     (spill || guests) && 'dp-xl__spillhost',
                     (cf?.dataBar || cf?.icon) && 'dp-xl__cfcell',
+                    styler.filterButton(r, c) && 'dp-xl__filtercell',
                     comment && (comment.threaded ? 'dp-xl__hasthread' : 'dp-xl__hasnote'),
                   ];
 
@@ -1318,6 +1320,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                       ) : (
                         content
                       )}
+                      {styler.filterButton(r, c) && <span className="dp-xl__filter" aria-hidden data-search-skip />}
                       {guests?.map((s) => {
                         const oc = layout.cols[s.owner]!;
                         const owner = cellOfSheet(r, oc);

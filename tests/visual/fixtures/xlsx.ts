@@ -1,6 +1,6 @@
 /**
  * A small XLSX workbook builder for behaviour tests (and the demo's `titles.xlsx`): cells, styles and
- * alignment, merges, frozen panes, column widths and hidden columns, straight from ECMA-376
+ * alignment, merges, frozen panes, column widths and hidden columns, tables and table styles, straight from ECMA-376
  * SpreadsheetML. Tests build the workbook they need inside the test and serve it with `page.route`.
  *
  * Plain, erasable TypeScript only, so `apps/demo/scripts` can import it with Node's type stripping.
@@ -47,6 +47,44 @@ export interface CellStyleSpec {
  */
 export type CellValue = string | number | boolean | null | { formula: string; result?: string | number | boolean } | { error: string };
 
+/** Table style elements a custom table style can set (ECMA-376 §18.18.80). */
+export type TableStyleElementType =
+  | 'wholeTable' | 'headerRow' | 'totalRow' | 'firstColumn' | 'lastColumn'
+  | 'firstRowStripe' | 'secondRowStripe' | 'firstColumnStripe' | 'secondColumnStripe'
+  | 'firstHeaderCell' | 'lastHeaderCell' | 'firstTotalCell' | 'lastTotalCell';
+
+/** One element of a custom table style: a differential format. Colours are RGB hex. */
+export interface TableStyleElementSpec {
+  fill?: string;
+  color?: string;
+  bold?: boolean;
+  italic?: boolean;
+  /** Edges: "C00000" (thin) or "medium:C00000"; horizontal / vertical are the inside lines. */
+  border?: Partial<Record<'top' | 'right' | 'bottom' | 'left' | 'horizontal' | 'vertical', string>>;
+  /** Rows or columns in one stripe. */
+  size?: number;
+}
+
+/** A table (ListObject) over a range whose first row holds the column names. */
+export interface TableSpec {
+  name?: string;
+  /** A built-in style ("TableStyleMedium2") or a custom one; null for none. Default TableStyleMedium2. */
+  style?: string | null;
+  /** Default true. */
+  header?: boolean;
+  /** A totals row at the bottom of the range. Default false. */
+  totals?: boolean;
+  firstColumn?: boolean;
+  lastColumn?: boolean;
+  /** Default true. */
+  rowStripes?: boolean;
+  columnStripes?: boolean;
+  /** An AutoFilter, with buttons on the header. Default true when there is a header. */
+  filter?: boolean;
+  /** Table columns (0-based) whose filter button is hidden. */
+  hiddenButtons?: number[];
+}
+
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
@@ -74,6 +112,26 @@ class Styles {
   #borders = ['<border><left/><right/><top/><bottom/><diagonal/></border>'];
   #xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
   #numFmts: Array<{ id: number; code: string }> = [];
+  #dxfs: string[] = [];
+  #tableStyles: string[] = [];
+
+  /** Adds a custom table style, its elements written as `<dxf>`s. */
+  tableStyle(name: string, elements: Partial<Record<TableStyleElementType, TableStyleElementSpec>>): void {
+    const els = Object.entries(elements).map(([type, e]) => {
+      const font = e.bold || e.italic || e.color ? `<font>${e.bold ? '<b/>' : ''}${e.italic ? '<i/>' : ''}${e.color ? `<color rgb="FF${e.color}"/>` : ''}</font>` : '';
+      const fill = e.fill ? `<fill><patternFill patternType="solid"><bgColor rgb="FF${e.fill}"/></patternFill></fill>` : '';
+      const edge = (n: string) => {
+        const v = e.border?.[n as keyof NonNullable<TableStyleElementSpec['border']>];
+        if (!v) return '';
+        const [style, color] = v.includes(':') ? v.split(':') : ['thin', v];
+        return `<${n} style="${style}"><color rgb="FF${color}"/></${n}>`;
+      };
+      const border = e.border ? `<border>${['left', 'right', 'top', 'bottom', 'vertical', 'horizontal'].map(edge).join('')}</border>` : '';
+      const id = this.#dxfs.push(`<dxf>${font}${fill}${border}</dxf>`) - 1;
+      return `<tableStyleElement type="${type}"${e.size ? ` size="${e.size}"` : ''} dxfId="${id}"/>`;
+    });
+    this.#tableStyles.push(`<tableStyle name="${esc(name)}" pivot="0" count="${els.length}">${els.join('')}</tableStyle>`);
+  }
 
   #add(list: string[], xml: string): number {
     const i = list.indexOf(xml);
@@ -126,7 +184,9 @@ class Styles {
       `${XML}<styleSheet ${NS}>${nf}<fonts count="${this.#fonts.length}">${this.#fonts.join('')}</fonts>` +
       `<fills count="${this.#fills.length}">${this.#fills.join('')}</fills><borders count="${this.#borders.length}">${this.#borders.join('')}</borders>` +
       `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${this.#xfs.length}">${this.#xfs.join('')}</cellXfs>` +
-      `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`
+      `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>` +
+      `<dxfs count="${this.#dxfs.length}">${this.#dxfs.join('')}</dxfs>` +
+      `<tableStyles count="${this.#tableStyles.length}" defaultTableStyle="TableStyleMedium2" defaultPivotStyle="PivotStyleLight16">${this.#tableStyles.join('')}</tableStyles></styleSheet>`
     );
   }
 }
@@ -150,6 +210,7 @@ export class SheetBuilder {
   #defaultWidth?: number;
   #gridLines = true;
   #rtl = false;
+  #tables: Array<{ ref: string; spec: TableSpec }> = [];
 
   constructor(name: string, styles: Styles, strings: string[]) {
     this.name = name;
@@ -175,6 +236,50 @@ export class SheetBuilder {
   merge(range: string): this {
     this.#merges.push(range);
     return this;
+  }
+
+  /** Makes `range` (e.g. "B2:D7") a table; its first row's text names the columns. */
+  table(range: string, spec: TableSpec = {}): this {
+    this.#tables.push({ ref: range, spec });
+    return this;
+  }
+
+  /** Tables added so far (for the workbook to write their parts). */
+  get tables(): ReadonlyArray<{ ref: string; spec: TableSpec }> {
+    return this.#tables;
+  }
+
+  /** The XML of table `i` of this sheet, numbered `id` in the workbook. */
+  tableXml(i: number, id: number): string {
+    const { ref, spec } = this.#tables[i]!;
+    const [a, b] = ref.split(':') as [string, string];
+    const start = parseRef(a);
+    const end = parseRef(b);
+    const header = spec.header ?? true;
+    const names = new Set<string>();
+    const columns = [];
+    for (let c = start.col; c <= end.col; c++) {
+      const v = header ? this.#cells.get(`${start.row},${c}`)?.value : undefined;
+      let name = typeof v === 'string' ? v : `Column${c - start.col + 1}`;
+      while (names.has(name)) name += '_';
+      names.add(name);
+      columns.push(`<tableColumn id="${c - start.col + 1}" name="${esc(name)}"/>`);
+    }
+    const name = spec.name ?? `Table${id}`;
+    const dataEnd = spec.totals ? `${colName(end.col)}${end.row}` : b;
+    const filter =
+      header && (spec.filter ?? true)
+        ? `<autoFilter ref="${a}:${dataEnd}">${(spec.hiddenButtons ?? []).map((c) => `<filterColumn colId="${c}" hiddenButton="1"/>`).join('')}</autoFilter>`
+        : '';
+    const flag = (v: boolean | undefined) => (v ? 1 : 0);
+    const style =
+      spec.style === null
+        ? ''
+        : `<tableStyleInfo name="${esc(spec.style ?? 'TableStyleMedium2')}" showFirstColumn="${flag(spec.firstColumn)}" showLastColumn="${flag(spec.lastColumn)}" showRowStripes="${flag(spec.rowStripes ?? true)}" showColumnStripes="${flag(spec.columnStripes)}"/>`;
+    return (
+      `${XML}<table ${NS} id="${id}" name="${esc(name)}" displayName="${esc(name)}" ref="${ref}"${header ? '' : ' headerRowCount="0"'}${spec.totals ? ' totalsRowCount="1"' : ' totalsRowShown="0"'}>` +
+      `${filter}<tableColumns count="${columns.length}">${columns.join('')}</tableColumns>${style}</table>`
+    );
   }
 
   /** Freezes the first `rows` rows and `cols` columns. */
@@ -267,9 +372,10 @@ export class SheetBuilder {
         ? `<pane${f.cols ? ` xSplit="${f.cols}"` : ''}${f.rows ? ` ySplit="${f.rows}"` : ''} topLeftCell="${colName(f.cols)}${f.rows + 1}" activePane="bottomRight" state="frozen"/>`
         : '';
     const merges = this.#merges.length ? `<mergeCells count="${this.#merges.length}">${this.#merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '';
+    const tables = this.#tables.length ? `<tableParts count="${this.#tables.length}">${this.#tables.map((_, i) => `<tablePart r:id="rIdT${i + 1}"/>`).join('')}</tableParts>` : '';
     return (
       `${XML}<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"${this.#gridLines ? '' : ' showGridLines="0"'}${this.#rtl ? ' rightToLeft="1"' : ''}>${pane}</sheetView></sheetViews>` +
-      `<sheetFormatPr defaultRowHeight="15"${this.#defaultWidth ? ` defaultColWidth="${this.#defaultWidth}"` : ''}/>${colsXml}<sheetData>${rows.join('')}</sheetData>${merges}</worksheet>`
+      `<sheetFormatPr defaultRowHeight="15"${this.#defaultWidth ? ` defaultColWidth="${this.#defaultWidth}"` : ''}/>${colsXml}<sheetData>${rows.join('')}</sheetData>${merges}${tables}</worksheet>`
     );
   }
 }
@@ -288,15 +394,35 @@ export class WorkbookBuilder {
     return s;
   }
 
+  /** Adds a custom table style for `SheetBuilder.table(…, { style: name })`. */
+  tableStyle(name: string, elements: Partial<Record<TableStyleElementType, TableStyleElementSpec>>): this {
+    this.#styles.tableStyle(name, elements);
+    return this;
+  }
+
   build(): Uint8Array {
     if (!this.#sheets.length) this.sheet();
     const files: Record<string, Uint8Array> = {};
     const put = (path: string, xml: string) => (files[path] = strToU8(xml));
+    // Tables are numbered across the workbook; each sheet's part points at its own.
+    let tableCount = 0;
+    const tableOverrides: string[] = [];
+    this.#sheets.forEach((s, si) => {
+      if (!s.tables.length) return;
+      const rels = s.tables.map((_, i) => {
+        const id = ++tableCount;
+        put(`xl/tables/table${id}.xml`, s.tableXml(i, id));
+        tableOverrides.push(`<Override PartName="/xl/tables/table${id}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>`);
+        return `<Relationship Id="rIdT${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table${id}.xml"/>`;
+      });
+      put(`xl/worksheets/_rels/sheet${si + 1}.xml.rels`, `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`);
+    });
     put(
       '[Content_Types].xml',
       `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>` +
         `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
         this.#sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') +
+        tableOverrides.join('') +
         `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>`,
     );
     put('_rels/.rels', `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
