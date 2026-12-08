@@ -1,0 +1,152 @@
+---
+title: Citation adapters
+description: Turn citations from Claude, OpenAI, Gemini, Azure Document Intelligence and AWS Textract into AnyPreview citations, and convert them to and from W3C Web Annotation selectors.
+---
+
+Each AI provider reports citations in its own shape. The adapters in `@anypreview/react/citations` turn that output into the [`citations`](/docs/guides/citations) the viewer takes. They are plain functions with no SDK dependency: pass the JSON you got back, and pass the result to the viewer.
+
+```ts
+import { fromClaude } from '@anypreview/react/citations';
+
+const { citations, skipped } = fromClaude(message, { documentIndex: 0 });
+// <DocViewer source={file} citations={citations} />
+```
+
+Every adapter returns `{ citations, skipped }`:
+
+- `citations` have ids `<provider>-1`, `<provider>-2`… and labels `[1]`, `[2]`… (change them with `idPrefix` and `label`). Each citation's `data` keeps what the provider said: the claim it supports, the document, the score, and the original item.
+- `skipped` lists what couldn't become a citation, each with a `reason`: `other-document`, `unknown-source`, `no-text`, `unsupported-type` or `bad-value`, plus a `detail` for logs. Nothing is dropped silently.
+
+Quotes are built from the text the provider retrieved, never from bare offsets, so they work whatever the provider's text extraction looked like: the viewer matches them [after normalising](/docs/guides/citations#matching-quotes) and approximately.
+
+The adapters are a separate entry point, so viewers that don't import them don't download them.
+
+## Claude
+
+Turn on citations for the document blocks in your request (`citations: { enabled: true }`). Then pass the response message, or its `content`:
+
+```ts
+import Anthropic from '@anthropic-ai/sdk';
+import { fromClaude } from '@anypreview/react/citations';
+
+const client = new Anthropic();
+const message = await client.messages.create({
+  model: 'claude-opus-5-5',
+  max_tokens: 16000,
+  messages: [{
+    role: 'user',
+    content: [
+      { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdfBase64 }, citations: { enabled: true } },
+      { type: 'text', text: 'How did revenue change last quarter?' },
+    ],
+  }],
+});
+
+const { citations } = fromClaude(message, { documentIndex: 0 });
+```
+
+| Claude location | Citation |
+| --- | --- |
+| `page_location` (PDF) | A quote of `cited_text`, with a page hint from `start_page_number` to `end_page_number − 1` (the end is exclusive). Without `cited_text`, that page range. |
+| `char_location` (plain text) | A quote of `cited_text`. With `charLocation: 'chars'`, the offsets instead: only right when you sent Claude exactly the text [`extractText`](/docs/guides/text-extraction) returns. |
+| `content_block_location` (custom content) | A quote of `cited_text`. Pass `blockPages` (the 1-based page of each content block) to add a page hint. |
+| `search_result_location`, `web_search_result_location` | Skipped (`unsupported-type`): they point at search results, not the document shown. |
+
+`documentIndex` is the index of the shown document among the request's documents; citations of other documents are skipped as `other-document`. Leave it out to keep them all.
+
+## OpenAI
+
+OpenAI's `file_citation` annotations name a file and an `index`, but not the passage, and `index` is documented both as a position in the answer and as one in the file. So the adapter quotes the retrieved chunks instead. Ask for them with `include`:
+
+```ts
+import OpenAI from 'openai';
+import { fromOpenAI } from '@anypreview/react/citations';
+
+const openai = new OpenAI();
+const response = await openai.responses.create({
+  model: 'gpt-5',
+  input: 'How did revenue change last quarter?',
+  tools: [{ type: 'file_search', vector_store_ids: [storeId] }],
+  include: ['file_search_call.results'],
+});
+
+const { citations, skipped } = fromOpenAI(response, { fileId: shownFileId });
+```
+
+- By default each cited file gives one citation, its highest-scoring chunk; `chunks: 'all'` makes one per chunk retrieved from it. Annotations that cite the same passage share one citation (`data.annotations` lists them).
+- Without `include`, there is no text to quote: annotations are skipped as `no-text`. You can also pass the annotations and `{ results }` separately.
+- Assistants API annotations that carry `file_citation.quote` use that quote.
+- Chunks longer than a quote may be (4,000 characters) are cut at a word boundary; `data.truncated` says so.
+- `url_citation` and other annotation types are skipped as `unsupported-type`.
+
+## Gemini
+
+Pass `groundingMetadata`, the candidate, or the whole response from a model grounded on your documents (RAG Engine, Vertex AI Search or File Search):
+
+```ts
+import { GoogleGenAI } from '@google/genai';
+import { fromGemini } from '@anypreview/react/citations';
+
+const ai = new GoogleGenAI({});
+const response = await ai.models.generateContent({ model, contents, config: { tools: [ragTool] } });
+
+const { citations } = fromGemini(response, { uri: 'gs://my-bucket/report.pdf', responseText: response.text });
+```
+
+- Each cited chunk (`groundingChunks[i].retrievedContext`) becomes one quote of its `text`, with a page hint from `ragChunk.pageSpan` when RAG Engine gives one.
+- `groundingSupports` say which part of the *answer* each chunk supports. Their `startIndex` and `endIndex` are UTF-8 byte offsets into the answer, so they are never used to find text in the document. With `responseText`, the adapter reads each claim from the byte offsets (correctly for accented letters and emoji) into `data.claims`.
+- Web results (`groundingChunks[i].web`) are skipped as `unsupported-type`; `uri` keeps only the shown document.
+
+## Azure Document Intelligence
+
+Layout and prebuilt models give every paragraph, line, word, table, cell and field `boundingRegions: [{ pageNumber, polygon }]`, in inches for PDF and TIFF and pixels for images. Pass the regions, an element, or a list of elements, with `pages` so the adapter knows each page's unit:
+
+```ts
+import { fromAzureLayout } from '@anypreview/react/citations';
+
+// analyzeResult: the JSON body of your analyze operation's result
+const paragraph = analyzeResult.paragraphs[4];
+const { citations } = fromAzureLayout(paragraph, { pages: analyzeResult.pages });
+// → [{ target: { type: 'region', page: 1, box: [1, 9.9, 6.5, 0.4], polygon: [...], units: 'in', origin: 'top-left' } }]
+```
+
+An element that runs over a page break has a region on each page, and gets a citation for each. `data.content` is the element's text.
+
+## AWS Textract
+
+Textract's `Geometry` is in fractions of the page from its top-left corner. Pass the response or its `Blocks`, and pick blocks with `ids` (for example the `LINE` blocks a query answer points at) or `types`:
+
+```ts
+import { fromTextract } from '@anypreview/react/citations';
+
+const result = await textract.send(new AnalyzeDocumentCommand({ Document, FeatureTypes: ['LAYOUT'] }));
+const { citations } = fromTextract(result, { ids: answerLineIds });
+// → [{ target: { type: 'region', page: 1, box: [0.118, 0.073, 0.29, 0.036], polygon: [...], units: 'fraction', origin: 'top-left' } }]
+```
+
+Without `ids` or `types`, every block except `PAGE` becomes a citation. Synchronous calls leave out `Page`; it is then page 1.
+
+Region citations are drawn by the per-page overlay layer; until a format draws them, they resolve as `unsupported`.
+
+## W3C Web Annotation selectors
+
+To store citations as [Web Annotations](https://www.w3.org/TR/annotation-model/), or read them back, convert targets to and from selectors:
+
+```ts
+import { toW3C, fromW3C } from '@anypreview/react/citations';
+
+toW3C({ type: 'quote', quote: 'grew by 12 percent', page: 2 });
+// → { type: 'FragmentSelector', conformsTo: 'http://tools.ietf.org/rfc/rfc3778', value: 'page=2',
+//     refinedBy: { type: 'TextQuoteSelector', exact: 'grew by 12 percent' } }
+
+fromW3C(annotation.target.selector); // a selector, or a list of alternatives: the first that converts
+```
+
+| Target | Selector |
+| --- | --- |
+| `quote` | `TextQuoteSelector`; with a page hint, inside a PDF `FragmentSelector` (`page=2`), or a `RangeSelector` of two pages |
+| `chars` | `TextPositionSelector` (and a `RangeSelector` of two reads back as one range) |
+| `pages` | `FragmentSelector` `page=2`, or a `RangeSelector` from one page to another |
+| `region` | `page=2` refined by a media fragment, `xywh=percent:…` (fractions) or `xywh=pixel:…`; `page=2&viewrect=…` for points and inches |
+
+Cell ranges, slides, and regions measured from the bottom-left corner have no selector: `toW3C` returns `undefined`, as `fromW3C` does for selectors it can't show (SVG, time fragments).

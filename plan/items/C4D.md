@@ -1,0 +1,16 @@
+---
+id: C4D
+title: "W3C converters: SvgSelector for region polygons, and bottom-left regions given the page height"
+status: todo
+priority: P3
+size: S
+area: citations
+depends: [C4]
+spec: docs/specs/citations.spec.md
+created: 2026-12-08
+updated: 2026-12-08
+---
+
+`toW3C` gives a region's bounding box only, and returns undefined for regions measured from the bottom-left (a selector can't carry the page height). Add an `SvgSelector` for polygons, and a `pageHeight` option to convert bottom-left regions to `viewrect`.
+
+Found while doing C4.
