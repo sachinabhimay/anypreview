@@ -31,6 +31,9 @@ export const metadata: Metadata = {
   openGraph: { type: 'website', siteName: appName, url: siteUrl },
   twitter: { card: 'summary_large_image' },
   alternates: { canonical: '/' },
+  // Google Search Console ownership check for anypreview.pages.dev (HTML tag method: a pages.dev
+  // subdomain has no DNS of its own for a TXT record). Keep it while the property is verified.
+  verification: { google: 'yXexmOuBK30VCiNc9MpQskYgSh39fobddui6RW18--g' },
 };
 
 export const viewport: Viewport = {
