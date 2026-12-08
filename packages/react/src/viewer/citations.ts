@@ -9,6 +9,7 @@ import { domText, indexText } from '../citations/text';
 import { clearCitations, isOverlayNode, paintCitations, rangesHit, supportsHighlights } from '../citations/paint';
 import type { Citation, CitationResult, CitationText } from '../citations/types';
 import type { RendererInfo } from '../types';
+import type { RegionPages } from '../citations/region';
 
 export interface CitationsState {
   /** The citations shown, from the `citations` prop or `set()`. */
@@ -47,6 +48,8 @@ interface Inputs {
   pageCount: number;
   resetKey: unknown;
   scale: number;
+  /** The viewer's rotation of drawn pages (degrees clockwise). */
+  rotation: number;
   goToPage: (page: number) => void;
   callbacks: RefObject<CitationOptions>;
 }
@@ -64,7 +67,7 @@ function useStableList(list: Citation[] | undefined): Citation[] | undefined {
   return ref.current.list;
 }
 
-export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, pageCount, resetKey, scale, goToPage, callbacks }: Inputs) {
+export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, pageCount, resetKey, scale, rotation, goToPage, callbacks }: Inputs) {
   const prop = useStableList(callbacks.current.citations);
   const [own, setOwn] = useState<{ list: Citation[]; prop: Citation[] | undefined }>();
   // A new prop list replaces one set through the controller.
@@ -74,8 +77,14 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   // Bumped when the drawn document changes (pages drawn, re-layout): resolve or paint again.
   const [version, bump] = useReducer((n: number) => n + 1, 0);
   const pendingReveal = useRef<string>(undefined);
-  const resolved = useRef<{ list: Citation[]; text: string | undefined }>(undefined);
-  const inflight = useRef<{ list: Citation[]; text: string | undefined; ac: AbortController }>(undefined);
+  const resolved = useRef<{ list: Citation[]; text: string | undefined; regions?: RegionPages }>(undefined);
+  const inflight = useRef<{ list: Citation[]; text: string | undefined; regions?: RegionPages; ac: AbortController }>(undefined);
+  const regions = info.regionPages;
+  // The region layer is loaded the first time there is a region or a cited page to draw.
+  type Overlay = typeof import('../citations/overlay');
+  const [overlay, setOverlay] = useState<Overlay>();
+  const overlayRef = useRef<Overlay>(undefined);
+  overlayRef.current = overlay;
   const painted = useRef(new Map<string, Range[]>());
 
   const source = useCallback((): CitationText | null | undefined => {
@@ -133,20 +142,20 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     const src = source();
     if (src === undefined) return; // not ready: pending
     const text = src?.text;
-    const same = (r?: { list: Citation[]; text: string | undefined }) => r && r.list === list && r.text === text;
+    const same = (r?: { list: Citation[]; text: string | undefined; regions?: RegionPages }) => r && r.list === list && r.text === text && r.regions === regions;
     if (same(resolved.current) || same(inflight.current)) return;
     inflight.current?.ac.abort();
     const ac = new AbortController();
-    const run = { list, text, ac };
+    const run = { list, text, regions, ac };
     inflight.current = run;
     if (resolved.current?.list !== list) setResults({ list, map: new Map() });
     void import('../citations/matcher')
-      .then(({ resolveCitations }) => resolveCitations(list, src ? { text: src.text, spans: src.spans } : undefined, { pageCount, signal: ac.signal }))
+      .then(({ resolveCitations }) => resolveCitations(list, src ? { text: src.text, spans: src.spans } : undefined, { pageCount, regions, signal: ac.signal }))
       .then(
         (res) => {
           if (ac.signal.aborted || inflight.current !== run) return;
           inflight.current = undefined;
-          resolved.current = { list, text };
+          resolved.current = { list, text, regions };
           setResults({ list, map: new Map(res.map((r) => [r.id, r])) });
           // The active citation stays if it is still in the list (CIT-2).
           setActive((a) => (a && res.some((r) => r.id === a) ? a : undefined));
@@ -156,7 +165,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
           if ((e as Error)?.name !== 'AbortError') console.error(e);
         },
       );
-  }, [list, version, source, pageCount, callbacks]);
+  }, [list, version, source, pageCount, regions, callbacks]);
 
   useEffect(
     () => () => {
@@ -191,7 +200,31 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     }
   }, [id, bodyRef, source, resultList, results, list, active, version, scale]);
 
-  useEffect(() => () => clearCitations(id, bodyRef.current), [id, bodyRef]);
+  // Regions and cited pages: drawn in a layer on each page (CIT-14), revealed once drawn.
+  useEffect(() => {
+    if (!regions || results.list !== list) {
+      overlay?.clearRegions(id);
+      return;
+    }
+    if (!overlay) {
+      if (resultList.some((r) => r.region) || list.some((c) => c.target.type === 'pages'))
+        import('../citations/overlay').then(setOverlay, (e: unknown) => console.error(e));
+      return;
+    }
+    overlay.paintCitationShapes(id, regions, list, resultList, active, rotation);
+    const body = bodyRef.current;
+    if (pendingReveal.current && pendingReveal.current === active && body && overlay.revealRegion(id, active, body)) pendingReveal.current = undefined;
+  }, [id, bodyRef, regions, resultList, results, list, active, version, rotation, overlay]);
+
+  useEffect(
+    () => () => {
+      clearCitations(id, bodyRef.current);
+      overlayRef.current?.clearRegions(id);
+    },
+    [id, bodyRef],
+  );
+  const regionsRef = useRef(regions);
+  regionsRef.current = regions;
 
   const resultsRef = useRef(resultList);
   resultsRef.current = resultList;
@@ -207,6 +240,19 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       if (!SHOWN.has(r.status)) return;
       const body = bodyRef.current;
       const src = source();
+      if (r.region && r.page) {
+        // A region: scroll it into view, or bring its page into view and reveal it once drawn.
+        if (body && overlayRef.current?.revealRegion(id, cid, body)) {
+          pendingReveal.current = undefined;
+          return;
+        }
+        pendingReveal.current = cid;
+        if (regionsRef.current) regionsRef.current.reveal(r.page - 1);
+        else goToPage(r.page);
+        setTimeout(bump, 300);
+        setTimeout(bump, 1000);
+        return;
+      }
       if (r.start !== undefined && r.end !== undefined && r.end > r.start && src && body) {
         const ranges = src.ranges(r.start, r.end);
         if (ranges.length) {
@@ -225,7 +271,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
         goToPage(r.page);
       }
     },
-    [bodyRef, source, goToPage],
+    [id, bodyRef, source, goToPage],
   );
 
   /** Shown citations in document order. */
@@ -254,10 +300,10 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     (x: number, y: number) => {
       const handler = callbacks.current.onCitationClick;
       if (!handler) return false;
-      const ids = [activeRef.current, ...painted.current.keys()].filter((k): k is string => !!k);
+      const ids = [activeRef.current, ...painted.current.keys(), ...resultsRef.current.filter((r) => r.region).map((r) => r.id)].filter((k): k is string => !!k);
       for (const cid of ids) {
         const ranges = painted.current.get(cid);
-        if (!ranges || !rangesHit(ranges, x, y)) continue;
+        if (!(ranges && rangesHit(ranges, x, y)) && !overlayRef.current?.regionHit(id, cid, x, y)) continue;
         const citation = list.find((c) => c.id === cid);
         const result = resultsRef.current.find((r) => r.id === cid);
         if (citation && result) {
@@ -268,7 +314,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       }
       return false;
     },
-    [callbacks, list],
+    [id, callbacks, list],
   );
 
   const state: CitationsState = { list, results: resultList, active, set, goTo, next: () => step(1), prev: () => step(-1) };

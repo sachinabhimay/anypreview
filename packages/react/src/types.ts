@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 import type { DetectionResult, DocKind, RemoteFile } from '@anypreview/core';
 import type { PrintJob } from './print';
 import type { CitationText } from './citations/types';
+import type { RegionPages } from './citations/region';
 
 export type ThemeMode = 'light' | 'dark' | 'auto';
 
@@ -190,6 +191,8 @@ export interface RendererInfo {
    * pages, for renderers that lay text out themselves (Word). Others use the DOM or `searchIndex`.
    */
   citationText?: CitationText;
+  /** The pages region citations can be drawn on, and their sizes (PDF, pictures, Word and PowerPoint pages). */
+  regionPages?: RegionPages;
   /** What to print. Without it the viewer prints a copy of what is on screen. */
   print?: () => PrintJob | Promise<PrintJob>;
   /** The editing session, when editing is on and the renderer can edit this document. */

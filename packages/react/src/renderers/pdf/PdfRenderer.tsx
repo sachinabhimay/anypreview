@@ -347,6 +347,27 @@ function PdfDocumentView({
     });
   }, [doc, pages.version, onInfo]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Region citations: each page's CropBox, /Rotate and UserUnit, and its element for the overlay.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const element = (u: number) => root.querySelector<HTMLElement>(`.dp-pdf__page[data-page-number="${u + 1}"]`);
+    onInfo?.({
+      regionPages: {
+        count: doc.numPages,
+        geometry: async (u) => {
+          const page = await doc.getPage(u + 1);
+          const [x0, y0, x1, y1] = page.view as [number, number, number, number];
+          const sideways = page.rotate % 180 !== 0;
+          return { width: sideways ? y1 - y0 : x1 - x0, height: sideways ? x1 - x0 : y1 - y0, unit: 'pt', pdf: { view: [x0, y0, x1, y1], rotate: page.rotate, userUnit: page.userUnit || 1 } };
+        },
+        element,
+        reveal: (u) => element(u)?.scrollIntoView({ block: 'start' }),
+      },
+    });
+    return () => onInfo?.({ regionPages: undefined });
+  }, [doc, onInfo]);
+
   // Thumbnails read sizes as they arrive without re-creating the provider (which would redraw them).
   const sizesRef = useRef(pages.sizes);
   sizesRef.current = pages.sizes;
