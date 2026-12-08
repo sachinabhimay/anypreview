@@ -401,3 +401,71 @@ body,
     height: 72vh;
   }
 }
+
+/* Citations panel */
+.demo__answer {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.demo__citelist {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demo__citelist button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.demo__citelist button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.demo__citelist button[aria-current] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.demo__citelist button small {
+  color: var(--muted);
+}
+
+.demo__citelist button[data-status='not-found'] small,
+.demo__citelist button[data-status='unsupported'] small {
+  color: var(--error);
+}
+
+.demo__citenav {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.demo__citenav button {
+  flex: 1;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}

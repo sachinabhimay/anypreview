@@ -1,0 +1,115 @@
+/**
+ * Citations: places in the document an answer came from (see docs/specs/citations.spec.md). One
+ * shape for every format; `target` says where a citation points.
+ */
+
+/** Quoted text. Works in every format with text. */
+export interface QuoteTarget {
+  type: 'quote';
+  /** The cited text. Matched after normalising whitespace, quotes, dashes, hyphenation and case. */
+  quote: string;
+  /** Text just before the quote, to choose between several matches. */
+  prefix?: string;
+  /** Text just after the quote, to choose between several matches. */
+  suffix?: string;
+  /** 1-based page, slide or sheet to look on first. */
+  page?: number;
+  /** Last page of the hint (inclusive); defaults to `page`. */
+  pageEnd?: number;
+}
+
+/** Character offsets into the text `extractText()` returns: [start, end). */
+export interface CharsTarget {
+  type: 'chars';
+  start: number;
+  end: number;
+}
+
+/** A whole page range (1-based, inclusive). */
+export interface PagesTarget {
+  type: 'pages';
+  from: number;
+  to?: number;
+}
+
+/** A box or polygon on a page or image. Not shown yet (plan item C2): resolves as `unsupported`. */
+export interface RegionTarget {
+  type: 'region';
+  page: number;
+  box?: [x: number, y: number, w: number, h: number];
+  polygon?: number[];
+  units: 'fraction' | 'pt' | 'px' | 'in';
+  origin?: 'top-left' | 'bottom-left';
+}
+
+/** Spreadsheet cells. Not shown yet (plan item C3): resolves as `unsupported`. */
+export interface CellsTarget {
+  type: 'cells';
+  sheet: string | number;
+  range: string;
+}
+
+/** A slide, optionally one shape on it. Not shown yet (plan item C3): resolves as `unsupported`. */
+export interface SlideTarget {
+  type: 'slide';
+  slide: number;
+  shape?: string | number;
+}
+
+export type CitationTarget = QuoteTarget | CharsTarget | PagesTarget | RegionTarget | CellsTarget | SlideTarget;
+
+export interface Citation {
+  id: string;
+  /** Short text for lists and tooltips (e.g. "[2]" or the claim it supports). Shown as plain text. */
+  label?: string;
+  target: CitationTarget;
+  /** App data handed back in events (e.g. the message id). */
+  data?: unknown;
+}
+
+/**
+ * - `pending`: the document's text is not ready yet
+ * - `found`: shown where it was found
+ * - `approximate`: found with small differences (typos, changed characters)
+ * - `ambiguous`: found in several places; the first on the hinted page (or in the document) is shown
+ * - `not-found`: not in the document, or over the limits (`reason: 'limit'`)
+ * - `unsupported`: a target this format can't show
+ */
+export type CitationStatus = 'pending' | 'found' | 'approximate' | 'ambiguous' | 'not-found' | 'unsupported';
+
+export interface CitationResult {
+  id: string;
+  status: CitationStatus;
+  /** 1-based page, slide or sheet where the citation starts, and where it ends. */
+  page?: number;
+  pageEnd?: number;
+  /** Where the cited text lies in the document's text (`extractText()` offsets): [start, end). */
+  start?: number;
+  end?: number;
+  /** `ambiguous`, `approximate`: other pages the text was also found on. */
+  alsoOn?: number[];
+  /** `approximate`: how many characters differ (edit distance after normalising). */
+  distance?: number;
+  /** Why it is `not-found` or `unsupported`. */
+  reason?: 'limit' | 'out-of-range' | 'no-match' | 'no-text' | 'target';
+}
+
+/** At most this many citations a document; later ones resolve as `not-found` with reason `limit`. */
+export const MAX_CITATIONS = 1000;
+/** At most this many characters a quote. */
+export const MAX_QUOTE = 4000;
+
+/**
+ * A document's text for citations, as `extractText()` gives it, and how it maps to what is drawn.
+ * The viewer builds one from the DOM or the search index; renderers with their own layout (Word)
+ * report one through `onInfo({ citationText })`.
+ */
+export interface CitationText {
+  text: string;
+  /** Where each page's text lies (0-based page). A page may have several spans (Word footnotes). */
+  spans: Array<{ page: number; start: number; end: number }>;
+  /** The drawn parts of [start, end): ranges over text nodes. Parts not drawn are left out. */
+  ranges: (start: number, end: number) => Range[];
+  /** Bring the text at `offset` into view so it gets drawn. */
+  reveal: (offset: number) => void;
+}

@@ -45,6 +45,10 @@
       "gzip": 123500,
       "brotli": 108400
     },
+    "matcher": {
+      "gzip": 3600,
+      "brotli": 3300
+    },
     "media": {
       "gzip": 1300,
       "brotli": 1200

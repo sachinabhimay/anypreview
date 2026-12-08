@@ -2,7 +2,7 @@ export { DocViewer, ZOOM_STEPS } from './DocViewer';
 export type { DocViewerProps, DocViewerHandle, DocViewerSlots } from './DocViewer';
 // Headless API: build your own UI around the viewer.
 export { useDocViewer } from './controller';
-export type { DocViewerController, DocViewerOptions, BodySlots, Command, CommandId, Shortcut, ShortcutOverrides, DraftOffer, DraftOptions, EditChange, EditingState, EditOptions, SaveInfo, SaveStatus } from './controller';
+export type { DocViewerController, DocViewerOptions, CitationsState, BodySlots, Command, CommandId, Shortcut, ShortcutOverrides, DraftOffer, DraftOptions, EditChange, EditingState, EditOptions, SaveInfo, SaveStatus } from './controller';
 export { useDocument } from './useDocument';
 export type { DocumentState, UseDocumentOptions, UseDocumentResult } from './useDocument';
 export { DocumentSurface, DocViewerDraftBar, DocViewerEditBanner, DocViewerSearchBar, DocViewerSidebar, DocViewerToolbar, Thumbnail, useDocumentSearch, useOutline, useThumbnails } from './parts';
@@ -45,3 +45,16 @@ export { detect } from '@anypreview/core';
 export type { DetectionResult, DocKind, DocSource } from '@anypreview/core';
 export { extractText } from './extract';
 export type { ExtractTextOptions, ExtractedText, TextUnit, TextUnitKind } from './extract';
+export type {
+  Citation,
+  CitationTarget,
+  CitationStatus,
+  CitationResult,
+  CitationText,
+  QuoteTarget,
+  CharsTarget,
+  PagesTarget,
+  RegionTarget,
+  CellsTarget,
+  SlideTarget,
+} from './citations/types';

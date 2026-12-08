@@ -13,6 +13,8 @@ export class SearchText {
   private readonly stack: number[] = [0];
   private nextId = 1;
   private lastBlock = -1;
+  /** Open `span()` calls still waiting for their first character. */
+  private readonly waiting: Array<{ start: number }> = [];
 
   /** A text node. Empty text adds nothing, as an empty text node does. */
   text(s: string | undefined): void {
@@ -20,12 +22,36 @@ export class SearchText {
     const block = this.stack[this.stack.length - 1]!;
     if (this.lastBlock !== -1 && block !== this.lastBlock) this.out += '\n';
     this.lastBlock = block;
+    this.started();
     this.out += s;
   }
 
   /** A line break (`<br>`). */
   br(): void {
+    this.started();
     this.out += '\n';
+  }
+
+  /** Text was just added: every open span that had none starts here. */
+  private started(): void {
+    for (const w of this.waiting) w.start = this.out.length;
+    this.waiting.length = 0;
+  }
+
+  /**
+   * Where the text `fill` adds lands: from its first character (after any separator before it) to
+   * its end. Text that adds nothing gives an empty span where it would have started.
+   */
+  span(fill: () => void): { start: number; end: number } {
+    const w = { start: -1 };
+    this.waiting.push(w);
+    try {
+      fill();
+    } finally {
+      const i = this.waiting.indexOf(w);
+      if (i >= 0) this.waiting.splice(i, 1);
+    }
+    return w.start < 0 ? { start: this.out.length, end: this.out.length } : { start: w.start, end: this.out.length };
   }
 
   /** A block element around whatever `fill` adds. */

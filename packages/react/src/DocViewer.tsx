@@ -1,5 +1,6 @@
 import { forwardRef, useImperativeHandle, type CSSProperties, type ReactNode } from 'react';
-import { rootProps, useDocViewer, ViewerBody, type DocViewerController, type DocViewerOptions } from './controller';
+import { rootProps, useDocViewer, ViewerBody, type CitationsState, type DocViewerController, type DocViewerOptions } from './controller';
+import type { CitationResult } from './citations/types';
 import { I18nContext } from './messages';
 import { DocViewerDraftBar, DocViewerEditBanner, DocViewerSearchBar, DocViewerSidebar, DocViewerToolbar } from './parts';
 import type { SidebarTab } from './Sidebar';
@@ -50,6 +51,8 @@ export interface DocViewerHandle {
   toggleSidebar: (open?: boolean, tab?: SidebarTab) => void;
   /** Go to an outline entry from `getState().outline`. */
   goToOutline: (item: OutlineItem) => void;
+  /** Citations: show a list, go to one, step through them in document order. */
+  citations: Pick<CitationsState, 'set' | 'goTo' | 'next' | 'prev'>;
   getState: () => {
     page?: number;
     pageCount?: number;
@@ -59,6 +62,7 @@ export interface DocViewerHandle {
     search: { query: string; count: number; current: number };
     sidebar: { open: boolean; tab: SidebarTab };
     outline: OutlineItem[];
+    citations: { results: CitationResult[]; active?: string };
   };
 }
 
@@ -89,6 +93,7 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
       clearSearch: v.clearSearch,
       toggleSidebar: v.toggleSidebar,
       goToOutline: v.goToOutline,
+      citations: { set: v.citations.set, goTo: v.citations.goTo, next: v.citations.next, prev: v.citations.prev },
       getState: () => ({
         page: v.page,
         pageCount: v.pageCount || undefined,
@@ -98,6 +103,7 @@ export const DocViewer = forwardRef<DocViewerHandle, DocViewerProps>(function Do
         search: { query: v.search.query, count: v.search.count, current: v.search.current },
         sidebar: v.sidebar,
         outline: v.outline,
+        citations: { results: v.citations.results, active: v.citations.active },
       }),
     }),
     [v],

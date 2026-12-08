@@ -1,0 +1,109 @@
+/**
+ * Where citations find a document's text, and how offsets in it become ranges over what is drawn:
+ * the whole drawn document (search's `collectText`), or a renderer's search index (pages that are
+ * drawn as they come into view). Word lays out its own (`renderers/docx/flow.ts`).
+ */
+import { collectText } from '../search';
+import type { SearchIndex } from '../types';
+import type { CitationText } from './types';
+
+type Collected = ReturnType<typeof collectText>;
+
+/** A range over `[start, end)` of text read by `collectText`, or undefined if nothing there is drawn. */
+export function rangeFromText(t: Collected, start: number, end: number): Range | undefined {
+  const { nodes } = t;
+  if (!nodes.length || end <= start) return undefined;
+  // Last node starting at or before `offset`.
+  const nodeAt = (offset: number) => {
+    let lo = 0;
+    let hi = nodes.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (nodes[mid]!.start <= offset) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  };
+  let si = nodeAt(start);
+  let so = start - nodes[si]!.start;
+  // In a separator after the node: start at the next one.
+  if (so >= nodes[si]!.node.length) {
+    if (si + 1 >= nodes.length) return undefined;
+    si++;
+    so = 0;
+  }
+  const ei = nodeAt(end - 1);
+  const eo = Math.min(end - nodes[ei]!.start, nodes[ei]!.node.length);
+  if (ei < si || (ei === si && eo <= so)) return undefined;
+  const range = document.createRange();
+  range.setStart(nodes[si]!.node, Math.max(0, so));
+  range.setEnd(nodes[ei]!.node, eo);
+  return range;
+}
+
+/** Documents drawn whole: the text search reads from the viewer body. */
+export function domText(root: Element): CitationText {
+  const t = collectText(root);
+  return {
+    text: t.text,
+    spans: [{ page: 0, start: 0, end: t.text.length }],
+    ranges: (start, end) => {
+      const r = rangeFromText(t, start, end);
+      return r ? [r] : [];
+    },
+    reveal: () => undefined,
+  };
+}
+
+/**
+ * Renderers that draw only part of the document (long PDFs, large code files): the text from their
+ * search index, units in order. Units that are pages are joined with "\n" (as `extractText` joins
+ * pages); other units (blocks of code lines) already end with one. Undefined while any unit's text
+ * is still being read.
+ */
+export function indexText(idx: SearchIndex, pageCount: number): CitationText | undefined {
+  const paged = pageCount > 0 && idx.units === pageCount && !idx.parts;
+  const texts: string[] = [];
+  for (let u = 0; u < idx.units; u++) {
+    const t = idx.text(u);
+    if (t === undefined) return undefined;
+    texts.push(t);
+  }
+  const starts: number[] = [];
+  let at = 0;
+  for (const t of texts) {
+    starts.push(at);
+    at += t.length + (paged ? 1 : 0);
+  }
+  const text = texts.join(paged ? '\n' : '');
+  const spans = texts.map((t, u) => ({ page: paged ? u : 0, start: starts[u]!, end: starts[u]! + t.length }));
+  const unitAt = (offset: number) => {
+    let lo = 0;
+    let hi = texts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (starts[mid]! <= offset) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  };
+  return {
+    text,
+    spans,
+    ranges: (start, end) => {
+      const out: Range[] = [];
+      if (!texts.length) return out;
+      for (let u = unitAt(start); u < texts.length && starts[u]! < end; u++) {
+        const el = idx.element(u);
+        if (!el) continue;
+        const t = collectText(el);
+        // Not drawn yet (or drawn differently from its text): nothing to show.
+        if (t.text.length !== texts[u]!.length) continue;
+        const r = rangeFromText(t, Math.max(0, start - starts[u]!), Math.min(texts[u]!.length, end - starts[u]!));
+        if (r) out.push(r);
+      }
+      return out;
+    },
+    reveal: (offset) => idx.reveal(unitAt(offset)),
+  };
+}

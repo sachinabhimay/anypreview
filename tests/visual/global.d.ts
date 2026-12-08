@@ -1,5 +1,12 @@
 export {};
+
+/** The citation shapes the harness passes through (see packages/react/src/citations/types.ts). */
+type TestCitation = { id: string; label?: string; target: { type: string; [key: string]: unknown } };
+type TestCitationResult = { id: string; status: 'pending' | 'found' | 'approximate' | 'ambiguous' | 'not-found' | 'unsupported'; page?: number; pageEnd?: number; start?: number; end?: number; alsoOn?: number[]; distance?: number; reason?: string };
+
 declare global {
+  type Citation = TestCitation;
+  type CitationResult = TestCitationResult;
   interface Window {
     __dp: { status: 'loading' | 'loaded' | 'error'; kind?: string; error?: string; loadedAt?: number };
     __edit: { saved: string[]; savedBase64: string[]; statuses: string[]; changes: string[]; failSaves: number };
@@ -7,6 +14,16 @@ declare global {
     __text: {
       extract: () => Promise<{ text: string; units: Array<{ kind: 'page' | 'sheet' | 'slide' | 'document'; index: number; start: number; end: number; name?: string }> }>;
       collect: (el: Element) => string;
+    };
+    /** The viewer's citations API and what its events reported (see apps/demo/src/harness.tsx). */
+    __cite: {
+      handle: () => {
+        citations: { set: (list: Citation[]) => void; goTo: (id: string) => void; next: () => void; prev: () => void };
+        search: (query: string) => number;
+        getState: () => { citations: { results: CitationResult[]; active?: string } };
+      } | null;
+      resolved: CitationResult[][];
+      clicks: string[];
     };
   }
 }

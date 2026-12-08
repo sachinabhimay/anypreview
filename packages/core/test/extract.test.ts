@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractText, joinUnits, SearchText, sheetText, slideText, TextExtractionUnsupportedError, type ExtractedText, type Slide } from '../src';
+import { docxText, docxTextMap, extractText, joinUnits, parseDocx, SearchText, sheetText, slideText, TextExtractionUnsupportedError, type Block, type ExtractedText, type Slide } from '../src';
 // @ts-expect-error -- plain JS module without types
 import { buildReviewDocx, buildSampleDocx } from '../../../apps/demo/scripts/docx-sample.mjs';
 // @ts-expect-error -- plain JS module without types
@@ -228,5 +228,46 @@ describe('other formats', () => {
     for (const type of ['pdf', 'markdown', 'html', 'image', 'zip'] as const) {
       expect(() => extractText(new Uint8Array(), { type })).toThrow(TextExtractionUnsupportedError);
     }
+  });
+});
+
+describe('docxTextMap: where blocks, rows and notes lie in the Word flow (C0D)', () => {
+  it('gives each block, row and note the span of its own text', () => {
+    const doc = parseDocx(buildSampleDocx({ chartPng: png, photoPng: png }));
+    const map = docxTextMap(doc);
+    expect(map.text).toBe(docxText(doc));
+    const alone = (blocks: Block[]) => docxText({ ...doc, sections: [{ ...doc.sections[0]!, blocks }], notes: [] });
+    let last = 0;
+    let tables = 0;
+    doc.sections.forEach((s, si) =>
+      s.blocks.forEach((b, bi) => {
+        const span = map.blocks[si]![bi]!;
+        expect(map.text.slice(span.start, span.end)).toBe(alone([b]));
+        expect(span.start).toBeGreaterThanOrEqual(last);
+        last = span.end;
+        if (b.type === 'table') {
+          tables++;
+          expect(span.rows).toHaveLength(b.rows.length);
+          const rows = span.rows!.map((r) => map.text.slice(r.start, r.end));
+          expect(rows.filter(Boolean).join('\n')).toBe(map.text.slice(span.start, span.end));
+        }
+      }),
+    );
+    expect(tables).toBeGreaterThan(0);
+    for (const n of doc.notes) {
+      const span = (n.kind === 'footnote' ? map.footnotes : map.endnotes).get(n.label)!;
+      expect(span.start).toBeGreaterThanOrEqual(last);
+      expect(map.text.slice(span.start, span.end)).toBe(alone(n.blocks));
+    }
+  });
+
+  it('spans start after the separator, and empty text leaves an empty span', () => {
+    const t = new SearchText();
+    const a = t.span(() => t.block(() => t.text('one')));
+    const empty = t.span(() => t.block(() => undefined));
+    const b = t.span(() => t.block(() => t.text('two')));
+    expect(t.toString()).toBe('one\ntwo');
+    expect([a, b]).toEqual([{ start: 0, end: 3 }, { start: 4, end: 7 }]);
+    expect(empty.start).toBe(empty.end);
   });
 });

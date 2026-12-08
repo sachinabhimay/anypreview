@@ -1,0 +1,78 @@
+---
+title: Citations
+description: Highlight where an AI answer came from. Pass quotes, character offsets or page ranges, and the viewer finds them, highlights them and scrolls to them.
+---
+
+An app that answers questions about a document gets citations back from the model: a quoted passage, character offsets, a page range. Pass them to the viewer and it finds each one, highlights it, and scrolls to it on request.
+
+```tsx
+import { DocViewer, type Citation, type DocViewerHandle } from '@anypreview/react';
+
+const citations: Citation[] = [
+  { id: '1', label: '[1]', target: { type: 'quote', quote: 'Revenue grew by 12 percent', page: 2 } },
+  { id: '2', label: '[2]', target: { type: 'chars', start: 1840, end: 1912 } },
+  { id: '3', label: '[3]', target: { type: 'pages', from: 4, to: 5 } },
+];
+
+const viewer = useRef<DocViewerHandle>(null);
+
+<DocViewer
+  ref={viewer}
+  source={file}
+  citations={citations}
+  onCitationsResolved={(results) => setStatuses(results)}
+  onCitationClick={(citation) => scrollAnswerTo(citation.id)}
+/>;
+
+// Elsewhere, e.g. when the reader clicks "[2]" in the answer:
+viewer.current?.citations.goTo('2');
+viewer.current?.citations.next(); // and prev(), in document order
+```
+
+With the headless API the same calls are on `viewer.citations` (`list`, `results`, `active`, `set`, `goTo`, `next`, `prev`).
+
+## Targets
+
+| Target | What it points at |
+| --- | --- |
+| `{ type: 'quote', quote, prefix?, suffix?, page?, pageEnd? }` | Quoted text. `page` (1-based) is a hint: those pages are searched first. `prefix` and `suffix` choose between several matches. |
+| `{ type: 'chars', start, end }` | Character offsets into the text [`extractText`](/docs/guides/text-extraction) returns, end excluded. Send the model that text and its offsets map back exactly. |
+| `{ type: 'pages', from, to? }` | Whole pages, slides or sheets (1-based). `goTo` shows the first. |
+
+Region, cell-range and slide targets are planned; until then they resolve as `unsupported`.
+
+## Matching quotes
+
+Quotes are matched against the same text search reads, after normalising both sides: Unicode NFKC, case, any run of whitespace as one space, soft hyphens and words hyphenated over a line end joined, curly quotes and dashes as plain ones. So a quote with different line breaks still matches.
+
+If there is no exact match, a match with up to 10% of the quote's characters different is accepted and reported as `approximate`. Matching runs in short slices so the page stays responsive on long documents.
+
+## Statuses
+
+Each result has a `status`, and where it was found: `page`, `pageEnd`, and `start`/`end` offsets into the extracted text.
+
+| Status | Meaning |
+| --- | --- |
+| `pending` | The document's text is not ready yet |
+| `found` | Found and highlighted |
+| `approximate` | Found with small differences (`distance` says how many characters) |
+| `ambiguous` | Found in several places; the first (on the hinted page) is highlighted, `alsoOn` lists the other pages |
+| `not-found` | Not in the document, or over the limits (1,000 citations, 4,000 characters a quote: `reason: 'limit'`) |
+| `unsupported` | A target this format cannot show |
+
+`next()` and `prev()` skip citations that are not found or unsupported.
+
+## Highlights
+
+Highlights use the CSS Custom Highlight API, so the document's text is never changed; browsers without it get boxes in a layer over the text. Citations are blue and draw under search matches, so both show at once. Style them with:
+
+```css
+::highlight(dp-citation) { background-color: rgb(56 132 255 / 0.24); }
+::highlight(dp-citation-active) { background-color: rgb(56 132 255 / 0.5); }
+```
+
+In long PDF and Word documents, where only pages near the view are drawn, citations are resolved from the whole text and highlighted as their pages are drawn. A citation that runs over a page break is highlighted on both pages.
+
+## Formats
+
+Quotes and character offsets work in PDF, Word, ODT, RTF, Markdown, text and code today. Other formats with text resolve quotes too; their checks, the region, cell and slide targets, a citations side panel, and keyboard and screen-reader access to highlights are on the [roadmap](https://github.com/sachinabhimay/anypreview/blob/main/docs/specs/citations.spec.md).

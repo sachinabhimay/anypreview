@@ -18,6 +18,8 @@ export interface LongIndex {
   outline: OutlineItem[];
   /** Bookmark, heading and note anchors → 0-based page. */
   anchors: Map<string, number>;
+  /** Text offset in its block of each paragraph slice edge, by "key@y" (see `offsetAtY`). */
+  offsets: Map<string, number>;
 }
 
 /** What one measured block holds, read while it is drawn in the measured copy. */
@@ -174,5 +176,5 @@ export function assembleLongIndex(
   );
   pages.forEach((page, pi) => page.footnotes.forEach((label) => anchors.set(`dp-note-footnote-${label}`, pi)));
 
-  return { texts, outline: nestOutline(heads), anchors };
+  return { texts, outline: nestOutline(heads), anchors, offsets };
 }
