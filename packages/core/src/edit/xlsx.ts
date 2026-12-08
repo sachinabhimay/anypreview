@@ -8,15 +8,25 @@
  *
  * Cells that hold a shared formula used by other cells, and cells inside an array or data-table
  * formula, are refused with a message: rewriting them alone would damage the formulas.
+ *
+ * Rows and columns (XE1) are inserted, deleted, hidden and shown by rewriting every part they
+ * touch (`xlsx-structure.ts`). Cell edits are kept in the sheet's current coordinates: each
+ * structure change moves them, and the save writes them over the restructured parts.
  */
 import { OpcPackage } from '../ooxml/package';
-import { elements, element, relId } from '../xml/parse';
+import { attr, elements, element, relId } from '../xml/parse';
 import { escapeXmlText } from '../xml/escape';
 import { readZip } from '../zip/archive';
 import { patchZip } from '../zip/patch';
 import { columnLetters, parseCellRef, parseRange } from '../xlsx/parse';
 import { isDateFormat } from '../xlsx/numfmt';
+import { shiftFormula, shiftIndex, type SheetShift } from '../xlsx/refs';
+import { scanCells, scanRows } from './sheet-xml';
+import { applyStructureOp, PartOverlay, XlsxEditError, type XlsxStructureOp } from './xlsx-structure';
 import type { BaseOp, FormatDriver } from './session';
+
+export { XlsxEditError };
+export type { XlsxStructureOp };
 
 /** What a cell holds after an edit. */
 export type XlsxCellInput =
@@ -30,25 +40,32 @@ export type XlsxCellInput =
 /** Edited cells by sheet index, then by `row,col` (0-based). Absent: as in the file. */
 export interface XlsxModel {
   readonly edits: ReadonlyMap<number, ReadonlyMap<string, XlsxCellInput>>;
+  /** Row and column changes, oldest first (absent: none). */
+  readonly structure?: readonly XlsxStructureOp[];
 }
 
-export type XlsxOp = BaseOp & {
+export type XlsxSetCellsOp = BaseOp & {
   type: 'xlsx.setCells';
   sheet: number;
   /** `null` restores the cell as it is in the file (used by undo). */
   cells: Array<[row: number, col: number, input: XlsxCellInput | null]>;
 };
 
-/** A cell that cannot be changed on its own (shared, array or data-table formulas). */
-export class XlsxEditError extends Error {
-  override name = 'XlsxEditError';
-}
+/** Puts back a whole earlier model: the undo of a row or column change. Never exported as a change. */
+export type XlsxRestoreOp = BaseOp & { type: 'xlsx.restore'; model: XlsxModel };
+
+export type XlsxOp = XlsxSetCellsOp | XlsxStructureOp | XlsxRestoreOp;
 
 export interface XlsxFile {
   model: XlsxModel;
   driver: FormatDriver<XlsxModel, XlsxOp>;
   /** Package path of each sheet, by the viewer's sheet index (undefined for chart sheets). */
   sheetPaths: Array<string | undefined>;
+  /**
+   * The file as the viewer should read it for `model`: the original until rows or columns change,
+   * then the restructured package (without cell edits, which the viewer lays over it).
+   */
+  viewBytes(model: XlsxModel): Uint8Array;
 }
 
 const key = (r: number, c: number) => `${r},${c}`;
@@ -117,70 +134,6 @@ function cellXml(prefix: string, ref: string, style: string | undefined, input: 
       // No cached value: the workbook recalculates when it opens.
       return `<${c} r="${ref}"${s}><${prefix}f>${escapeXmlText(input.formula)}</${prefix}f></${c}>`;
   }
-}
-
-const ATTR_R = /\br="([A-Z]+)?(\d+)?"/;
-const ATTR_S = /\bs="(\d+)"/;
-
-interface Span {
-  start: number;
-  end: number;
-}
-interface CellSpan extends Span {
-  col: number;
-  style?: string;
-}
-interface RowSpan extends Span {
-  row: number;
-  /** Where the row's content starts and ends (equal for a self-closing row). */
-  inner: Span;
-  open: string;
-  selfClosing: boolean;
-}
-
-/** Rows of a <sheetData> body, with their positions (row numbers 0-based; implicit ones counted). */
-function scanRows(body: string, prefix: string): RowSpan[] {
-  const rows: RowSpan[] = [];
-  const re = new RegExp(`<${prefix}row(?=[\\s/>])([^>]*?)(/?)>`, 'g');
-  const close = `</${prefix}row>`;
-  let next = 0;
-  for (let m = re.exec(body); m; m = re.exec(body)) {
-    const r = /\br="(\d+)"/.exec(m[1]!);
-    const row = r ? Number(r[1]) - 1 : next;
-    next = row + 1;
-    if (m[2] === '/') {
-      rows.push({ row, start: m.index, end: re.lastIndex, inner: { start: re.lastIndex, end: re.lastIndex }, open: m[0], selfClosing: true });
-      continue;
-    }
-    const end = body.indexOf(close, re.lastIndex);
-    if (end < 0) throw new Error('Damaged worksheet: a row is not closed.');
-    rows.push({ row, start: m.index, end: end + close.length, inner: { start: re.lastIndex, end }, open: m[0], selfClosing: false });
-    re.lastIndex = end + close.length;
-  }
-  return rows;
-}
-
-/** Cells of a row's content, with their positions (columns 0-based; implicit ones counted). */
-function scanCells(content: string, prefix: string): CellSpan[] {
-  const cells: CellSpan[] = [];
-  const re = new RegExp(`<${prefix}c(?=[\\s/>])([^>]*?)(/?)>`, 'g');
-  const close = `</${prefix}c>`;
-  let next = 0;
-  for (let m = re.exec(content); m; m = re.exec(content)) {
-    const ref = ATTR_R.exec(m[1]!);
-    const col = ref?.[1] ? parseCellRef(`${ref[1]}1`)!.col : next;
-    next = col + 1;
-    const style = ATTR_S.exec(m[1]!)?.[1];
-    if (m[2] === '/') {
-      cells.push({ col, style, start: m.index, end: re.lastIndex });
-      continue;
-    }
-    const end = content.indexOf(close, re.lastIndex);
-    if (end < 0) throw new Error('Damaged worksheet: a cell is not closed.');
-    cells.push({ col, style, start: m.index, end: end + close.length });
-    re.lastIndex = end + close.length;
-  }
-  return cells;
 }
 
 /** Ranges of shared / array / data-table formulas in a <sheetData> body, by their anchor cell. */
@@ -322,22 +275,59 @@ export function openXlsxForEditing(bytes: Uint8Array): XlsxFile {
   const rels = pkg.rels(workbookPath);
   // The same sheets, in the same order, as the viewer reads them.
   const sheetPaths: Array<string | undefined> = [];
+  const sheets: Array<{ name: string; path?: string }> = [];
   for (const s of elements(element(workbookXml, 'sheets'), 'sheet')) {
     const rel = rels.get(relId(s) ?? '');
     if (rel?.type.endsWith('/worksheet') && !pkg.has(rel.target)) continue;
-    sheetPaths.push(rel?.type.endsWith('/worksheet') ? rel.target : undefined);
+    const path = rel?.type.endsWith('/worksheet') ? rel.target : undefined;
+    sheetPaths.push(path);
+    sheets.push({ name: attr(s, 'name') ?? '', path });
   }
   const calcChainRel = [...rels.values()].find((r) => r.type.endsWith('/calcChain'));
   const archive = readZip(bytes);
   const entryName = (path: string) => archive.entries.find((e) => e.path.toLowerCase() === path.toLowerCase())?.path ?? path;
+  const ctx = { workbookPath, sheets, patchCells: patchSheetXml };
+
+  // The restructured parts for each list of structure changes (shared by models after undo/redo).
+  const NONE: readonly XlsxStructureOp[] = [];
+  const overlays = new WeakMap<readonly XlsxStructureOp[], PartOverlay>([[NONE, new PartOverlay(pkg)]]);
+  const overlayFor = (structure: readonly XlsxStructureOp[] = NONE): PartOverlay => {
+    let parts = overlays.get(structure);
+    if (!parts) {
+      parts = new PartOverlay(pkg);
+      for (const op of structure) applyStructureOp(parts, ctx, op);
+      overlays.set(structure, parts);
+    }
+    return parts;
+  };
+  const enc = new TextEncoder();
+  const zipOf = (parts: PartOverlay) => {
+    const changes = new Map<string, Uint8Array | null>();
+    for (const { path, text } of parts.changes()) changes.set(entryName(path), text === null ? null : enc.encode(text));
+    return patchZip(bytes, changes, { archive });
+  };
+  const views = new WeakMap<readonly XlsxStructureOp[], Uint8Array>();
 
   const driver: FormatDriver<XlsxModel, XlsxOp> = {
     format: 'xlsx',
     apply(model, op) {
+      if (op.type === 'xlsx.restore') return { model: op.model, inverse: { type: 'xlsx.restore', model } };
       if (!sheetPaths[op.sheet]) throw new XlsxEditError('This sheet cannot be edited.');
+      if (op.type !== 'xlsx.setCells') {
+        const structure = [...(model.structure ?? NONE), op];
+        const parts = overlayFor(model.structure).clone();
+        applyStructureOp(parts, ctx, op);
+        overlays.set(structure, parts);
+        let edits = model.edits;
+        if (op.type === 'xlsx.insert' || op.type === 'xlsx.delete') {
+          const shift: SheetShift = { sheet: sheets[op.sheet]!.name, axis: op.axis, at: op.at, delta: op.type === 'xlsx.insert' ? op.count : -op.count };
+          edits = shiftEdits(model.edits, op.sheet, shift, sheets);
+        }
+        return { model: { edits, structure }, inverse: { type: 'xlsx.restore', model } };
+      }
       const edits = new Map(model.edits);
       const sheet = new Map(edits.get(op.sheet));
-      const inverse: XlsxOp['cells'] = [];
+      const inverse: XlsxSetCellsOp['cells'] = [];
       for (const [r, c, input] of op.cells) {
         if (r < 0 || c < 0 || r > 1_048_575 || c > 16_383) throw new RangeError(`No cell at row ${r + 1}, column ${c + 1}.`);
         const k = key(r, c);
@@ -347,33 +337,57 @@ export function openXlsxForEditing(bytes: Uint8Array): XlsxFile {
       }
       if (sheet.size) edits.set(op.sheet, sheet);
       else edits.delete(op.sheet);
-      return { model: { edits }, inverse: { type: 'xlsx.setCells', sheet: op.sheet, cells: inverse } };
+      return { model: { edits, structure: model.structure }, inverse: { type: 'xlsx.setCells', sheet: op.sheet, cells: inverse } };
     },
     serialize(original, model) {
-      if (!model.edits.size) return original;
-      const changes = new Map<string, Uint8Array | null>();
-      const enc = new TextEncoder();
-      const dec = new TextDecoder();
+      if (!model.edits.size && !model.structure?.length) return original;
+      const parts = overlayFor(model.structure).clone();
       for (const [index, edits] of model.edits) {
         const path = sheetPaths[index]!;
-        const xml = pkg.text(path) ?? '';
-        changes.set(entryName(path), enc.encode(patchSheetXml(xml, edits)));
+        parts.set(path, patchSheetXml(parts.text(path) ?? '', edits));
       }
       // Recalculate on open; the calculation chain is rebuilt by Excel.
-      const wbText = dec.decode(pkg.bytes(workbookPath)!);
-      changes.set(entryName(workbookPath), enc.encode(setFullCalcOnLoad(wbText)));
+      const wbText = parts.text(workbookPath);
+      if (wbText) parts.set(workbookPath, setFullCalcOnLoad(wbText));
       if (calcChainRel) {
-        changes.set(entryName(calcChainRel.target), null);
+        parts.set(calcChainRel.target, null);
         const slash = workbookPath.lastIndexOf('/') + 1;
         const relsPath = `${workbookPath.slice(0, slash)}_rels/${workbookPath.slice(slash)}.rels`;
-        const relsText = pkg.text(relsPath);
-        if (relsText) changes.set(entryName(relsPath), enc.encode(relsText.replace(new RegExp(`<Relationship\\b[^>]*\\bId="${calcChainRel.id}"[^>]*/>`), '')));
-        const types = pkg.text('[Content_Types].xml');
-        if (types) changes.set(entryName('[Content_Types].xml'), enc.encode(types.replace(new RegExp(`<Override\\b[^>]*PartName="/${calcChainRel.target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*/>`, 'i'), '')));
+        const relsText = parts.text(relsPath);
+        if (relsText) parts.set(relsPath, relsText.replace(new RegExp(`<Relationship\\b[^>]*\\bId="${calcChainRel.id}"[^>]*/>`), ''));
+        const types = parts.text('[Content_Types].xml');
+        if (types) parts.set('[Content_Types].xml', types.replace(new RegExp(`<Override\\b[^>]*PartName="/${calcChainRel.target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*/>`, 'i'), ''));
       }
-      return patchZip(original, changes, { archive });
+      return zipOf(parts);
     },
-    groupKey: (op) => (op.cells.length === 1 ? `cell:${op.sheet}:${op.cells[0]![0]}:${op.cells[0]![1]}` : undefined),
+    groupKey: (op) => (op.type === 'xlsx.setCells' && op.cells.length === 1 ? `cell:${op.sheet}:${op.cells[0]![0]}:${op.cells[0]![1]}` : undefined),
   };
-  return { model: { edits: new Map() }, driver, sheetPaths };
+  const viewBytes = (model: XlsxModel) => {
+    const structure = model.structure;
+    if (!structure?.length) return bytes;
+    let view = views.get(structure);
+    if (!view) views.set(structure, (view = zipOf(overlayFor(structure))));
+    return view;
+  };
+  return { model: { edits: new Map() }, driver, sheetPaths, viewBytes };
+}
+
+/** Cell edits moved with inserted or deleted rows or columns; edited formulas shifted on every sheet. */
+function shiftEdits(edits: XlsxModel['edits'], target: number, shift: SheetShift, sheets: ReadonlyArray<{ name: string }>): XlsxModel['edits'] {
+  const out = new Map<number, ReadonlyMap<string, XlsxCellInput>>();
+  for (const [index, cells] of edits) {
+    const next = new Map<string, XlsxCellInput>();
+    for (const [k, input] of cells) {
+      let [r, c] = k.split(',').map(Number) as [number, number];
+      if (index === target) {
+        const moved = shiftIndex(shift.axis === 'row' ? r : c, shift);
+        if (moved === undefined) continue;
+        if (shift.axis === 'row') r = moved;
+        else c = moved;
+      }
+      next.set(key(r, c), input.kind === 'formula' ? { kind: 'formula', formula: shiftFormula(input.formula, shift, sheets[index]?.name) } : input);
+    }
+    if (next.size) out.set(index, next);
+  }
+  return out;
 }

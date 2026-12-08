@@ -1023,6 +1023,25 @@
   border-bottom: 1px solid var(--dp-border);
 }
 
+/* A change the editor refused (rows and columns). */
+.dp-xl__notice--error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dp-text);
+}
+
+.dp-xl__notice--error > span {
+  flex: 1;
+}
+
+/* The row and column header menu opens where the pointer is. */
+.dp-more__menu.dp-xl__menu {
+  position: fixed;
+  inset-inline-end: auto;
+  z-index: 30;
+}
+
 .dp-xl__scroll {
   position: relative;
   flex: 1 1 auto;
