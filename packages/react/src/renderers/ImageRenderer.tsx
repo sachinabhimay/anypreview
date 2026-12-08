@@ -60,6 +60,22 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
   const rotated = natural ? (sideways ? { w: natural.h, h: natural.w } : natural) : undefined;
   const scale = useFitScale(containerRef, zoom, rotated, onInfo, { x: 32, y: 32 }, 'page');
 
+  // Region citations: the picture is page 1, in its own pixels.
+  useEffect(() => {
+    const root = containerRef.current;
+    if (!root || !natural) return;
+    const element = () => root.querySelector<HTMLElement>('.dp-image__box');
+    onInfo?.({
+      regionPages: {
+        count: 1,
+        geometry: () => ({ width: natural.w, height: natural.h, unit: 'px' }),
+        element,
+        reveal: () => element()?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+      },
+    });
+    return () => onInfo?.({ regionPages: undefined });
+  }, [natural, onInfo]);
+
   // Prints as one picture fitted to the paper (landscape for wide pictures), never larger than life.
   useEffect(() => {
     if (!shownUrl || !natural) return;

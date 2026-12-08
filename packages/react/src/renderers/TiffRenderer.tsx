@@ -126,6 +126,27 @@ export default function TiffRenderer({ data, zoom, rotation, onInfo, registerNav
   const scale = useFitScale(rootRef, zoom, natural, onInfo, undefined, pages.length > 1 ? 'width' : 'page');
   usePageTracking(rootRef, '.dp-tiff__page', pages.length, onInfo, registerNavigation, 'page');
 
+  // Region citations: each page in its own pixels (upright, as shown).
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || !pages.length) return;
+    const element = (u: number) => root.querySelector<HTMLElement>(`.dp-tiff__page[data-page-number="${u + 1}"]`);
+    onInfo?.({
+      regionPages: {
+        count: pages.length,
+        geometry: (u) => {
+          const p = pages[u];
+          if (!p) return undefined;
+          const { w, h } = upright(p);
+          return { width: w, height: h, unit: 'px' };
+        },
+        element,
+        reveal: (u) => element(u)?.scrollIntoView({ block: 'start' }),
+      },
+    });
+    return () => onInfo?.({ regionPages: undefined });
+  }, [pages, onInfo]);
+
   const decodedCount = states.filter((s) => s && 'url' in s).length;
   useEffect(() => {
     const root = rootRef.current;

@@ -8,6 +8,20 @@ interface Answer {
   citations: Citation[];
 }
 
+/** What a citation points at, for the list. */
+function describe(t: Citation['target']): string {
+  switch (t.type) {
+    case 'quote':
+      return t.quote;
+    case 'region':
+      return `${t.polygon ? 'Polygon' : 'Box'} on page ${t.page} (${t.units})`;
+    case 'pages':
+      return t.to && t.to !== t.from ? `Pages ${t.from}–${t.to}` : `Page ${t.from}`;
+    default:
+      return t.type;
+  }
+}
+
 /** Sample answers, by sample file. */
 export const SAMPLE_ANSWERS: Record<string, Answer> = {
   'report.pdf': {
@@ -17,6 +31,28 @@ export const SAMPLE_ANSWERS: Record<string, Answer> = {
       { id: '2', label: '[2]', target: { type: 'quote', quote: 'Pages are re-rendred at the new scale so text stays sharp.' } },
       { id: '3', label: '[3]', target: { type: 'quote', quote: 'DOCX Own renderer Next', page: 2 } },
       { id: '4', label: '[4]', target: { type: 'quote', quote: 'Scanned pages are read with OCR.' } },
+      // A layout tool's box in PDF points, from the bottom-left corner (C2).
+      { id: '5', label: '[5]', target: { type: 'region', page: 1, box: [56, 560, 500, 120], units: 'pt' } },
+      // A whole page (C1D).
+      { id: '6', label: '[6]', target: { type: 'pages', from: 2 } },
+    ],
+  },
+  'landscape.png': {
+    text: 'The picture is a wide landscape [1], with a feature in its lower right [2].',
+    citations: [
+      { id: '1', label: '[1]', target: { type: 'region', page: 1, box: [60, 40, 520, 300], units: 'px' } },
+      { id: '2', label: '[2]', target: { type: 'region', page: 1, polygon: [0.62, 0.55, 0.95, 0.6, 0.9, 0.95, 0.58, 0.88], units: 'fraction' } },
+    ],
+  },
+  'scan.tiff': {
+    text: 'An OCR tool found a block of text near the top of the scan [1].',
+    citations: [{ id: '1', label: '[1]', target: { type: 'region', page: 1, box: [0.08, 0.1, 0.84, 0.25], units: 'fraction' } }],
+  },
+  'slides.pptx': {
+    text: 'The deck opens with its title [1]; its second slide is cited whole [2].',
+    citations: [
+      { id: '1', label: '[1]', target: { type: 'region', page: 1, box: [0.05, 0.25, 0.9, 0.3], units: 'fraction' } },
+      { id: '2', label: '[2]', target: { type: 'pages', from: 2 } },
     ],
   },
   'report.docx': {
@@ -25,6 +61,8 @@ export const SAMPLE_ANSWERS: Record<string, Answer> = {
       { id: '1', label: '[1]', target: { type: 'quote', quote: 'Delivery stayed on schedule through the quarter.', page: 3 } },
       { id: '2', label: '[2]', target: { type: 'quote', quote: 'the average time to open a document fell from several seconds to well under one second' } },
       { id: '3', label: '[3]', target: { type: 'quote', quote: 'Appendix: landscape section', page: 5 } },
+      // A box 1 in from the top-left corner of the first laid-out page.
+      { id: '4', label: '[4]', target: { type: 'region', page: 1, box: [1, 1, 6.5, 1.25], units: 'in' } },
     ],
   },
   'long.docx': {
@@ -94,7 +132,7 @@ export function CitationsPanel({
             {citations.map((c) => {
               const r = results.find((x) => x.id === c.id);
               const status = r?.status ?? 'pending';
-              const quoteText = c.target.type === 'quote' ? c.target.quote : c.target.type;
+              const quoteText = describe(c.target);
               return (
                 <li key={c.id}>
                   <button type="button" aria-current={active === c.id || undefined} data-status={status} onClick={() => onGoTo(c.id)}>
@@ -103,6 +141,7 @@ export function CitationsPanel({
                       {STATUS[status]}
                       {r?.page ? ` · page ${r.page}` : ''}
                       {r?.alsoOn?.length ? ` · also on ${r.alsoOn.join(', ')}` : ''}
+                      {r?.reason === 'out-of-range' || r?.reason === 'invalid' ? ` · ${r.reason}` : ''}
                     </small>
                   </button>
                 </li>

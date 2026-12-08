@@ -153,6 +153,22 @@ function PresentationView({ pres, zoom, onInfo, registerNavigation }: { pres: Pr
     return () => onInfo?.({ searchIndex: undefined });
   }, [pres, media, long, ctx, onInfo]);
 
+  // Region citations: each slide, in points (the deck is in CSS px).
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const element = (u: number) => root.querySelector<HTMLElement>(`[data-slide="${u + 1}"] .dp-pptx__frame`);
+    onInfo?.({
+      regionPages: {
+        count: pres.slides.length,
+        geometry: () => ({ width: pres.width * 0.75, height: pres.height * 0.75, unit: 'pt' }),
+        element,
+        reveal: (u) => root.querySelector(`[data-slide="${u + 1}"]`)?.scrollIntoView({ block: 'start' }),
+      },
+    });
+    return () => onInfo?.({ regionPages: undefined });
+  }, [pres, onInfo]);
+
   return (
     <SlideContext.Provider value={ctx}>
       <div ref={rootRef} className="dp-pptx">
