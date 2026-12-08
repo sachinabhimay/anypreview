@@ -5,6 +5,7 @@ import { ChartView } from '../../chart/ChartView';
 import { ElementView, SlideContext } from '../pptx/slide';
 import { CopyTab } from '../../CopyTab';
 import { useI18n } from '../../messages';
+import { tablePiece } from './tableGrid';
 
 export interface DocxRenderContext {
   /** Package path → blob: URL. */
@@ -320,7 +321,7 @@ export function TableView({ table, rowStart = 0, rowEnd = table.rows.length, rep
   const width = table.columns.reduce((a, b) => a + b, 0);
   const headerRows = repeatHeader ? table.rows.map((r, i) => ({ r, i })).filter(({ r }) => r.header) : [];
   const indexes = [...headerRows.map((h) => h.i), ...Array.from({ length: rowEnd - rowStart }, (_, k) => rowStart + k).filter((i) => !headerRows.some((h) => h.i === i))];
-  const lastIndex = rowEnd - 1;
+  const pieces = tablePiece(table, indexes);
   return (
     <table
       className="dp-docx__table"
@@ -336,16 +337,18 @@ export function TableView({ table, rowStart = 0, rowEnd = table.rows.length, rep
         ))}
       </colgroup>
       <tbody>
-        {indexes.map((ri) => {
+        {indexes.map((ri, p) => {
           const row = table.rows[ri]!;
           return (
             <tr key={ri} data-row={ri} style={row.height ? { height: row.height.px } : undefined}>
-              {row.cells.map((cell, ci) => (
+              {pieces[p]!.map(({ cell, col, rowSpan, continued }) => (
                 <td
-                  key={ci}
+                  key={col}
                   colSpan={cell.colSpan > 1 ? cell.colSpan : undefined}
-                  // A merge that continues past this page fragment is cut at the fragment's end.
-                  rowSpan={cell.rowSpan > 1 ? Math.min(cell.rowSpan, lastIndex - ri + 1) || 1 : undefined}
+                  // A merge cut by a page break: drawn on each page, its content where it starts.
+                  rowSpan={rowSpan > 1 ? rowSpan : undefined}
+                  data-col={col}
+                  data-continued={continued || undefined}
                   style={{
                     backgroundColor: cell.shading,
                     borderTop: borderCss(cell.borders.top),
@@ -357,7 +360,7 @@ export function TableView({ table, rowStart = 0, rowEnd = table.rows.length, rep
                     height: row.height?.rule === 'exact' ? row.height.px : undefined,
                   }}
                 >
-                  <Blocks blocks={cell.blocks} />
+                  {!continued && <Blocks blocks={cell.blocks} />}
                 </td>
               ))}
             </tr>
