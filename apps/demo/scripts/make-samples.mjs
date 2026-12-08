@@ -10,6 +10,7 @@ import { deflateSync } from 'node:zlib';
 import { strToU8, zipSync } from 'fflate';
 import { buildSampleXlsx } from './xlsx-sample.mjs';
 import { buildTitlesXlsx } from './titles-sample.mjs';
+import { buildTablesXlsx } from './tables-sample.mjs';
 import { buildLongDocx, buildReviewDocx, buildSampleDocx } from './docx-sample.mjs';
 import { buildLongPptx, buildMediaPptx, buildSamplePptx } from './pptx-sample.mjs';
 import { buildArchive, buildEml, buildNotebook } from './misc-samples.mjs';
@@ -511,6 +512,7 @@ write('long.docx', buildLongDocx(120));
 // Feature-rich XLSX built from the SpreadsheetML spec (see xlsx-sample.mjs).
 write('budget.xlsx', buildSampleXlsx());
 write('titles.xlsx', buildTitlesXlsx());
+write('tables.xlsx', buildTablesXlsx());
 
 // Feature-rich PPTX built from the PresentationML spec (see pptx-sample.mjs).
 write('slides.pptx', buildSamplePptx({ photoPng: makePng(800, 500) }));

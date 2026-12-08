@@ -1051,6 +1051,29 @@
   cursor: cell;
 }
 
+/* Table header cells with an AutoFilter show Excel's filter button at their right edge (XL-9).
+   Drawn only: it takes no clicks, so a click selects the cell under it. */
+.dp-xl__grid td.dp-xl__filtercell {
+  position: relative;
+  padding-right: 19px;
+}
+
+.dp-xl__filter {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  max-height: calc(100% - 2px);
+  border: 1px solid #c6c6c6;
+  border-radius: 2px;
+  background: #ffffff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M0 0h8L4 5z' fill='%23444'/%3E%3C/svg%3E")
+    center / 8px 5px no-repeat;
+  pointer-events: none;
+}
+
 /* Text overflow (XL-1…XL-6): the text is drawn in a box over the empty neighbours it may use,
    clipped at the box's edges (the next filled cell, a merge or the frozen edge). The box is placed
    in sheet px, so it is the same at every zoom. Clicks go through to the cells underneath. */

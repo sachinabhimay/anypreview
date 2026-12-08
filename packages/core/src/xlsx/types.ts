@@ -14,6 +14,62 @@ export interface Workbook {
   defaultFont: FontStyle;
   /** Differential formats applied by conditional formatting; `CfRule.dxf` indexes into this. */
   dxfs: DiffStyle[];
+  /** Custom table styles from styles.xml (`<tableStyles>`), by name. Built-in ones are generated per table. */
+  tableStyles: Map<string, TableStyleElements>;
+}
+
+/** The parts of a table a table style formats. `TABLE_STYLE_ELEMENTS` lists them in precedence order. */
+export type TableStyleElementType =
+  | 'wholeTable'
+  | 'firstColumnStripe'
+  | 'secondColumnStripe'
+  | 'firstRowStripe'
+  | 'secondRowStripe'
+  | 'lastColumn'
+  | 'firstColumn'
+  | 'headerRow'
+  | 'totalRow'
+  | 'firstHeaderCell'
+  | 'lastHeaderCell'
+  | 'firstTotalCell'
+  | 'lastTotalCell';
+
+/** One element of a table style: a differential format over a region, plus inside borders. */
+export interface TableStyleElement {
+  font?: Partial<FontStyle>;
+  fill?: Fill;
+  /** Outline of the region (top, right, bottom, left) and its inside lines (horizontal, vertical). */
+  border?: CellStyle['border'] & { horizontal?: BorderEdge; vertical?: BorderEdge };
+  /** Rows (or columns) in one stripe; 1 unless set. */
+  size?: number;
+}
+
+export type TableStyleElements = Partial<Record<TableStyleElementType, TableStyleElement>>;
+
+/** A table (ListObject) on a sheet, from `xl/tables/tableN.xml`. */
+export interface SheetTable {
+  name: string;
+  displayName: string;
+  /** The whole table, header and totals included. */
+  ref: MergeRange;
+  /** Header rows at the top of `ref` (0 or 1). */
+  headerRowCount: number;
+  /** Totals rows at the bottom of `ref` (0 or 1). */
+  totalsRowCount: number;
+  columns: Array<{ name: string }>;
+  /** The table has an AutoFilter: its header cells show filter buttons. */
+  autoFilter: boolean;
+  /** Table column indexes (0-based, from the table's first column) whose filter button is hidden. */
+  hiddenButtons: number[];
+  style?: {
+    name: string;
+    showFirstColumn: boolean;
+    showLastColumn: boolean;
+    showRowStripes: boolean;
+    showColumnStripes: boolean;
+    /** The style's elements with colours resolved; undefined for an unknown style name. */
+    elements?: TableStyleElements;
+  };
 }
 
 /** A partial style laid over a cell's own (conditional formatting). */
@@ -59,6 +115,8 @@ export interface Sheet {
   conditionalFormats: ConditionalFormat[];
   /** Per-cell outcome of the rules (row → column → result), computed once at parse time. */
   conditional: Map<number, Map<number, CfResult>>;
+  /** Tables (ListObjects), drawn with their table styles. */
+  tables: SheetTable[];
 }
 
 export interface SheetComment {
