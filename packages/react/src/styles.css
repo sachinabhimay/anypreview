@@ -1474,6 +1474,7 @@
 }
 
 .dp-pptx__frame {
+  position: relative;
   overflow: hidden;
   box-shadow: var(--dp-page-shadow);
   background: #ffffff;
@@ -1771,6 +1772,54 @@ img.dp-xl__drawing {
 
   .dp-citation-box--active {
     outline: 3px solid Highlight;
+  }
+}
+
+/* Region citations and cited pages (C2, C1D): a layer on each page, in fractions of the page. */
+.dp-citation-regions {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.dp-citation-region {
+  fill: rgba(56, 132, 255, 0.16);
+  stroke: rgba(36, 104, 230, 0.85);
+  stroke-width: 1.5px;
+}
+
+.dp-citation-region--active {
+  fill: rgba(56, 132, 255, 0.3);
+  stroke: rgb(20, 84, 210);
+  stroke-width: 3px;
+}
+
+.dp-citation-page {
+  fill: none;
+  stroke: rgba(36, 104, 230, 0.55);
+  stroke-width: 2px;
+}
+
+.dp-citation-page--active {
+  stroke: rgb(20, 84, 210);
+  stroke-width: 4px;
+}
+
+@media (forced-colors: active) {
+  .dp-citation-region,
+  .dp-citation-page {
+    fill: none;
+    stroke: Mark;
+    forced-color-adjust: none;
+  }
+
+  .dp-citation-region--active,
+  .dp-citation-page--active {
+    stroke: Highlight;
   }
 }
 

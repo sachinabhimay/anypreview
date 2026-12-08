@@ -5,6 +5,7 @@
  * that yield to the browser, so the page stays responsive. Loaded only by viewers with citations.
  */
 import { normalize, normalizeLong, type Normalized } from './normalize';
+import { resolveRegion, type RegionPages } from './region';
 import { MAX_CITATIONS, MAX_QUOTE, type Citation, type CitationResult, type QuoteTarget } from './types';
 
 export interface MatchText {
@@ -18,6 +19,8 @@ export interface ResolveOptions {
   signal?: AbortSignal;
   /** Yield to the browser after this long (ms). */
   sliceMs?: number;
+  /** The pages region citations can be drawn on (renderers with pages). */
+  regions?: RegionPages;
 }
 
 export class AbortError extends Error {
@@ -316,8 +319,11 @@ export async function resolveCitations(list: Citation[], t: MatchText | undefine
         }
         break;
       }
+      case 'region':
+        out.push(await resolveRegion(c.id, target, options.regions));
+        break;
       default:
-        // Regions (C2), cells and slides (C3) come later.
+        // Cells and slides (C3) come later.
         out.push({ id: c.id, status: 'unsupported', reason: 'target' });
     }
     await slicer.tick();

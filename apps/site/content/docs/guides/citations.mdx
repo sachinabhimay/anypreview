@@ -1,6 +1,6 @@
 ---
 title: Citations
-description: Highlight where an AI answer came from. Pass quotes, character offsets or page ranges, and the viewer finds them, highlights them and scrolls to them.
+description: Highlight where an AI answer came from. Pass quotes, character offsets, page ranges or boxes on a page, and the viewer finds them, highlights them and scrolls to them.
 ---
 
 An app that answers questions about a document gets citations back from the model: a quoted passage, character offsets, a page range. Pass them to the viewer and it finds each one, highlights it, and scrolls to it on request.
@@ -12,6 +12,7 @@ const citations: Citation[] = [
   { id: '1', label: '[1]', target: { type: 'quote', quote: 'Revenue grew by 12 percent', page: 2 } },
   { id: '2', label: '[2]', target: { type: 'chars', start: 1840, end: 1912 } },
   { id: '3', label: '[3]', target: { type: 'pages', from: 4, to: 5 } },
+  { id: '4', label: '[4]', target: { type: 'region', page: 2, box: [72, 540, 300, 48], units: 'pt' } },
 ];
 
 const viewer = useRef<DocViewerHandle>(null);
@@ -37,9 +38,46 @@ With the headless API the same calls are on `viewer.citations` (`list`, `results
 | --- | --- |
 | `{ type: 'quote', quote, prefix?, suffix?, page?, pageEnd? }` | Quoted text. `page` (1-based) is a hint: those pages are searched first. `prefix` and `suffix` choose between several matches. |
 | `{ type: 'chars', start, end }` | Character offsets into the text [`extractText`](/docs/guides/text-extraction) returns, end excluded. Send the model that text and its offsets map back exactly. |
-| `{ type: 'pages', from, to? }` | Whole pages, slides or sheets (1-based). `goTo` shows the first. |
+| `{ type: 'pages', from, to? }` | Whole pages, slides or sheets (1-based). Each cited page of a PDF, Word document, slide deck or TIFF is outlined; `goTo` shows the first. |
+| `{ type: 'region', page, box?, polygon?, units, origin? }` | A box `[x, y, width, height]` or a polygon `[x1, y1, x2, y2, …]` on a page, slide or picture. See [Regions](#regions). |
 
-Region, cell-range and slide targets are planned; until then they resolve as `unsupported`.
+Cell-range and slide targets are planned; until then they resolve as `unsupported`.
+
+## Regions
+
+Layout and OCR tools (Textract, Azure Document Intelligence, PDF libraries) report where things are as boxes. A `region` target draws that box on the page: in PDF, Word and PowerPoint pages, pictures and TIFF pages.
+
+```ts
+// Textract: fractions of the page, from the top-left corner.
+{ type: 'region', page: 1, box: [0.12, 0.31, 0.42, 0.05], units: 'fraction' }
+// A PDF library: PDF points, from the bottom-left corner (PDF's own coordinates).
+{ type: 'region', page: 3, box: [72, 540, 300, 48], units: 'pt' }
+// Azure Document Intelligence on a PDF: inches from the top-left corner, as a polygon.
+{ type: 'region', page: 1, polygon: [1.0, 2.1, 4.5, 2.1, 4.5, 2.6, 1.0, 2.6], units: 'in' }
+// A picture: its own pixels.
+{ type: 'region', page: 1, box: [120, 80, 360, 200], units: 'px' }
+```
+
+| `units` | Meaning |
+| --- | --- |
+| `fraction` | 0 to 1 of the page's width and height, as the page is shown |
+| `pt` | Points (1/72 in). On a PDF, PDF user-space units, as PDF tools report them (a page's `UserUnit` scales them, as in the PDF) |
+| `in` | Inches |
+| `px` | A picture's own pixels; on pages, CSS pixels (1/96 in) |
+
+`origin` is `top-left` (y measured down from the top of the page as shown) for every unit, except `pt` on a PDF, which defaults to `bottom-left`: PDF coordinates, with y up from the bottom of the unrotated page. Those are taken as the PDF has them: the page's `/Rotate`, a CropBox that does not start at 0,0 and `UserUnit` are all allowed for, so a box from a PDF library lines up without converting it. Any other unit with `origin: 'bottom-left'` measures y up from the bottom edge.
+
+The box is drawn in a layer on its page, so it follows zoom, scrolling and the viewer's rotation. `goTo` scrolls it into view and draws it more strongly; clicking it calls `onCitationClick`.
+
+| Case | Result |
+| --- | --- |
+| The page does not exist | `not-found`, `reason: 'out-of-range'` |
+| The box is entirely off the page | `not-found`, `reason: 'out-of-range'` |
+| The box is partly off the page | `found`, clipped to the page |
+| NaN, Infinity, an empty box, fewer than three points | `not-found`, `reason: 'invalid'` |
+| A format without pages (text, Markdown, spreadsheets) | `unsupported` |
+
+The result's `region` is the shape as drawn, clipped to the page, in fractions of the page as shown.
 
 ## Matching quotes
 
@@ -73,6 +111,15 @@ Highlights use the CSS Custom Highlight API, so the document's text is never cha
 
 In long PDF and Word documents, where only pages near the view are drawn, citations are resolved from the whole text and highlighted as their pages are drawn. A citation that runs over a page break is highlighted on both pages.
 
+Regions and cited pages are SVG shapes in a layer on each page. Style them with:
+
+```css
+.dp-citation-region { fill: rgb(56 132 255 / 0.16); stroke: rgb(36 104 230); }
+.dp-citation-region--active { fill: rgb(56 132 255 / 0.3); stroke-width: 3px; }
+.dp-citation-page { stroke: rgb(36 104 230 / 0.55); }
+.dp-citation-page--active { stroke-width: 4px; }
+```
+
 ## Formats
 
-Quotes and character offsets work in PDF, Word, ODT, RTF, Markdown, text and code today. Other formats with text resolve quotes too; their checks, the region, cell and slide targets, a citations side panel, and keyboard and screen-reader access to highlights are on the [roadmap](https://github.com/sachinabhimay/anypreview/blob/main/docs/specs/citations.spec.md).
+Quotes and character offsets work in PDF, Word, ODT, RTF, Markdown, text and code today; regions in PDF, Word and PowerPoint pages, pictures and TIFF. Other formats with text resolve quotes too; their checks, the cell and slide targets, a citations side panel, and keyboard and screen-reader access to highlights are on the [roadmap](https://github.com/sachinabhimay/anypreview/blob/main/docs/specs/citations.spec.md).

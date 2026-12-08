@@ -2,7 +2,7 @@ export {};
 
 /** The citation shapes the harness passes through (see packages/react/src/citations/types.ts). */
 type TestCitation = { id: string; label?: string; target: { type: string; [key: string]: unknown } };
-type TestCitationResult = { id: string; status: 'pending' | 'found' | 'approximate' | 'ambiguous' | 'not-found' | 'unsupported'; page?: number; pageEnd?: number; start?: number; end?: number; alsoOn?: number[]; distance?: number; reason?: string };
+type TestCitationResult = { id: string; status: 'pending' | 'found' | 'approximate' | 'ambiguous' | 'not-found' | 'unsupported'; page?: number; pageEnd?: number; start?: number; end?: number; alsoOn?: number[]; distance?: number; region?: number[]; reason?: string };
 
 declare global {
   type Citation = TestCitation;
@@ -20,7 +20,9 @@ declare global {
       handle: () => {
         citations: { set: (list: Citation[]) => void; goTo: (id: string) => void; next: () => void; prev: () => void };
         search: (query: string) => number;
-        getState: () => { citations: { results: CitationResult[]; active?: string } };
+        setZoom: (zoom: number | string) => void;
+        rotate: () => void;
+        getState: () => { citations: { results: CitationResult[]; active?: string }; scale?: number; rotation: number };
       } | null;
       resolved: CitationResult[][];
       clicks: string[];

@@ -32,11 +32,17 @@ export interface PagesTarget {
   to?: number;
 }
 
-/** A box or polygon on a page or image. Not shown yet (plan item C2): resolves as `unsupported`. */
+/**
+ * A box or polygon on a page or picture (PDF, images, TIFF, Word and PowerPoint pages).
+ * `origin` defaults to `bottom-left` for `pt` on PDF (PDF coordinates) and `top-left` otherwise.
+ */
 export interface RegionTarget {
   type: 'region';
+  /** 1-based page, slide or picture page (1 for a single picture). */
   page: number;
+  /** `[x, y, width, height]`. */
   box?: [x: number, y: number, w: number, h: number];
+  /** Flat `[x1, y1, x2, y2, …]`, at least three points. */
   polygon?: number[];
   units: 'fraction' | 'pt' | 'px' | 'in';
   origin?: 'top-left' | 'bottom-left';
@@ -90,8 +96,10 @@ export interface CitationResult {
   alsoOn?: number[];
   /** `approximate`: how many characters differ (edit distance after normalising). */
   distance?: number;
+  /** `region`: the shape drawn, clipped to the page, as flat `[x1, y1, …]` fractions of the page as shown (top-left origin). */
+  region?: number[];
   /** Why it is `not-found` or `unsupported`. */
-  reason?: 'limit' | 'out-of-range' | 'no-match' | 'no-text' | 'target';
+  reason?: 'limit' | 'out-of-range' | 'no-match' | 'no-text' | 'target' | 'invalid';
 }
 
 /** At most this many citations a document; later ones resolve as `not-found` with reason `limit`. */

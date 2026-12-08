@@ -180,6 +180,27 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
     return () => onInfo?.({ citationText: undefined });
   }, [pages, onInfo, long, layout, i18n, flowMap]);
 
+  // Region citations: each laid-out page, in points (the layout is in CSS px).
+  useEffect(() => {
+    const root = pagesRef.current;
+    if (!root || !pages || !layout) return;
+    const row = (u: number) => root.querySelectorAll<HTMLElement>(':scope > .dp-docx__pagerow')[u];
+    onInfo?.({
+      regionPages: {
+        count: pages.length,
+        geometry: (u) => {
+          const page = pages[u];
+          if (!page) return undefined;
+          const { width, height } = pageSize(layout.doc, page);
+          return { width: width * 0.75, height: height * 0.75, unit: 'pt' };
+        },
+        element: (u) => row(u)?.querySelector<HTMLElement>(':scope > .dp-docx__page') ?? null,
+        reveal: (u) => row(u)?.scrollIntoView({ block: 'start' }),
+      },
+    });
+    return () => onInfo?.({ regionPages: undefined });
+  }, [pages, layout, onInfo]);
+
   const onInternalLink = useCallback((anchor: string) => {
     const root = rootRef.current?.querySelector('.dp-docx__pages');
     const find = () =>

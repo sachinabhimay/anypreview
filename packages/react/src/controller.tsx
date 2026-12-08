@@ -340,6 +340,7 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
     pageCount: nav.pageCount,
     resetKey,
     scale: view.scale,
+    rotation: renderer?.rotate ? view.rotation : 0,
     goToPage: nav.goTo,
     callbacks,
   });
