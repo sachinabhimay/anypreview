@@ -251,15 +251,34 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
     setOpen(undefined);
   }, [writable]);
   // Keyboard: in Editing mode, editable paragraphs are in the tab order; Enter or F2 opens one.
-  useEffect(() => {
+  // A new layout (web fonts loaded, an edit) only adds paragraphs to the tab order: taking the
+  // attribute off and on again would drop the focus of a paragraph the reader is on. If the layout
+  // replaced the focused paragraph's element, the focus moves to its replacement.
+  const focusedPara = useRef<{ el: HTMLElement; key: string }>(undefined);
+  useLayoutEffect(() => {
     const root = pagesRef.current;
     if (!root || !writable || !pages) return;
-    const paras = root.querySelectorAll<HTMLElement>('.dp-docx__page [data-source]');
-    for (const p of paras) p.tabIndex = 0;
-    return () => {
-      for (const p of paras) p.removeAttribute('tabindex');
+    for (const p of root.querySelectorAll<HTMLElement>('.dp-docx__page [data-source]')) p.tabIndex = 0;
+    const was = focusedPara.current;
+    if (was && !was.el.isConnected && (!document.activeElement || document.activeElement === document.body)) {
+      root.querySelector<HTMLElement>(`.dp-docx__page [data-source="${CSS.escape(was.key)}"]`)?.focus({ preventScroll: true });
+    }
+    // `near`: long documents draw pages as they scroll into view, and those join the tab order too.
+  }, [writable, pages, near]);
+  useEffect(() => {
+    const root = pagesRef.current;
+    if (!root || !writable) return;
+    const onFocusIn = (e: FocusEvent) => {
+      const p = e.target as HTMLElement;
+      focusedPara.current = p.matches('.dp-docx__page [data-source]') && p.dataset.source ? { el: p, key: p.dataset.source } : undefined;
     };
-  }, [writable, pages]);
+    root.addEventListener('focusin', onFocusIn);
+    return () => {
+      root.removeEventListener('focusin', onFocusIn);
+      focusedPara.current = undefined;
+      for (const p of root.querySelectorAll<HTMLElement>('.dp-docx__page [data-source][tabindex]')) p.removeAttribute('tabindex');
+    };
+  }, [writable, hasLayout]);
   const onPagesKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (!writable || open || (e.key !== 'Enter' && e.key !== 'F2')) return;
     const p = e.target as HTMLElement;
