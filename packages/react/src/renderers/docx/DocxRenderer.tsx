@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { docxTextMap, type Block, type DocxComment, type DocxDocument } from '@anypreview/core';
+import { docxTextMap, revisionAuthors, revisionView, type Block, type DocxComment, type DocxDocument, type DocxRevision, type MarkupMode } from '@anypreview/core';
 import type { RendererProps, ThumbnailProvider } from '../../types';
 import { BlockBox, Blocks, DocxContext, TableView, type DocxRenderContext } from './blocks';
 import { useBlobUrls } from '../../useObjectUrl';
@@ -13,7 +13,7 @@ import { collectText } from '../../search';
 import { cloneForPrint, type PrintJob } from '../../print';
 import { useParsed } from '../../parse';
 import type { DocxOp, DocxPart, DocxRun } from '@anypreview/core/edit';
-import { applyEdits, caretLength, editableEntries, editKey, offsetAt, originalsOf, ParagraphEditor, useDocxEditing, useDocxEdits, type CommitAction, type DocxEditing, type EditKey, type EditableEntry, type Originals } from './editing';
+import { applyEdits, caretLength, editableEntries, editKey, offsetAt, originalsOf, ParagraphEditor, useDocxDecisions, useDocxEditing, useDocxEdits, type CommitAction, type DocxEditing, type EditKey, type EditableEntry, type Originals } from './editing';
 import { columnLayout, contentWidth, type PageItem, type PageModel } from './paginate';
 import { MeasureCopy, useDocxLayout } from './measure';
 import { docxCitationText, domEdges, pageFlows } from './flow';
@@ -29,6 +29,7 @@ export default function DocxRenderer({ data, detection, zoom, options, onInfo, r
   const result = useParsed(detection.kind === 'odt' ? 'odt' : 'docx', data, options, (sources ? { sources: true } : undefined) as never);
   const dx = useDocxEditing(data, detection.kind, editing, onInfo);
   const edits = useDocxEdits(dx?.session);
+  const decisions = useDocxDecisions(dx?.session);
   const parsedDoc = result.status === 'ready' ? (result.model as DocxDocument) : undefined;
   const originals = useMemo(() => (parsedDoc && sources ? originalsOf(parsedDoc) : undefined), [parsedDoc, sources]);
   const shown = useMemo(() => (parsedDoc && originals ? applyEdits(parsedDoc, originals, edits) : parsedDoc), [parsedDoc, originals, edits]);
@@ -50,7 +51,7 @@ export default function DocxRenderer({ data, detection, zoom, options, onInfo, r
       </div>
     );
   }
-  return <DocxView doc={shown ?? parsed.doc} zoom={zoom} onInfo={onInfo} registerNavigation={registerNavigation} edit={dx && editing && originals ? { dx, edits, originals, writable: editing.mode !== 'view' } : undefined} />;
+  return <DocxView doc={shown ?? parsed.doc} decisions={decisions} zoom={zoom} onInfo={onInfo} registerNavigation={registerNavigation} edit={dx && editing && originals ? { dx, edits, originals, writable: editing.mode !== 'view' } : undefined} />;
 }
 
 /** blob: URLs for embedded images (shared, reference-counted cache). */
@@ -75,7 +76,23 @@ interface OpenParagraph {
   caret?: number;
 }
 
-function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDocument; edit?: DocxEditProps } & Pick<RendererProps, 'zoom' | 'onInfo' | 'registerNavigation'>) {
+/** The tracked change open in its card, and where the card goes (unscaled page coordinates). */
+interface SelectedChange {
+  rev: number;
+  box: { top: number; left: number };
+}
+
+function DocxView({ doc: source, decisions, zoom, onInfo, registerNavigation, edit }: { doc: DocxDocument; decisions?: ReadonlyMap<number, 'accept' | 'reject'>; edit?: DocxEditProps } & Pick<RendererProps, 'zoom' | 'onInfo' | 'registerNavigation'>) {
+  // Tracked changes: the document as the chosen markup mode shows it (Word opens in Simple Markup).
+  // Everything below, layout included, works on that, so pages follow the mode.
+  const revisions = source.revisions;
+  const hasRevisions = !!revisions?.length;
+  const [markup, setMarkup] = useState<MarkupMode>('simple');
+  const decide = useMemo(() => (decisions?.size ? (r: DocxRevision) => (r.at === undefined ? undefined : decisions.get(r.at)) : undefined), [decisions]);
+  const doc = useMemo(() => revisionView(source, markup, decide), [source, markup, decide]);
+  const authors = useMemo(() => revisionAuthors(source), [source]);
+  /** Changes still to accept or reject (those of the body; others cannot be decided here). */
+  const pendingChanges = useMemo(() => (revisions ?? []).filter((r) => r.at !== undefined && !decisions?.has(r.at)), [revisions, decisions]);
   const media = useMediaUrls(doc);
   const rootRef = useRef<HTMLDivElement>(null);
   const [fontEpoch, setFontEpoch] = useState(0);
@@ -231,6 +248,8 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
     tabSize: doc.defaultTabStop,
     onInternalLink,
     layoutEpoch: fontEpoch,
+    revisions,
+    authors,
   };
   const ctxRef = useRef<DocxRenderContext>(undefined);
   ctxRef.current = baseCtx;
@@ -356,28 +375,124 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
     rootRef.current?.focus({ preventScroll: true });
   };
 
+  // ---- tracked changes: open a change's card, accept or reject it ----
+  const [selected, setSelected] = useState<SelectedChange>();
+  useEffect(() => setSelected(undefined), [doc]);
+  const selectChange = (el: HTMLElement) => {
+    const root = pagesRef.current;
+    if (!root) return;
+    const base = root.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    setSelected({ rev: Number(el.dataset.rev), box: { top: (r.bottom - base.top) / scale + 4, left: (r.left - base.left) / scale } });
+  };
+  // The selected change is highlighted wherever its pieces are.
+  useLayoutEffect(() => {
+    const root = pagesRef.current;
+    if (!root || !selected) return;
+    const els = root.querySelectorAll<HTMLElement>(`.dp-docx__page [data-rev="${selected.rev}"]`);
+    for (const el of els) el.dataset.selected = '';
+    return () => els.forEach((el) => delete el.dataset.selected);
+  }, [selected, pages]);
+  // All Markup: changes are in the tab order; Enter or Space opens one's card.
+  useLayoutEffect(() => {
+    const root = pagesRef.current;
+    if (!root || markup !== 'all' || !hasRevisions) return;
+    const els = [...root.querySelectorAll<HTMLElement>('.dp-docx__page [data-rev]')];
+    for (const el of els) el.tabIndex = 0;
+    return () => els.forEach((el) => el.removeAttribute('tabindex'));
+  }, [markup, hasRevisions, pages, near]);
+  /** Accept or reject changes as one undo step (a move's two halves together). */
+  const resolve = (revs: DocxRevision[], decision: 'accept' | 'reject') => {
+    if (!edit) return;
+    const moves = new Set(revs.flatMap((r) => (r.move ? [r.move] : [])));
+    const all = moves.size ? (revisions ?? []).filter((r) => revs.includes(r) || (r.move && moves.has(r.move) && (r.kind === 'moveFrom' || r.kind === 'moveTo'))) : revs;
+    const ops = all.filter((r) => r.at !== undefined && !decisions?.has(r.at)).map((r): DocxOp => ({ type: 'docx.resolveRevision', at: r.at!, decision }));
+    setSelected(undefined);
+    if (ops.length) edit.dx.session.dispatch(ops);
+    rootRef.current?.focus({ preventScroll: true });
+  };
+  /** Clicks on changes: a change bar in Simple Markup shows All Markup; a change in All Markup opens its card. */
+  const onReviewClick = (e: React.MouseEvent<HTMLDivElement>): boolean => {
+    if (!hasRevisions) return false;
+    const target = e.target as Element;
+    const block = target.closest<HTMLElement>('.dp-docx__page .dp-docx__block[data-changed]');
+    if (markup === 'simple' && block && e.clientX < block.getBoundingClientRect().left) {
+      setMarkup('all');
+      return true;
+    }
+    const change = target.closest<HTMLElement>('.dp-docx__page [data-rev]');
+    if (markup === 'all' && change) {
+      selectChange(change);
+      return true;
+    }
+    return false;
+  };
+  const onReviewKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): boolean => {
+    if (e.key === 'Escape' && selected) {
+      setSelected(undefined);
+      return true;
+    }
+    const change = e.target as HTMLElement;
+    if (markup !== 'all' || (e.key !== 'Enter' && e.key !== ' ') || !change.matches('.dp-docx__page [data-rev]')) return false;
+    e.preventDefault();
+    selectChange(change);
+    return true;
+  };
+  const selectedRev = selected && revisions?.[selected.rev];
+
   return (
     <div ref={rootRef} className="dp-docx">
       <MeasureCopy slice={slice} ctx={baseCtx} measureRef={measureRef} noteWidth={noteWidth} />
       {doc.unsupported.length > 0 && <div className="dp-docx__notice">{m.notShownYet(doc.unsupported)}</div>}
-      {doc.comments.length > 0 && (
+      {(doc.comments.length > 0 || hasRevisions) && (
         <div className="dp-subbar">
-          <span>
-            {m.commentCount(doc.comments.length)}
-          </span>
-          <label className="dp-check">
-            <input type="checkbox" checked={showComments} onChange={(e) => setShowComments(e.target.checked)} /> {m.showComments}
-          </label>
+          {doc.comments.length > 0 && (
+            <span className="dp-docx__review">
+              <span>{m.commentCount(doc.comments.length)}</span>
+              <label className="dp-check">
+                <input type="checkbox" checked={showComments} onChange={(e) => setShowComments(e.target.checked)} /> {m.showComments}
+              </label>
+            </span>
+          )}
+          {hasRevisions && (
+            <span className="dp-docx__review">
+              <span>{m.changeCount(edit ? pendingChanges.length : revisions!.length)}</span>
+              <label className="dp-check">
+                {m.markup}
+                <select className="dp-select" value={markup} onChange={(e) => setMarkup(e.target.value as MarkupMode)}>
+                  {(['all', 'simple', 'final', 'original'] as const).map((mode) => (
+                    <option key={mode} value={mode}>
+                      {m.markupMode(mode)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {writable && pendingChanges.length > 0 && (
+                <>
+                  <button type="button" className="dp-btn" onClick={() => resolve(pendingChanges, 'accept')}>
+                    {m.acceptAll}
+                  </button>
+                  <button type="button" className="dp-btn" onClick={() => resolve(pendingChanges, 'reject')}>
+                    {m.rejectAll}
+                  </button>
+                </>
+              )}
+            </span>
+          )}
         </div>
       )}
       {pages ? (
         <div className="dp-docx__scaler" style={pagesSize ? { width: pagesSize.w * scale, height: pagesSize.h * scale } : undefined}>
         <div // NOSONAR: delegates clicks and keys of the editable paragraphs, which are focusable themselves
           ref={pagesRef}
-          className={`dp-docx__pages${writable ? ' dp-docx__pages--editing' : ''}`}
+          className={`dp-docx__pages${writable ? ' dp-docx__pages--editing' : ''}${hasRevisions && markup === 'simple' ? ' dp-docx__pages--simple' : ''}`}
           style={{ transform: scale !== 1 ? `scale(${scale})` : undefined }}
-          onClick={writable ? onPagesClick : undefined}
-          onKeyDown={writable ? onPagesKeyDown : undefined}
+          onClick={(e) => {
+            if (!onReviewClick(e) && writable) onPagesClick(e);
+          }}
+          onKeyDown={(e) => {
+            if (!onReviewKeyDown(e) && writable) onPagesKeyDown(e);
+          }}
         >
           {pages.map((page, pi) => (
             <DocxContext.Provider key={pi} value={{ ...baseCtx, pageNumber: pi + 1 }}>
@@ -400,6 +515,15 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
               onCommit={commitParagraph}
             />
           )}
+          {selected && selectedRev && (
+            <ChangeCard
+              rev={selectedRev}
+              box={selected.box}
+              canDecide={writable && selectedRev.at !== undefined && !decisions?.has(selectedRev.at)}
+              onDecide={(d) => resolve([selectedRev], d)}
+              onClose={() => setSelected(undefined)}
+            />
+          )}
           {endnotes.length > 0 && (
             <DocxContext.Provider value={baseCtx}>
               <section className="dp-docx__notes" style={{ width: doc.sections[doc.sections.length - 1]!.page.width }} aria-label={m.endnotes}>
@@ -420,6 +544,53 @@ function DocxView({ doc, zoom, onInfo, registerNavigation, edit }: { doc: DocxDo
           <span>{m.layingOut}</span>
         </div>
       )}
+    </div>
+  );
+}
+
+/** A tracked change's card: what it did, who and when, and (when editing) Accept and Reject. */
+function ChangeCard({ rev, box, canDecide, onDecide, onClose }: { rev: DocxRevision; box: { top: number; left: number }; canDecide: boolean; onDecide: (d: 'accept' | 'reject') => void; onClose: () => void }) {
+  const { m, locale } = useI18n();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+  }, [rev]);
+  const date = rev.date && !Number.isNaN(new Date(rev.date).getTime()) ? new Date(rev.date).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) : undefined;
+  return (
+    <div
+      ref={ref}
+      className="dp-docx__change"
+      role="dialog"
+      aria-label={m.trackedChange}
+      style={{ top: box.top, left: box.left }}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') onClose();
+      }}
+    >
+      <div className="dp-docx__comment-head">
+        <strong>{m.changeKind(rev.kind, rev.target)}</strong>
+      </div>
+      <div>
+        {rev.author ?? m.unknownAuthor}
+        {date && <span> · {date}</span>}
+      </div>
+      <div className="dp-docx__change-actions">
+        {canDecide && (
+          <>
+            <button type="button" className="dp-btn dp-btn--primary" onClick={() => onDecide('accept')}>
+              {m.accept}
+            </button>
+            <button type="button" className="dp-btn" onClick={() => onDecide('reject')}>
+              {m.reject}
+            </button>
+          </>
+        )}
+        <button type="button" className="dp-btn dp-btn--text" onClick={onClose}>
+          {m.close}
+        </button>
+      </div>
     </div>
   );
 }

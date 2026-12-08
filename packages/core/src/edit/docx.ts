@@ -19,6 +19,7 @@ import { readZip } from '../zip/archive';
 import { patchZip } from '../zip/patch';
 import type { BaseOp, FormatDriver } from './session';
 import type { Paragraph } from '../docx/types';
+import { resolveRevisions, type RevisionDecision } from './docx-revisions';
 
 /** Content of a run. */
 export type DocxRunItem = { t: 'text'; v: string } | { t: 'tab' } | { t: 'br' };
@@ -40,18 +41,31 @@ export interface DocxPart {
   runs: DocxRun[];
 }
 
-/** Edited paragraphs by their position in document.xml (`Paragraph.source.start`). */
+/** Edited paragraphs by their position in document.xml (`Paragraph.source.start`), and decided tracked changes. */
 export interface DocxModel {
   readonly paragraphs: ReadonlyMap<number, ReadonlyArray<DocxPart>>;
+  /** Tracked changes accepted or rejected, by `DocxRevision.at`. */
+  readonly revisions: ReadonlyMap<number, RevisionDecision>;
 }
 
-export type DocxOp = BaseOp & {
-  type: 'docx.setParagraph';
-  /** `Paragraph.source.start`. */
-  at: number;
-  /** What the paragraph becomes; `null` restores it as in the file, `[]` removes it (joined into another). */
-  parts: DocxPart[] | null;
-};
+export type DocxOp = BaseOp &
+  (
+    | {
+        type: 'docx.setParagraph';
+        /** `Paragraph.source.start`. */
+        at: number;
+        /** What the paragraph becomes; `null` restores it as in the file, `[]` removes it (joined into another). */
+        parts: DocxPart[] | null;
+      }
+    | {
+        /** Accept or reject a tracked change (E4C). */
+        type: 'docx.resolveRevision';
+        /** `DocxRevision.at`. */
+        at: number;
+        /** `null` leaves it undecided again. */
+        decision: RevisionDecision | null;
+      }
+  );
 
 export interface DocxFile {
   model: DocxModel;
@@ -218,14 +232,21 @@ export function openDocxForEditing(bytes: Uint8Array): DocxFile {
   const driver: FormatDriver<DocxModel, DocxOp> = {
     format: 'docx',
     apply(model, op) {
+      if (op.type === 'docx.resolveRevision') {
+        const revisions = new Map(model.revisions);
+        const previous = revisions.get(op.at) ?? null;
+        if (op.decision) revisions.set(op.at, op.decision);
+        else revisions.delete(op.at);
+        return { model: { ...model, revisions }, inverse: { type: 'docx.resolveRevision', at: op.at, decision: previous } };
+      }
       const paragraphs = new Map(model.paragraphs);
       const previous = paragraphs.get(op.at);
       if (op.parts) paragraphs.set(op.at, clone(op.parts));
       else paragraphs.delete(op.at);
-      return { model: { paragraphs }, inverse: { type: 'docx.setParagraph', at: op.at, parts: previous ? clone(previous) : null } };
+      return { model: { ...model, paragraphs }, inverse: { type: 'docx.setParagraph', at: op.at, parts: previous ? clone(previous) : null } };
     },
     serialize(original, model) {
-      if (!model.paragraphs.size) return original;
+      if (!model.paragraphs.size && !model.revisions.size) return original;
       const source = pkg.text(main) ?? '';
       const cache = new Map<number, SourceParagraph>();
       const lookup = (at: number) => {
@@ -237,17 +258,26 @@ export function openDocxForEditing(bytes: Uint8Array): DocxFile {
         return p;
       };
       const removed = (at: number) => model.paragraphs.get(at)?.length === 0;
-      // From the end, so earlier positions stay valid.
       let xml = source;
-      for (const at of [...model.paragraphs.keys()].sort((a, b) => b - a)) {
-        const end = paragraphEnd(source, at);
-        xml = xml.slice(0, at) + writeParagraphParts(at, model.paragraphs.get(at)!, lookup, removed) + xml.slice(end);
+      if (model.revisions.size) {
+        // Changes decided: rewrite what holds them, with the edited paragraphs written in place.
+        xml = resolveRevisions(source, model.revisions, {
+          positions: model.paragraphs.keys(),
+          has: (at) => model.paragraphs.has(at),
+          write: (at) => writeParagraphParts(at, model.paragraphs.get(at)!, lookup, removed),
+        });
+      } else {
+        // From the end, so earlier positions stay valid.
+        for (const at of [...model.paragraphs.keys()].sort((a, b) => b - a)) {
+          const end = paragraphEnd(source, at);
+          xml = xml.slice(0, at) + writeParagraphParts(at, model.paragraphs.get(at)!, lookup, removed) + xml.slice(end);
+        }
       }
       return patchZip(original, new Map([[entry, new TextEncoder().encode(xml)]]), { archive });
     },
-    groupKey: (op) => `paragraph:${op.at}`,
+    groupKey: (op) => (op.type === 'docx.setParagraph' ? `paragraph:${op.at}` : undefined),
   };
-  return { model: { paragraphs: new Map() }, driver };
+  return { model: { paragraphs: new Map(), revisions: new Map() }, driver };
 }
 
 /** A paragraph's content as one part, from `parseDocx(…, { sources: true })` (what an editor starts from). */

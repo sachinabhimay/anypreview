@@ -31,6 +31,7 @@ import type {
   DocxComment,
   DocxDocument,
   DocxNote,
+  DocxRevision,
   DocxSection,
   Floating,
   HeaderFooterSet,
@@ -60,6 +61,8 @@ function findDeep(el: XmlElement | undefined, local: string): XmlElement | undef
   }
   return undefined;
 }
+
+type FormerRun = NonNullable<import('./types').TextInline['former']>;
 
 interface OpenField {
   instr: string;
@@ -98,7 +101,16 @@ export interface ParseDocxOptions {
    * and which run each piece of text, tab and line break came from (`run`).
    */
   sources?: boolean;
+  /**
+   * Read tracked changes (`DocxDocument.revisions`): deleted and moved-away text is kept, and every
+   * changed piece names its change. Show it with `revisionView`. Without it the document reads as
+   * if every change were accepted.
+   */
+  revisions?: boolean;
 }
+
+/** Elements holding inserted, deleted or moved content (`w:ins`, `w:del`, `w:moveFrom`, `w:moveTo`). */
+const REVISION_KINDS = new Set(['ins', 'del', 'moveFrom', 'moveTo']);
 
 /** Children a paragraph may have and still be edited as text (E4a): runs and harmless markers. */
 const EDITABLE_PARAGRAPH = new Set(['pPr', 'r', 'bookmarkStart', 'bookmarkEnd', 'proofErr']);
@@ -145,6 +157,13 @@ class DocxParser {
   private currentNoteLabel?: string;
   /** While reading an editable paragraph (sources mode): the run being read, and whether it stays editable. */
   private sourceRuns?: { next: number; current?: number; ok: boolean };
+  /** Tracked changes (with `revisions`), and the one whose content is being read. */
+  private readonly revisions: DocxRevision[] = [];
+  private activeRev?: number;
+  /** Name of the move range being read (`w:moveFromRangeStart` / `w:moveToRangeStart`). */
+  private moveRange?: string;
+  /** The last paragraph read had a tracked paragraph mark: the next one may join it, so is not edited as text. */
+  private afterMarkRev = false;
 
   constructor(
     bytes: Uint8Array,
@@ -201,6 +220,7 @@ class DocxParser {
       sections,
       notes: this.notes,
       comments: [...this.comments.values()],
+      revisions: this.revisions,
       media: this.media,
       defaultTabStop: tabStop / 15,
       background: colorFrom(element(doc, 'background'), this.sheet.theme, 'color'),
@@ -295,9 +315,21 @@ class DocxParser {
         this.commentMark(el);
         return [];
       case 'customXml':
+        return elements(el).flatMap((c) => this.block(c, part, cell));
       case 'ins':
       case 'moveTo':
-        return elements(el).flatMap((c) => this.block(c, part, cell));
+      case 'del':
+      case 'moveFrom': {
+        const deleted = el.name.endsWith('del') || el.name.endsWith('moveFrom');
+        if (!this.options.revisions) return deleted ? [] : elements(el).flatMap((c) => this.block(c, part, cell));
+        return this.withRevision(el, part, () => elements(el).flatMap((c) => this.block(c, part, cell)));
+      }
+      case 'moveFromRangeStart':
+      case 'moveToRangeStart':
+      case 'moveFromRangeEnd':
+      case 'moveToRangeEnd':
+        this.moveMark(el);
+        return [];
       case 'AlternateContent': {
         const chosen = chooseAlternate(el);
         return chosen ? elements(chosen).flatMap((c) => this.block(c, part, cell)) : [];
@@ -358,13 +390,30 @@ class DocxParser {
 
     const anchors: string[] = [];
     const segments: Inline[][] = [[]];
+    // Tracked changes of the paragraph mark and of the paragraph's properties.
+    const revsBefore = this.revisions.length;
+    let markRev: number | undefined;
+    let former: Paragraph['former'];
+    if (this.options.revisions) {
+      const markEl = elements(element(pPr, 'rPr')).find((c) => REVISION_KINDS.has(localName(c.name)));
+      markRev = markEl ? this.newRevision(markEl, localName(markEl.name) as DocxRevision['kind'], 'mark', part) : this.activeRev;
+      const change = element(pPr, 'pPrChange');
+      if (change) {
+        const old = readParaProps(element(change, 'pPr'), this.sheet.theme);
+        const oldChain = styleChain(this.sheet, old.styleId ?? this.sheet.defaultParagraph);
+        const oldMerged = mergeParaProps(this.sheet.defaultPara, cell?.pPr, mergeParaProps(...oldChain.map((s) => s.pPr)), level?.pPr, old);
+        former = { rev: this.newRevision(change, 'format', 'paragraph', part), style: finalizeParagraph(oldMerged) };
+      }
+    }
     // Editing (sources mode): only paragraphs of plain runs in the main part, outside fields and
-    // comment ranges, record where they are.
-    const tracked = this.options.sources && part === this.main && p.start !== undefined && !this.fields.length && !this.activeComments.size && editableParagraph(p);
+    // comment ranges, record where they are. Paragraphs with tracked changes (or after a tracked
+    // paragraph mark, which may join them) are not edited as text.
+    const tracked = this.options.sources && part === this.main && p.start !== undefined && !this.fields.length && !this.activeComments.size && !this.afterMarkRev && editableParagraph(p);
     this.sourceRuns = tracked ? { next: 0, ok: true } : undefined;
     this.inlines(elements(p), part, baseRun, segments, anchors);
-    const source = tracked && this.sourceRuns!.ok && segments.length === 1 && !this.fields.length ? { start: p.start!, end: p.end! } : undefined;
+    const source = tracked && this.sourceRuns!.ok && segments.length === 1 && !this.fields.length && this.revisions.length === revsBefore ? { start: p.start!, end: p.end! } : undefined;
     this.sourceRuns = undefined;
+    if (part === this.main) this.afterMarkRev = markRev !== undefined;
     // A field (e.g. a table of contents) can span paragraphs: show its result where it falls.
     for (const f of this.fields) {
       if (f.phase === 'result' && f.result.length) {
@@ -394,6 +443,9 @@ class DocxParser {
         contextualSpacing: merged.contextualSpacing,
         source,
         sectionBreak: source && element(pPr, 'sectPr') ? true : undefined,
+        // The mark ends the last piece only.
+        markRev: i === segments.length - 1 ? markRev : undefined,
+        former: former && (i === 0 ? former : { ...former, style: { ...former.style, spaceBefore: 0 } }),
       } as Paragraph);
     });
     return blocks;
@@ -405,6 +457,7 @@ class DocxParser {
     if (inline.type === 'text' && this.activeComments.size) inline = { ...inline, comments: [...this.activeComments] };
     const run = this.sourceRuns?.current;
     if (run !== undefined && (inline.type === 'text' || inline.type === 'tab' || inline.type === 'break')) inline = { ...inline, run };
+    if (this.activeRev !== undefined && inline.type !== 'commentRef' && inline.type !== 'link') inline = { ...inline, rev: this.activeRev };
     const top = this.fields[this.fields.length - 1];
     if (top) {
       if (top.phase === 'result') top.result.push(inline);
@@ -454,15 +507,25 @@ class DocxParser {
           break;
         case 'smartTag':
         case 'customXml':
-        case 'ins':
-        case 'moveTo':
         case 'dir':
         case 'bdo':
           this.inlines(elements(c), part, base, segments, anchors);
           break;
+        case 'ins':
+        case 'moveTo':
+          if (this.options.revisions) this.withRevision(c, part, () => this.inlines(elements(c), part, base, segments, anchors));
+          else this.inlines(elements(c), part, base, segments, anchors);
+          break;
         case 'del':
         case 'moveFrom':
-          this.unsupported.add('tracked changes (showing the final version)');
+          if (this.options.revisions) this.withRevision(c, part, () => this.inlines(elements(c), part, base, segments, anchors));
+          else this.unsupported.add('tracked changes (showing the final version)');
+          break;
+        case 'moveFromRangeStart':
+        case 'moveToRangeStart':
+        case 'moveFromRangeEnd':
+        case 'moveToRangeEnd':
+          this.moveMark(c);
           break;
         case 'AlternateContent': {
           const chosen = chooseAlternate(c);
@@ -505,18 +568,28 @@ class DocxParser {
       if (this.sourceRuns) this.sourceRuns.ok = false;
       return;
     }
+    // A tracked formatting change: the run's formatting before it.
+    let former: FormerRun | undefined;
+    const change = this.options.revisions ? element(rPr, 'rPrChange') : undefined;
+    if (change) {
+      const old = element(change, 'rPr');
+      const oldStyle = attr(element(old, 'rStyle'), 'val');
+      former = { rev: this.newRevision(change, 'format', 'text', part), style: mergeRunProps(base, ...styleChain(this.sheet, oldStyle).map((s) => s.rPr), readRunProps(old, this.sheet.theme)) };
+    }
 
     let text = '';
     const flush = () => {
-      if (text) this.emit(segments, { type: 'text', text, style });
+      if (text) this.emit(segments, former ? { type: 'text', text, style, former } : { type: 'text', text, style });
       text = '';
     };
     for (const c of elements(r)) {
       switch (localName(c.name)) {
         case 't':
+        case 'delText':
           text += textContent(c);
           break;
-        case 'instrText': {
+        case 'instrText':
+        case 'delInstrText': {
           const top = this.fields[this.fields.length - 1];
           if (top?.phase === 'instr') top.instr += textContent(c);
           break;
@@ -725,6 +798,38 @@ class DocxParser {
     return out.elements;
   }
 
+  // ---------- tracked changes ----------
+
+  /** Record a tracked change read from `el`; its position counts only in the main part (with sources). */
+  private newRevision(el: XmlElement, kind: DocxRevision['kind'], target: DocxRevision['target'], part: string): number {
+    const id = this.revisions.length;
+    const rev: DocxRevision = { id, kind, target };
+    const author = attr(el, 'author');
+    const date = attr(el, 'date');
+    if (author) rev.author = author;
+    if (date) rev.date = date;
+    if ((kind === 'moveFrom' || kind === 'moveTo') && this.moveRange) rev.move = this.moveRange;
+    if (part === this.main && el.start !== undefined) rev.at = el.start;
+    this.revisions.push(rev);
+    return id;
+  }
+
+  /** Read the content of an insertion, deletion or move as part of that change. */
+  private withRevision<T>(el: XmlElement, part: string, read: () => T): T {
+    const saved = this.activeRev;
+    this.activeRev = this.newRevision(el, localName(el.name) as DocxRevision['kind'], 'text', part);
+    try {
+      return read();
+    } finally {
+      this.activeRev = saved;
+    }
+  }
+
+  private moveMark(el: XmlElement) {
+    if (localName(el.name).endsWith('Start')) this.moveRange = attr(el, 'name');
+    else this.moveRange = undefined;
+  }
+
   // ---------- comments ----------
 
   private commentMark(el: XmlElement) {
@@ -872,6 +977,10 @@ class DocxParser {
         header: !!element(trPr, 'tblHeader'),
         cells: [],
       };
+      if (this.options.revisions) {
+        const revEl = element(trPr, 'ins') ?? element(trPr, 'del');
+        if (revEl) row.rev = this.newRevision(revEl, localName(revEl.name) as DocxRevision['kind'], 'row', part);
+      }
       owners[r] = [];
       let gridCol = numAttr(element(trPr, 'gridBefore'), 'val') ?? 0;
       const tcs = elements(tr).flatMap((c) => (localName(c.name) === 'tc' ? [c] : localName(c.name) === 'sdt' ? elements(element(c, 'sdtContent'), 'tc') : []));

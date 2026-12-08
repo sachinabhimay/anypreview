@@ -22,16 +22,16 @@
       "brotli": 3500
     },
     "docx": {
-      "gzip": 60200,
-      "brotli": 54300
+      "gzip": 66300,
+      "brotli": 59800
     },
     "email": {
       "gzip": 60800,
       "brotli": 53900
     },
     "extract-parsers": {
-      "gzip": 39800,
-      "brotli": 35900
+      "gzip": 42100,
+      "brotli": 38000
     },
     "html": {
       "gzip": 1500,

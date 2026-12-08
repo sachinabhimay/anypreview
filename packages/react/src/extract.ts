@@ -21,6 +21,12 @@ export interface ExtractTextOptions {
   encoding?: string;
   /** CSV delimiter (default: detected; tab for TSV). */
   delimiter?: string;
+  /**
+   * Word tracked changes: `final` (default) reads the text with every change accepted, as the
+   * viewer's Simple Markup and No Markup modes show it; `original` with every change rejected;
+   * `all` with inserted and deleted text both, as All Markup shows it.
+   */
+  markup?: 'final' | 'original' | 'all';
   /** Password of an encrypted PDF. */
   password?: string;
   /** pdf.js assets and worker, as passed to the viewer. */
@@ -50,7 +56,7 @@ export async function extractText(source: Uint8Array | ArrayBuffer | Blob, optio
   const encoding = options.encoding ?? detection?.encoding;
 
   if (CORE_TEXT_KINDS.includes(type)) {
-    return parseDocument('extract', bytes, { type, encoding, delimiter: options.delimiter }, { workers: options.workers, createParseWorker: options.createParseWorker });
+    return parseDocument('extract', bytes, { type, encoding, delimiter: options.delimiter, markup: options.markup }, { workers: options.workers, createParseWorker: options.createParseWorker });
   }
   const whole = (text: string) => joinUnits([{ kind: 'document', index: 0, text }]);
   switch (type) {

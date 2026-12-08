@@ -3751,3 +3751,107 @@ pre.dp-nb__input {
 .dp-docx__format[aria-pressed='true'] {
   background: color-mix(in srgb, var(--dp-accent) 18%, transparent);
 }
+
+/* DOCX tracked changes (All Markup): colour by author (inline), insertions underlined, deletions
+   struck through, moves doubled, change bars beside changed paragraphs. */
+.dp-docx__rev {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+}
+
+del.dp-docx__rev {
+  text-decoration-line: line-through;
+}
+
+.dp-docx__rev--moveTo,
+.dp-docx__rev--moveFrom {
+  text-decoration-style: double;
+}
+
+.dp-docx__rev--format {
+  text-decoration-line: none;
+  color: inherit !important;
+}
+
+.dp-docx__rev:focus-visible,
+.dp-docx__rev-row:focus-visible,
+.dp-docx__p[data-rev]:focus-visible {
+  outline: 2px solid #2b579a;
+  outline-offset: 1px;
+}
+
+.dp-docx__rev[data-selected],
+.dp-docx__rev-row[data-selected] {
+  background-color: rgb(43 87 154 / 0.15);
+}
+
+.dp-docx__mark::after {
+  content: '¶';
+}
+
+.dp-docx__rev-row {
+  background-color: rgb(181 8 46 / 0.06);
+}
+
+.dp-docx__block[data-changed] {
+  position: relative;
+}
+
+.dp-docx__block[data-changed]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -20px;
+  border-left: 2px solid #7f7f7f;
+}
+
+.dp-docx__pages--simple .dp-docx__block[data-changed]::before {
+  border-left-color: #b5082e;
+  cursor: pointer;
+}
+
+.dp-docx__change {
+  position: absolute;
+  z-index: 5;
+  min-width: 200px;
+  padding: 8px 10px;
+  border: 1px solid #d6d6d6;
+  border-left: 3px solid #2b579a;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #1f1f1f;
+  font: 12px/1.4 system-ui, sans-serif;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+}
+
+.dp-docx__change-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.dp-docx__review {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+/* In tables, one change bar per changed row, beside the table (not inside the next cell). */
+.dp-docx__table .dp-docx__block[data-changed]::before {
+  content: none;
+}
+
+.dp-docx__table tr:has(.dp-docx__block[data-changed]) > td:first-child {
+  position: relative;
+}
+
+.dp-docx__table tr:has(.dp-docx__block[data-changed]) > td:first-child::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -20px;
+  border-left: 2px solid #7f7f7f;
+}
