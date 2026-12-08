@@ -1,0 +1,58 @@
+# Plan
+
+The work still to do, one file per item in [`items/`](items). This folder is the source of truth for:
+- what is planned;
+- each item's priority and status;
+- who is working on it;
+- what can start next.
+
+The specs in `docs/specs/` hold the detail. `docs/ROADMAP.md` keeps the history and the narrative.
+
+```bash
+npm run plan -- next            # what can start now (to do, unowned, dependencies done)
+npm run plan -- board           # in progress, in review, ready, waiting, recently done
+npm run plan -- list --area excel
+npm run plan -- show X1
+```
+
+## An item
+
+`items/X1.md`:
+
+```markdown
+---
+id: X1
+title: Excel text overflow as in Excel (the title bug)
+status: in-progress        # todo · in-progress · review · blocked · deferred · done
+priority: P0               # P0 now · P1 next · P2 later · P3 someday
+rank: 1                    # order within a priority (lower first)
+size: M                    # S · S-M · M · L · XL
+area: excel
+depends: [T1]              # ids that must be done first
+spec: docs/specs/excel.spec.md
+owner: excel-x1            # the session or person working on it
+branch: claude/excel-x1
+pr: 31
+created: 2026-12-07
+updated: 2026-12-07
+---
+
+What it is, what done looks like, notes.
+
+## Log
+
+- 2026-12-07: claimed by excel-x1
+```
+
+## Workflow
+
+1. **Pick:** `npm run plan -- next` lists the best items that can start. Higher priority comes first, then lower rank; an item is ready when every item it depends on is done.
+2. **Claim:** `npm run plan -- claim X1 --owner <session> --branch <branch>`. When a coordinator starts sessions in parallel, it claims their items on `main` first, so no two sessions take the same item.
+3. **Work:** add notes with `npm run plan -- log X1 "…"`.
+4. **Defer:** anything left for later becomes an item in the same change. This covers follow-ups, known limits, bugs found in another area, and workarounds to remove: `npm run plan -- add X1B --title "…" --area excel --priority P2 --size S`. A mention in a reply, a PR body or a session note is not enough on its own.
+5. **Review:** once the PR is open, run `npm run plan -- review X1 --pr 31`.
+6. **Done:** the PR that finishes an item runs `npm run plan -- done X1 --pr 31` in its last commit. Merging the PR is what makes it true on `main`.
+
+Only edit your own items in a branch, so parallel branches don't conflict. Every other file in this folder changes only through the CLI or by hand in a plan PR.
+
+`npm run plan -- check` validates every item: fields, unknown or circular dependencies, owners for work in progress. CI runs it with the tool's own tests (`npm run test:plan`).
