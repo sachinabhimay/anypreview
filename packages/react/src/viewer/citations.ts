@@ -7,7 +7,6 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type Ref
 import { revealRange } from '../search';
 import { domText, indexText } from '../citations/text';
 import { clearCitations, isOverlayNode, paintCitations, rangesHit, supportsHighlights } from '../citations/paint';
-import { clearRegions, paintRegions, regionHit, revealRegion, type RegionShape } from '../citations/overlay';
 import type { Citation, CitationResult, CitationText } from '../citations/types';
 import type { RendererInfo } from '../types';
 import type { RegionPages } from '../citations/region';
@@ -68,9 +67,6 @@ function useStableList(list: Citation[] | undefined): Citation[] | undefined {
   return ref.current.list;
 }
 
-/** A whole page, for outlining the pages of `pages` citations. */
-const WHOLE_PAGE = [0, 0, 1, 0, 1, 1, 0, 1];
-
 export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, pageCount, resetKey, scale, rotation, goToPage, callbacks }: Inputs) {
   const prop = useStableList(callbacks.current.citations);
   const [own, setOwn] = useState<{ list: Citation[]; prop: Citation[] | undefined }>();
@@ -84,6 +80,11 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   const resolved = useRef<{ list: Citation[]; text: string | undefined; regions?: RegionPages }>(undefined);
   const inflight = useRef<{ list: Citation[]; text: string | undefined; regions?: RegionPages; ac: AbortController }>(undefined);
   const regions = info.regionPages;
+  // The region layer is loaded the first time there is a region or a cited page to draw.
+  type Overlay = typeof import('../citations/overlay');
+  const [overlay, setOverlay] = useState<Overlay>();
+  const overlayRef = useRef<Overlay>(undefined);
+  overlayRef.current = overlay;
   const painted = useRef(new Map<string, Range[]>());
 
   const source = useCallback((): CitationText | null | undefined => {
@@ -202,27 +203,23 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   // Regions and cited pages: drawn in a layer on each page (CIT-14), revealed once drawn.
   useEffect(() => {
     if (!regions || results.list !== list) {
-      clearRegions(id);
+      overlay?.clearRegions(id);
       return;
     }
-    const shapes: RegionShape[] = [];
-    list.forEach((c, i) => {
-      const r = resultList[i]!;
-      if (!SHOWN.has(r.status) || !r.page) return;
-      const isActive = r.id === active;
-      if (r.region) shapes.push({ id: r.id, page: r.page - 1, points: r.region, kind: 'region', active: isActive });
-      else if (c.target.type === 'pages')
-        for (let p = r.page; p <= (r.pageEnd ?? r.page) && p <= regions.count; p++) shapes.push({ id: r.id, page: p - 1, points: WHOLE_PAGE, kind: 'page', active: isActive });
-    });
-    paintRegions(id, regions, shapes, rotation);
+    if (!overlay) {
+      if (resultList.some((r) => r.region) || list.some((c) => c.target.type === 'pages'))
+        import('../citations/overlay').then(setOverlay, (e: unknown) => console.error(e));
+      return;
+    }
+    overlay.paintCitationShapes(id, regions, list, resultList, active, rotation);
     const body = bodyRef.current;
-    if (pendingReveal.current && pendingReveal.current === active && body && revealRegion(id, active, body)) pendingReveal.current = undefined;
-  }, [id, bodyRef, regions, resultList, results, list, active, version, rotation]);
+    if (pendingReveal.current && pendingReveal.current === active && body && overlay.revealRegion(id, active, body)) pendingReveal.current = undefined;
+  }, [id, bodyRef, regions, resultList, results, list, active, version, rotation, overlay]);
 
   useEffect(
     () => () => {
       clearCitations(id, bodyRef.current);
-      clearRegions(id);
+      overlayRef.current?.clearRegions(id);
     },
     [id, bodyRef],
   );
@@ -245,7 +242,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       const src = source();
       if (r.region && r.page) {
         // A region: scroll it into view, or bring its page into view and reveal it once drawn.
-        if (body && revealRegion(id, cid, body)) {
+        if (body && overlayRef.current?.revealRegion(id, cid, body)) {
           pendingReveal.current = undefined;
           return;
         }
@@ -306,7 +303,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       const ids = [activeRef.current, ...painted.current.keys(), ...resultsRef.current.filter((r) => r.region).map((r) => r.id)].filter((k): k is string => !!k);
       for (const cid of ids) {
         const ranges = painted.current.get(cid);
-        if (!(ranges && rangesHit(ranges, x, y)) && !regionHit(id, cid, x, y)) continue;
+        if (!(ranges && rangesHit(ranges, x, y)) && !overlayRef.current?.regionHit(id, cid, x, y)) continue;
         const citation = list.find((c) => c.id === cid);
         const result = resultsRef.current.find((r) => r.id === cid);
         if (citation && result) {

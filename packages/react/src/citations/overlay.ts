@@ -5,6 +5,7 @@
  */
 import { turnPoints } from './region';
 import type { RegionPages } from './region';
+import type { Citation, CitationResult } from './types';
 
 export const REGION_LAYER = 'dp-citation-regions';
 const SVG = 'http://www.w3.org/2000/svg';
@@ -36,6 +37,19 @@ function layerOf(el: HTMLElement, viewer: string): SVGSVGElement {
   return svg;
 }
 
+/** Fill, stroke and stroke width of each kind of shape: inactive, then active. */
+type Look = [fill: string, stroke: string, width: string];
+const LOOK: Record<RegionShape['kind'], [Look, Look]> = {
+  region: [
+    ['rgba(56,132,255,0.16)', 'rgba(36,104,230,0.85)', '1.5'],
+    ['rgba(56,132,255,0.3)', 'rgb(20,84,210)', '3'],
+  ],
+  page: [
+    ['none', 'rgba(36,104,230,0.55)', '2'],
+    ['none', 'rgb(20,84,210)', '4'],
+  ],
+};
+
 const fmt = (n: number) => String(Math.round(n * 1e6) / 1e6);
 
 /** Draw a viewer's region and page citations; pages not drawn are skipped (drawn again when they mount). */
@@ -61,6 +75,11 @@ export function paintRegions(viewer: string, pages: RegionPages, shapes: RegionS
       poly.setAttribute('points', turnPoints(s.points, rotation).map(fmt).join(' '));
       poly.setAttribute('class', `dp-citation-${s.kind}${s.active ? ` dp-citation-${s.kind}--active` : ''}`);
       poly.setAttribute('vector-effect', 'non-scaling-stroke');
+      // The look, as presentation attributes: any CSS rule for these classes overrides them.
+      const [fill, stroke, width] = LOOK[s.kind][s.active ? 1 : 0];
+      poly.setAttribute('fill', fill);
+      poly.setAttribute('stroke', stroke);
+      poly.setAttribute('stroke-width', width);
       poly.setAttribute('data-citation', s.id);
       frag.appendChild(poly);
       const mine = ids.get(s.id) ?? [];
@@ -72,6 +91,24 @@ export function paintRegions(viewer: string, pages: RegionPages, shapes: RegionS
   for (const old of layers.get(viewer) ?? []) if (!used.has(old)) old.remove();
   layers.set(viewer, used);
   drawn.set(viewer, ids);
+}
+
+/** A whole page, for outlining the pages of `pages` citations. */
+const WHOLE_PAGE = [0, 0, 1, 0, 1, 1, 0, 1];
+const SHOWN = new Set(['found', 'approximate', 'ambiguous']);
+
+/** Draw a viewer's found region citations and the pages of its `pages` citations. */
+export function paintCitationShapes(viewer: string, pages: RegionPages, list: Citation[], results: CitationResult[], active: string | undefined, rotation: number) {
+  const shapes: RegionShape[] = [];
+  list.forEach((c, i) => {
+    const r = results[i];
+    if (!r || !SHOWN.has(r.status) || !r.page) return;
+    const isActive = r.id === active;
+    if (r.region) shapes.push({ id: r.id, page: r.page - 1, points: r.region, kind: 'region', active: isActive });
+    else if (c.target.type === 'pages')
+      for (let p = r.page; p <= (r.pageEnd ?? r.page) && p <= pages.count; p++) shapes.push({ id: r.id, page: p - 1, points: WHOLE_PAGE, kind: 'page', active: isActive });
+  });
+  paintRegions(viewer, pages, shapes, rotation);
 }
 
 export function clearRegions(viewer: string) {

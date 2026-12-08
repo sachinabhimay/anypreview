@@ -1775,7 +1775,8 @@ img.dp-xl__drawing {
   }
 }
 
-/* Region citations and cited pages (C2, C1D): a layer on each page, in fractions of the page. */
+/* Region citations and cited pages (C2, C1D): a layer on each page; the shapes' fill and stroke
+   are presentation attributes (any rule for .dp-citation-region(--active) / .dp-citation-page(--active) wins). */
 .dp-citation-regions {
   position: absolute;
   inset: 0;
@@ -1786,39 +1787,13 @@ img.dp-xl__drawing {
   z-index: 4;
 }
 
-.dp-citation-region {
-  fill: rgba(56, 132, 255, 0.16);
-  stroke: rgba(36, 104, 230, 0.85);
-  stroke-width: 1.5px;
-}
-
-.dp-citation-region--active {
-  fill: rgba(56, 132, 255, 0.3);
-  stroke: rgb(20, 84, 210);
-  stroke-width: 3px;
-}
-
-.dp-citation-page {
-  fill: none;
-  stroke: rgba(36, 104, 230, 0.55);
-  stroke-width: 2px;
-}
-
-.dp-citation-page--active {
-  stroke: rgb(20, 84, 210);
-  stroke-width: 4px;
-}
-
 @media (forced-colors: active) {
-  .dp-citation-region,
-  .dp-citation-page {
+  .dp-citation-regions * {
     fill: none;
     stroke: Mark;
-    forced-color-adjust: none;
   }
 
-  .dp-citation-region--active,
-  .dp-citation-page--active {
+  .dp-citation-regions [class$='--active'] {
     stroke: Highlight;
   }
 }

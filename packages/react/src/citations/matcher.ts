@@ -5,7 +5,7 @@
  * that yield to the browser, so the page stays responsive. Loaded only by viewers with citations.
  */
 import { normalize, normalizeLong, type Normalized } from './normalize';
-import { resolveRegion, type RegionPages } from './region';
+import type { RegionPages } from './region';
 import { MAX_CITATIONS, MAX_QUOTE, type Citation, type CitationResult, type QuoteTarget } from './types';
 
 export interface MatchText {
@@ -319,9 +319,12 @@ export async function resolveCitations(list: Citation[], t: MatchText | undefine
         }
         break;
       }
-      case 'region':
+      case 'region': {
+        // Its own chunk (shared with the region layer): documents without regions never load it.
+        const { resolveRegion } = await import('./region');
         out.push(await resolveRegion(c.id, target, options.regions));
         break;
+      }
       default:
         // Cells and slides (C3) come later.
         out.push({ id: c.id, status: 'unsupported', reason: 'target' });
