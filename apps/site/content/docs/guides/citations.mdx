@@ -32,6 +32,79 @@ viewer.current?.citations.next(); // and prev(), in document order
 
 With the headless API the same calls are on `viewer.citations` (`list`, `results`, `active`, `set`, `goTo`, `next`, `prev`).
 
+## Citations panel
+
+Add `showCitations` and the side panel gets a **Citations** tab. It lists every citation with its label, the quoted text (or what it points at: "Area on page 2", "Pages 3–4"), the page it was found on and its status. Clicking an entry goes to it. The active citation is marked in the list and kept in view, whether it changed from the panel, a click in the document, the keyboard or your app's `goTo`.
+
+```tsx
+<DocViewer source={file} citations={citations} showCitations />
+```
+
+The tab opens when citations arrive, except on narrow viewers, where the panel would cover the document. Shown citations come first, in document order, then the ones that are not found or not supported, each with its reason. The panel is loaded on demand, so viewers without `showCitations` don't download it.
+
+<CitationsExample />
+
+In a layout of your own built on `useDocViewer`, `<DocViewerSidebar viewer={viewer} />` has the same tab, and `<DocViewerCitations viewer={viewer} />` is the list on its own.
+
+## Keyboard and screen readers
+
+| Key | Does |
+| --- | --- |
+| <kbd>]</kbd> | Next citation, in document order (wraps around) |
+| <kbd>[</kbd> | Previous citation |
+| <kbd>Tab</kbd> | Reaches each highlighted citation, in document order |
+| <kbd>Enter</kbd> | On a highlighted citation: calls `onCitationClick` |
+
+The bracket keys work while focus is in the viewer and not in a text field. They don't clash with the viewer's other keys (Page Up / Down, Home / End, <kbd>F3</kbd>, <kbd>Ctrl</kbd>/<kbd>⌘</kbd> shortcuts). On keyboard layouts where brackets need <kbd>AltGr</kbd> or <kbd>⌥</kbd>, rebind them, or turn them off, with the `shortcuts` prop:
+
+```tsx
+<DocViewer shortcuts={{ nextCitation: [{ key: 'F8' }], previousCitation: [{ key: 'F8', shift: true }] }} … />
+```
+
+Highlights can't take focus themselves, so each shown citation gets an invisible button over its first highlight, box or page. Tab moves through them in document order. Focusing one goes to its citation and shows a focus ring around it; the screen reader reads its name, "Citation 2 of 5: [2]". When the bracket keys are pressed in the document, focus moves to the citation, so Tab and Enter carry on from there.
+
+Whenever a citation becomes active (from the panel, the keys or `goTo`), a polite live region says where it is and what it quotes: "Citation 2 of 5: [2]. “Pages are re-rendered…”". A citation that is not shown says why instead: "[4]. Scanned pages are read with OCR.: Not found". The numbers count the shown citations, which are the ones `next()` and `prev()` step through.
+
+All of the panel's and the announcements' text is in the `messages` catalogue (`citationsTab`, `citationPosition`, `citationStatus`, `citationTarget`, `citationAlsoOn`, `nextCitation`, `previousCitation`, `noCitations`), so it can be translated like the rest of the viewer.
+
+## Your own list: `useCitations`
+
+For an answer pane or list of your own, `useCitations(viewer)` gives the panel's state and actions. Its entries come in the panel's order, with their status in words:
+
+```tsx
+import { useCitations, type DocViewerController } from '@anypreview/react';
+
+function Sources({ viewer }: { viewer: DocViewerController }) {
+  const { entries, active, count, next, prev, goTo } = useCitations(viewer);
+  return (
+    <>
+      <p>{active?.place ? `${active.place.n} of ${count}` : `${count} found`}</p>
+      <button onClick={prev}>Previous</button>
+      <button onClick={next}>Next</button>
+      <ol>
+        {entries.map((e) => (
+          <li key={e.citation.id}>
+            <button aria-current={e.active || undefined} onClick={() => goTo(e.citation.id)}>
+              {e.citation.label} {e.text} — {e.statusText} {e.alsoOn}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `entries` | One per citation: `citation`, `result`, `shown`, `place` (`{ n, count }`, shown ones only), `active`, `text` (the quote or a description of the place), `statusText`, `alsoOn` ("Also on pages 3, 5"), `name` ("Citation 2 of 5: [2]") |
+| `active` | The active citation's entry |
+| `count` | How many citations are shown |
+| `pending` | Some citations are still being looked for |
+| `goTo`, `next`, `prev`, `set` | The controller's citation actions |
+
+Every string is plain text from the citation or the viewer's messages: render it as text, never as HTML.
+
 ## Targets
 
 | Target | What it points at |
@@ -122,4 +195,4 @@ Regions and cited pages are SVG shapes in a layer on each page. Style them with:
 
 ## Formats
 
-Quotes and character offsets work in PDF, Word, ODT, RTF, Markdown, text and code today; regions in PDF, Word and PowerPoint pages, pictures and TIFF. Other formats with text resolve quotes too; their checks, the cell and slide targets, a citations side panel, and keyboard and screen-reader access to highlights are on the [roadmap](https://github.com/sachinabhimay/anypreview/blob/main/docs/specs/citations.spec.md).
+Quotes and character offsets work in PDF, Word, ODT, RTF, Markdown, text and code today; regions in PDF, Word and PowerPoint pages, pictures and TIFF. Other formats with text resolve quotes too; their checks and the cell and slide targets are on the [roadmap](https://github.com/sachinabhimay/anypreview/blob/main/docs/specs/citations.spec.md).

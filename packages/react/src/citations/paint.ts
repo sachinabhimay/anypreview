@@ -45,7 +45,7 @@ const OVERLAY = 'dp-citations-overlay';
 /** Is the node in a citation layer (the text fallback, or the region layer of a page)? */
 export function isOverlayNode(node: Node): boolean {
   const el = node instanceof Element ? node : node.parentElement;
-  return !!el?.closest(`.${OVERLAY}, .dp-citation-regions`);
+  return !!el?.closest(`.${OVERLAY}, .dp-citation-regions, .dp-citation-marks`);
 }
 
 function drawOverlay(body: HTMLElement, others: Range[], active: Range[]) {

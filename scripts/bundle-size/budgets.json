@@ -5,6 +5,10 @@
       "gzip": 127400,
       "brotli": 111100
     },
+    "citationspanel": {
+      "gzip": 1900,
+      "brotli": 1800
+    },
     "code": {
       "gzip": 125900,
       "brotli": 110600
@@ -44,6 +48,10 @@
     "markdown": {
       "gzip": 123500,
       "brotli": 108400
+    },
+    "marks": {
+      "gzip": 1500,
+      "brotli": 1400
     },
     "matcher": {
       "gzip": 3600,

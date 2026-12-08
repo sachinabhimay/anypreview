@@ -4,7 +4,7 @@ import type { SidebarTab } from '../Sidebar';
 
 export function useSidebarState(defaultSidebar: boolean | SidebarTab) {
   const [open, setOpen] = useState(!!defaultSidebar);
-  const [tab, setTab] = useState<SidebarTab>(defaultSidebar === 'outline' ? 'outline' : 'pages');
+  const [tab, setTab] = useState<SidebarTab>(typeof defaultSidebar === 'string' ? defaultSidebar : 'pages');
   const toggle = useCallback((next?: boolean, nextTab?: SidebarTab) => {
     setOpen((o) => next ?? !o);
     if (nextTab) setTab(nextTab);

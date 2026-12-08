@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { OutlineItem, ThumbnailProvider } from './types';
 import { onTabKeyDown } from './a11y';
 import { useI18n, type PageKind } from './messages';
 
-export type SidebarTab = 'pages' | 'outline';
+export type SidebarTab = 'pages' | 'outline' | 'citations';
 
 const THUMB_WIDTH = 136;
 
@@ -16,18 +16,22 @@ export interface SidebarProps {
   pageLabel: 'page' | 'slide' | 'sheet';
   onGoTo: (page: number) => void;
   onOutline: (item: OutlineItem) => void;
+  /** The Citations tab's content, when the panel has one. */
+  citations?: ReactNode;
 }
 
-export function Sidebar({ tab, onTab, thumbnails, outline, currentPage, pageLabel, onGoTo, onOutline }: SidebarProps) {
+export function Sidebar({ tab, onTab, thumbnails, outline, currentPage, pageLabel, onGoTo, onOutline, citations }: SidebarProps) {
   const { m } = useI18n();
   const hasOutline = !!outline?.length;
   const tabs: Array<[SidebarTab, string]> = [];
   if (thumbnails) tabs.push(['pages', m.pagesTab(pageLabel)]);
   if (hasOutline) tabs.push(['outline', m.outlineTab]);
-  const shown: SidebarTab = tab === 'outline' && hasOutline ? 'outline' : thumbnails ? 'pages' : 'outline';
+  if (citations) tabs.push(['citations', m.citationsTab]);
+  const shown: SidebarTab =
+    tab === 'citations' && citations ? 'citations' : tab === 'outline' && hasOutline ? 'outline' : thumbnails ? 'pages' : hasOutline || !citations ? 'outline' : 'citations';
 
   return (
-    <aside className="dp-sidebar" aria-label={m.sideNavigation} data-search-skip>
+    <aside className="dp-sidebar" aria-label={m.sideNavigation} data-search-skip data-tab={shown}>
       {tabs.length > 1 && (
         <div className="dp-segmented dp-sidebar__tabs" role="tablist" aria-label={m.sidePanelTabs}>
           {tabs.map(([id, label]) => (
@@ -37,7 +41,9 @@ export function Sidebar({ tab, onTab, thumbnails, outline, currentPage, pageLabe
           ))}
         </div>
       )}
-      {shown === 'pages' && thumbnails ? (
+      {shown === 'citations' ? (
+        citations
+      ) : shown === 'pages' && thumbnails ? (
         <ThumbnailList provider={thumbnails} current={currentPage} label={pageLabel} onGoTo={onGoTo} />
       ) : (
         <OutlineTree items={outline ?? []} currentPage={currentPage} onSelect={onOutline} />

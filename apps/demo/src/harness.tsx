@@ -2,7 +2,7 @@
 //   /harness.html?file=/corpus/poi/sample.docx&theme=light&toolbar=0[&password=...][&remember=1][&lang=pseudo|pseudo-rtl][&locale=ar]
 //   [&ui=custom][&slot=toolbar][&toolbar=custom][&links=intercept][&workers=0|broken]
 //   [&edit=1|lines][&mode=edit][&save=ok|fail|download][&autosave=debounced|immediate][&leave=1][&drafts=idb][&docid=…]
-//   Citations: window.__cite drives the viewer's citations and records its events.
+//   Citations: window.__cite drives the viewer's citations and records its events; [&cite=panel] shows the Citations panel.
 import { createRoot } from 'react-dom/client';
 import '@anypreview/react/styles.css';
 import '@anypreview/react/office-fonts';
@@ -82,6 +82,7 @@ createRoot(document.getElementById('root')!).render(
   <Viewer
     ref={viewerRef}
     {...citationProps}
+    showCitations={params.get('cite') === 'panel'}
     source={file}
     theme={theme}
     password={params.get('password') ?? undefined}
