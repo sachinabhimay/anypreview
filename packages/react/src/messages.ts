@@ -78,6 +78,18 @@ export interface Messages {
   insertColumnLeft: string;
   insertColumnRight: string;
   deleteColumns: string;
+  insertRowsAbove: (n: number) => string;
+  insertRowsBelow: (n: number) => string;
+  insertColumnsLeft: (n: number) => string;
+  insertColumnsRight: (n: number) => string;
+  deleteRowsCount: (n: number) => string;
+  deleteColumnsCount: (n: number) => string;
+  hideRows: (n: number) => string;
+  hideColumns: (n: number) => string;
+  unhideRows: string;
+  unhideColumns: string;
+  rowActions: string;
+  columnActions: string;
   cellEditor: (address: string) => string;
   tableGrid: string;
   formulaBar: (address: string) => string;
@@ -337,6 +349,18 @@ export const en: Messages = {
   insertColumnLeft: 'Insert column left',
   insertColumnRight: 'Insert column right',
   deleteColumns: 'Delete columns',
+  insertRowsAbove: (n) => (n === 1 ? 'Insert 1 row above' : `Insert ${n} rows above`),
+  insertRowsBelow: (n) => (n === 1 ? 'Insert 1 row below' : `Insert ${n} rows below`),
+  insertColumnsLeft: (n) => (n === 1 ? 'Insert 1 column left' : `Insert ${n} columns left`),
+  insertColumnsRight: (n) => (n === 1 ? 'Insert 1 column right' : `Insert ${n} columns right`),
+  deleteRowsCount: (n) => (n === 1 ? 'Delete row' : `Delete ${n} rows`),
+  deleteColumnsCount: (n) => (n === 1 ? 'Delete column' : `Delete ${n} columns`),
+  hideRows: (n) => (n === 1 ? 'Hide row' : `Hide ${n} rows`),
+  hideColumns: (n) => (n === 1 ? 'Hide column' : `Hide ${n} columns`),
+  unhideRows: 'Unhide rows',
+  unhideColumns: 'Unhide columns',
+  rowActions: 'Row actions',
+  columnActions: 'Column actions',
   cellEditor: (address) => `Cell ${address}`,
   tableGrid: 'Table',
   formulaBar: (address) => `Formula bar, ${address}`,
