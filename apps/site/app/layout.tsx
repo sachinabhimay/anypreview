@@ -33,7 +33,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/' },
   // Google Search Console ownership check for anypreview.pages.dev (HTML tag method: a pages.dev
   // subdomain has no DNS of its own for a TXT record). Keep it while the property is verified.
-  verification: { google: 'yXexmOuBK30VCiNc9MpQskYgSh39fobddui6RW18--g' },
+  verification: { google: 'oxBf5pslGOQi5Vmu20i0ED32xhZ9olxVtM7LgmY3QCw' },
 };
 
 export const viewport: Viewport = {
