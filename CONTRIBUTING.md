@@ -47,14 +47,14 @@ By contributing you agree that your contributions are licensed under the MIT lic
 
 Screenshot baselines are kept per browser and per OS, and CI compares against the Linux ones in `tests/visual/__screenshots__/<browser>/linux/`. When a change alters the rendering on purpose, let CI write them:
 
-1. Push your branch (a branch of this repository: the workflow cannot push to forks, so contributors from forks ask a maintainer, or use `npm run test:docker:update`).
-2. Run the **Update screenshots** workflow from the Actions tab, or with the GitHub CLI:
+1. Push your branch (a branch of this repository: the workflow cannot push to forks, so contributors from forks ask a maintainer, or use `npm run test:docker:update`). The branch needs the workflow file, so merge `main` first if it is older than the workflow.
+2. Run the **Update screenshots** workflow **on your branch**: in the Actions tab, pick your branch under "Use workflow from", or with the GitHub CLI:
 
    ```bash
-   gh workflow run update-screenshots.yml -f branch=my-branch -f specs="tests/visual/docx.spec.ts" -f browsers="chromium webkit"
+   gh workflow run update-screenshots.yml --ref my-branch -f specs="tests/visual/docx.spec.ts" -f browsers="chromium webkit"
    ```
 
    `specs` (spec files or filters) and `browsers` are optional; the default is every spec in all three browsers. Add `-f dry_run=true` to see the commit in the run summary without pushing it.
 3. It runs `playwright test --update-snapshots=changed` in the same Playwright container CI uses (the version in the branch's `package-lock.json`), commits only the changed or new `linux/*.png` files to your branch as "Update Linux screenshot baselines (…)", and starts CI on the branch. Pull, then look at the new images in the pull request before merging.
 
-It refuses `main`, the default branch and protected branches, and pushes fast-forward only: if you push while it runs, it pushes nothing, so run it again. If a test fails for another reason than a screenshot, nothing is committed; the Playwright report is attached to the run.
+Running on the branch keeps its code out of `main`'s cache scope. It refuses `main`, the default branch, protected branches and tags, and pushes fast-forward only: if you push while it runs, it pushes nothing, so run it again. If a test fails for another reason than a screenshot, nothing is committed; the Playwright report is attached to the run.

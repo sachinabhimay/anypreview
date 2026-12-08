@@ -45,7 +45,8 @@ function runStep(step, env, cwd) {
   return { status: r.status, log: r.stdout + r.stderr, outputs, temp };
 }
 
-const inputs = (over) => runStep('inputs', { BRANCH: 'feature/x', SPECS: '', BROWSERS: 'chromium firefox webkit', DEFAULT_BRANCH: 'main', ...over });
+// BRANCH and REF_TYPE are github.ref_name and github.ref_type: the run is started on the branch.
+const inputs = (over) => runStep('inputs', { BRANCH: 'feature/x', REF_TYPE: 'branch', SPECS: '', BROWSERS: 'chromium firefox webkit', DEFAULT_BRANCH: 'main', ...over });
 
 test('inputs: a branch, specs and browsers are accepted and normalised', () => {
   const r = inputs({ SPECS: '  tests/visual/docx.spec.ts   pdf ', BROWSERS: 'webkit, chromium,webkit' });
@@ -61,6 +62,12 @@ test('inputs: main, the default branch and odd branch names are refused', () => 
     assert.notEqual(r.status, 0, `accepted branch '${BRANCH}'`);
     assert.match(r.log, /::error::/);
   }
+});
+
+test('inputs: a run started on a tag is refused', () => {
+  const r = inputs({ BRANCH: 'v1.0.0', REF_TYPE: 'tag' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.log, /Run it on a branch/);
 });
 
 test('inputs: options, shell syntax and unknown browsers are refused', () => {

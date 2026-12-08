@@ -4,6 +4,10 @@ name: Update screenshots
 # and commits the changed ones (tests/visual/__screenshots__/<browser>/linux/*.png) back to that
 # branch, so intentional visual changes need no local Docker.
 #
+# Run it ON the branch to update (the Actions tab's branch picker, or
+# `gh workflow run update-screenshots.yml --ref <branch>`). The run then belongs to that branch: its
+# cache scope is the branch's, so the branch's code never runs with main's cache scope.
+#
 # How it keeps the write token away from the branch's code:
 #   prepare    checks the inputs and the branch (read-only token, runs nothing from the branch)
 #   snapshots  runs the branch's tests and uploads the changed PNGs (read-only token)
@@ -16,10 +20,6 @@ name: Update screenshots
 on:
   workflow_dispatch:
     inputs:
-      branch:
-        description: 'Branch to update (a branch of this repository; never main)'
-        type: string
-        required: true
       specs:
         description: 'Optional: spec files or filters, space-separated (e.g. tests/visual/docx.spec.ts); empty for all'
         type: string
@@ -36,7 +36,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: update-screenshots-${{ inputs.branch }}
+  group: update-screenshots-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -47,7 +47,6 @@ jobs:
     permissions:
       contents: read # read the branch
     outputs:
-      sha: ${{ steps.branch.outputs.sha }}
       browsers: ${{ steps.inputs.outputs.browsers }}
       specs: ${{ steps.inputs.outputs.specs }}
       image: ${{ steps.image.outputs.image }}
@@ -55,12 +54,14 @@ jobs:
       - id: inputs
         name: Check the inputs
         env:
-          BRANCH: ${{ inputs.branch }}
+          BRANCH: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
           SPECS: ${{ inputs.specs }}
           BROWSERS: ${{ inputs.browsers }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           fail() { echo "::error::$1"; exit 1; }
+          [ "$REF_TYPE" = branch ] || fail "Run it on a branch (it was started on a $REF_TYPE)."
           # A plain branch name: no refs/ prefix, nothing a shell or git could read as an option.
           [[ "$BRANCH" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$ ]] || fail "Not a branch name: '$BRANCH'"
           git check-ref-format --branch "$BRANCH" >/dev/null || fail "Not a branch name: '$BRANCH'"
@@ -78,24 +79,20 @@ jobs:
           [ "${#list[@]}" -gt 0 ] || fail "No browser chosen."
           echo "browsers=$(printf '%s\n' "${list[@]}" | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
           echo "specs=${specs[*]}" >> "$GITHUB_OUTPUT"
-      - id: branch
-        name: The branch exists here and is not protected
+      - name: The branch is not protected
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ inputs.branch }}
+          BRANCH: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
           fail() { echo "::error::$1"; exit 1; }
-          info=$(gh api "repos/$REPO/branches/$(jq -rn --arg b "$BRANCH" '$b|@uri')" --jq '[.commit.sha, .protected] | @tsv') ||
-            fail "No branch '$BRANCH' in $REPO (branches of forks cannot be updated: push it here, or update the baselines locally)."
-          read -r sha protected <<<"$info"
+          protected=$(gh api "repos/$REPO/branches/$(jq -rn --arg b "$BRANCH" '$b|@uri')" --jq '.protected') ||
+            fail "Cannot read the branch '$BRANCH' in $REPO."
           [ "$protected" = false ] || fail "Refusing to push to the protected branch '$BRANCH'."
-          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || fail "Unexpected commit id '$sha'."
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "Branch $BRANCH at $sha" >> "$GITHUB_STEP_SUMMARY"
+          echo "Branch $BRANCH at $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      # The commit the run was started on (github.sha), as in every job below.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ steps.branch.outputs.sha }}
           persist-credentials: false
           sparse-checkout: |
             package-lock.json
@@ -133,7 +130,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.prepare.outputs.sha }}
           persist-credentials: false
       - run: npm ci
       # Restore only: this job runs the branch's code, which must not write caches other branches restore.
@@ -199,7 +195,6 @@ jobs:
       # The tested commit. Its files are only read and committed here, never run.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.prepare.outputs.sha }}
           # The token is handed to the push step alone.
           persist-credentials: false
       - name: Download the changed baselines
@@ -236,8 +231,8 @@ jobs:
           done < <(find "$src" -type f -print0 | sort -z)
       - name: Commit
         env:
-          BRANCH: ${{ inputs.branch }}
-          SHA: ${{ needs.prepare.outputs.sha }}
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           BROWSERS: ${{ needs.prepare.outputs.browsers }}
           SPECS: ${{ needs.prepare.outputs.specs }}
@@ -264,8 +259,8 @@ jobs:
         id: push
         if: ${{ !inputs.dry_run }}
         env:
-          BRANCH: ${{ inputs.branch }}
-          SHA: ${{ needs.prepare.outputs.sha }}
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
           TOKEN: ${{ github.token }}
           SERVER: ${{ github.server_url }}
         run: |
@@ -291,7 +286,7 @@ jobs:
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ inputs.branch }}
+          BRANCH: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
           gh workflow run ci.yml --repo "$REPO" --ref "$BRANCH"
