@@ -14,10 +14,12 @@ const GROUPS = {
   slides: () => import('./parsers/pptx-parsers').then((m): Group => ({ parsers: m.slideParsers })),
   csv: () => import('./parsers/csv-parsers').then((m): Group => ({ parsers: m.csvParsers })),
   json: () => import('./parsers/json-parsers').then((m): Group => ({ parsers: m.jsonParsers })),
+  // extractText only: loaded the first time it is called.
+  extract: () => import('./parsers/extract-parsers').then((m): Group => ({ parsers: m.extractParsers })),
 };
 type GroupName = keyof typeof GROUPS;
 
-const GROUP_OF: Record<ParseKind, GroupName> = { docx: 'word', odt: 'word', rtf: 'word', xlsx: 'sheet', ods: 'sheet', pptx: 'slides', odp: 'slides', csv: 'csv', json: 'json' };
+const GROUP_OF: Record<ParseKind, GroupName> = { docx: 'word', odt: 'word', rtf: 'word', xlsx: 'sheet', ods: 'sheet', pptx: 'slides', odp: 'slides', csv: 'csv', json: 'json', extract: 'extract' };
 
 const loaded = new Map<GroupName, Group>();
 const loading = new Map<GroupName, Promise<Group>>();

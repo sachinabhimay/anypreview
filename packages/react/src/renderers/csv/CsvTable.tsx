@@ -111,11 +111,10 @@ export function CsvTable({ header, body, cols, onInfo, grid, handle }: CsvTableP
     onInfo?.({
       searchIndex: {
         units: blockCount,
-        // Cells are blocks in the DOM, so each one is its own line of text (row number first).
+        // Cells are blocks in the DOM, so each one is its own line of text (row numbers are not searched).
         text: (b) => {
           let out = '';
           for (let r = b * BLOCK_ROWS; r < b * BLOCK_ROWS + rowsIn(b); r++) {
-            out += `${r + 1}\n`;
             for (let c = 0; c < cols; c++) if (body[r]![c]) out += `${body[r]![c]}\n`;
           }
           return out;
@@ -128,7 +127,7 @@ export function CsvTable({ header, body, cols, onInfo, grid, handle }: CsvTableP
 
   const row = (r: number) => (
     <tr key={r} aria-rowindex={grid ? r + 2 : undefined}>
-      <th scope="row" className="dp-table__rownum">
+      <th scope="row" className="dp-table__rownum" data-search-skip>
         {r + 1}
       </th>
       {Array.from({ length: cols }, (_, c) => {
@@ -169,7 +168,8 @@ export function CsvTable({ header, body, cols, onInfo, grid, handle }: CsvTableP
           <tr aria-rowindex={grid ? 1 : undefined}>
             <td className="dp-table__corner" />
             {Array.from({ length: cols }, (_, c) => (
-              <th key={c} scope="col">
+              // Without a header row the columns are named A, B, C…: names, not data.
+              <th key={c} scope="col" data-search-skip={header ? undefined : true}>
                 {header ? header[c] ?? '' : columnName(c)}
               </th>
             ))}

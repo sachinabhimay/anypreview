@@ -175,7 +175,8 @@ export function ChartView({ chart, width, height, label }: ChartViewProps) {
   const content = useMemo(() => renderChart(chart, width, height), [chart, width, height]);
   const { m } = useI18n();
   return (
-    <svg className="dp-chart" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label ?? chart.title?.text ?? m.chart} style={{ display: 'block', overflow: 'hidden' }}>
+    // Labels and axis numbers are drawn one by one with no reading order: search leaves them out.
+    <svg className="dp-chart" data-search-skip width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label ?? chart.title?.text ?? m.chart} style={{ display: 'block', overflow: 'hidden' }}>
       {content}
     </svg>
   );
