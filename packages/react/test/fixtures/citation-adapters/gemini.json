@@ -1,0 +1,29 @@
+{
+  "candidates": [
+    {
+      "content": { "role": "model", "parts": [{ "text": "Le chiffre d’affaires a progressé de 12 % 📈. Hiring starts in March." }] },
+      "finishReason": "STOP",
+      "groundingMetadata": {
+        "retrievalQueries": ["croissance du chiffre d'affaires"],
+        "groundingChunks": [
+          {
+            "retrievedContext": {
+              "uri": "gs://fixture-bucket/report.pdf",
+              "title": "report.pdf",
+              "text": "Revenue grew by 12 percent in the third quarter, driven by strong subscription sales.",
+              "ragChunk": { "text": "Revenue grew by 12 percent in the third quarter, driven by strong subscription sales.", "pageSpan": { "firstPage": 1, "lastPage": 2 } }
+            }
+          },
+          { "retrievedContext": { "uri": "gs://fixture-bucket/memo.txt", "title": "memo.txt", "text": "Hiring starts in March." } },
+          { "web": { "uri": "https://example.com/press", "title": "example.com" } },
+          { "retrievedContext": { "uri": "gs://fixture-bucket/report.pdf", "title": "report.pdf" } }
+        ],
+        "groundingSupports": [
+          { "segment": { "endIndex": 50 }, "groundingChunkIndices": [0], "confidenceScores": [0.93] },
+          { "segment": { "startIndex": 51, "endIndex": 74, "text": "Hiring starts in March." }, "groundingChunkIndices": [1, 2, 7], "confidenceScores": [0.88, 0.4, 0.1] },
+          { "segment": { "startIndex": 0, "endIndex": 50, "text": "Le chiffre d’affaires a progressé de 12 % 📈." }, "groundingChunkIndices": [0, 3], "confidenceScores": [0.9, 0.2] }
+        ]
+      }
+    }
+  ]
+}

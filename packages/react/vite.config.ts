@@ -43,7 +43,7 @@ function portableWorkerUrls(): Plugin {
 export default defineConfig({
   plugins: [react(), portableWorkerUrls()],
   build: {
-    lib: { entry: { index: 'src/index.ts', 'office-fonts': 'src/office-fonts.ts', 'drafts-indexeddb': 'src/drafts-indexeddb.ts' }, formats: ['es'] },
+    lib: { entry: { index: 'src/index.ts', 'office-fonts': 'src/office-fonts.ts', 'drafts-indexeddb': 'src/drafts-indexeddb.ts', citations: 'src/citations/adapters/index.ts' }, formats: ['es'] },
     rollupOptions: { external },
     sourcemap: true,
   },

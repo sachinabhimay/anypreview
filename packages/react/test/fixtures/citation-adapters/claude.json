@@ -1,0 +1,72 @@
+{
+  "id": "msg_01FixtureNotARealMessage00",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "stop_reason": "end_turn",
+  "content": [
+    { "type": "text", "text": "According to the report, " },
+    {
+      "type": "text",
+      "text": "revenue grew by 12 percent in the third quarter",
+      "citations": [
+        {
+          "type": "page_location",
+          "cited_text": "Revenue grew by 12 percent in the third quarter, driven by strong subscription sales.",
+          "document_index": 0,
+          "document_title": "Quarterly report",
+          "start_page_number": 2,
+          "end_page_number": 3
+        }
+      ]
+    },
+    { "type": "text", "text": ". " },
+    {
+      "type": "text",
+      "text": "The appendix covers three pages of tables",
+      "citations": [
+        { "type": "page_location", "cited_text": "", "document_index": 0, "document_title": "Quarterly report", "start_page_number": 7, "end_page_number": 10 }
+      ]
+    },
+    { "type": "text", "text": ". The memo agrees: " },
+    {
+      "type": "text",
+      "text": "the hiring plan was approved",
+      "citations": [
+        {
+          "type": "char_location",
+          "cited_text": "The board approved a new hiring plan for the engineering team next year.",
+          "document_index": 1,
+          "document_title": "Board memo",
+          "start_char_index": 17,
+          "end_char_index": 89
+        },
+        {
+          "type": "content_block_location",
+          "cited_text": "Hiring starts in March.",
+          "document_index": 2,
+          "document_title": "Minutes",
+          "start_block_index": 3,
+          "end_block_index": 5
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "text": " and later confirmed",
+      "citations": [
+        {
+          "type": "search_result_location",
+          "cited_text": "Confirmed at the April meeting.",
+          "search_result_index": 0,
+          "source": "https://intranet.example/minutes/april",
+          "title": "April minutes",
+          "start_block_index": 0,
+          "end_block_index": 1
+        },
+        { "type": "page_location", "cited_text": "Totals", "document_index": 0, "document_title": "Quarterly report", "start_page_number": 0, "end_page_number": 1 }
+      ]
+    }
+  ],
+  "usage": { "input_tokens": 5120, "output_tokens": 96 }
+}

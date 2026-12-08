@@ -69,6 +69,11 @@
       "types": "./dist/drafts-indexeddb.d.ts",
       "import": "./dist/drafts-indexeddb.js"
     },
+    "./citations": {
+      "@anypreview/source": "./src/citations/adapters/index.ts",
+      "types": "./dist/citations/adapters/index.d.ts",
+      "import": "./dist/citations.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
