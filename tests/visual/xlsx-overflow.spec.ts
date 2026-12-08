@@ -309,7 +309,7 @@ test.describe('the titles sample (acceptance 1)', () => {
   test('a click on a cell under overflowing text selects that cell', async ({ page }) => {
     const e3 = await edges(page, 'E3');
     await page.mouse.click(e3.left + 10, (e3.top + e3.bottom) / 2);
-    await expect(page.locator('.dp-xl__ref')).toHaveText('E3');
+    await expect(page.getByRole('combobox', { name: 'Name box' })).toHaveValue('E3');
     await expect(cell(page, 'E3')).toHaveClass(/dp-xl__sel/);
   });
 });
