@@ -1058,24 +1058,20 @@
   overflow: visible;
 }
 
-.dp-xl__grid td.dp-xl__spillhost:not([style*='sticky']) {
-  position: relative;
-}
-
+/* In the flow (so it sizes the row) but clipped at its sides only; clip-path, unlike overflow,
+   keeps the text's baseline. Positioned, so it draws above empty neighbours' fills. */
 .dp-xl__spillbox {
-  position: absolute;
-  top: 0;
-  bottom: 0;
+  position: relative;
   z-index: 1;
-  overflow: hidden;
+  display: inline-block;
+  clip-path: inset(-100vh 0);
+  text-align: start;
   pointer-events: none;
 }
 
 .dp-xl__spilltext {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  display: flex;
+  position: relative;
+  display: inline-block;
   white-space: pre;
 }
 

@@ -958,19 +958,16 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
     const padRight = style.align.horizontal === 'right' ? indent : 3;
     const rtl = sheet.rightToLeft;
     const at = textAnchor(s, colLefts, rtl ? { left: padRight, right: padLeft } : { left: padLeft, right: padRight });
-    const start = rtl ? 'right' : 'left';
-    const end = rtl ? 'left' : 'right';
-    const v = style.align.vertical;
-    const textCss: CSSProperties = {
-      alignItems: v === 'top' ? 'flex-start' : v === 'center' ? 'center' : 'flex-end',
-      ...(at.center !== undefined
-        ? { [start]: at.center, transform: `translateX(${rtl ? 50 : -50}%)` }
-        : at.left !== undefined
-          ? { [start]: at.left }
-          : { [end]: at.right }),
-    };
-    // A copy drawn from another cell (the owner is not mounted) carries the owner's font.
-    const boxCss: CSSProperties = { [start]: colLefts[s.a]! - colLefts[host]!, width: colLefts[s.b + 1]! - colLefts[s.a]! };
+    // The box and its text stay in the flow, so a tall overflowing text (a big rich-text run, say)
+    // still sizes its row. The host cell has no horizontal padding; the box starts at the column
+    // where the overflow starts (a negative margin) and takes no room on the line itself, so two
+    // boxes in one cell each start at the cell's edge. Offsets are along the line: mirrored in
+    // right-to-left sheets.
+    const width = colLefts[s.b + 1]! - colLefts[s.a]!;
+    const shift = colLefts[s.a]! - colLefts[host]!;
+    const [x, k] = at.center !== undefined ? [at.center, 50] : at.left !== undefined ? [at.left, 0] : [width - at.right!, 100];
+    const textCss: CSSProperties = { [rtl ? 'right' : 'left']: x, transform: k ? `translateX(${rtl ? k : -k}%)` : undefined };
+    const boxCss: CSSProperties = { width, marginInlineStart: shift, marginInlineEnd: -(width + shift) };
     if (copy) {
       const own = styleCss[si] ?? {};
       for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'textDecoration', 'textDecorationStyle', 'color'] as const) if (own[k] !== undefined) (boxCss as Record<string, unknown>)[k] = own[k];
@@ -1193,6 +1190,13 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                   const text = cf?.text ?? cell?.text ?? '';
                   const spill = text && !span && cell?.type === 'string' ? spillAt(overflow, r, ci) : undefined;
                   const guests = hosted.get(ci);
+                  if (spill || guests) {
+                    // The overflow box places itself from the cell's edge (see spillBox).
+                    css.paddingLeft = 0;
+                    css.paddingRight = 0;
+                    css.textAlign = 'start';
+                    if (!spill && guests) css.verticalAlign = styleCss[styleOf(r, layout.cols[guests[0]!.owner]!, cellOfSheet(r, layout.cols[guests[0]!.owner]!))]?.verticalAlign;
+                  }
 
                   const top = stickyTop.get(r);
                   const left = stickyLeft.get(c);

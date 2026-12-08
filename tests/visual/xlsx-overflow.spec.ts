@@ -142,6 +142,17 @@ test.describe('direction', () => {
     near(g.text.top, (await edges(page, 'B2')).top, 3);
   });
 
+  test('overflowing text still sizes its row, as text that fits does', async ({ page }) => {
+    // B2 overflows (narrow column); B4 is the same text in a column wide enough to hold it.
+    await open(page, (s) => s.set('B2', LONG, { size: 24 }).set('E4', LONG, { size: 24 }).width('E', 140));
+    await mustSpill(page, 'B2');
+    await expect(spill(page, 'E4')).toHaveCount(0);
+    const spilled = await edges(page, 'B2');
+    const fits = await edges(page, 'E4');
+    near(spilled.bottom - spilled.top, fits.bottom - fits.top, 1);
+    expect(spilled.bottom - spilled.top).toBeGreaterThan(30);
+  });
+
   test('bottom-aligned overflow (the default) sits at the bottom of the row', async ({ page }) => {
     await open(page, (s) => s.set('B2', LONG).height(2, 40));
     const g = await mustSpill(page, 'B2');
