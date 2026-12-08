@@ -17,6 +17,11 @@
 //                  workers: what opening that kind of file adds
 //   <format>+<x>   a lazy chunk of ours that a renderer loads on demand (editing, for example),
 //                  minus base and that renderer
+//   <name>.worker  a worker that several formats share (the parse worker), counted once here and
+//                  not in each format; it only loads for large files
+//
+// A renderer's parsers are a chunk of their own, `<format>-parsers`, which the registry loads
+// together with the renderer (see packages/react/src/parser-loaders.ts); they count in <format>.
 //
 // Each file is compressed on its own (each is a separate request) with gzip level 9 and brotli
 // quality 11, and the sizes are added up. Dynamic imports into third-party packages (Shiki's
@@ -122,6 +127,23 @@ function measure(manifest) {
       for (const d of manifest[k]?.dynamicImports ?? []) if (ours(d) && !parentFiles.has(manifest[d].file)) extras.add(d);
     }
     for (const x of [...extras].sort()) units.push({ name: `${formatName(r)}+${chunkName(x)}`, files: subtract(closure(x), parentFiles) });
+  }
+
+  // Parser chunks belong to the renderer that loads them.
+  for (const p of units.filter((u) => u.name.endsWith('-parsers'))) {
+    const owner = units.find((u) => u.name === p.name.slice(0, -'-parsers'.length));
+    if (!owner) throw new Error(`${p.name}: no renderer unit named ${p.name.slice(0, -'-parsers'.length)}`);
+    for (const f of p.files) owner.files.add(f);
+    units.splice(units.indexOf(p), 1);
+  }
+  // A worker that several formats start is its own unit.
+  const isWorker = (f) => /\.worker-[\w-]+\.js$/.test(f);
+  const workerUsers = new Map();
+  for (const u of units) for (const f of u.files) if (u.name !== 'base' && isWorker(f)) workerUsers.set(f, [...(workerUsers.get(f) ?? []), u]);
+  for (const [f, users] of [...workerUsers].sort(([a], [b]) => a.localeCompare(b))) {
+    if (users.length < 2) continue;
+    for (const u of users) u.files.delete(f);
+    units.push({ name: f.split('/').pop().replace(/\.worker-.*$/, '.worker'), files: new Set([f]) });
   }
 
   for (const u of units) {
