@@ -9,9 +9,9 @@ Editing is being added format by format (see the [plan](https://github.com/sachi
 | --- | --- |
 | PDF | Annotations (highlight, text, drawing, image), signatures and form fields. Saved as an incremental update. |
 | CSV, TSV | Cells, rows and columns. Saved in the file's own style; untouched rows are kept byte for byte. |
-| Excel (XLSX) | Cell values and formulas, with the formula bar. Only the edited cells change in the saved file. |
+| Excel (XLSX) | Cell values and formulas, with the formula bar; inserting, deleting, hiding and unhiding rows and columns. Only the parts that change are rewritten in the saved file. |
 | Word (DOCX) | Text inside paragraphs, keeping each run's formatting; splitting and joining paragraphs; bold, italic and underline. Only the edited paragraphs change in the saved file. |
-| Others | Coming: Excel rows, columns and formatting, Word tracked changes (Suggesting) and comments. A [custom renderer](/docs/guides/custom-renderers) can use the same API, as shown below. |
+| Others | Coming: Excel formatting, Word tracked changes (Suggesting) and comments. A [custom renderer](/docs/guides/custom-renderers) can use the same API, as shown below. |
 
 ## Turning it on
 
@@ -99,7 +99,15 @@ Once a sheet has edits, formulas are computed in the view with the built-in eval
 
 Saving patches the original file: only the edited cells change (new text is written inline, so the shared strings are untouched), the workbook is marked to recalculate on open, and the calculation chain is removed for Excel to rebuild. Everything else is kept byte for byte. A cell that holds a shared formula used by other cells, or one inside an array or data-table formula, cannot be saved on its own; saving says so and keeps your changes.
 
-Not yet: inserting or deleting rows and columns, formatting, and OpenDocument spreadsheets (ODS open read-only).
+### Rows and columns
+
+Right-click a row or column header (or press Shift+F10 or the Menu key in the grid) for its menu: insert rows above or below, or columns left or right (as many as are selected), delete, hide, and unhide (select the rows or columns on both sides of hidden ones first). Ctrl/⌘ + Shift + = inserts and Ctrl/⌘ + − deletes the selected rows, or the selected columns when whole columns are selected. Each change is one undo step.
+
+As in Excel, every reference moves with the cells: formulas on every sheet, defined names (print areas and titles too), merges, conditional formatting and data validation, hyperlinks, tables (a column inserted inside a table gets a name, "Column1", in its header row) and AutoFilter, notes and threaded comments, pictures and charts. A reference to a deleted cell becomes `#REF!`, and formulas using it show `#REF!`. References into other workbooks and 3-D references (`Sheet1:Sheet3!A1`) are not moved, as in Excel.
+
+Some changes are refused with Excel's reason and change nothing: pushing cells off the end of the sheet, changing part of an array formula, deleting a table's header row or total row, deleting every row or column of a table, or leaving a table with no data rows.
+
+Not yet: row height and column width from the menu, formatting, and OpenDocument spreadsheets (ODS open read-only).
 
 ## PDF
 

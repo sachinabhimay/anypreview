@@ -5,6 +5,10 @@
       "gzip": 127400,
       "brotli": 111100
     },
+    "citationspanel": {
+      "gzip": 1900,
+      "brotli": 1800
+    },
     "code": {
       "gzip": 125900,
       "brotli": 110600
@@ -45,9 +49,17 @@
       "gzip": 123500,
       "brotli": 108400
     },
+    "marks": {
+      "gzip": 1500,
+      "brotli": 1400
+    },
     "matcher": {
       "gzip": 3600,
       "brotli": 3300
+    },
+    "matcher+region": {
+      "gzip": 1700,
+      "brotli": 1600
     },
     "media": {
       "gzip": 1300,
@@ -56,6 +68,14 @@
     "notebook": {
       "gzip": 125300,
       "brotli": 110000
+    },
+    "overlay": {
+      "gzip": 3300,
+      "brotli": 3100
+    },
+    "parse.worker": {
+      "gzip": 100400,
+      "brotli": 85800
     },
     "pdf": {
       "gzip": 531100,
@@ -81,29 +101,13 @@
       "gzip": 36100,
       "brotli": 32600
     },
+    "xlsx-structure.js": {
+      "gzip": 8400,
+      "brotli": 7700
+    },
     "zip": {
       "gzip": 2400,
       "brotli": 2200
-    },
-    "parse.worker": {
-      "gzip": 100400,
-      "brotli": 85800
-    },
-    "overlay": {
-      "gzip": 3300,
-      "brotli": 3100
-    },
-    "matcher+region": {
-      "gzip": 1700,
-      "brotli": 1600
-    },
-    "citationspanel": {
-      "gzip": 1900,
-      "brotli": 1800
-    },
-    "marks": {
-      "gzip": 1500,
-      "brotli": 1400
     }
   }
 }

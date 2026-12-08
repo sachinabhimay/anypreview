@@ -13,19 +13,29 @@ export interface XlsxEditing {
   /** Package path of each sheet (undefined: not editable, e.g. a chart sheet). */
   sheetPaths: Array<string | undefined>;
   parse: typeof import('@anypreview/core/edit').parseCellInput;
+  /** The file to show for a model: restructured once rows or columns change (XE1). */
+  viewBytes: (model: XlsxModel) => Uint8Array;
+  /** Whether an error is one the editor explains to the user (a refused change). */
+  isEditError: (err: unknown) => err is Error;
 }
 
 const openXlsx = (edit: typeof import('@anypreview/core/edit'), data: Uint8Array, options: RendererEditing['sessionOptions']): XlsxEditing => {
-  const { model, driver, sheetPaths } = edit.openXlsxForEditing(data);
-  return { session: edit.createEditSession(driver, data, model, options), sheetPaths, parse: edit.parseCellInput };
+  const { model, driver, sheetPaths, viewBytes } = edit.openXlsxForEditing(data);
+  return {
+    session: edit.createEditSession(driver, data, model, options),
+    sheetPaths,
+    parse: edit.parseCellInput,
+    viewBytes,
+    isEditError: (err): err is Error => err instanceof edit.XlsxEditError,
+  };
 };
 
 /** Start editing an XLSX file when editing is on (ODS is not editable). */
 export const useXlsxEditing = (data: Uint8Array, kind: string, editing: RendererEditing | undefined, onInfo: RendererProps['onInfo']) => useEditingSession(kind === 'xlsx', data, editing, onInfo, openXlsx);
 
 const NO_EDITS: XlsxModel = { edits: new Map() };
-/** The edits, re-rendering on every change. */
-export const useEdits = (session: EditSession<XlsxModel, XlsxOp> | undefined): XlsxModel['edits'] => useSessionModel(session, NO_EDITS).edits;
+/** The model (cell edits and row and column changes), re-rendering on every change. */
+export const useXlsxModel = (session: EditSession<XlsxModel, XlsxOp> | undefined): XlsxModel => useSessionModel(session, NO_EDITS);
 
 /** Excel serial for today, for TODAY() in edited formulas. */
 const today = () => {
@@ -38,15 +48,16 @@ const today = () => {
  * (edited ones and those already in the file) are computed with the built-in evaluator where it can,
  * reading other cells as edited, so totals follow the edits. Formulas it cannot compute (other
  * sheets, functions it does not know) keep the result saved in the file, or show their formula if
- * they are new; Excel recalculates everything when the file opens.
+ * they are new; Excel recalculates everything when the file opens. `recompute` does the same for a
+ * sheet without edits (after rows or columns changed, saved results can be out of date).
  */
-export function cellViewFor(wb: Workbook, sheet: Sheet, edits: ReadonlyMap<string, XlsxCellInput> | undefined): (r: number, c: number) => Cell | undefined {
-  if (!edits?.size) return (r, c) => cellAt(sheet.cells, r, c);
+export function cellViewFor(wb: Workbook, sheet: Sheet, edits: ReadonlyMap<string, XlsxCellInput> | undefined, recompute = false): (r: number, c: number) => Cell | undefined {
+  if (!edits?.size && !recompute) return (r, c) => cellAt(sheet.cells, r, c);
   const cache = new Map<string, Cell | undefined>();
   const view = (r: number, c: number, depth = 0): Cell | undefined => {
     const k = `${r},${c}`;
     if (cache.has(k)) return cache.get(k);
-    const input = edits.get(k);
+    const input = edits?.get(k);
     if (!input) {
       const orig = cellAt(sheet.cells, r, c);
       if (!orig?.formula) return orig;
