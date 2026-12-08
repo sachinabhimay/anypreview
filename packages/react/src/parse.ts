@@ -60,7 +60,7 @@ function parseHere<K extends ParseKind>(kind: K, bytes: Uint8Array, args?: Parse
 }
 
 /** Parse a document, in the worker when it is large enough and workers are allowed. */
-function parseDocument<K extends ParseKind>(kind: K, bytes: Uint8Array, args: ParseArgs<K> | undefined, options: ViewerOptions = {}): Promise<ParseResult<K>> {
+export function parseDocument<K extends ParseKind>(kind: K, bytes: Uint8Array, args: ParseArgs<K> | undefined, options: ViewerOptions = {}): Promise<ParseResult<K>> {
   const w = options.workers !== false && bytes.length >= WORKER_MIN_BYTES ? getWorker(options.createParseWorker) : undefined;
   if (!w) return parseHere(kind, bytes, args);
   return new Promise((resolve, reject) => {

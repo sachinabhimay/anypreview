@@ -9,6 +9,9 @@ import { defaultRenderers, DocViewer, pseudoMessages, type DocViewerController, 
 import { linesRenderer } from './LinesEditor';
 import { indexedDbDraftStore } from '@anypreview/react/drafts-indexeddb';
 import { CustomViewer } from './CustomViewer';
+import { extractText, type ExtractedText } from '@anypreview/react';
+// Search's own text reader, so tests compare extractText with exactly what search sees.
+import { collectText } from '../../../packages/react/src/search';
 
 /** A worker that fails to load, to check the viewer's fallbacks. */
 const brokenWorker = () => new Worker(URL.createObjectURL(new Blob(['throw new Error("worker failed to load")'], { type: 'text/javascript' })));
@@ -18,6 +21,8 @@ declare global {
     __dp: { status: 'loading' | 'loaded' | 'error'; kind?: string; error?: string; loadedAt?: number };
     /** Editing checks: what onSave received, every save status and change. */
     __edit: { saved: string[]; savedBase64: string[]; statuses: string[]; changes: string[]; failSaves: number };
+    /** Text checks: extractText over the open file, and search's text of an element. */
+    __text: { extract: () => Promise<ExtractedText>; collect: (el: Element) => string };
   }
 }
 
@@ -25,6 +30,10 @@ const params = new URLSearchParams(location.search);
 const file = params.get('file') ?? '';
 const theme = (params.get('theme') ?? 'light') as ThemeMode;
 window.__dp = { status: 'loading' };
+window.__text = {
+  extract: async () => extractText(await (await fetch(file)).arrayBuffer(), { fileName: file.split('/').pop(), pdf: { assetsUrl: `${import.meta.env.BASE_URL}pdfjs/` } }),
+  collect: (el) => collectText(el).text,
+};
 
 const Viewer = params.get('ui') === 'custom' ? CustomViewer : DocViewer;
 

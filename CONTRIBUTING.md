@@ -20,7 +20,7 @@ npm run lint         # oxlint (warnings fail)
 npm test             # unit tests (core and react)
 npm run typecheck
 npm run test:visual  # browser tests (run `npx playwright install` once)
-npm run test:docker  # the same tests in CI's Linux container (optional for now; CI runs them on every PR)
+npm run test:docker  # the same tests in CI's Linux container (optional; CI runs them on every PR)
 npm run size         # bundle size per format against the budgets (build the packages first)
 npm run bench        # performance benchmarks (manual, see docs/benchmarks.md)
 ```
@@ -37,8 +37,24 @@ CI runs only what a change needs: pull requests that touch only text (`docs/`, M
 
 
 1. Pick an item with `npm run plan -- next` (see [plan/README.md](plan/README.md)), claim it, branch from `main`, and keep each pull request to one change. Anything you leave for later becomes a plan item in the same change.
-2. Add or update tests. Prefer behaviour and geometry checks (text, positions, sizes, saved file contents) over screenshots; rendering fixes need a sample file. Run the tests natively; CI runs them on Linux. If the rendering changes on purpose, refresh the Linux baselines with `npm run test:docker:update` (or the CI "Update screenshots" workflow, once it exists) and commit them.
+2. Add or update tests. Prefer behaviour and geometry checks (text, positions, sizes, saved file contents) over screenshots; rendering fixes need a sample file. Run the tests natively; CI runs them on Linux. If the rendering changes on purpose, refresh the Linux baselines with the "Update screenshots" workflow (below); `npm run test:docker:update` does the same locally if you have Docker.
 3. Run `npx changeset` and describe the change for the changelog, unless it only touches docs, tests or the apps.
 4. Keep dependencies minimal: no deprecated or unmaintained packages, nothing under AGPL or non-commercial licences.
 
 By contributing you agree that your contributions are licensed under the MIT licence.
+
+## Updating the Linux screenshot baselines
+
+Screenshot baselines are kept per browser and per OS, and CI compares against the Linux ones in `tests/visual/__screenshots__/<browser>/linux/`. When a change alters the rendering on purpose, let CI write them:
+
+1. Push your branch (a branch of this repository: the workflow cannot push to forks, so contributors from forks ask a maintainer, or use `npm run test:docker:update`). The branch needs the workflow file, so merge `main` first if it is older than the workflow.
+2. Run the **Update screenshots** workflow **on your branch**: in the Actions tab, pick your branch under "Use workflow from", or with the GitHub CLI:
+
+   ```bash
+   gh workflow run update-screenshots.yml --ref my-branch -f specs="tests/visual/docx.spec.ts" -f browsers="chromium webkit"
+   ```
+
+   `specs` (spec files or filters) and `browsers` are optional; the default is every spec in all three browsers. Add `-f dry_run=true` to see the commit in the run summary without pushing it.
+3. It runs `playwright test --update-snapshots=changed` in the same Playwright container CI uses (the version in the branch's `package-lock.json`), commits only the changed or new `linux/*.png` files to your branch as "Update Linux screenshot baselines (…)", and starts CI on the branch. Pull, then look at the new images in the pull request before merging.
+
+Running on the branch keeps its code out of `main`'s cache scope. It refuses `main`, the default branch, protected branches and tags, and pushes fast-forward only: if you push while it runs, it pushes nothing, so run it again. If a test fails for another reason than a screenshot, nothing is committed; the Playwright report is attached to the run.

@@ -195,6 +195,9 @@ npm run test:docker -- tests/visual/worker.spec.ts --project=webkit   # just the
 npm run test:docker:update           # accept rendering changes: rewrite the Linux baselines
 ```
 
+Without Docker, the **Update screenshots** workflow rewrites a branch's Linux baselines in CI and commits
+them (see [CONTRIBUTING.md](CONTRIBUTING.md#updating-the-linux-screenshot-baselines)).
+
 ```bash
 npm run test:docker:site             # build the docs site and run its smoke tests
 ```

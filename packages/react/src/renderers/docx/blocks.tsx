@@ -140,7 +140,12 @@ function InlineView({ inline }: { inline: Inline }): ReactNode {
     case 'break':
       return <br />;
     case 'field':
-      return <span style={runCss(inline.style)}>{inline.field === 'page' ? ctx.pageNumber : ctx.pageCount}</span>;
+      // Page numbers depend on the layout, so search leaves them out.
+      return (
+        <span style={runCss(inline.style)} data-search-skip>
+          {inline.field === 'page' ? ctx.pageNumber : ctx.pageCount}
+        </span>
+      );
     case 'noteRef':
       return (
         <a className="dp-docx__noteref" data-footnote={inline.kind === 'footnote' ? inline.label : undefined} href={`#dp-note-${inline.kind}-${inline.label}`} style={runCss(inline.style)} onClick={(e) => { e.preventDefault(); ctx.onInternalLink(`dp-note-${inline.kind}-${inline.label}`); }}>
@@ -334,7 +339,7 @@ export function TableView({ table, rowStart = 0, rowEnd = table.rows.length, rep
         {indexes.map((ri) => {
           const row = table.rows[ri]!;
           return (
-            <tr key={ri} style={row.height ? { height: row.height.px } : undefined}>
+            <tr key={ri} data-row={ri} style={row.height ? { height: row.height.px } : undefined}>
               {row.cells.map((cell, ci) => (
                 <td
                   key={ci}

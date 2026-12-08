@@ -31,14 +31,14 @@ shift || true
 LOCK_HASH="$(shasum package-lock.json | cut -c1-12)"
 if [ "$MODE" = clean ]; then
   old=$(docker volume ls -q --filter name='^anypreview-' | grep -v "^anypreview-$LOCK_HASH-" || true)
-  [ -z "$old" ] && { echo "Nothing to remove." >&2; exit 0; }
+  if [ -z "$old" ]; then echo "Nothing to remove." >&2; exit 0; fi
   echo "$old" | xargs docker volume rm
   exit 0
 fi
 
 # Arguments are quoted for the container's shell, so patterns like -g "a|b" stay one argument.
 ARGS=""
-[ $# -gt 0 ] && ARGS="$(printf ' %q' "$@")"
+if [ $# -gt 0 ]; then ARGS="$(printf ' %q' "$@")"; fi
 case "$MODE" in
   visual) RUN="npx playwright test$ARGS" ;;
   update) RUN="npx playwright test --update-snapshots=all$ARGS" ;;
@@ -51,16 +51,16 @@ esac
 NAME="$(date +%Y%m%d-%H%M%S)-$MODE-$$"
 SNAP="${TMPDIR:-/tmp}/anypreview-docker/$NAME"
 mkdir -p "$SNAP"
-cleanup() { [ "${KEEP:-}" = 1 ] && echo "Snapshot kept at $SNAP" >&2 || rm -rf "$SNAP"; }
+cleanup() { if [ "${KEEP:-}" = 1 ]; then echo "Snapshot kept at $SNAP" >&2; else rm -rf "$SNAP"; fi; }
 trap cleanup EXIT
 # Tracked and new files (not ignored ones such as node_modules or build output), plus the generated
 # samples and the downloaded corpus the tests read. Files deleted but not yet committed are skipped.
 {
   git ls-files -z --cached --others --exclude-standard
   for extra in apps/demo/public/samples corpus/files; do
-    [ -d "$extra" ] && find "$extra" -type f -print0
+    if [ -d "$extra" ]; then find "$extra" -type f -print0; fi
   done
-} | while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done |
+} | while IFS= read -r -d '' f; do if [ -e "$f" ]; then printf '%s\0' "$f"; fi; done |
   tar --null -T - -cf - | tar -xf - -C "$SNAP"
 
 # --- Run ------------------------------------------------------------------------------------------
@@ -72,7 +72,7 @@ done
 PREP='exec 9>node_modules/.install-lock; flock 9; [ -f node_modules/.installed ] || { npm ci --no-audit --no-fund && touch node_modules/.installed; }; flock -u 9'
 
 TTY=()
-[ -t 0 ] && [ -t 1 ] && TTY=(-it)
+if [ -t 0 ] && [ -t 1 ]; then TTY=(-it); fi
 
 echo "Docker run $NAME (snapshot of the working tree at $(date +%H:%M:%S))" >&2
 status=0
@@ -94,13 +94,15 @@ if [ "$MODE" = update ]; then
     done
 fi
 # Failure screenshots, traces and reports, when something failed.
-[ "$status" = 0 ] || for dir in test-results playwright-report; do
-  if [ -d "$SNAP/$dir" ] && [ -n "$(ls -A "$SNAP/$dir")" ]; then
-    mkdir -p "test-results/docker/$NAME"
-    cp -R "$SNAP/$dir" "test-results/docker/$NAME/"
-  fi
-done
-[ -d "test-results/docker/$NAME" ] && echo "Results: test-results/docker/$NAME" >&2
+if [ "$status" != 0 ]; then
+  for dir in test-results playwright-report; do
+    if [ -d "$SNAP/$dir" ] && [ -n "$(ls -A "$SNAP/$dir")" ]; then
+      mkdir -p "test-results/docker/$NAME"
+      cp -R "$SNAP/$dir" "test-results/docker/$NAME/"
+    fi
+  done
+fi
+if [ -d "test-results/docker/$NAME" ]; then echo "Results: test-results/docker/$NAME" >&2; fi
 exit "$status"
 }
 main "$@"

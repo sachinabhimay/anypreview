@@ -4,7 +4,6 @@ import {
   AnnotationMode,
   getDocument,
   PasswordResponses,
-  PDFWorker,
   PixelsPerInch,
   RenderingCancelledException,
   TextLayer,
@@ -13,7 +12,7 @@ import {
   type PDFPageProxy,
   type RenderTask,
 } from 'pdfjs-dist';
-import type { NavigationHandle, OutlineItem, PdfOptions, RendererProps } from '../../types';
+import type { NavigationHandle, OutlineItem, RendererProps } from '../../types';
 import { useFitScale, usePageTracking } from '../../fit';
 import { PasswordForm } from '../../PasswordForm';
 import { RemoteRangeTransport } from './remote';
@@ -26,6 +25,7 @@ import type { PdfEditing, PdfTool } from './editing';
 import type { PdfEditors } from './editors';
 import type { EditTool } from '../../types';
 import { SignatureDialog, type SignatureResult } from './SignatureDialog';
+import { assetUrls, getWorker, pageSearchText } from './worker';
 
 /** Tools offered in Editing mode. Image and Signature ask for their picture, then place it. */
 const PDF_TOOL_LIST: EditTool[] = ['select', 'highlight', 'freeText', 'ink', 'stamp', 'signature'];
@@ -34,34 +34,6 @@ const IMAGE_TYPES = 'image/png,image/jpeg,image/webp,image/gif,image/bmp,image/s
 
 /** Above this the canvas gets too large on phones; text stays sharp enough. */
 const MAX_DEVICE_PIXEL_RATIO = 2;
-
-let sharedWorker: PDFWorker | undefined;
-
-/**
- * One pdf.js worker for every document. Passing it to `getDocument` explicitly means destroying
- * a document (e.g. on unmount, or React StrictMode's double effect) never tears the worker down.
- */
-function getWorker(opts: PdfOptions | undefined): PDFWorker {
-  if (!sharedWorker || sharedWorker.destroyed) {
-    const port = opts?.createWorker
-      ? opts.createWorker()
-      : new Worker(new URL('./pdf.worker.ts', import.meta.url), { type: 'module' });
-    sharedWorker = PDFWorker.create({ port: port as never });
-  }
-  return sharedWorker;
-}
-
-function assetUrls(base: string | undefined) {
-  if (!base) return {};
-  const root = base.endsWith('/') ? base : `${base}/`;
-  return {
-    cMapUrl: `${root}cmaps/`,
-    cMapPacked: true,
-    standardFontDataUrl: `${root}standard_fonts/`,
-    wasmUrl: `${root}wasm/`,
-    iccUrl: `${root}iccs/`,
-  };
-}
 
 interface PasswordRequest {
   submit: (password: string) => void;
@@ -317,8 +289,7 @@ function PdfDocumentView({
       for (let n = 1; n <= doc.numPages && alive; n++) {
         const page = await doc.getPage(n);
         const content = await page.getTextContent();
-        // Same text, in the same order and line breaks, as pdf.js's text layer draws.
-        texts[n - 1] = content.items.map((it) => ('str' in it ? it.str + (it.hasEOL ? '\n' : '') : '')).join('');
+        texts[n - 1] = pageSearchText(content);
         if (n % 25 === 0 || n === doc.numPages) {
           if (!alive) return;
           setPages((p) => ({ ...p, texts: [...texts], version: p.version + 1 }));

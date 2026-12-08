@@ -1,0 +1,48 @@
+---
+title: Text extraction
+description: Get a document's text exactly as AnyPreview's search reads it, with where each page, sheet and slide starts, to send to an AI model and map its citations back.
+---
+
+`extractText` returns a document's text without drawing it: the same text in-viewer search reads, character for character, and the offsets where each page, sheet or slide starts. Send that text to a model, and character offsets it cites (Claude's `char_location`, for instance) point at the same place in the viewer.
+
+```tsx
+import { extractText } from '@anypreview/react';
+
+const { text, units } = await extractText(file, { fileName: file.name });
+// text:  "Quarterly budget\nAll figures in USD\n…"
+// units: [{ kind: 'sheet', index: 0, name: 'Summary', start: 0, end: 823 }, …]
+
+const unitAt = (offset: number) => units.find((u) => offset >= u.start && offset <= u.end);
+```
+
+It takes a `Uint8Array`, `ArrayBuffer` or `Blob`. The format is detected from the bytes and `fileName`, or set with `type`. Files of 512 KB or more are read in the parse worker; PDF text comes from the pdf.js worker. Pass `pdf: { assetsUrl }` as you do to the viewer, and `password` for an encrypted PDF.
+
+## Without React
+
+`@anypreview/core` has a synchronous `extractText(bytes, { type })` for the formats it reads from the file itself: Word, ODT, RTF, PowerPoint, ODP, Excel, ODS, CSV, TSV, JSON, text, code and XML. It runs in Node, workers and the browser. PDF, Markdown, notebooks, email and HTML need the browser: use the React package's `extractText` for those. Formats with no text (images, media, archives) throw `TextExtractionUnsupportedError`.
+
+```ts
+import { extractText } from '@anypreview/core';
+
+const { text, units } = extractText(bytes, { type: 'docx' });
+```
+
+## The text
+
+- Units are joined with one `"\n"`; `text.slice(unit.start, unit.end)` is a unit's text.
+- Inside a unit, `"\n"` separates paragraphs, cells and list items, and stands for line breaks. Empty paragraphs and cells leave no blank line.
+- Text is kept as drawn: no whitespace collapsing or Unicode normalisation.
+
+| Format | Units | Notes |
+| --- | --- | --- |
+| PDF | one per page | In the text layer's order, with its line breaks |
+| Word, ODT, RTF | one `document` | The body, then footnotes, then endnotes. Headers, footers and page numbers are left out. Pages depend on the layout, so there are no page units |
+| PowerPoint, ODP | one per slide | Shape text, bullets followed by a tab, table cells. Speaker notes are left out |
+| Excel, ODS | one per visible sheet (with `name`; `index` is the workbook's) | Each shown cell's text, row by row. Hidden rows and columns are left out |
+| CSV, TSV | one `sheet` | Non-empty cells, header first, one per line |
+| JSON | one `document` | The tree fully expanded, one row per line |
+| Markdown, notebook | one `document` | The rendered view; notebook prompts are left out |
+| Email | one `document` | Subject, then the body |
+| Text, code, XML, HTML | one `document` | The decoded text; for HTML, the page's visible text |
+
+Charts and pictures add no text. The full contract is in the [citations spec](https://github.com/sachinabhimay/anypreview/blob/main/docs/specs/citations.spec.md#31-the-extracted-text-c0-contract).
