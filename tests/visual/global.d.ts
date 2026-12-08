@@ -22,7 +22,7 @@ declare global {
         search: (query: string) => number;
         setZoom: (zoom: number | string) => void;
         rotate: () => void;
-        getState: () => { citations: { results: CitationResult[]; active?: string }; scale?: number; rotation: number };
+        getState: () => { citations: { results: CitationResult[]; active?: string }; page?: number; scale?: number; rotation: number };
       } | null;
       resolved: CitationResult[][];
       clicks: string[];

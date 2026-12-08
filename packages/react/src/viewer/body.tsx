@@ -104,6 +104,10 @@ export function ViewerBody({ viewer, slots }: { viewer: DocViewerController; slo
       <div className="dp-sr" role="status" aria-live="polite">
         {announcement}
       </div>
+      {/* Citations (CIT-21): "Citation 2 of 5", its label and quote. Polite, apart from page announcements. */}
+      <div className="dp-sr" aria-live="polite" aria-atomic="true" data-citations-status="">
+        {viewer.internal.citationAnnouncement}
+      </div>
     </>
   );
 }

@@ -9,6 +9,7 @@
  */
 import { createContext, useContext } from 'react';
 import { formatBytes } from './util';
+import type { CitationResult, CitationStatus, CitationTarget } from './citations/types';
 
 export type PageKind = 'page' | 'slide' | 'sheet';
 
@@ -162,6 +163,20 @@ export interface Messages {
   expand: string;
   collapse: string;
 
+  // ---- citations ----
+  citationsTab: string;
+  noCitations: string;
+  /** Where a citation is among those that can be shown, in document order. */
+  citationPosition: (n: number, count: number) => string;
+  /** A citation's status, with the reason when it is not shown. */
+  citationStatus: (status: CitationStatus, reason?: CitationResult['reason']) => string;
+  /** Other pages an ambiguous or approximate citation was also found on. */
+  citationAlsoOn: (kind: PageKind, pages: number[]) => string;
+  /** What a citation points at, for targets that are not quotes (quotes show their text). */
+  citationTarget: (kind: PageKind, target: Exclude<CitationTarget, { type: 'quote' }>) => string;
+  nextCitation: string;
+  previousCitation: string;
+
   // ---- passwords ----
   password: string;
   wrongPassword: string;
@@ -193,6 +208,17 @@ export interface Messages {
   pageLabel: (page: number, count: number) => string;
   diagram: string;
   chart: string;
+  /** Tracked changes (Word Review). */
+  changeCount: (n: number) => string;
+  markup: string;
+  markupMode: (mode: 'all' | 'simple' | 'final' | 'original') => string;
+  /** What a tracked change did, e.g. "Inserted", "Deleted row". */
+  changeKind: (kind: 'ins' | 'del' | 'moveFrom' | 'moveTo' | 'format', target: 'text' | 'mark' | 'paragraph' | 'row') => string;
+  trackedChange: string;
+  accept: string;
+  reject: string;
+  acceptAll: string;
+  rejectAll: string;
 
   // ---- PowerPoint ----
   slideCount: (n: number) => string;
@@ -435,6 +461,36 @@ export const en: Messages = {
   expand: 'Expand',
   collapse: 'Collapse',
 
+  citationsTab: 'Citations',
+  noCitations: 'No citations.',
+  citationPosition: (n, count) => `Citation ${n} of ${count}`,
+  citationStatus: (s, r) =>
+    ({
+      pending: 'Looking…',
+      found: 'Found',
+      approximate: 'Approximate match',
+      ambiguous: 'Several matches',
+      'not-found': r === 'limit' ? 'Not found: over the limit' : r === 'invalid' ? 'Not found: invalid target' : r === 'no-text' ? 'Not found: no text' : 'Not found',
+      unsupported: 'Not supported in this format',
+    })[s],
+  citationAlsoOn: (k, pages) => `Also on ${lower(k)}${pages.length > 1 ? 's' : ''} ${pages.join(', ')}`,
+  citationTarget: (k, t) => {
+    switch (t.type) {
+      case 'chars':
+        return `Characters ${t.start}–${t.end}`;
+      case 'pages':
+        return t.to && t.to !== t.from ? `${NAMES[k]}s ${t.from}–${t.to}` : `${NAMES[k]} ${t.from}`;
+      case 'region':
+        return `Area on ${lower(k)} ${t.page}`;
+      case 'cells':
+        return `${t.range} on sheet ${t.sheet}`;
+      case 'slide':
+        return `Slide ${t.slide}`;
+    }
+  },
+  nextCitation: 'Next citation',
+  previousCitation: 'Previous citation',
+
   password: 'Password',
   wrongPassword: 'Incorrect password, try again.',
   open: 'Open',
@@ -473,6 +529,19 @@ export const en: Messages = {
   pageLabel: (p, n) => `Page ${p} of ${n}`,
   diagram: 'Diagram',
   chart: 'Chart',
+  changeCount: (n) => plural(n, 'tracked change', 'tracked changes'),
+  markup: 'Markup',
+  markupMode: (mode) => ({ all: 'All Markup', simple: 'Simple Markup', final: 'No Markup', original: 'Original' })[mode],
+  changeKind: (kind, target) => {
+    if (kind === 'format') return target === 'paragraph' ? 'Paragraph formatted' : 'Formatted';
+    const verb = { ins: 'Inserted', del: 'Deleted', moveFrom: 'Moved away', moveTo: 'Moved here' }[kind];
+    return target === 'mark' ? `${verb} paragraph mark` : target === 'row' ? `${verb} row` : verb;
+  },
+  trackedChange: 'Tracked change',
+  accept: 'Accept',
+  reject: 'Reject',
+  acceptAll: 'Accept all',
+  rejectAll: 'Reject all',
 
   slideCount: (n) => plural(n, 'slide', 'slides'),
   speakerNotes: 'Speaker notes',

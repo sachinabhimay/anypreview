@@ -10,6 +10,8 @@ import { clearCitations, isOverlayNode, paintCitations, rangesHit, supportsHighl
 import type { Citation, CitationResult, CitationText } from '../citations/types';
 import type { RendererInfo } from '../types';
 import type { RegionPages } from '../citations/region';
+import { citationName, citationSpeech, documentOrder, SHOWN } from '../citations/order';
+import type { Messages, PageKind } from '../messages';
 
 export interface CitationsState {
   /** The citations shown, from the `citations` prop or `set()`. */
@@ -27,7 +29,6 @@ export interface CitationsState {
   prev: () => void;
 }
 
-const SHOWN = new Set(['found', 'approximate', 'ambiguous']);
 const EMPTY: Citation[] = [];
 
 export interface CitationOptions {
@@ -52,6 +53,9 @@ interface Inputs {
   rotation: number;
   goToPage: (page: number) => void;
   callbacks: RefObject<CitationOptions>;
+  /** For what screen readers hear (CIT-21). */
+  m: Messages;
+  pageKind: PageKind;
 }
 
 /** What makes two lists the same for resolving: ids, labels and targets (not app data). */
@@ -67,7 +71,7 @@ function useStableList(list: Citation[] | undefined): Citation[] | undefined {
   return ref.current.list;
 }
 
-export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, pageCount, resetKey, scale, rotation, goToPage, callbacks }: Inputs) {
+export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, pageCount, resetKey, scale, rotation, goToPage, callbacks, m, pageKind }: Inputs) {
   const prop = useStableList(callbacks.current.citations);
   const [own, setOwn] = useState<{ list: Citation[]; prop: Citation[] | undefined }>();
   // A new prop list replaces one set through the controller.
@@ -86,6 +90,13 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   const overlayRef = useRef<Overlay>(undefined);
   overlayRef.current = overlay;
   const painted = useRef(new Map<string, Range[]>());
+  // Keyboard stops for the shown citations (CIT-20), loaded with the first one to show.
+  type Marks = typeof import('../citations/marks');
+  const [marks, setMarks] = useState<Marks>();
+  const marksRef = useRef<Marks>(undefined);
+  marksRef.current = marks;
+  // What the polite live region says after going to a citation (CIT-21).
+  const [announcement, setAnnouncement] = useState('');
 
   const source = useCallback((): CitationText | null | undefined => {
     if (!ready) return undefined;
@@ -106,6 +117,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     inflight.current = undefined;
     setResults({ list: EMPTY, map: new Map() });
     setActive(undefined);
+    setAnnouncement('');
   }, [resetKey]);
 
   // Watch the drawn document while there are citations.
@@ -120,12 +132,15 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       timer = setTimeout(bump, 120);
     });
     observer.observe(body, { subtree: true, childList: true, characterData: true });
-    // Overlay boxes (no Highlight API) are placed in px: place them again when the view resizes.
-    const resize = supportsHighlights() ? undefined : new ResizeObserver(() => bump());
-    resize?.observe(body);
+    // Overlay boxes (no Highlight API) and keyboard marks are placed in px: place them again when the view resizes.
+    const resize = new ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(bump, supportsHighlights() ? 120 : 0);
+    });
+    resize.observe(body);
     return () => {
       observer.disconnect();
-      resize?.disconnect();
+      resize.disconnect();
       clearTimeout(timer);
     };
   }, [bodyRef, watching, ready]);
@@ -216,10 +231,52 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     if (pendingReveal.current && pendingReveal.current === active && body && overlay.revealRegion(id, active, body)) pendingReveal.current = undefined;
   }, [id, bodyRef, regions, resultList, results, list, active, version, rotation, overlay]);
 
+  const listRef = useRef(list);
+  listRef.current = list;
+  const textRef = useRef({ m, pageKind });
+  textRef.current = { m, pageKind };
+
+  /** Where a citation is among the shown ones, for "Citation 2 of 5". */
+  const placeOf = useCallback((cid: string) => {
+    const ids = documentOrder(resultsRef.current);
+    const n = ids.indexOf(cid);
+    return n < 0 ? undefined : { n: n + 1, count: ids.length };
+  }, []);
+
+  // Keyboard marks over the shown citations, in document order (CIT-20). After the paint effects,
+  // so the highlights and shapes they sit over are drawn.
+  const markHandlers = useRef<import('../citations/marks').MarkHandlers>(undefined);
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const ids = results.list === list ? documentOrder(resultList) : [];
+    if (!ids.length) {
+      marks?.clearMarks(body);
+      return;
+    }
+    if (!marks) {
+      import('../citations/marks').then(setMarks, (e: unknown) => console.error(e));
+      return;
+    }
+    const byId = new Map(list.map((c) => [c.id, c]));
+    const rectOf = (cid: string): DOMRect | undefined => {
+      const range = painted.current.get(cid)?.[0];
+      if (range) return range.getBoundingClientRect();
+      const shape = overlay?.regionShapes(id, cid)[0];
+      return shape ? overlay!.shapeRect(shape) : undefined;
+    };
+    marks.drawMarks(
+      body,
+      ids.map((cid, i) => ({ id: cid, name: citationName(byId.get(cid)!, { n: i + 1, count: ids.length }, pageKind, m), rect: rectOf(cid) })),
+      markHandlers.current!,
+    );
+  }, [id, bodyRef, resultList, results, list, active, version, scale, rotation, overlay, marks, m, pageKind]);
+
   useEffect(
     () => () => {
       clearCitations(id, bodyRef.current);
       overlayRef.current?.clearRegions(id);
+      marksRef.current?.clearMarks(bodyRef.current);
     },
     [id, bodyRef],
   );
@@ -232,11 +289,13 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   activeRef.current = active;
 
   const goTo = useCallback(
-    (cid: string) => {
+    (cid: string, announce = true) => {
       const r = resultsRef.current.find((x) => x.id === cid);
-      if (!r) return;
+      const c = listRef.current.find((x) => x.id === cid);
+      if (!r || !c) return;
       setActive(cid);
       activeRef.current = cid;
+      if (announce) setAnnouncement(citationSpeech(c, r, placeOf(cid), textRef.current.pageKind, textRef.current.m));
       if (!SHOWN.has(r.status)) return;
       const body = bodyRef.current;
       const src = source();
@@ -271,25 +330,49 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
         goToPage(r.page);
       }
     },
-    [id, bodyRef, source, goToPage],
+    [id, bodyRef, source, goToPage, placeOf],
   );
 
-  /** Shown citations in document order. */
-  const ordered = useCallback(() => {
-    const shown = resultsRef.current.map((r, i) => ({ r, i })).filter(({ r }) => SHOWN.has(r.status));
-    return shown.sort((a, b) => (a.r.page ?? 0) - (b.r.page ?? 0) || (a.r.start ?? 0) - (b.r.start ?? 0) || a.i - b.i).map(({ r }) => r.id);
-  }, []);
-
+  /** Go to the next or previous shown citation; returns its id. */
   const step = useCallback(
     (dir: 1 | -1) => {
-      const ids = ordered();
-      if (!ids.length) return;
+      const ids = documentOrder(resultsRef.current);
+      if (!ids.length) return undefined;
       const at = activeRef.current ? ids.indexOf(activeRef.current) : -1;
       const next = at < 0 ? (dir > 0 ? 0 : ids.length - 1) : (at + dir + ids.length) % ids.length;
       goTo(ids[next]!);
+      return ids[next];
     },
-    [ordered, goTo],
+    [goTo],
   );
+
+  /**
+   * The next / previous citation keys: like `next()` and `prev()`, and when focus is in the
+   * document it moves to the citation's mark, so Tab and Enter carry on from there.
+   */
+  const stepFromKeys = useCallback(
+    (dir: 1 | -1) => {
+      const body = bodyRef.current;
+      const inDocument = !!body && body.contains(document.activeElement);
+      const cid = step(dir);
+      if (cid && inDocument && body) marksRef.current?.focusMark(body, cid);
+    },
+    [bodyRef, step],
+  );
+
+  /** A citation picked through its keyboard mark: report it like a click on its highlight (CIT-6). */
+  const activate = useCallback(
+    (cid: string) => {
+      const citation = listRef.current.find((c) => c.id === cid);
+      const result = resultsRef.current.find((r) => r.id === cid);
+      if (!citation || !result) return;
+      setActive(cid);
+      callbacks.current.onCitationClick?.(citation, result);
+    },
+    [callbacks],
+  );
+  // Focusing a mark goes to its citation; the screen reader already reads the mark's name.
+  markHandlers.current = { focus: (cid) => goTo(cid, false), activate };
 
   const propRef = useRef(prop);
   propRef.current = prop;
@@ -317,6 +400,14 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     [id, callbacks, list],
   );
 
-  const state: CitationsState = { list, results: resultList, active, set, goTo, next: () => step(1), prev: () => step(-1) };
-  return { state, onClick };
+  const state: CitationsState = {
+    list,
+    results: resultList,
+    active,
+    set,
+    goTo: (cid: string) => goTo(cid),
+    next: () => void step(1),
+    prev: () => void step(-1),
+  };
+  return { state, onClick, announcement, stepFromKeys };
 }

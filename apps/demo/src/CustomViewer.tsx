@@ -1,10 +1,10 @@
 /**
  * A viewer UI built only from the public headless API (`useDocViewer` and its building blocks),
- * to show that apps can bring their own toolbar, search, outline and thumbnails.
+ * to show that apps can bring their own toolbar, search, outline, thumbnails and citations list.
  */
 import { useState } from 'react';
 import './CustomViewer.css';
-import { DocumentSurface, Thumbnail, useDocViewer, useDocumentSearch, useOutline, useThumbnails, type DocViewerOptions, type OutlineItem } from '@anypreview/react';
+import { DocumentSurface, Thumbnail, useCitations, useDocViewer, useDocumentSearch, useOutline, useThumbnails, type DocViewerController, type DocViewerOptions, type OutlineItem } from '@anypreview/react';
 
 export function CustomViewer(props: DocViewerOptions) {
   const viewer = useDocViewer(props);
@@ -12,7 +12,8 @@ export function CustomViewer(props: DocViewerOptions) {
   const results = useDocumentSearch(viewer, query);
   const outline = useOutline(viewer);
   const thumbs = useThumbnails(viewer);
-  const [panel, setPanel] = useState<'thumbs' | 'outline'>('thumbs');
+  const [panel, setPanel] = useState<'thumbs' | 'outline' | 'citations'>('thumbs');
+  const cited = viewer.citations.list.length > 0;
 
   return (
     <div className="custom" data-theme={viewer.theme}>
@@ -74,7 +75,7 @@ export function CustomViewer(props: DocViewerOptions) {
         </span>
       </header>
       <div className="custom__main">
-        {(thumbs || outline.length > 0) && (
+        {(thumbs || outline.length > 0 || cited) && (
           <nav className="custom__side" aria-label="Pages and outline">
             <div className="custom__tabs">
               {thumbs && (
@@ -87,8 +88,15 @@ export function CustomViewer(props: DocViewerOptions) {
                   Outline
                 </button>
               )}
+              {cited && (
+                <button type="button" aria-pressed={panel === 'citations'} onClick={() => setPanel('citations')}>
+                  Citations
+                </button>
+              )}
             </div>
-            {panel === 'thumbs' && thumbs ? (
+            {panel === 'citations' && cited ? (
+              <Citations viewer={viewer} />
+            ) : panel === 'thumbs' && thumbs ? (
               <ol className="custom__thumbs">
                 {Array.from({ length: thumbs.count }, (_, i) => (
                   <li key={i}>
@@ -122,5 +130,32 @@ function Outline({ items, onPick }: { items: OutlineItem[]; onPick: (i: OutlineI
         </li>
       ))}
     </ul>
+  );
+}
+
+/** A citations list of our own, from `useCitations`: the same state and actions as the built-in panel. */
+function Citations({ viewer }: { viewer: DocViewerController }) {
+  const { entries, active, count, next, prev, goTo } = useCitations(viewer);
+  return (
+    <div className="custom__cites">
+      <div className="custom__group">
+        <button type="button" onClick={prev} disabled={!count} aria-label="Previous citation">
+          ◀
+        </button>
+        <span>{active?.place ? `${active.place.n} / ${count}` : `${count} found`}</span>
+        <button type="button" onClick={next} disabled={!count} aria-label="Next citation">
+          ▶
+        </button>
+      </div>
+      <ul className="custom__outline">
+        {entries.map((e) => (
+          <li key={e.citation.id}>
+            <button type="button" aria-current={e.active || undefined} title={e.text} onClick={() => goTo(e.citation.id)}>
+              {e.citation.label ?? e.citation.id} · {e.statusText}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

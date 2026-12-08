@@ -59,6 +59,8 @@ export type { GoToError, GoToResult, ParsedArea } from './xlsx/names';
 export type * from './xlsx/types';
 export { parseDocx } from './docx/parse';
 export type { ParseDocxOptions } from './docx/parse';
+export { revisionAuthors, revisionView } from './docx/revisions';
+export type { MarkupMode, RevisionDecision } from './docx/revisions';
 export type * from './docx/types';
 export { parsePptx } from './pptx/parse';
 export type * from './pptx/types';

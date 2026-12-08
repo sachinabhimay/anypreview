@@ -2254,6 +2254,171 @@ img.dp-xl__drawing {
   font-weight: 600;
 }
 
+/* ---------- Citations panel (CIT-18) ---------- */
+
+.dp-sidebar[data-tab='citations'] {
+  width: 264px;
+}
+
+.dp-cites {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.dp-cites__bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--dp-border);
+}
+
+.dp-cites__where {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dp-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dp-cites__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  list-style: none;
+}
+
+.dp-cite {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 6px 8px;
+  border: 0;
+  border-inline-start: 3px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.dp-cite:hover {
+  background: var(--dp-hover);
+}
+
+.dp-cite:focus-visible {
+  outline: 2px solid var(--dp-accent);
+  outline-offset: -2px;
+}
+
+.dp-cite[aria-current='true'] {
+  border-inline-start-color: var(--dp-accent);
+  background: color-mix(in srgb, var(--dp-accent) 12%, transparent);
+}
+
+.dp-cite__head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.dp-cite__label {
+  font-weight: 600;
+}
+
+.dp-cite__page {
+  margin-inline-start: auto;
+  color: var(--dp-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dp-cite__text {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.dp-cite__text[data-quote]::before {
+  content: '“';
+}
+
+.dp-cite__text[data-quote]::after {
+  content: '”';
+}
+
+.dp-cite__status {
+  color: var(--dp-muted);
+  font-size: 12px;
+}
+
+.dp-cite[data-status='approximate'] .dp-cite__status,
+.dp-cite[data-status='ambiguous'] .dp-cite__status {
+  color: var(--dp-out);
+}
+
+.dp-cite[data-status='not-found'] .dp-cite__status,
+.dp-cite[data-status='unsupported'] .dp-cite__status {
+  color: var(--dp-error);
+}
+
+.dp-cite[data-status='not-found'] .dp-cite__text,
+.dp-cite[data-status='unsupported'] .dp-cite__text {
+  color: var(--dp-muted);
+}
+
+@media (forced-colors: active) {
+  .dp-cite[aria-current='true'] {
+    border-inline-start-color: Highlight;
+  }
+}
+
+/* Keyboard stops over citations (CIT-20): invisible until focused, never in the mouse's way. */
+.dp-citation-marks {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.dp-citation-mark {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  pointer-events: none;
+}
+
+.dp-citation-mark--away {
+  top: var(--dp-marks-top, 0);
+  left: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.dp-citation-mark:focus-visible {
+  outline: 2px solid var(--dp-accent);
+  outline-offset: 2px;
+}
+
 /* DOCX multi-column sections */
 .dp-docx__columns {
   display: flex;
@@ -3701,4 +3866,108 @@ pre.dp-nb__input {
 
 .dp-docx__format[aria-pressed='true'] {
   background: color-mix(in srgb, var(--dp-accent) 18%, transparent);
+}
+
+/* DOCX tracked changes (All Markup): colour by author (inline), insertions underlined, deletions
+   struck through, moves doubled, change bars beside changed paragraphs. */
+.dp-docx__rev {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+}
+
+del.dp-docx__rev {
+  text-decoration-line: line-through;
+}
+
+.dp-docx__rev--moveTo,
+.dp-docx__rev--moveFrom {
+  text-decoration-style: double;
+}
+
+.dp-docx__rev--format {
+  text-decoration-line: none;
+  color: inherit !important;
+}
+
+.dp-docx__rev:focus-visible,
+.dp-docx__rev-row:focus-visible,
+.dp-docx__p[data-rev]:focus-visible {
+  outline: 2px solid #2b579a;
+  outline-offset: 1px;
+}
+
+.dp-docx__rev[data-selected],
+.dp-docx__rev-row[data-selected] {
+  background-color: rgb(43 87 154 / 0.15);
+}
+
+.dp-docx__mark::after {
+  content: '¶';
+}
+
+.dp-docx__rev-row {
+  background-color: rgb(181 8 46 / 0.06);
+}
+
+.dp-docx__block[data-changed] {
+  position: relative;
+}
+
+.dp-docx__block[data-changed]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -20px;
+  border-left: 2px solid #7f7f7f;
+}
+
+.dp-docx__pages--simple .dp-docx__block[data-changed]::before {
+  border-left-color: #b5082e;
+  cursor: pointer;
+}
+
+.dp-docx__change {
+  position: absolute;
+  z-index: 5;
+  min-width: 200px;
+  padding: 8px 10px;
+  border: 1px solid #d6d6d6;
+  border-left: 3px solid #2b579a;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #1f1f1f;
+  font: 12px/1.4 system-ui, sans-serif;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+}
+
+.dp-docx__change-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.dp-docx__review {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+/* In tables, one change bar per changed row, beside the table (not inside the next cell). */
+.dp-docx__table .dp-docx__block[data-changed]::before {
+  content: none;
+}
+
+.dp-docx__table tr:has(.dp-docx__block[data-changed]) > td:first-child {
+  position: relative;
+}
+
+.dp-docx__table tr:has(.dp-docx__block[data-changed]) > td:first-child::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -20px;
+  border-left: 2px solid #7f7f7f;
 }

@@ -27,7 +27,8 @@ The type is detected from the file's bytes, so a missing or wrong extension does
     theme: { type: "'auto' | 'light' | 'dark'", default: "'auto'", description: 'Colour scheme. Override any --dp-* CSS variable to restyle.' },
     toolbar: { type: 'boolean | ToolbarLayout', default: 'true', description: 'Show the toolbar, or choose and order its items. See Toolbar layout.' },
     defaultZoom: { type: "'auto' | 'fit-width' | 'fit-page' | 'actual' | number", default: "'auto'", description: 'Zoom when a file opens. Numbers are scale factors (1 = 100%).' },
-    defaultSidebar: { type: "boolean | 'pages' | 'outline'", default: 'false', description: 'Open the side panel with thumbnails or the outline.' },
+    defaultSidebar: { type: "boolean | 'pages' | 'outline' | 'citations'", default: 'false', description: 'Open the side panel with thumbnails, the outline or the citations.' },
+    showCitations: { type: 'boolean', default: 'false', description: 'Add a Citations tab to the side panel, listing each citation and its status. See Citations.' },
     rememberPosition: { type: 'boolean | { key, storage, limit }', default: 'false', description: 'Reopen documents where the reader left off. See Remember position.' },
     password: { type: 'string', description: 'Password for protected PDFs and Office files, tried before asking the reader.' },
     maxBytes: { type: 'number', description: 'Refuse files larger than this.' },
@@ -92,6 +93,7 @@ The handle has `goTo`, `next`, `prev`, `setZoom`, `zoomIn`, `zoomOut`, `rotate`,
 | Ctrl/⌘ + 0 | Reset zoom |
 | Ctrl/⌘ + P | Print the document, not the page around it |
 | Arrow keys | Scroll; in spreadsheets, move between cells |
+| ] / [ | Next or previous citation (see Citations) |
 
 Shortcuts only work while focus is inside the viewer. To change them, pass `shortcuts` with new key
 combinations for a command, or `false` to turn its keys off. `mod` means Ctrl, or ⌘ on Apple devices:
@@ -107,7 +109,7 @@ combinations for a command, or `false` to turn its keys off. `mod` means Ctrl, o
 ```
 
 Commands: `print`, `find`, `findNext`, `findPrevious`, `nextPage`, `previousPage`, `firstPage`,
-`lastPage`, `zoomIn`, `zoomOut`, `zoomReset`.
+`lastPage`, `zoomIn`, `zoomOut`, `zoomReset`, `nextCitation`, `previousCitation`.
 
 ## Toolbar layout
 

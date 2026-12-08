@@ -18,7 +18,9 @@ export type CommandId =
   | 'zoomReset'
   | 'undo'
   | 'redo'
-  | 'save';
+  | 'save'
+  | 'nextCitation'
+  | 'previousCitation';
 
 /** A key combination. `mod` is Ctrl, or ⌘ on Apple devices (either is accepted). */
 export interface Shortcut {
@@ -66,6 +68,9 @@ export const DEFAULT_SHORTCUTS: Record<CommandId, Shortcut[]> = {
     { key: 'z', mod: true, shift: true },
   ],
   save: [{ key: 's', mod: true }],
+  // Unmodified brackets: free in every browser and screen reader's browse keys, and not text-field keys.
+  nextCitation: [{ key: ']' }],
+  previousCitation: [{ key: '[' }],
 };
 
 export function shortcutsFor(id: CommandId, overrides?: ShortcutOverrides): Shortcut[] {

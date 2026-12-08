@@ -1,5 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
-import type { Block, BorderLine, Inline, Paragraph, ParagraphStyle, RunStyle, Table } from '@anypreview/core';
+import type { Block, BorderLine, DocxRevision, Inline, Paragraph, ParagraphStyle, RunStyle, Table } from '@anypreview/core';
 import { fontFamily, singleLineFactor } from '../../fonts';
 import { ChartView } from '../../chart/ChartView';
 import { ElementView, SlideContext } from '../pptx/slide';
@@ -16,6 +16,29 @@ export interface DocxRenderContext {
   onInternalLink: (anchor: string) => void;
   /** Changes when fonts finish loading, so tab stops are re-measured. */
   layoutEpoch: number;
+  /** Tracked changes, and the colour of each author's (All Markup). */
+  revisions?: DocxRevision[];
+  authors?: string[];
+}
+
+/** One colour per author of tracked changes, as Word picks them (by author, in order). */
+const AUTHOR_COLORS = ['#b5082e', '#2b579a', '#7a3db8', '#c35400', '#0d7c66', '#a4373a', '#5b6b00', '#8a0c6c'];
+
+/** A piece of a tracked change, drawn as Word's All Markup does: colour by author, and the change's own marks. */
+function RevisionMark({ rev, children }: { rev: number; children: ReactNode }) {
+  const ctx = useContext(DocxContext);
+  const { m, locale } = useI18n();
+  const r = ctx.revisions?.[rev];
+  if (!r) return children;
+  const color = AUTHOR_COLORS[Math.max(0, ctx.authors?.indexOf(r.author ?? '') ?? 0) % AUTHOR_COLORS.length];
+  const date = r.date && !Number.isNaN(new Date(r.date).getTime()) ? new Date(r.date).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) : '';
+  const title = [m.changeKind(r.kind, r.target), r.author ?? m.unknownAuthor, date].filter(Boolean).join(' · ');
+  const Tag = r.kind === 'del' || r.kind === 'moveFrom' ? 'del' : r.kind === 'format' ? 'span' : 'ins';
+  return (
+    <Tag className={`dp-docx__rev dp-docx__rev--${r.kind}`} data-rev={rev} title={title} style={{ color, textDecorationColor: color }}>
+      {children}
+    </Tag>
+  );
 }
 
 export const DocxContext = createContext<DocxRenderContext>({
@@ -106,6 +129,13 @@ const floatCss = (wrap: 'inline' | 'left' | 'right' | 'block'): CSSProperties =>
         : { verticalAlign: 'bottom' };
 
 function InlineView({ inline }: { inline: Inline }): ReactNode {
+  const shown = <InlineContent inline={inline} />;
+  if ('rev' in inline && inline.rev !== undefined) return <RevisionMark rev={inline.rev}>{shown}</RevisionMark>;
+  if (inline.type === 'text' && inline.former) return <RevisionMark rev={inline.former.rev}>{shown}</RevisionMark>;
+  return shown;
+}
+
+function InlineContent({ inline }: { inline: Inline }): ReactNode {
   const ctx = useContext(DocxContext);
   const { m } = useI18n();
   switch (inline.type) {
@@ -307,12 +337,18 @@ function ParagraphView({ p }: { p: Paragraph }) {
   );
   const heading = p.headingLevel ? { role: 'heading', 'aria-level': p.headingLevel } : {};
   return (
-    <p ref={ref} className="dp-docx__p" style={paragraphCss(p)} {...heading} data-anchor={p.anchors?.join(' ')} data-source={p.source ? `${p.source.start}:${p.source.part ?? 0}` : undefined}>
+    <p ref={ref} className="dp-docx__p" style={paragraphCss(p)} {...heading} data-anchor={p.anchors?.join(' ')} data-source={p.source ? `${p.source.start}:${p.source.part ?? 0}` : undefined} data-rev={p.former?.rev}>
       {marker}
       {p.inlines.map((inl, i) => (
         <InlineView key={i} inline={inl} />
       ))}
       {empty && '​'}
+      {/* A tracked paragraph mark: a pilcrow drawn by CSS, so it is not part of the text. */}
+      {p.markRev !== undefined && (
+        <RevisionMark rev={p.markRev}>
+          <span className="dp-docx__mark" aria-hidden />
+        </RevisionMark>
+      )}
     </p>
   );
 }
@@ -340,7 +376,7 @@ export function TableView({ table, rowStart = 0, rowEnd = table.rows.length, rep
         {indexes.map((ri, p) => {
           const row = table.rows[ri]!;
           return (
-            <tr key={ri} data-row={ri} style={row.height ? { height: row.height.px } : undefined}>
+            <tr key={ri} data-row={ri} data-rev={row.rev} className={row.rev !== undefined ? 'dp-docx__rev-row' : undefined} style={row.height ? { height: row.height.px } : undefined}>
               {pieces[p]!.map(({ cell, col, rowSpan, continued }) => (
                 <td
                   key={col}
@@ -385,7 +421,8 @@ export function BlockBox({ block, children, ...rest }: { block: Block; children?
   const style: CSSProperties | undefined =
     block.type === 'paragraph' ? { paddingTop: block.style.spaceBefore || undefined, paddingBottom: block.style.spaceAfter || undefined } : undefined;
   return (
-    <div className="dp-docx__block" style={style} {...rest}>
+    // A paragraph with tracked changes shown gets a change bar in the margin.
+    <div className="dp-docx__block" style={style} data-changed={(block.type === 'paragraph' && block.changed) || undefined} {...rest}>
       {children ?? <BlockView block={block} />}
     </div>
   );

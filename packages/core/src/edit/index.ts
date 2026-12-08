@@ -15,3 +15,5 @@ export { openXlsxForEditing, parseCellInput, patchSheetXml, XlsxEditError } from
 export type { ParseInputOptions, XlsxCellInput, XlsxFile, XlsxModel, XlsxOp, XlsxRestoreOp, XlsxSetCellsOp, XlsxStructureOp } from './xlsx';
 export { openDocxForEditing, paragraphPart, readParagraphXml, setRunFormat, writeParagraphParts } from './docx';
 export type { DocxFile, DocxModel, DocxOp, DocxPart, DocxRun, DocxRunItem } from './docx';
+export { resolveRevisions } from './docx-revisions';
+export type { RevisionDecision } from './docx-revisions';
