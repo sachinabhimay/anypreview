@@ -11,13 +11,14 @@
  *
  * Changes the file could not hold, or that Excel refuses, throw `XlsxEditError` and change nothing.
  */
-import type { OpcPackage } from '../ooxml/package';
 import { decodeEntities } from '../xml/parse';
 import { escapeXmlText } from '../xml/escape';
 import { columnLetters, parseRange } from '../xlsx/parse';
 import { MAX_COLS, MAX_ROWS, scanFormulaRefs, shiftFormula, shiftIndex, shiftPosition, shiftRange, shiftSpan, shiftSqref, translateFormula, type Axis, type SheetShift } from '../xlsx/refs';
 import { scanCells, scanRows, splitSheetData } from './sheet-xml';
 import type { BaseOp } from './session';
+import { XlsxEditError, type PartOverlay } from './xlsx-parts';
+import type { XlsxCellInput, XlsxModel } from './xlsx';
 
 /** Insert or delete rows or columns, or hide or show them. Coordinates are 0-based. */
 export type XlsxStructureOp = BaseOp & {
@@ -28,44 +29,6 @@ export type XlsxStructureOp = BaseOp & {
   at: number;
   count: number;
 };
-
-/** A change Excel refuses, or that this editor cannot write without damaging the file. */
-export class XlsxEditError extends Error {
-  override name = 'XlsxEditError';
-}
-
-/** Parts changed so far, over the original package. Cheap to copy: texts are shared. */
-export class PartOverlay {
-  constructor(
-    readonly pkg: OpcPackage,
-    private readonly changed = new Map<string, { path: string; text: string | null }>(),
-  ) {}
-
-  text(path: string): string | undefined {
-    const c = this.changed.get(path.toLowerCase());
-    if (c) return c.text ?? undefined;
-    return this.pkg.text(path);
-  }
-
-  /** Sets a part's text (null deletes it). */
-  set(path: string, text: string | null): void {
-    if (text !== null && text === this.text(path)) return;
-    this.changed.set(path.toLowerCase(), { path, text });
-  }
-
-  clone(): PartOverlay {
-    return new PartOverlay(this.pkg, new Map(this.changed));
-  }
-
-  /** Changed parts, by path as first written. */
-  changes(): Iterable<{ path: string; text: string | null }> {
-    return this.changed.values();
-  }
-
-  get size(): number {
-    return this.changed.size;
-  }
-}
 
 export interface StructureContext {
   workbookPath: string;
@@ -105,7 +68,7 @@ function setAttr(attrs: string, name: string, value: string | undefined): string
   const re = new RegExp(`(\\s)${name}="[^"]*"`);
   if (value === undefined) return attrs.replace(re, '');
   const text = `${name}="${escAttr(value)}"`;
-  return re.test(attrs) ? attrs.replace(re, `$1${text}`) : `${attrs.replace(/\s+$/, '')} ${text}`;
+  return re.test(attrs) ? attrs.replace(re, `$1${text}`) : `${attrs.trimEnd()} ${text}`;
 }
 
 /** Shifts a formula held as XML text; the text is kept byte for byte when no reference changes. */
@@ -303,7 +266,7 @@ function readCols(xml: string): { entries: ColEntry[]; prefix: string } | undefi
 function writeCols(xml: string, entries: ColEntry[], prefix: string): string {
   const inner = entries
     .sort((a, b) => a.min - b.min)
-    .map((e) => `<${prefix}col min="${e.min}" max="${e.max}"${e.attrs.replace(/\s+$/, '')}/>`)
+    .map((e) => `<${prefix}col min="${e.min}" max="${e.max}"${e.attrs.trimEnd()}/>`)
     .join('');
   const re = new RegExp(`<(${P})cols(?=[\\s>])[^>]*>[\\s\\S]*?</\\1cols>`);
   if (re.test(xml)) return xml.replace(re, inner ? `<${prefix}cols>${inner}</${prefix}cols>` : '');
@@ -724,4 +687,24 @@ export function applyStructureOp(parts: PartOverlay, ctx: StructureContext, op: 
       }),
     );
   }
+}
+
+/** Cell edits moved with inserted or deleted rows or columns; edited formulas shifted on every sheet. */
+export function shiftEdits(edits: XlsxModel['edits'], target: number, shift: SheetShift, sheets: ReadonlyArray<{ name: string }>): XlsxModel['edits'] {
+  const out = new Map<number, ReadonlyMap<string, XlsxCellInput>>();
+  for (const [index, cells] of edits) {
+    const next = new Map<string, XlsxCellInput>();
+    for (const [k, input] of cells) {
+      let [r, c] = k.split(',').map(Number) as [number, number];
+      if (index === target) {
+        const moved = shiftIndex(shift.axis === 'row' ? r : c, shift);
+        if (moved === undefined) continue;
+        if (shift.axis === 'row') r = moved;
+        else c = moved;
+      }
+      next.set(`${r},${c}`, input.kind === 'formula' ? { kind: 'formula', formula: shiftFormula(input.formula, shift, sheets[index]?.name) } : input);
+    }
+    if (next.size) out.set(index, next);
+  }
+  return out;
 }

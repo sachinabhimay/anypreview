@@ -196,7 +196,28 @@ export interface FormulaRef {
 
 const IDENT_START = /[A-Za-z_\\¡-￿]/;
 const IDENT = /[\w.\\?¡-￿]+/y;
-const SHEET = /([A-Za-z_\\¡-￿][\w.¡-￿]*)(?::([A-Za-z_\\¡-￿][\w.¡-￿]*))?!/y;
+/** Characters of an unquoted name after its first (letters, digits, _ and ., and non-ASCII). */
+const isNameChar = (ch: string | undefined) => ch !== undefined && /[\w.\u00A1-\uFFFF]/.test(ch);
+
+/**
+ * An unquoted sheet prefix at `at` ("Sheet1!" or "Jan:Mar!"): the names and where the reference
+ * after the "!" starts. Scanned by hand, in one pass, so long names cannot make it slow.
+ */
+function sheetPrefix(src: string, at: number): { names: [string] | [string, string]; end: number } | undefined {
+  const name = (from: number) => {
+    if (!IDENT_START.test(src[from] ?? '')) return undefined;
+    let j = from + 1;
+    while (isNameChar(src[j])) j++;
+    return j;
+  };
+  const a = name(at);
+  if (a === undefined) return undefined;
+  if (src[a] === '!') return { names: [src.slice(at, a)], end: a + 1 };
+  if (src[a] !== ':') return undefined;
+  const b = name(a + 1);
+  if (b === undefined || src[b] !== '!') return undefined;
+  return { names: [src.slice(at, a), src.slice(a + 1, b)], end: b + 1 };
+}
 const NUMBER = /\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?/y;
 const ERROR = /#(?:NULL!|DIV\/0!|VALUE!|REF!|NAME\?|NUM!|N\/A|GETTING_DATA|SPILL!|CALC!|FIELD!|BLOCKED!|CONNECT!|BUSY!|UNKNOWN!)/iy;
 
@@ -294,12 +315,12 @@ export function scanFormulaRefs(formula: string): FormulaRef[] {
     if (ch === '$' || IDENT_START.test(ch) || /\d/.test(ch)) {
       const start = i;
       if (!/\d/.test(ch) && ch !== '$') {
-        const sheet = sticky(SHEET, src, i);
+        const sheet = sheetPrefix(src, i);
         if (sheet) {
-          const after = i + sheet[0].length;
+          const after = sheet.end;
           const m = matchRef(src, after);
           if (m) {
-            out.push({ start, end: after + m.length, sheets: sheet[2] ? [sheet[1]!, sheet[2]] : [sheet[1]!], external, ref: m.ref });
+            out.push({ start, end: after + m.length, sheets: sheet.names, external, ref: m.ref });
             i = after + m.length;
           } else i = after;
           external = false;

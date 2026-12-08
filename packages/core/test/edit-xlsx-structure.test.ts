@@ -25,8 +25,10 @@ const afterData = (parts: Record<string, string>, sheet: number, xml: string) =>
   parts[p] = parts[p]!.replace('</sheetData>', `</sheetData>${xml}`);
 };
 
-function edit(bytes: Uint8Array) {
+async function edit(bytes: Uint8Array) {
   const file = openXlsxForEditing(bytes);
+  // The row and column engine loads on its own.
+  await file.ready();
   const session = createEditSession(file.driver, bytes, file.model);
   const op = (o: Omit<XlsxStructureOp, 'type'> & { type: XlsxStructureOp['type'] }) => session.dispatch(o as XlsxOp);
   const save = async () => {
@@ -43,7 +45,7 @@ describe('inserting and deleting rows', () => {
     for (let r = 2; r <= 10; r++) s1.set(`B${r}`, r);
     s1.set('B11', { formula: 'SUM(B2:B10)', result: 54 });
     wb.sheet('Sheet2').set('A1', { formula: 'Sheet1!B5', result: 5 }).set('A2', { formula: 'Sheet1!B7*2', result: 14 });
-    const { op, save, session, file } = edit(wb.build());
+    const { op, save, session, file } = await edit(wb.build());
     op({ type: 'xlsx.delete', sheet: 0, axis: 'row', at: 4, count: 1 });
     let out = await save();
     expect(cellAt(out.wb.sheets[0]!.cells, 9, 1)?.formula).toBe('SUM(B2:B9)');
@@ -67,7 +69,7 @@ describe('inserting and deleting rows', () => {
   it('inserts rows, moving cells, row sizes and growing ranges', async () => {
     const wb = new WorkbookBuilder();
     wb.sheet('Data').set('A1', 'top').set('A3', 'moves').set('B3', { formula: 'SUM(A1:A3)' }).height(3, 30).merge('A3:C3');
-    const { op, save } = edit(wb.build());
+    const { op, save } = await edit(wb.build());
     op({ type: 'xlsx.insert', sheet: 0, axis: 'row', at: 1, count: 2 });
     const { wb: out, bytes } = await save();
     const s = out.sheets[0]!;
@@ -82,7 +84,7 @@ describe('inserting and deleting rows', () => {
   it('keeps cell edits on their cells, and shifts edited formulas', async () => {
     const wb = new WorkbookBuilder();
     wb.sheet('S').set('A1', 1).set('A5', 5);
-    const { op, save, session } = edit(wb.build());
+    const { op, save, session } = await edit(wb.build());
     session.dispatch({ type: 'xlsx.setCells', sheet: 0, cells: [[5, 0, { kind: 'formula', formula: 'A1+A5' }], [2, 1, { kind: 'number', value: 9 }]] });
     op({ type: 'xlsx.insert', sheet: 0, axis: 'row', at: 2, count: 1 });
     expect([...session.getState().model.edits.get(0)!.entries()]).toEqual([
@@ -105,29 +107,29 @@ describe('inserting and deleting rows', () => {
           '<row r="4"><c r="A4"><v>4</v></c><c r="B4"><f t="shared" si="0"/><v>8</v></c></row></sheetData>',
       );
     });
-    const { op, save } = edit(bytes);
+    const { op, save } = await edit(bytes);
     op({ type: 'xlsx.delete', sheet: 0, axis: 'row', at: 1, count: 1 });
     const s = (await save()).wb.sheets[0]!;
     expect([0, 1, 2].map((r) => cellAt(s.cells, r, 1)?.formula)).toEqual(['A1*2', 'A2*2', 'A3*2']);
   });
 
-  it('refuses to push cells off the sheet', () => {
+  it('refuses to push cells off the sheet', async () => {
     const bytes = withParts(new WorkbookBuilder().build(), (p) => {
       p['xl/worksheets/sheet1.xml'] = p['xl/worksheets/sheet1.xml']!.replace(/<sheetData>.*<\/sheetData>/, '<sheetData><row r="1048576"><c r="A1048576"><v>1</v></c></row></sheetData>');
     });
-    const { op, session } = edit(bytes);
+    const { op, session } = await edit(bytes);
     expect(() => op({ type: 'xlsx.insert', sheet: 0, axis: 'row', at: 0, count: 1 })).toThrow(XlsxEditError);
     expect(session.getState().model.structure ?? []).toEqual([]);
   });
 
-  it('refuses to change part of an array formula', () => {
+  it('refuses to change part of an array formula', async () => {
     const bytes = withParts(new WorkbookBuilder().build(), (p) => {
       p['xl/worksheets/sheet1.xml'] = p['xl/worksheets/sheet1.xml']!.replace(
         /<sheetData>.*<\/sheetData>/,
         '<sheetData><row r="1"><c r="A1"><f t="array" ref="A1:A3">{1;2;3}</f><v>1</v></c></row><row r="2"><c r="A2"><v>2</v></c></row><row r="3"><c r="A3"><v>3</v></c></row></sheetData>',
       );
     });
-    const { op } = edit(bytes);
+    const { op } = await edit(bytes);
     expect(() => op({ type: 'xlsx.delete', sheet: 0, axis: 'row', at: 1, count: 1 })).toThrow(/part of an array/);
     expect(() => op({ type: 'xlsx.insert', sheet: 0, axis: 'row', at: 1, count: 1 })).toThrow(/part of an array/);
   });
@@ -142,7 +144,7 @@ describe('inserting and deleting columns', () => {
       const path = 'xl/worksheets/sheet1.xml';
       p[path] = p[path]!.replace('</mergeCells>', '</mergeCells><conditionalFormatting sqref="B2:B20"><cfRule type="expression" priority="1"><formula>B2&gt;10</formula></cfRule></conditionalFormatting>');
     });
-    const { op, save } = edit(bytes);
+    const { op, save } = await edit(bytes);
     op({ type: 'xlsx.insert', sheet: 0, axis: 'col', at: 1, count: 1 });
     const { wb: out, bytes: saved } = await save();
     const s = out.sheets[0]!;
@@ -162,7 +164,7 @@ describe('inserting and deleting columns', () => {
           '<dataValidations count="1"><dataValidation type="list" sqref="A2:A4"><formula1>$C$1:$C$3</formula1></dataValidation></dataValidations>',
       ),
     );
-    const { op, save } = edit(bytes);
+    const { op, save } = await edit(bytes);
     op({ type: 'xlsx.delete', sheet: 0, axis: 'row', at: 1, count: 2 });
     const xml = part((await save()).bytes, 'xl/worksheets/sheet1.xml');
     expect(xml).toContain('<conditionalFormatting sqref="A2:A8"><cfRule type="expression" priority="1"><formula>A2&gt;5</formula>');
@@ -173,7 +175,7 @@ describe('inserting and deleting columns', () => {
   it('grows and shrinks tables, naming new columns in the header row', async () => {
     const wb = new WorkbookBuilder();
     wb.sheet('S').row('A1', ['Name', 'Qty', 'Price']).row('A2', ['a', 1, 2]).row('A3', ['b', 3, 4]).table('A1:C3');
-    const { op, save, session } = edit(wb.build());
+    const { op, save, session } = await edit(wb.build());
     op({ type: 'xlsx.insert', sheet: 0, axis: 'col', at: 1, count: 1 });
     let out = await save();
     let t = out.wb.sheets[0]!.tables[0]!;
@@ -215,7 +217,7 @@ describe('workbook parts', () => {
       p['xl/charts/chart1.xml'] = '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:val><c:numRef><c:f>Data!$B$2:$B$9</c:f></c:numRef></c:val></c:chartSpace>';
       addRels(p, 'xl/worksheets/_rels/sheet1.xml.rels', rel('rIdC', 'comments', '../comments1.xml') + rel('rIdV', 'vmlDrawing', '../drawings/vmlDrawing1.vml') + rel('rIdD', 'drawing', '../drawings/drawing1.xml') + '<Relationship Id="rIdT" Type="http://schemas.microsoft.com/office/2017/10/relationships/threadedComment" Target="../threadedComments/threadedComment1.xml"/>');
     });
-    const { op, save } = edit(bytes);
+    const { op, save } = await edit(bytes);
     op({ type: 'xlsx.delete', sheet: 0, axis: 'row', at: 2, count: 1 });
     const out = (await save()).bytes;
     const wbXml = part(out, 'xl/workbook.xml');
@@ -247,7 +249,7 @@ describe('workbook parts', () => {
     wb.sheet('A').set('A1', 1);
     wb.sheet('B').set('A1', 2);
     const bytes = wb.build();
-    const { op, save } = edit(bytes);
+    const { op, save } = await edit(bytes);
     op({ type: 'xlsx.insert', sheet: 0, axis: 'row', at: 0, count: 1 });
     const out = (await save()).bytes;
     expect(part(out, 'xl/worksheets/sheet2.xml')).toBe(part(bytes, 'xl/worksheets/sheet2.xml'));
@@ -259,7 +261,7 @@ describe('hiding and showing', () => {
   it('hides rows and columns, with or without entries, and shows them again', async () => {
     const wb = new WorkbookBuilder();
     wb.sheet('S').set('A1', 1).set('A3', 3).width('C', 20);
-    const { op, save } = edit(wb.build());
+    const { op, save } = await edit(wb.build());
     op({ type: 'xlsx.hide', sheet: 0, axis: 'row', at: 1, count: 3 });
     op({ type: 'xlsx.hide', sheet: 0, axis: 'col', at: 1, count: 3 });
     let s = (await save()).wb.sheets[0]!;
@@ -274,5 +276,33 @@ describe('hiding and showing', () => {
     expect([1, 2, 3].map((r) => !!s.rows.get(r)?.hidden)).toEqual([true, false, true]);
     expect([1, 2, 3].map((c) => !!s.cols.get(c)?.hidden)).toEqual([false, false, true]);
     expect(part(saved.bytes, 'xl/worksheets/sheet1.xml')).toMatch(/<cols><col min="2" max="2" width="[\d.]+"\/><col min="3" max="3" width="20" customWidth="1"\/><col min="4" max="4" width="[\d.]+" hidden="1"\/><\/cols>/);
+  });
+});
+
+describe('long adversarial input', () => {
+  it('handles attributes padded with many spaces in linear time', async () => {
+    const bytes = withParts(new WorkbookBuilder().build(), (p) => {
+      const path = 'xl/worksheets/sheet1.xml';
+      p[path] = p[path]!.replace('<sheetData>', `<cols><col min="2" max="2" width="12"${' '.repeat(200_000)}/></cols><sheetData>`);
+    });
+    const { op, save } = await edit(bytes);
+    const t = performance.now();
+    op({ type: 'xlsx.hide', sheet: 0, axis: 'col', at: 1, count: 1 });
+    op({ type: 'xlsx.insert', sheet: 0, axis: 'col', at: 0, count: 1 });
+    const out = await save();
+    expect(out.wb.sheets[0]!.cols.get(2)?.hidden).toBe(true);
+    expect(performance.now() - t).toBeLessThan(1500);
+  });
+});
+
+describe('loading', () => {
+  it('refuses row and column changes until the engine has loaded, then takes them', async () => {
+    const bytes = new WorkbookBuilder().build();
+    const file = openXlsxForEditing(bytes);
+    const session = createEditSession(file.driver, bytes, file.model);
+    expect(() => session.dispatch({ type: 'xlsx.insert', sheet: 0, axis: 'row', at: 0, count: 1 })).toThrow(XlsxEditError);
+    await file.ready();
+    session.dispatch({ type: 'xlsx.insert', sheet: 0, axis: 'row', at: 0, count: 1 });
+    expect(session.getState().model.structure).toHaveLength(1);
   });
 });

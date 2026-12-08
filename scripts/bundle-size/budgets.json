@@ -2,8 +2,8 @@
   "$comment": "Bundle-size budgets in bytes, per format (see scripts/bundle-size/check.mjs). Regenerate with: npm run size:update",
   "units": {
     "base": {
-      "gzip": 121200,
-      "brotli": 105800
+      "gzip": 122000,
+      "brotli": 106500
     },
     "code": {
       "gzip": 125900,
@@ -80,6 +80,10 @@
     "xlsx": {
       "gzip": 36100,
       "brotli": 32600
+    },
+    "xlsx-structure.js": {
+      "gzip": 8400,
+      "brotli": 7700
     },
     "zip": {
       "gzip": 2400,

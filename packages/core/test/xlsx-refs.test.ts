@@ -117,3 +117,15 @@ describe('ranges in attributes', () => {
     expect(shiftSqref('B2', cols(1, -1))).toBe('');
   });
 });
+
+describe('long adversarial input', () => {
+  // Each finishes in well under a second; a backtracking scan would take minutes.
+  it('scans long runs of letters, names and prefixes in linear time', () => {
+    const t = performance.now();
+    expect(scanFormulaRefs('A'.repeat(200_000))).toEqual([]);
+    expect(scanFormulaRefs(`${'A'.repeat(100_000)}:${'A'.repeat(100_000)}`)).toEqual([]);
+    expect(scanFormulaRefs('A1+'.repeat(20_000)).length).toBe(20_000);
+    expect(shiftFormula(`${'Sheet1'.repeat(30_000)}!A1+'${"x'".repeat(30_000)}`, rows(0, 1), 'Sheet1')).toContain('A1');
+    expect(performance.now() - t).toBeLessThan(1500);
+  });
+});

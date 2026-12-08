@@ -20,9 +20,10 @@ import { readZip } from '../zip/archive';
 import { patchZip } from '../zip/patch';
 import { columnLetters, parseCellRef, parseRange } from '../xlsx/parse';
 import { isDateFormat } from '../xlsx/numfmt';
-import { shiftFormula, shiftIndex, type SheetShift } from '../xlsx/refs';
 import { scanCells, scanRows } from './sheet-xml';
-import { applyStructureOp, PartOverlay, XlsxEditError, type XlsxStructureOp } from './xlsx-structure';
+import { PartOverlay, XlsxEditError } from './xlsx-parts';
+import type { XlsxStructureOp } from './xlsx-structure';
+import type { SheetShift } from '../xlsx/refs';
 import type { BaseOp, FormatDriver } from './session';
 
 export { XlsxEditError };
@@ -66,6 +67,11 @@ export interface XlsxFile {
    * then the restructured package (without cell edits, which the viewer lays over it).
    */
   viewBytes(model: XlsxModel): Uint8Array;
+  /**
+   * Resolves once the row and column engine has loaded (a chunk of its own, requested when the file
+   * is opened). Row and column operations applied before then throw.
+   */
+  ready(): Promise<void>;
 }
 
 const key = (r: number, c: number) => `${r},${c}`;
@@ -287,6 +293,16 @@ export function openXlsxForEditing(bytes: Uint8Array): XlsxFile {
   const archive = readZip(bytes);
   const entryName = (path: string) => archive.entries.find((e) => e.path.toLowerCase() === path.toLowerCase())?.path ?? path;
   const ctx = { workbookPath, sheets, patchCells: patchSheetXml };
+  // The row and column engine is loaded on its own (it is most of XE1's code).
+  let engine: typeof import('./xlsx-structure') | undefined;
+  const loading = import('./xlsx-structure').then((m) => {
+    engine = m;
+  });
+  loading.catch(() => undefined);
+  const need = () => {
+    if (!engine) throw new XlsxEditError('Row and column editing is still loading. Try again in a moment.');
+    return engine;
+  };
 
   // The restructured parts for each list of structure changes (shared by models after undo/redo).
   const NONE: readonly XlsxStructureOp[] = [];
@@ -295,7 +311,7 @@ export function openXlsxForEditing(bytes: Uint8Array): XlsxFile {
     let parts = overlays.get(structure);
     if (!parts) {
       parts = new PartOverlay(pkg);
-      for (const op of structure) applyStructureOp(parts, ctx, op);
+      for (const op of structure) need().applyStructureOp(parts, ctx, op);
       overlays.set(structure, parts);
     }
     return parts;
@@ -316,6 +332,7 @@ export function openXlsxForEditing(bytes: Uint8Array): XlsxFile {
       if (op.type !== 'xlsx.setCells') {
         const structure = [...(model.structure ?? NONE), op];
         const parts = overlayFor(model.structure).clone();
+        const { applyStructureOp, shiftEdits } = need();
         applyStructureOp(parts, ctx, op);
         overlays.set(structure, parts);
         let edits = model.edits;
@@ -339,8 +356,9 @@ export function openXlsxForEditing(bytes: Uint8Array): XlsxFile {
       else edits.delete(op.sheet);
       return { model: { edits, structure: model.structure }, inverse: { type: 'xlsx.setCells', sheet: op.sheet, cells: inverse } };
     },
-    serialize(original, model) {
+    async serialize(original, model) {
       if (!model.edits.size && !model.structure?.length) return original;
+      if (model.structure?.length) await loading;
       const parts = overlayFor(model.structure).clone();
       for (const [index, edits] of model.edits) {
         const path = sheetPaths[index]!;
@@ -369,25 +387,5 @@ export function openXlsxForEditing(bytes: Uint8Array): XlsxFile {
     if (!view) views.set(structure, (view = zipOf(overlayFor(structure))));
     return view;
   };
-  return { model: { edits: new Map() }, driver, sheetPaths, viewBytes };
-}
-
-/** Cell edits moved with inserted or deleted rows or columns; edited formulas shifted on every sheet. */
-function shiftEdits(edits: XlsxModel['edits'], target: number, shift: SheetShift, sheets: ReadonlyArray<{ name: string }>): XlsxModel['edits'] {
-  const out = new Map<number, ReadonlyMap<string, XlsxCellInput>>();
-  for (const [index, cells] of edits) {
-    const next = new Map<string, XlsxCellInput>();
-    for (const [k, input] of cells) {
-      let [r, c] = k.split(',').map(Number) as [number, number];
-      if (index === target) {
-        const moved = shiftIndex(shift.axis === 'row' ? r : c, shift);
-        if (moved === undefined) continue;
-        if (shift.axis === 'row') r = moved;
-        else c = moved;
-      }
-      next.set(key(r, c), input.kind === 'formula' ? { kind: 'formula', formula: shiftFormula(input.formula, shift, sheets[index]?.name) } : input);
-    }
-    if (next.size) out.set(index, next);
-  }
-  return out;
+  return { model: { edits: new Map() }, driver, sheetPaths, viewBytes, ready: () => loading };
 }
