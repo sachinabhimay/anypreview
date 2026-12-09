@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseDocx } from '@anypreview/core';
-import { contentHeight, paginate, type Measurements } from '../src/renderers/docx/paginate';
+import { contentHeight, mergedPiece, mergedRowHeights, paginate, type Measurements, type MergedCell } from '../src/renderers/docx/paginate';
 // @ts-expect-error -- plain JS module without types
 import { buildSampleDocx } from '../../../apps/demo/scripts/docx-sample.mjs';
 
@@ -72,5 +72,98 @@ describe('Word pagination: floating pictures', () => {
     expect(items).toHaveLength(2);
     expect(items[0]!.wraps).toBeUndefined();
     expect(items[1]!.wraps).toEqual([wrap]);
+  });
+});
+
+/**
+ * A paragraph `before` px tall, then a table of a header row and `rows` body rows 40 px tall (1000
+ * px of room per page), its middle column merged over `span` rows from row `from`.
+ */
+function mergedTable({ before = 500, rows = 20, from = 5, span = 10, height = 800, pad = 10, header = true } = {}) {
+  const cell = (rowSpan = 1) => ({ colSpan: 1, rowSpan, blocks: [], borders: {}, padding: { top: 0, right: 0, bottom: 0, left: 0 } });
+  const tableRows = Array.from({ length: rows + 1 }, (_, r) => ({
+    header: header && r === 0,
+    cells: r === from ? [cell(), cell(span), cell()] : r > from && r < from + span ? [cell(), cell()] : [cell(), cell(), cell()],
+  }));
+  const base = paragraphs(1);
+  base.sections[0]!.blocks.push({ type: 'table', rows: tableRows, columns: [100, 100, 100] } as never);
+  // Content with a line every 20 px.
+  const merge: MergedCell = { row: from, col: 1, span, height, pad, cuts: Array.from({ length: height / 20 - 1 }, (_, k) => 20 * (k + 1)) };
+  const heights = mergedRowHeights(Array<number>(rows + 1).fill(40), [merge]);
+  const m = measured([before, heights.reduce((a, b) => a + b, 0)], { rows: new Map([['0:1', heights]]), merges: new Map([['0:1', [merge]]]) });
+  return { doc: base, m, merge, heights };
+}
+const tablePieces = (pages: ReturnType<typeof paginate>) => pages.flatMap((p) => p.regions.flatMap((r) => r.columns.flat())).filter((it) => it.block === 1);
+
+describe('Word pagination: vertically merged cells', () => {
+  it('lays rows out as Word does: a merged cell taller than its rows makes the last of them taller', () => {
+    const merge: MergedCell = { row: 1, col: 0, span: 3, height: 200, pad: 10, cuts: [] };
+    expect(mergedRowHeights([40, 40, 40, 40, 40], [merge])).toEqual([40, 40, 40, 130, 40]);
+    // Content that fits changes nothing.
+    expect(mergedRowHeights([40, 40, 40, 40, 40], [{ ...merge, height: 50 }])).toEqual([40, 40, 40, 40, 40]);
+  });
+
+  it('cuts the merged content between lines at the page edge and carries the rest to the next page', () => {
+    const { doc, m } = mergedTable();
+    const pages = paginate(doc, m);
+    const [one, two] = tablePieces(pages);
+    // Page 1: 500 px paragraph, header, rows 1-11 (980 px). The merge has rows 5-11 there: 280 px,
+    // 270 px for content after padding, so it is cut at the last line at or above 270.
+    expect(one!.rows).toEqual([0, 12]);
+    expect(one!.cells).toEqual([{ row: 5, col: 1, from: 0, to: 260 }]);
+    expect(one!.heights).toEqual(Array(12).fill(40));
+    // Page 2: the header again, then rows 12-20. The merge's last row (14) holds the other 540 px.
+    expect(two!.rows).toEqual([12, 21]);
+    expect(two!.repeatHeader).toBe(true);
+    expect(two!.cells).toEqual([{ row: 5, col: 1, from: 260 }]);
+    expect(two!.heights).toEqual([40, 40, 40, 540 + 10 - 80, ...Array(6).fill(40)]);
+    // Nothing overfills a page.
+    for (const p of pages) for (const r of p.regions) for (const h of r.heights) expect(h).toBeLessThanOrEqual(1000.5);
+  });
+
+  it('pushes the rows after the merge down when its last row grows on the next page', () => {
+    // Without a header row the next page starts with row 12; the merge's growth counts toward the page.
+    const { doc, m } = mergedTable({ header: false, rows: 40, span: 10, height: 1000 });
+    const pages = paginate(doc, m);
+    const pieces = tablePieces(pages);
+    const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+    const [one, two] = pieces;
+    expect(two!.cells![0]!.from).toBe(one!.cells![0]!.to);
+    // Row 14 ends the merge on page 2 and holds the rest of its content; the rows after it move
+    // down, and fewer of them fit on the page than at 40 px each.
+    const grown = two!.heights![14 - two!.rows![0]]!;
+    expect(grown).toBe(1000 - one!.cells![0]!.to! + 10 - 80);
+    expect(sum(two!.heights!)).toBeLessThanOrEqual(1000);
+    expect(two!.rows![1]).toBe(two!.rows![0] + 3 + Math.floor((1000 - 80 - grown) / 40));
+    // Page 1 holds the paragraph and its rows within the page.
+    expect(500 + sum(one!.heights!)).toBeLessThanOrEqual(1000);
+  });
+
+  it('carries a merge over three pages', () => {
+    const { doc, m, merge } = mergedTable({ before: 0, rows: 60, from: 2, span: 55, height: 2000, header: false });
+    const pieces = tablePieces(paginate(doc, m));
+    expect(pieces.length).toBeGreaterThanOrEqual(3);
+    const clips = pieces.flatMap((p) => p.cells ?? []);
+    // Each piece takes on where the one before stopped, and the last shows the rest.
+    for (let i = 1; i < clips.length; i++) expect(clips[i]!.from).toBe(clips[i - 1]!.to);
+    expect(clips[0]!.from).toBe(0);
+    expect(clips[clips.length - 1]!.to).toBeUndefined();
+    for (const c of clips.slice(0, -1)) expect(merge.cuts).toContain(c.to);
+  });
+
+  it('never cuts where no line break is (a floating picture): all of it goes on', () => {
+    const merge: MergedCell = { row: 0, col: 0, span: 4, height: 300, pad: 0, cuts: [] };
+    const shown = new Map<MergedCell, number>();
+    expect(mergedPiece([40, 40, 40, 180], [merge], 0, 2, shown).cells).toEqual([{ row: 0, col: 0, from: 0, to: 0 }]);
+    const rest = mergedPiece([40, 40, 40, 180], [merge], 2, 4, shown);
+    expect(rest.cells).toEqual([{ row: 0, col: 0, from: 0 }]);
+    expect(rest.heights).toEqual([40, 260]);
+  });
+
+  it('draws a whole table with its rows as laid out and no clips', () => {
+    const { doc, m, heights } = mergedTable({ before: 0, rows: 10, span: 3, height: 200 });
+    const [only] = tablePieces(paginate(doc, m));
+    expect(only!.heights).toEqual(heights);
+    expect(only!.cells).toBeUndefined();
   });
 });

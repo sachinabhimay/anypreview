@@ -10,7 +10,7 @@ import { clearCitations, isOverlayNode, paintCitations, rangesHit, supportsHighl
 import type { Citation, CitationResult, CitationText } from '../citations/types';
 import type { RendererInfo } from '../types';
 import type { RegionPages } from '../citations/region';
-import type { CitationCells, CitationSlides } from '../citations/hosts';
+import type { CitationAttachments, CitationCells, CitationSlides } from '../citations/hosts';
 import { citationName, citationSpeech, documentOrder, SHOWN } from '../citations/order';
 import type { Messages, PageKind } from '../messages';
 
@@ -86,13 +86,19 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   // Bumped when the drawn document changes (pages drawn, re-layout): resolve or paint again.
   const [version, bump] = useReducer((n: number) => n + 1, 0);
   const pendingReveal = useRef<string>(undefined);
-  type Run = { list: Citation[]; text: string | undefined; regions?: RegionPages; cells?: CitationCells; slides?: CitationSlides };
+  // `measured`: pages whose text citations were measured drawn (C5C).
+  type Run = { list: Citation[]; text: string | undefined; regions?: RegionPages; cells?: CitationCells; slides?: CitationSlides; attachments?: CitationAttachments; locate?: RendererInfo['citationLocate']; measured?: Set<number> };
+  const resolver = useRef<typeof import('../citations/resolve')>(undefined);
   const resolved = useRef<Run>(undefined);
   const inflight = useRef<Run & { ac: AbortController }>(undefined);
   const regions = info.regionPages;
   // Sheets and slides that cell and slide citations (C3) point at.
   const cells = info.citationCells;
   const slides = info.citationSlides;
+  // Where text is in formats without pages (C6): lines, JSON paths.
+  const locate = info.citationLocate;
+  // An email's attachments, for citations inside them (C6).
+  const attachments = info.citationAttachments;
   // The region layer is loaded the first time there is a region or a cited page to draw.
   type Overlay = typeof import('../citations/overlay');
   const [overlay, setOverlay] = useState<Overlay>();
@@ -107,6 +113,8 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   // What the polite live region says after going to a citation (CIT-21).
   const [announcement, setAnnouncement] = useState('');
   const saying = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // The click handler (below), for clicks inside frames.
+  const clickRef = useRef<(x: number, y: number) => boolean>(() => false);
   const rotationRef = useRef(rotation);
   rotationRef.current = rotation;
 
@@ -145,6 +153,37 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       timer = setTimeout(bump, 120);
     });
     observer.observe(body, { subtree: true, childList: true, characterData: true });
+    // A frame search reads (an email's HTML body, an HTML page) has its text once it loads; its
+    // load event fires on the frame element here, not as a change to the DOM.
+    const isFrame = (t: EventTarget | null): t is HTMLIFrameElement => t instanceof HTMLIFrameElement && t.hasAttribute('data-search-frame');
+    const onLoad = (e: Event) => {
+      if (!isFrame(e.target)) return;
+      clearTimeout(timer);
+      timer = setTimeout(bump, 0);
+      listenInFrames();
+    };
+    body.addEventListener('load', onLoad, true);
+    // A click on a highlight inside such a frame goes where a click in the viewer goes (C0F): its
+    // point moved into the viewer's coordinates, where the highlights' boxes are measured.
+    const docs = new Map<Document, (e: MouseEvent) => void>();
+    const listenInFrames = () => {
+      for (const frame of body.querySelectorAll<HTMLIFrameElement>('iframe[data-search-frame]')) {
+        let doc: Document | null = null;
+        try {
+          doc = frame.contentDocument;
+        } catch {
+          doc = null;
+        }
+        if (!doc || docs.has(doc)) continue;
+        const onFrameClick = (e: MouseEvent) => {
+          const box = frame.getBoundingClientRect();
+          if (clickRef.current(e.clientX + box.left + frame.clientLeft, e.clientY + box.top + frame.clientTop)) e.preventDefault();
+        };
+        doc.addEventListener('click', onFrameClick);
+        docs.set(doc, onFrameClick);
+      }
+    };
+    listenInFrames();
     // Overlay boxes (no Highlight API) and keyboard marks are placed in px: place them again when the view resizes.
     const resize = new ResizeObserver(() => {
       clearTimeout(timer);
@@ -155,6 +194,8 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       observer.disconnect();
       resize.disconnect();
       clearTimeout(timer);
+      body.removeEventListener('load', onLoad, true);
+      for (const [doc, fn] of docs) doc.removeEventListener('click', fn);
     };
   }, [bodyRef, watching, ready]);
 
@@ -170,21 +211,25 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     const src = source();
     if (src === undefined) return; // not ready: pending
     const text = src?.text;
-    const same = (r?: Run) => r && r.list === list && r.text === text && r.regions === regions && r.cells === cells && r.slides === slides;
+    const same = (r?: Run) => r && r.list === list && r.text === text && r.regions === regions && r.cells === cells && r.slides === slides && r.attachments === attachments && r.locate === locate;
     if (same(resolved.current) || same(inflight.current)) return;
     inflight.current?.ac.abort();
     const ac = new AbortController();
-    const run = { list, text, regions, cells, slides, ac };
+    const run = { list, text, regions, cells, slides, attachments, locate, ac };
     inflight.current = run;
     if (resolved.current?.list !== list) setResults({ list, map: new Map() });
     // Texts over 1 MB are matched in a worker.
+    const measured = new Set<number>();
     void import('../citations/resolve')
-      .then(({ resolveInView }) => resolveInView(list, src, { pageCount, regions, cells, slides, signal: ac.signal, workers: callbacks.current.workers, createMatchWorker: callbacks.current.createMatchWorker, rotation: rotationRef.current }))
+      .then((mod) => {
+        resolver.current = mod;
+        return mod.resolveInView(list, src, { pageCount, regions, cells, slides, signal: ac.signal, workers: callbacks.current.workers, createMatchWorker: callbacks.current.createMatchWorker, rotation: rotationRef.current, index: info.searchIndex, measured, attachments, locate });
+      })
       .then(
         (res) => {
           if (ac.signal.aborted || inflight.current !== run) return;
           inflight.current = undefined;
-          resolved.current = { list, text, regions, cells, slides };
+          resolved.current = { list, text, regions, cells, slides, attachments, locate, measured };
           setResults({ list, map: new Map(res.map((r) => [r.id, r])) });
           // The active citation stays if it is still in the list (CIT-2).
           setActive((a) => (a && res.some((r) => r.id === a) ? a : undefined));
@@ -194,7 +239,17 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
           if ((e as Error)?.name !== 'AbortError') console.error(e);
         },
       );
-  }, [list, version, source, pageCount, regions, cells, slides, callbacks]);
+  }, [list, version, source, pageCount, regions, cells, slides, attachments, locate, callbacks]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Text on pages drawn since resolving is measured there, once per page (C5C): its order may
+  // change then, quietly (nothing is announced), and never again for that page.
+  useEffect(() => {
+    const run = resolved.current;
+    const src = source();
+    if (!run?.measured || !regions || !src || src.text !== run.text || results.list !== list) return;
+    const next = resolver.current?.remeasure([...results.map.values()], src.ranges, regions.element, rotation, run.measured);
+    if (next) setResults({ list, map: new Map(next.map((r) => [r.id, r])) });
+  }, [version, results, list, regions, rotation, source]);
 
   useEffect(
     () => () => {
@@ -250,6 +305,8 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   useEffect(() => () => cells?.paint([], undefined), [cells]);
   const cellsRef = useRef(cells);
   cellsRef.current = cells;
+  const attachmentsRef = useRef(attachments);
+  attachmentsRef.current = attachments;
 
   const listRef = useRef(list);
   listRef.current = list;
@@ -329,6 +386,12 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       if (!SHOWN.has(r.status)) return;
       const body = bodyRef.current;
       const src = source();
+      if (c.target.type === 'attachment' && attachmentsRef.current) {
+        // Inside an attachment: the email opens it in its nested viewer and goes there (C6).
+        pendingReveal.current = undefined;
+        attachmentsRef.current.show(c.target.attachment, { ...c, target: c.target.target });
+        return;
+      }
       if (r.cells && cellsRef.current) {
         // Cells: the renderer shows the sheet and scrolls them into view.
         pendingReveal.current = undefined;
@@ -449,6 +512,8 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     },
     [id, callbacks, list],
   );
+
+  clickRef.current = onClick;
 
   const state: CitationsState = {
     list,

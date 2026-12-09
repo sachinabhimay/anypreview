@@ -2,6 +2,7 @@
 //   /harness.html?file=/corpus/poi/sample.docx&theme=light&toolbar=0[&password=...][&remember=1][&lang=pseudo|pseudo-rtl][&locale=ar]
 //   [&ui=custom][&slot=toolbar][&toolbar=custom][&links=intercept][&workers=0|broken][&matchworker=blob]
 //   [&edit=1|lines][&mode=edit][&save=ok|fail|download][&autosave=debounced|immediate][&leave=1][&drafts=idb][&docid=…]
+//   HTML pages: [&scripts=1] turns on allowScripts.
 //   Citations: window.__cite drives the viewer's citations and records its events; [&cite=panel] shows the Citations panel.
 import { createRoot } from 'react-dom/client';
 import '@anypreview/react/styles.css';
@@ -53,6 +54,9 @@ window.__text = {
   extract: async () => extractText(await (await fetch(file)).arrayBuffer(), { fileName: file.split('/').pop(), pdf: { assetsUrl: `${import.meta.env.BASE_URL}pdfjs/` } }),
   collect: (el) => collectText(el).text,
 };
+
+/** Stable, so the page is not drawn again on every render. */
+const HTML_SCRIPTS = { allowScripts: true };
 
 const Viewer = params.get('ui') === 'custom' ? CustomViewer : DocViewer;
 const viewerRef = createRef<DocViewerHandle>();
@@ -124,6 +128,7 @@ createRoot(document.getElementById('root')!).render(
     dir={params.get('lang') === 'pseudo-rtl' ? 'rtl' : undefined}
     locale={params.get('locale') ?? undefined}
     pdf={{ assetsUrl: `${import.meta.env.BASE_URL}pdfjs/`, rangeRequests: params.get('ranges') !== '0' }}
+    html={params.get('scripts') === '1' ? HTML_SCRIPTS : undefined}
     style={{ height: '100%', borderRadius: 0, border: 0 }}
     {...editParams}
     onLoad={({ detection }) => Object.assign(window.__dp, { status: 'loaded', kind: detection.kind, loadedAt: performance.now() })}

@@ -207,7 +207,8 @@ function shiftCellFormula(xml: string, s: Shift, host: string, target: boolean, 
     // As Excel shows it: an error until the workbook recalculates.
     const open = /^<[^>]*>/.exec(out)![0];
     out = open.replace(/\st="[^"]*"/, '').replace(/^(<\S+)/, '$1 t="e"') + out.slice(open.length);
-    const v = new RegExp(`<(${P})v>[^<]*</\\1v>`).exec(out);
+    // The cached value, written open-and-closed or empty (`<v/>`); a second <v> would be invalid.
+    const v = new RegExp(`<(${P})v(?=[\\s/>])[^>]*?(?:/>|>[^<]*</\\1v>)`).exec(out);
     out = v ? out.slice(0, v.index) + `<${v[1]}v>#REF!</${v[1]}v>` + out.slice(v.index + v[0].length) : out.replace(new RegExp(`(</${P}f>)`), `$1<${f[1]}v>#REF!</${f[1]}v>`);
   }
   return out;

@@ -555,6 +555,14 @@ describe('table edge cases (XE1C)', () => {
     expect(cellAt(out.wb.sheets[1]!.cells, 0, 0)?.formula).toBe('SUM(Sales[Qty])');
   });
 
+  it('grows the AutoFilter with rows inserted at the total row (XE1H-1)', async () => {
+    const { op, save } = await edit(sales().build());
+    op({ type: 'xlsx.insert', sheet: 0, axis: 'row', at: 3, count: 1 });
+    const out = await save();
+    expect(out.wb.sheets[0]!.tables[0]!.ref).toEqual({ r1: 0, c1: 0, r2: 4, c2: 2 });
+    expect(part(out.bytes, 'xl/tables/table1.xml')).toContain('<autoFilter ref="A1:C4"');
+  });
+
   it('keeps one data row when all of them are deleted', async () => {
     const wb = sales(false);
     wb.sheet('Sales').set('A6', 'below');
@@ -606,5 +614,22 @@ describe('table edge cases (XE1C)', () => {
     expect(cellAt(s0, 2, 3)?.formula).toBe('#REF!+1');
     const s1 = out.wb.sheets[1]!.cells;
     expect([0, 1, 2, 3].map((r) => cellAt(s1, r, 0)?.formula)).toEqual(['SUM(Sales[Qty])', 'SUM(#REF!)', 'ROWS(Sales)', 'SUM(Sales[[Qty]:[Qty]])']);
+  });
+});
+
+describe('formulas that lose a reference (XE1H)', () => {
+  it('replace an empty cached value instead of adding a second <v>', async () => {
+    const wb = new WorkbookBuilder();
+    wb.sheet('S').set('A1', 1).set('B1', 2).set('C1', { formula: 'A1+B1' });
+    // An empty cached value, as Apache POI writes it.
+    const bytes = withParts(wb.build(), (p) => {
+      p['xl/worksheets/sheet1.xml'] = p['xl/worksheets/sheet1.xml']!.replace(/<f>A1\+B1<\/f>(<v>[^<]*<\/v>)?/, '<f>A1+B1</f><v/>');
+    });
+    expect(part(bytes, 'xl/worksheets/sheet1.xml')).toContain('<f>A1+B1</f><v/>');
+    const { op, save } = await edit(bytes);
+    op({ type: 'xlsx.delete', sheet: 0, axis: 'col', at: 0, count: 1 });
+    const out = await save();
+    const xml = part(out.bytes, 'xl/worksheets/sheet1.xml');
+    expect(xml).toContain('<c t="e" r="B1"><f>#REF!+A1</f><v>#REF!</v></c>');
   });
 });

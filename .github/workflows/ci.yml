@@ -32,6 +32,7 @@ jobs:
       checks: ${{ steps.pick.outputs.checks }}
       site: ${{ steps.pick.outputs.site }}
       visual: ${{ steps.pick.outputs.visual }}
+      xlsx: ${{ steps.pick.outputs.xlsx }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,7 +46,7 @@ jobs:
           if [ "${{ github.event_name }}" = pull_request ] && files=$(gh api --paginate "repos/${{ github.repository }}/pulls/$PR/files" --jq '.[].filename'); then
             printf '%s\n' "$files" | scripts/ci-changes.sh | tee -a "$GITHUB_OUTPUT"
           else
-            printf 'checks=true\nsite=true\nvisual=true\n' | tee -a "$GITHUB_OUTPUT"
+            printf 'checks=true\nsite=true\nvisual=true\nxlsx=true\n' | tee -a "$GITHUB_OUTPUT"
           fi
 
   checks:
@@ -151,13 +152,69 @@ jobs:
       - run: npm run build:site
       - run: npx playwright test -c playwright.site.config.ts
 
+  # XE1H: workbooks edited by the library (every row, column and cell operation, on the corpus and on
+  # built workbooks) must open in LibreOffice without complaint and keep their values through a round
+  # trip, pass the Open XML SDK's ECMA-376 schema validation, and pass the checks for what Excel
+  # repairs (tests/xlsx-verify). LibreOffice comes from the Ubuntu archive (signed packages); the
+  # validator's NuGet packages are pinned by content hash (packages.lock.json, restored in locked mode).
+  xlsx:
+    name: Edited workbooks in LibreOffice and the OOXML schemas
+    needs: changes
+    if: needs.changes.outputs.xlsx == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.405
+      - name: Install LibreOffice
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libreoffice-calc-nogui
+          soffice --version
+      - run: npm ci
+      - name: Cache corpus
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: corpus/files
+          key: corpus-${{ hashFiles('corpus/manifest.json', 'corpus/lock.json') }}
+      - run: npm run corpus:fetch
+      - run: npm run build -w @anypreview/core
+      - name: Build the schema validator
+        run: |
+          dotnet restore tests/xlsx-verify/validator --locked-mode
+          dotnet build tests/xlsx-verify/validator --no-restore -c Release -o "$RUNNER_TEMP/validator"
+      - name: Edit, save and check
+        run: node tests/xlsx-verify/run.ts --require-tools --validator "$RUNNER_TEMP/validator/OoxmlValidate.dll" --out test-results/xlsx-verify
+      - name: Upload the saved files and the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: xlsx-verify
+          path: |
+            test-results/xlsx-verify/report.json
+            test-results/xlsx-verify/summary.md
+            test-results/xlsx-verify/validator-*.json
+            test-results/xlsx-verify/files
+          retention-days: 14
+
   # The one check branch protection requires: green when every job that ran passed (jobs this
   # change did not need are skipped, which counts as passing). Skipped matrix jobs report under
   # an unexpanded name, so requiring them one by one would block pull requests that skip them.
   result:
     name: CI passed
     if: always()
-    needs: [changes, checks, visual, site]
+    needs: [changes, checks, visual, site, xlsx]
     runs-on: ubuntu-latest
     steps:
       - env:

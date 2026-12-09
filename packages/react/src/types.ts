@@ -2,9 +2,9 @@ import type { BaseOp, EditSession, EditSessionOptions } from '@anypreview/core/e
 import type { ComponentType } from 'react';
 import type { DetectionResult, DocKind, RemoteFile } from '@anypreview/core';
 import type { PrintJob } from './print';
-import type { CitationText } from './citations/types';
+import type { CitationLocation, CitationText } from './citations/types';
 import type { RegionPages } from './citations/region';
-import type { CitationCells, CitationSlides } from './citations/hosts';
+import type { CitationAttachments, CitationCells, CitationSlides } from './citations/hosts';
 
 export type ThemeMode = 'light' | 'dark' | 'auto';
 
@@ -63,6 +63,13 @@ export interface SearchIndex {
    * `text`, so no match spans two parts.
    */
   parts?: (unit: number) => Array<{ text: string; element: () => Element | null; reveal: () => void }>;
+  /**
+   * For units that are pages: how far down the page the text at `offset` (in the unit's text)
+   * starts, from 0 (top) to 1 (bottom) of the page as laid out (before the viewer's rotation), read
+   * from the layout without drawing the page. Citations order text on pages that are not drawn by
+   * it (C5C). Undefined when it is not known.
+   */
+  top?: (unit: number, offset: number) => Promise<number | undefined> | number | undefined;
 }
 
 /** Draws small previews of pages for the sidebar. */
@@ -198,12 +205,19 @@ export interface RendererInfo {
    * pages, for renderers that lay text out themselves (Word). Others use the DOM or `searchIndex`.
    */
   citationText?: CitationText;
+  /**
+   * Where text in the citation text is, for formats without pages (C6): lines of code and XML,
+   * JSON paths. Renderers that mark their parts in the DOM (`data-citation-part`) need not.
+   */
+  citationLocate?: (start: number, end: number, text: string) => CitationLocation | undefined;
   /** The pages region citations can be drawn on, and their sizes (PDF, pictures, Word and PowerPoint pages). */
   regionPages?: RegionPages;
   /** The sheets cell citations can point at, and how to draw them (spreadsheets, CSV). */
   citationCells?: CitationCells;
   /** The slides and shapes slide citations can point at (decks). */
   citationSlides?: CitationSlides;
+  /** An email's attachments, which `attachment` citations point into (C6). */
+  citationAttachments?: CitationAttachments;
   /** What to print. Without it the viewer prints a copy of what is on screen. */
   print?: () => PrintJob | Promise<PrintJob>;
   /** The editing session, when editing is on and the renderer can edit this document. */
@@ -223,8 +237,11 @@ export interface RendererDefinition {
   rotate?: boolean;
   /** Supports fit-width / fit-page / actual-size zoom modes. */
   fit?: boolean;
-  /** Text can be found with the search bar (default true). */
-  search?: boolean;
+  /**
+   * Text can be found with the search bar, and cited (default true). A function decides per viewer
+   * options (HTML pages: only without scripts).
+   */
+  search?: boolean | ((options: ViewerOptions) => boolean);
   /** Higher wins when several renderers match. Defaults to 0. */
   priority?: number;
 }

@@ -546,6 +546,19 @@
   --min-font-size-inv: calc(1 / var(--min-font-size));
 }
 
+/* A page turned by the viewer: pdf.js lays the text out unturned and marks the layer to be turned. */
+.dp-root .textLayer[data-main-rotation="90"] {
+  transform: rotate(90deg) translateY(-100%);
+}
+
+.dp-root .textLayer[data-main-rotation="180"] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+
+.dp-root .textLayer[data-main-rotation="270"] {
+  transform: rotate(270deg) translateX(-100%);
+}
+
 .dp-root .textLayer :is(span, br) {
   color: transparent;
   position: absolute;
@@ -1525,6 +1538,12 @@
   overflow-wrap: anywhere;
 }
 
+/* Measuring: a merged cell's content, out of the flow so the rows it spans keep their own height. */
+.dp-docx__merge-measure {
+  position: absolute;
+  display: flow-root;
+}
+
 .dp-docx__link {
   color: inherit;
   cursor: pointer;
@@ -2365,6 +2384,14 @@ img.dp-xl__drawing {
   color: var(--dp-muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+
+.dp-cite__where {
+  /* A JSON path or file name can be long: kept to one line. */
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dp-cite__text {

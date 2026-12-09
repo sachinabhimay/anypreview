@@ -21,6 +21,8 @@ export interface CitationEntry {
   active: boolean;
   /** The quote, or what the citation points at ("Area on page 2", "Pages 3–4"; a name over several sheets: "Totals (Sheet1, Sheet2)"). */
   text: string;
+  /** Where it was found, in formats without pages: "Lines 12–14", "Cell 3, output", "$.orders[0].note" (C6). */
+  where?: string;
   /** The status in words: "Found", "Approximate match", "Not found"… */
   statusText: string;
   /** Other pages it was also found on ("Also on pages 3, 5"), for ambiguous and approximate matches. */
@@ -62,6 +64,7 @@ export function citationEntries(list: readonly Citation[], results: readonly Cit
       active: citation.id === active,
       // A name over several sheets names them: "Totals (Sheet1, Sheet2)" (C3D).
       text: result.sheets && citation.target.type === 'cells' ? `${citation.target.range.trim()} (${result.sheets.map((s) => s.name).join(', ')})` : describeTarget(citation, kind, m),
+      where: result.location && SHOWN.has(result.status) ? m.citationLocation(result.location) : undefined,
       statusText: m.citationStatus(result.status, result.reason),
       alsoOn: others?.length ? m.citationAlsoOn(kind, others) : undefined,
       name: citationName(citation, place, kind, m),

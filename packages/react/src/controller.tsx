@@ -317,7 +317,8 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
 
   const view = useView(defaultZoom, resetKey, saved, info.scale);
   const nav = useNavigation(info, m, bodyRef);
-  const canSearch = ready && !locked && renderer?.search !== false;
+  const searchable = typeof renderer?.search === 'function' ? renderer.search(viewerOptions) : renderer?.search !== false;
+  const canSearch = ready && !locked && searchable;
   const search = useSearchState(bodyRef, canSearch, info.searchIndex, sourceKey, (count, current, query) => callbacks.current.onSearchResults?.(count, current, query));
   const sidebar = useSidebarState(defaultSidebar);
   // Editing: the renderer creates the session (ADR-0001 amendment); the controller drives it.
@@ -344,7 +345,8 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
     bodyRef,
     ready: ready && !!Renderer,
     hasText: canSearch,
-    ownText: renderer?.id === 'docx',
+    // Word lays out its own text; JSON reports the tree fully expanded, email its subject and body (C6).
+    ownText: renderer?.id === 'docx' || renderer?.id === 'json' || renderer?.id === 'email',
     info,
     pageCount: nav.pageCount,
     resetKey,

@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { escapeHtml, parseEmail, type EmailAttachment, type EmailMessage } from '@anypreview/core';
 import type { RendererProps } from '../types';
-import { DocViewer } from '../DocViewer';
+import { DocViewer, type DocViewerHandle } from '../DocViewer';
+import { partsText } from '../citations/parts';
+import type { CitationAttachments } from '../citations/hosts';
+import { attachmentIndex } from '../citations/attachments';
+import type { Citation, CitationResult } from '../citations/types';
 import { purifier } from './markdown';
+import { FRAME_HIGHLIGHT_CSS } from './frame-highlights';
 import { useI18n } from '../messages';
 import { downloadBytes, toError } from '../util';
 
@@ -36,9 +41,7 @@ function buildSrcDoc(html: string, allowRemote: boolean): string {
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${img}; style-src 'unsafe-inline'; font-src data:">` +
     '<base target="_blank"><style>html,body{margin:0;background:#fff;color:#1f1f1f}body{padding:16px;font:14px/1.5 -apple-system,Segoe UI,Arial,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}' +
     // The viewer's search and citation highlights (C0B): the frame doesn't have the viewer's stylesheet.
-    '::highlight(dp-search){background-color:rgba(255,200,0,.45);color:inherit}::highlight(dp-search-current){background-color:rgba(255,128,0,.75);color:inherit}' +
-    '::highlight(dp-citation){background-color:rgba(56,132,255,.24);color:inherit}::highlight(dp-citation-active){background-color:rgba(56,132,255,.5);color:inherit}' +
-    '@media (forced-colors:active){::highlight(dp-citation){background-color:Mark;color:MarkText}::highlight(dp-citation-active){background-color:Highlight;color:HighlightText}}</style>';
+    `${FRAME_HIGHLIGHT_CSS}</style>`;
   return /<head[\s>]/i.test(clean) ? clean.replace(/<head(\s[^>]*)?>/i, (m) => m + head) : `<!doctype html><html><head>${head}</head><body>${clean}</body></html>`;
 }
 
@@ -60,7 +63,7 @@ function emailPrintHtml(subject: string, fields: Array<[string, string]>, attach
   return `<!doctype html>${doc.documentElement.outerHTML}`;
 }
 
-function HtmlBody({ html, allowRemote }: { html: string; allowRemote: boolean }) {
+function HtmlBody({ html, allowRemote, onLoaded }: { html: string; allowRemote: boolean; onLoaded: () => void }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(240);
   const { m } = useI18n();
@@ -76,6 +79,7 @@ function HtmlBody({ html, allowRemote }: { html: string; allowRemote: boolean })
     let ro: ResizeObserver | undefined;
     const onLoad = () => {
       fit();
+      onLoaded();
       const body = frame.contentDocument?.body;
       if (body) {
         ro?.disconnect();
@@ -91,7 +95,7 @@ function HtmlBody({ html, allowRemote }: { html: string; allowRemote: boolean })
       frame.removeEventListener('load', onLoad);
       ro?.disconnect();
     };
-  }, [fit]);
+  }, [fit, onLoaded]);
   // data-search-frame: search and citations read and highlight the body's text (C0B).
   return <iframe ref={ref} className="dp-email__frame" title={m.messageBody} sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcDoc={srcDoc} style={{ height }} referrerPolicy="no-referrer" data-search-frame="" />;
 }
@@ -135,6 +139,84 @@ export default function EmailRenderer({ data, theme, options, onInfo }: Renderer
     });
   }, [parsed, html, allowRemote, m, locale, onInfo]);
 
+  // Citations (C6): the subject, then the body, as extractText reads them (not the header fields
+  // and attachments between them), read again once the HTML body's frame has loaded.
+  const subjectRef = useRef<HTMLHeadingElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [loads, setLoads] = useState(0);
+  const onLoaded = useCallback(() => setLoads((n) => n + 1), []);
+  const hasSubject = 'msg' in parsed && !!parsed.msg.subject;
+  useEffect(() => {
+    const parts: HTMLElement[] = [];
+    if (hasSubject && subjectRef.current) parts.push(subjectRef.current);
+    if (bodyRef.current) parts.push(bodyRef.current);
+    if (!parts.length) return;
+    onInfo?.({ citationText: partsText(parts) });
+  }, [hasSubject, html, allowRemote, loads, onInfo]);
+  useEffect(() => () => onInfo?.({ citationText: undefined }), [onInfo]);
+
+  // Citations inside attachments: resolved from each attachment's text, shown in the nested viewer.
+  const nestedRef = useRef<DocViewerHandle>(null);
+  const [nested, setNested] = useState<{ index: number; citations: Citation[]; go?: string }>();
+  const listed = useMemo(() => {
+    if (!('msg' in parsed)) return [];
+    const lower = parsed.msg.html?.toLowerCase() ?? '';
+    return parsed.msg.attachments.filter((a) => !(a.inline && a.contentId && lower.includes(`cid:${a.contentId.toLowerCase()}`)));
+  }, [parsed]);
+  useEffect(() => {
+    if (!listed.length) return;
+    const texts = new Map<number, Promise<{ text: string; spans: Array<{ page: number; start: number; end: number }>; pageCount: number } | null>>();
+    const textOf = (i: number) => {
+      let t = texts.get(i);
+      if (!t) {
+        const a = listed[i]!;
+        t = import('../extract')
+          .then(({ extractText }) => extractText(a.data, { fileName: a.name, mimeType: a.mime, pdf: options.pdf, workers: options.workers }))
+          .then(
+            (x) => {
+              const paged = x.units.some((u) => u.kind !== 'document');
+              return { text: x.text, spans: x.units.map((u) => ({ page: paged ? u.index : 0, start: u.start, end: u.end })), pageCount: paged ? x.units.length : 0 };
+            },
+            () => null,
+          );
+        texts.set(i, t);
+      }
+      return t;
+    };
+    const names = listed.map((a) => a.name);
+    const host: CitationAttachments = {
+      names,
+      resolve: async (i, c): Promise<CitationResult> => {
+        const kind = c.target.type;
+        // Boxes, cells and slides need the attachment drawn: not yet (plan item C6C).
+        if (kind !== 'quote' && kind !== 'chars' && kind !== 'pages') return { id: c.id, status: 'unsupported', reason: 'target' };
+        const t = await textOf(i);
+        if (!t) return { id: c.id, status: 'unsupported', reason: 'no-text' };
+        const { resolveCitations } = await import('../citations/matcher');
+        const r = (await resolveCitations([c], t, { pageCount: t.pageCount }))[0]!;
+        // A text attachment has no pages to name.
+        if (t.pageCount) return r;
+        const { page: _page, pageEnd: _pageEnd, ...rest } = r;
+        return rest;
+      },
+      show: (which, c) => {
+        const i = attachmentIndex(names, which);
+        const a = listed[i];
+        if (!a) return;
+        setPreview(a);
+        setNested({ index: i, citations: [c], go: c.id });
+      },
+    };
+    onInfo?.({ citationAttachments: host });
+    return () => onInfo?.({ citationAttachments: undefined });
+  }, [listed, options.pdf, options.workers, onInfo]);
+  const onNestedResolved = useCallback(() => {
+    setNested((n) => {
+      if (n?.go) nestedRef.current?.citations.goTo(n.go);
+      return n?.go ? { ...n, go: undefined } : n;
+    });
+  }, []);
+
   if ('error' in parsed) {
     return (
       <div className="dp-message dp-message--error" role="alert">
@@ -161,7 +243,7 @@ export default function EmailRenderer({ data, theme, options, onInfo }: Renderer
   return (
     <article className="dp-email">
       <header className="dp-email__head">
-        <h1 className="dp-email__subject">{msg.subject || m.noSubject}</h1>
+        <h1 ref={subjectRef} className="dp-email__subject" data-citation-part="subject">{msg.subject || m.noSubject}</h1>
         <dl className="dp-email__fields">
           {rows
             .filter(([, v]) => v)
@@ -200,7 +282,12 @@ export default function EmailRenderer({ data, theme, options, onInfo }: Renderer
               {m.close}
             </button>
           </div>
-          <DocViewer key={preview.name} source={preview.data} fileName={preview.name} mimeType={preview.mime} theme={theme} pdf={options.pdf} html={options.html} className="dp-email__viewer" />
+          <DocViewer
+            key={preview.name}
+            ref={nestedRef}
+            citations={nested && listed[nested.index] === preview ? nested.citations : undefined}
+            onCitationsResolved={onNestedResolved}
+            source={preview.data} fileName={preview.name} mimeType={preview.mime} theme={theme} pdf={options.pdf} html={options.html} className="dp-email__viewer" />
         </section>
       )}
 
@@ -212,8 +299,8 @@ export default function EmailRenderer({ data, theme, options, onInfo }: Renderer
           </button>
         </div>
       )}
-      <div className="dp-email__body">
-        {html ? <HtmlBody html={html} allowRemote={allowRemote} /> : <pre className="dp-email__text">{msg.text ?? ''}</pre>}
+      <div ref={bodyRef} className="dp-email__body" data-citation-part="body">
+        {html ? <HtmlBody html={html} allowRemote={allowRemote} onLoaded={onLoaded} /> : <pre className="dp-email__text">{msg.text ?? ''}</pre>}
       </div>
     </article>
   );
