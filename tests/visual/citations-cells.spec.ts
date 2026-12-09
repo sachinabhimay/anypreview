@@ -301,4 +301,57 @@ test.describe('PowerPoint slides and shapes', () => {
     await expect(show.locator('.dp-presenter__count')).toHaveText('1 / 2');
     await expect(show.locator('.dp-citation-page')).toHaveCount(1);
   });
+
+  test('a shape in a rotated group is outlined turned with its group (C3B)', async ({ page }) => {
+    const turned = new DeckBuilder()
+      .slide([
+        { id: 4, name: 'Pair', rot: 90, group: [
+          { id: 5, name: 'Left box', x: 528, y: 162, w: 144, h: 108 },
+          { id: 6, name: 'Right box', x: 720, y: 162, w: 144, h: 108 },
+        ] },
+      ])
+      .build();
+    await openBuilt(page, turned, 'pptx');
+    await cite(page, [
+      { id: 'left', target: { type: 'slide', slide: 1, shape: 'Left box' } },
+      { id: 'pair', target: { type: 'slide', slide: 1, shape: 'Pair' } },
+    ]);
+    // The group (528,162 336×108) turns a quarter about (696,216): the left box's centre moves from
+    // (600,216) to (696,120), and the box stands upright, 108 wide and 144 high.
+    const r2 = (v: number[] | null) => v?.map((n) => Math.round(n * 100) / 100);
+    await expect.poll(async () => r2(await shapeFractions(page, 'left'))).toEqual(r2(frac(642, 48, 108, 144)));
+    await expect.poll(async () => r2(await shapeFractions(page, 'pair'))).toEqual(r2(frac(528 + 168 - 54, 216 - 168, 108, 336)));
+    // The outline sits where the slide draws the member: the group's first child, turned with it.
+    const drawn = await page.evaluate(() => {
+      const frame = document.querySelector('.dp-pptx__frame')!.getBoundingClientRect();
+      const group = [...document.querySelectorAll<HTMLElement>('.dp-pptx__frame .dp-slide__el')].find((e) => e.querySelector('.dp-slide__el'))!;
+      const box = group.querySelector('.dp-slide__el')!.getBoundingClientRect();
+      return [(box.x - frame.x) / frame.width, (box.y - frame.y) / frame.height, box.width / frame.width, box.height / frame.height].map((n) => Math.round(n * 100) / 100);
+    });
+    expect(drawn).toEqual(r2(frac(642, 48, 108, 144)));
+  });
+
+  test('goTo a hidden slide while presenting shows it, and stepping goes on to the next shown slide (C3B)', async ({ page }) => {
+    const bytes = new DeckBuilder()
+      .slide([{ id: 2, name: 'Title 1', x: 96, y: 54, w: 768, h: 108, text: 'First slide' }])
+      .slide([{ id: 2, name: 'Title 1', x: 96, y: 27, w: 768, h: 81, text: 'Backup slide' }], { hidden: true })
+      .slide([{ id: 2, name: 'Title 1', x: 96, y: 54, w: 768, h: 108, text: 'Last slide' }])
+      .build();
+    await openBuilt(page, bytes, 'pptx');
+    const [r] = await cite(page, [{ id: 'backup', target: { type: 'slide', slide: 2, shape: 'Title 1' } }]);
+    expect(r).toMatchObject({ status: 'found', page: 2 });
+    await page.getByRole('button', { name: 'Present' }).click();
+    const show = page.getByRole('dialog');
+    await expect(show.locator('.dp-presenter__count')).toHaveText('1 / 2');
+    await goTo(page, 'backup');
+    await expect(show.locator('.dp-presenter__count')).toHaveText('Hidden');
+    await expect(show).toContainText('Backup slide');
+    await expect.poll(() => shapeFractions(page, 'backup', '.dp-presenter__stage')).toEqual(frac(96, 27, 768, 81));
+    await show.press('ArrowRight');
+    await expect(show.locator('.dp-presenter__count')).toHaveText('2 / 2');
+    await expect(show).toContainText('Last slide');
+    await goTo(page, 'backup');
+    await show.press('ArrowLeft');
+    await expect(show.locator('.dp-presenter__count')).toHaveText('1 / 2');
+  });
 });

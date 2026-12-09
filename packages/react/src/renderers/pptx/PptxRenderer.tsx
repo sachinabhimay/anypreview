@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { slideText, type Presentation, type Slide, type SlideElement } from '@anypreview/core';
+import { slideText, type Presentation, type Slide } from '@anypreview/core';
 import type { NavigationHandle, RendererProps, ThumbnailProvider } from '../../types';
 import type { CitationSlideShape } from '../../citations/hosts';
 import { useNearBlocks } from '../../virtual';
@@ -9,6 +9,7 @@ import { useBlobUrls } from '../../useObjectUrl';
 import { useFitScale, usePageTracking } from '../../fit';
 import { domThumbnails } from '../../outline';
 import { SlideCanvas, SlideContext, type SlideRenderContext } from './slide';
+import { citationShapes } from './citation-shapes';
 import { useI18n } from '../../messages';
 import { cloneForPrint, type PrintJob } from '../../print';
 import { useParsed } from '../../parse';
@@ -176,15 +177,18 @@ function PresentationView({ pres, zoom, onInfo, registerNavigation }: { pres: Pr
     const root = rootRef.current;
     if (!root) return;
     // In the slideshow, only the slide shown is drawn, on the stage; going to another slide shows it.
-    const element = (u: number) =>
-      presenting !== undefined ? (presenting === u + 1 ? stageRef.current : null) : root.querySelector<HTMLElement>(`[data-slide="${u + 1}"] .dp-pptx__frame`);
+    // Read live: a caller may hold this before the slideshow opens or moves.
+    const element = (u: number) => {
+      const at = presentingRef.current;
+      return at !== undefined ? (at === u + 1 ? stageRef.current : null) : root.querySelector<HTMLElement>(`[data-slide="${u + 1}"] .dp-pptx__frame`);
+    };
     onInfo?.({
       regionPages: {
         count: pres.slides.length,
         geometry: () => ({ width: pres.width * 0.75, height: pres.height * 0.75, unit: 'pt' }),
         element,
         reveal: (u) => {
-          if (presenting !== undefined) setPresenting(u + 1);
+          if (presentingRef.current !== undefined) setPresenting(u + 1);
           else root.querySelector(`[data-slide="${u + 1}"]`)?.scrollIntoView({ block: 'start' });
         },
       },
@@ -196,18 +200,7 @@ function PresentationView({ pres, zoom, onInfo, registerNavigation }: { pres: Pr
   useEffect(() => {
     const shapes = (u: number): CitationSlideShape[] | undefined => {
       const slide = pres.slides[u];
-      if (!slide) return undefined;
-      const out: CitationSlideShape[] = [];
-      // Group members are placed in their group's box.
-      const walk = (list: SlideElement[], depth: number, ox: number, oy: number) => {
-        for (const e of list) {
-          if (e.inherited) continue;
-          out.push({ id: e.shapeId, name: e.shapeName, x: ox + e.x, y: oy + e.y, w: e.w, h: e.h, rotation: e.rotation, depth });
-          if (e.type === 'group') walk(e.children, depth + 1, ox + e.x, oy + e.y);
-        }
-      };
-      walk(slide.elements, 0, 0, 0);
-      return out;
+      return slide ? citationShapes(slide.elements) : undefined;
     };
     onInfo?.({ citationSlides: { count: pres.slides.length, width: pres.width, height: pres.height, shapes } });
     return () => onInfo?.({ citationSlides: undefined });
@@ -295,8 +288,13 @@ function Presenter({
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
   const { m, num, dir } = useI18n();
   const shown = pres.slides.filter((s) => !s.hidden);
-  const pos = Math.max(0, shown.findIndex((s) => s.number === index));
-  const slide = shown[pos] ?? pres.slides[index - 1]!;
+  // A hidden slide is shown when asked for by number (a citation, the toolbar), as PowerPoint's
+  // "go to slide" does (C3B); stepping from it goes on to the shown slides around it.
+  const asked = pres.slides[index - 1];
+  const slide = asked && (asked.hidden || shown.length === 0) ? asked : (shown.find((s) => s.number === index) ?? shown[0] ?? pres.slides[0]!);
+  // Shown slides up to this one: its place in the count (a hidden slide counts as the one before it).
+  const before = shown.filter((s) => s.number < slide.number).length;
+  const pos = slide.hidden ? Math.max(0, before - 1) : before;
   // The slide we came from stays underneath while the new one plays its transition.
   const [previous, setPrevious] = useState<number>();
   const shownRef = useRef(slide.number);
@@ -335,7 +333,7 @@ function Presenter({
   }, []);
 
   const step = (d: number) => {
-    const next = shown[pos + d];
+    const next = slide.hidden ? (d > 0 ? shown.find((s) => s.number > slide.number) : shown.findLast((s) => s.number < slide.number)) : shown[pos + d];
     if (next) onChange(next.number);
     else if (d > 0) onClose();
   };
@@ -381,7 +379,7 @@ function Presenter({
         </div>
       </div>
       <div className="dp-presenter__count">
-        {num(pos + 1)} / {num(shown.length)}
+        {slide.hidden ? m.hidden : `${num(pos + 1)} / ${num(shown.length)}`}
       </div>
     </div>,
     document.body,

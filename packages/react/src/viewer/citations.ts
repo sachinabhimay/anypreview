@@ -334,7 +334,10 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       }
       if (r.region && r.page) {
         // A region: scroll it into view, or bring its page into view and reveal it once drawn.
-        if (body && overlayRef.current?.revealRegion(id, cid, body)) {
+        // Only on its page as shown now: shapes left on a page the viewer no longer shows (the deck
+        // behind a slideshow) don't count.
+        const shown = !regionsRef.current || regionsRef.current.element(r.page - 1);
+        if (body && shown && overlayRef.current?.revealRegion(id, cid, body)) {
           pendingReveal.current = undefined;
           return;
         }
