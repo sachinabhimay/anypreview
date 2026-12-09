@@ -50,9 +50,12 @@ export function useFitScale(
 ): number {
   const available = useScrollerSize(ref, padding);
   const scale = natural ? resolveScale(zoom, natural, available, auto) : 1;
+  // Report when the scale changes, not when the caller passes a new but equal size object: onInfo
+  // updates the shell's state, which renders the caller again, so an identity dependency loops.
+  const known = !!natural;
   useEffect(() => {
-    if (natural) onInfo?.({ scale });
-  }, [scale, natural, onInfo]);
+    if (known) onInfo?.({ scale });
+  }, [scale, known, onInfo]);
   return scale;
 }
 
