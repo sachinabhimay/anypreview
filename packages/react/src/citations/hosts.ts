@@ -73,6 +73,6 @@ export interface CitationAttachments {
   names: readonly string[];
   /** Resolve a citation of attachment `index` (its target is the target inside the attachment). */
   resolve: (index: number, citation: Citation) => Promise<CitationResult>;
-  /** Open attachment `index` in the nested viewer and go to the citation there. */
-  show: (index: number, citation: Citation) => void;
+  /** Open the attachment a target names (name or 0-based place) in the nested viewer and go to the citation there. */
+  show: (which: string | number, citation: Citation) => void;
 }

@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { escapeHtml, parseEmail, type EmailAttachment, type EmailMessage } from '@anypreview/core';
 import type { RendererProps } from '../types';
 import { DocViewer, type DocViewerHandle } from '../DocViewer';
-import { partsText } from '../citations/text';
+import { partsText } from '../citations/parts';
 import type { CitationAttachments } from '../citations/hosts';
+import { attachmentIndex } from '../citations/attachments';
 import type { Citation, CitationResult } from '../citations/types';
 import { purifier } from './markdown';
 import { FRAME_HIGHLIGHT_CSS } from './frame-highlights';
@@ -182,8 +183,9 @@ export default function EmailRenderer({ data, theme, options, onInfo }: Renderer
       }
       return t;
     };
+    const names = listed.map((a) => a.name);
     const host: CitationAttachments = {
-      names: listed.map((a) => a.name),
+      names,
       resolve: async (i, c): Promise<CitationResult> => {
         const kind = c.target.type;
         // Boxes, cells and slides need the attachment drawn: not yet (plan item C6C).
@@ -197,7 +199,8 @@ export default function EmailRenderer({ data, theme, options, onInfo }: Renderer
         const { page: _page, pageEnd: _pageEnd, ...rest } = r;
         return rest;
       },
-      show: (i, c) => {
+      show: (which, c) => {
+        const i = attachmentIndex(names, which);
         const a = listed[i];
         if (!a) return;
         setPreview(a);

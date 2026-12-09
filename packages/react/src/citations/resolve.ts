@@ -5,6 +5,7 @@
  * worker cannot start (a Content-Security-Policy, server rendering) or with `workers: false`.
  * The viewer's one entry into citation matching: loaded only by viewers with citations.
  */
+import { partLocation } from './part';
 import { resolveCitations as resolveHere, type MatchText, type ResolveOptions } from './matcher';
 import { MAX_CITATIONS, type Citation, type CitationLocation, type CitationResult, type CitationText } from './types';
 
@@ -144,7 +145,8 @@ export async function resolveInView(
 
 /** Where each text citation is, for formats without pages (C6): the renderer's own terms, or the DOM's marked parts. */
 export function withLocations(results: CitationResult[], src: CitationText, locate?: (start: number, end: number, text: string) => CitationLocation | undefined): CitationResult[] {
-  const at = locate ? (s: number, e: number) => locate(s, e, src.text) : src.locate;
+  const { partAt } = src;
+  const at = locate ? (s: number, e: number) => locate(s, e, src.text) : (src.locate ?? (partAt && ((s: number) => partLocation(partAt(s)))));
   if (!at) return results;
   return results.map((r) => {
     if (r.location || r.start === undefined || r.end === undefined || !SHOWN_STATUS.has(r.status)) return r;

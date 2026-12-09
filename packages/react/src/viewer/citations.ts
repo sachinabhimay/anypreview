@@ -372,10 +372,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       if (c.target.type === 'attachment' && attachmentsRef.current) {
         // Inside an attachment: the email opens it in its nested viewer and goes there (C6).
         pendingReveal.current = undefined;
-        const host = attachmentsRef.current;
-        const want = c.target.attachment;
-        const index = typeof want === 'number' ? want : host.names.findIndex((n) => n.toLowerCase() === String(want).toLowerCase());
-        if (index >= 0) host.show(index, { ...c, target: c.target.target });
+        attachmentsRef.current.show(c.target.attachment, { ...c, target: c.target.target });
         return;
       }
       if (r.cells && cellsRef.current) {

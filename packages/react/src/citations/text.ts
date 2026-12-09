@@ -5,7 +5,7 @@
  */
 import { collectText } from '../search';
 import type { SearchIndex } from '../types';
-import type { CitationLocation, CitationText } from './types';
+import type { CitationText } from './types';
 
 type Collected = ReturnType<typeof collectText>;
 
@@ -67,19 +67,6 @@ function pageSpans(t: Collected, root: Element): CitationText['spans'] {
   return spans;
 }
 
-/**
- * A part a renderer marks with `data-citation-part` (C6): `cell:3`, `output:3` (notebook cells,
- * 1-based), `subject` or `body` (email).
- */
-export function partLocation(value: string | null | undefined): CitationLocation | undefined {
-  if (!value) return undefined;
-  if (value === 'subject' || value === 'body') return { kind: 'email', part: value };
-  const [kind, n] = value.split(':');
-  const cell = Number(n);
-  if ((kind === 'cell' || kind === 'output') && Number.isInteger(cell) && cell > 0) return { kind: 'cell', cell, ...(kind === 'output' ? { output: true } : {}) };
-  return undefined;
-}
-
 function frameOf(node: Node): Element | null | undefined {
   try {
     return node.ownerDocument && node.ownerDocument !== document ? node.ownerDocument.defaultView?.frameElement : undefined;
@@ -88,8 +75,8 @@ function frameOf(node: Node): Element | null | undefined {
   }
 }
 
-/** The part of the drawn document text at `offset` is in, from the nearest `data-citation-part`. */
-function locateIn(t: Collected, offset: number): CitationLocation | undefined {
+/** The part the drawn document text at `offset` is in: its nearest `data-citation-part`. */
+function partIn(t: Collected, offset: number): string | undefined {
   const { nodes } = t;
   if (!nodes.length) return undefined;
   let lo = 0;
@@ -103,7 +90,7 @@ function locateIn(t: Collected, offset: number): CitationLocation | undefined {
   const n = offset >= nodes[lo]!.start + nodes[lo]!.node.length && lo + 1 < nodes.length ? nodes[lo + 1]! : nodes[lo]!;
   // Text in a frame (an email's HTML body) is in the part around the frame.
   const el = n.node.parentElement?.closest('[data-citation-part]') ?? frameOf(n.node)?.closest('[data-citation-part]');
-  return partLocation(el?.getAttribute('data-citation-part'));
+  return el?.getAttribute('data-citation-part') ?? undefined;
 }
 
 /** Documents drawn whole: the text search reads from the viewer body. */
@@ -119,44 +106,7 @@ export function domText(root: Element): CitationText {
       return r ? [r] : [];
     },
     reveal: () => undefined,
-    ...(parts ? { locate: (start: number) => locateIn(t, start) } : {}),
-  };
-}
-
-/**
- * A document whose text is some of what is drawn (C6): the text of each part in turn, joined with
- * "\n" (empty parts left out), as `extractText` gives it. Email: the subject, then the body (its
- * frame included), without the header fields and attachments drawn between them. Each part says
- * where it is with `data-citation-part`.
- */
-export function partsText(parts: Element[]): CitationText {
-  const read = parts.map((el) => ({ el, t: collectText(el) })).filter((p) => p.t.text);
-  const starts: number[] = [];
-  let at = 0;
-  for (const p of read) {
-    starts.push(at);
-    at += p.t.text.length + 1;
-  }
-  const text = read.map((p) => p.t.text).join('\n');
-  const partAt = (offset: number) => {
-    let i = 0;
-    while (i + 1 < read.length && starts[i + 1]! <= offset) i++;
-    return i;
-  };
-  return {
-    text,
-    spans: [{ page: 0, start: 0, end: text.length }],
-    ranges: (start, end) => {
-      const out: Range[] = [];
-      for (let i = partAt(start); i < read.length && starts[i]! < end; i++) {
-        const { t } = read[i]!;
-        const r = rangeFromText(t, Math.max(0, start - starts[i]!), Math.min(t.text.length, end - starts[i]!));
-        if (r) out.push(r);
-      }
-      return out;
-    },
-    reveal: () => undefined,
-    locate: (start) => (read.length ? partLocation(read[partAt(start)]!.el.getAttribute('data-citation-part')) : undefined),
+    ...(parts ? { partAt: (offset: number) => partIn(t, offset) } : {}),
   };
 }
 

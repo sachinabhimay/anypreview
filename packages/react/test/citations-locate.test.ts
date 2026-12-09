@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { jsonTree } from '@anypreview/core';
 import { lineLocation, xmlPath } from '../src/citations/locate';
-import { partLocation } from '../src/citations/text';
+import { partLocation } from '../src/citations/part';
 import { ancestors, jsonLines, jsonPath, lineOf, nodesToOpen } from '../src/renderers/jsonCitations';
 
 describe('lines (C6)', () => {

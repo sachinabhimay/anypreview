@@ -193,4 +193,6 @@ export interface CitationText {
   reveal: (offset: number) => void;
   /** Where [start, end) is, for formats without pages (C6). */
   locate?: (start: number, end: number) => CitationLocation | undefined;
+  /** The `data-citation-part` the text at `offset` is drawn in (notebook cells), read into a location by `locate`'s absence. */
+  partAt?: (offset: number) => string | undefined;
 }
