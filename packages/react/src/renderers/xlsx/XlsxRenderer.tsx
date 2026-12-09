@@ -28,11 +28,11 @@ import { CfIcon } from './CfIcon';
 import { fitNumber, fontString, measureText, useFontsVersion } from './cellFit';
 import { onTabKeyDown } from '../../a11y';
 import { useI18n } from '../../messages';
-import { useBlockHeights, useNearBlocks } from '../../virtual';
+import { useBlockHeights, useNearBlockState } from '../../virtual';
 import { useWorkbook, type WorkbookState } from '../../parse';
 import { edgeCss, fontCss, heavier, horizontalAlign } from './styles';
 import { SheetStyles } from './tables';
-import { computeLayout, HEADER_HEIGHT } from './layout';
+import { blocksIn, computeLayout, HEADER_HEIGHT } from './layout';
 import { Runs } from './Runs';
 import { CommentPopover } from './CommentPopover';
 import { drawingBox, DrawingView } from './drawings';
@@ -609,25 +609,46 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
   const lastFrozenRow = [...stickyTop.keys()].pop();
   const lastFrozenCol = [...stickyLeft.keys()].pop();
 
-  useEffect(() => {
-    if (!scrollTo) return;
+  // A range (a cited one): its far corner first, then its first cell, so a range that fits is all in view.
+  const showTarget = (t: Selection) => {
+    let drawn = true;
     const go = (row: number, col: number) => {
       const el = scrollRef.current?.querySelector<HTMLElement>(`[data-cell="${row},${col}"]`);
       if (el) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       else {
+        drawn = false;
         scrollToRowRef.current(row);
         scrollToColRef.current(col);
       }
     };
-    // A range (a cited one): its far corner first, then its first cell, so a range that fits is all in view.
-    if (scrollTo.end) go(scrollTo.end.row, scrollTo.end.col);
-    go(scrollTo.row, scrollTo.col);
+    if (t.end) go(t.end.row, t.end.col);
+    go(t.row, t.col);
+    return drawn;
+  };
+  // Cells scrolled to before they were drawn: shown again by their real boxes once they mount.
+  const unshown = useRef<Selection>(undefined);
+  useEffect(() => {
+    if (!scrollTo) return;
+    if (!showTarget(scrollTo)) {
+      // C3I: mount the rows and columns the new position shows in this same update. Left to the scroll
+      // event and the IntersectionObserver, they came in a re-render each, too slow on slow machines.
+      mountViewRef.current();
+      unshown.current = scrollTo;
+    }
     onScrolled();
   }, [scrollTo, onScrolled]);
+  useLayoutEffect(() => {
+    const t = unshown.current;
+    const has = (row: number, col: number) => !!scrollRef.current?.querySelector(`[data-cell="${row},${col}"]`);
+    if (!t || !has(t.row, t.col) || (t.end && !has(t.end.row, t.end.col))) return;
+    unshown.current = undefined;
+    showTarget(t);
+  });
 
   const cellOfSheet = cellView;
   const scrollToRowRef = useRef<(r: number) => void>(() => {});
   const scrollToColRef = useRef<(c: number) => void>(() => {});
+  const mountViewRef = useRef<() => void>(() => {});
 
   // ---------- range selection ----------
   const range: CellRange = useMemo(
@@ -1042,13 +1063,15 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
     return tops;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout, sizes, sheet]);
-  const nearBlocks = useNearBlocks(tableRef, blocks.length, '100%', 1);
+  const [nearBlocks, setNearBlocks] = useNearBlockState(tableRef, blocks.length, '100%', 1);
   const blockEstimate = useCallback((b: number) => rowTops[blocks[b]![1]]! - rowTops[blocks[b]![0]]!, [rowTops, blocks]);
   const { height: blockHeight, measure: measureBlock } = useBlockHeights(blockEstimate);
+  // Frozen rows stick to the top, so their block stays mounted; without them it windows like the rest.
+  const pinFirstBlock = sheet.frozenRows > 0;
   const renderBody = (row: (r: number) => ReactNode) => {
     if (!virtual) return <tbody data-block={colsVirtual ? 0 : undefined}>{layout.rows.map(row)}</tbody>;
     return blocks.map(([a, b], i) =>
-      i === 0 || nearBlocks.has(i) ? (
+      (i === 0 && pinFirstBlock) || nearBlocks.has(i) ? (
         <tbody key={i} data-block={i} ref={measureBlock(i)}>
           {layout.rows.slice(a, b).map(row)}
         </tbody>
@@ -1144,16 +1167,33 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
     return out;
   };
   const gridColumns = 1 + nFrozen + (win[1] - win[0]) + (leftGap > 0 ? 1 : 0) + (rightGap > 0 ? 1 : 0);
+  /** The column window for the scroll position now: the view and one view's width on each side. */
+  const colWindowNow = (el: HTMLElement) => {
+    const scale = screenScale();
+    const x = Math.abs(el.scrollLeft) / scale - rowHeaderWidth;
+    const view = el.clientWidth / scale;
+    const next = windowFor(x - view, x + 2 * view);
+    setColWin((cur) => (cur && cur[0] === next[0] && cur[1] === next[1] ? cur : next));
+  };
+  /**
+   * Mount what the scroll position now shows: the column window the scroll event would set, and
+   * just the row blocks in view. The row observer adds the blocks around them after they are drawn.
+   */
+  mountViewRef.current = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    if (colsVirtual) colWindowNow(el);
+    if (virtual) {
+      const scale = screenScale();
+      const y = el.scrollTop / scale;
+      const starts = [...blocks.map(([a]) => a), layout.rows.length];
+      setNearBlocks(new Set(blocksIn(rowTops, starts, y, y + el.clientHeight / scale)));
+    }
+  };
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!colsVirtual || !el) return;
-    const update = () => {
-      const scale = screenScale();
-      const x = Math.abs(el.scrollLeft) / scale - rowHeaderWidth;
-      const view = el.clientWidth / scale;
-      const next = windowFor(x - view, x + 2 * view);
-      setColWin((cur) => (cur && cur[0] === next[0] && cur[1] === next[1] ? cur : next));
-    };
+    const update = () => colWindowNow(el);
     update();
     el.addEventListener('scroll', update, { passive: true });
     const ro = new ResizeObserver(update);
