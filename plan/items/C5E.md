@@ -1,13 +1,15 @@
 ---
 id: C5E
 title: "Citations: the order-on-undrawn-pages tests (C5C) are flaky in WebKit"
-status: todo
+status: in-progress
 priority: P1
 rank: 6
 size: S
 area: citations
 depends: [C5C]
 spec: docs/specs/citations.spec.md
+owner: flaky-c5e
+branch: claude/flaky-c5e-767bee
 created: 2026-12-09
 updated: 2026-12-10
 ---
@@ -16,4 +18,5 @@ tests/visual/citations-order.spec.ts fails intermittently in WebKit CI: on main 
 
 ## Log
 
-- 2026-12-10: claimed by flaky-c5e; cause: getState().citations.active read the last render, next() commits in a later React task
+- 2026-12-10: claimed by flaky-c5e
+- 2026-12-10: cause: getState().citations.active read the last render, next() commits in a later React task
