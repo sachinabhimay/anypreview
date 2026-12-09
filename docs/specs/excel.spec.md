@@ -114,6 +114,20 @@ Not yet supported at all:
 - **XL-23** Where a deleted row or column is referenced, the editor shall turn the reference into `#REF!`, as Excel does. Formulas using it shall show `#REF!`.
 - **XL-24** The patched save shall rewrite only the parts that changed (sheet XML, `workbook.xml` names, tables, comments, drawings). After any sequence of edits, the saved file shall open in Excel without a repair prompt.
 - **XL-25** Every row and column edit shall be one undo step.
+- **XL-25a** (XE1G) The editor shall also move what lives outside cells. Where Excel's own behaviour is not documented, it takes the safe choice: never leave a reference pointing at cells other than the ones it named, and prefer `#REF!` or removal.
+  - **Frozen panes:** rows or columns inserted inside the frozen area are frozen too; deleted ones leave it (`ySplit`/`xSplit` shrink). When an axis has none frozen any more, its panes merge (one selection per pane, the active pane's wins). When neither has, the `<pane>` goes. `topLeftCell` moves and never lands inside the frozen area. Split (unfrozen) panes are measured in points, not rows, and are left alone.
+  - **Sparklines (x14):** data ranges shift as formulas. Data that is deleted becomes `#REF!`, as for any formula. A sparkline whose own cell is deleted is removed, and so is a group left empty, and an `<ext>` or `<extLst>` left empty.
+  - **Other `extLst` ranges:** x14 ignored errors and protected ranges move like the main ones. Any other extension has its `<xm:f>` formulas shifted and its `<xm:sqref>` ranges moved. One that loses a range entirely is dropped: readers ignore extensions they don't know, so dropping one never breaks the file, while a range left on the wrong cells would.
+  - **Form controls and OLE objects:** anchors in `<controls>` and `<oleObjects>` move like drawing anchors. Linked cells (`linkedCell`, `listFillRange`, and `fmlaLink`/`fmlaRange`/`fmlaTxbx`/`fmlaGroup` in `ctrlProp` parts and in VML) shift. A link into deleted cells is removed, leaving the control unlinked, rather than written as `#REF!`.
+  - **Hyperlinks:** an internal link (`location`) into deleted cells is removed. A link that also has an external target keeps that target.
+  - **PivotTables:** a PivotTable's layout is written for its exact size, so rows or columns can't be inserted into it or deleted from it, its page fields included. Excel refuses these too ("Cannot change this part of a PivotTable report"). It moves as a whole. Deleting all of a PivotTable's source data is refused: a cache source of `#REF!` may not open. Removing a whole PivotTable with its rows is left for later (XE1J).
+  - **External link caches** describe another workbook, so changes here never move them. References into other workbooks (`[1]Sheet1!A1`) are kept as written.
+- **XL-25b** (XE1C) Tables, as Excel handles them:
+  - deleting all of a table's rows or columns removes the table: its part, its relationship, its `<tablePart>` and its content type;
+  - deleting its total row turns totals off (`totalsRowCount` goes; column labels and functions stay for when totals come back);
+  - a table left with no data rows keeps one, the row under its header, because Excel repairs a table with a header alone. When that row belongs to another table, or the total row is still there, the change is refused (XE1K);
+  - its header row can't be deleted on its own (refused);
+  - structured references to a deleted column (`Table1[Qty]`, `Table1[[#Headers],[Qty]]`, `[@Qty]` in the table's own cells and formulas) become `#REF!`. A column range (`[[A]:[C]]`) shrinks to the columns left, and becomes `#REF!` when none is left. Every reference to a removed table, including its bare name (`ROWS(Table1)`), becomes `#REF!`.
 
 ### XE2. Cell formatting
 

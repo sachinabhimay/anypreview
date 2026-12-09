@@ -333,12 +333,12 @@ export function openXlsxForEditing(bytes: Uint8Array): XlsxFile {
         const structure = [...(model.structure ?? NONE), op];
         const parts = overlayFor(model.structure).clone();
         const { applyStructureOp, shiftEdits } = need();
-        applyStructureOp(parts, ctx, op);
+        const result = applyStructureOp(parts, ctx, op);
         overlays.set(structure, parts);
         let edits = model.edits;
         if (op.type === 'xlsx.insert' || op.type === 'xlsx.delete') {
           const shift: SheetShift = { sheet: sheets[op.sheet]!.name, axis: op.axis, at: op.at, delta: op.type === 'xlsx.insert' ? op.count : -op.count };
-          edits = shiftEdits(model.edits, op.sheet, shift, sheets);
+          edits = shiftEdits(model.edits, op.sheet, shift, sheets, result);
         }
         return { model: { edits, structure }, inverse: { type: 'xlsx.restore', model } };
       }

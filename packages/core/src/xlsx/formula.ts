@@ -496,6 +496,11 @@ function callFunction(node: Extract<Node, { k: 'fn' }>, ctx: FormulaContext): Va
     case 'MAX':
     case 'MIN':
     case 'COUNT': {
+      // An error in an argument or a range is the result (COUNT skips them).
+      if (name !== 'COUNT') for (const v of vs) {
+        const e = Array.isArray(v) ? v.find(isErr) : isErr(v) ? v : undefined;
+        if (e) return e as ErrorValue;
+      }
       const ns = numericArgs(vs, args);
       if (name === 'SUM') return ns.reduce((a, b) => a + b, 0);
       if (name === 'COUNT') return ns.length;

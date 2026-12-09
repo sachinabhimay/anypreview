@@ -32,6 +32,14 @@ describe('formula evaluator', () => {
     expect(ev('1/0')).toEqual({ error: '#DIV/0!' });
   });
 
+  it('passes errors through SUM, AVERAGE, MAX and MIN, as Excel does; COUNT skips them', () => {
+    expect(ev('SUM(#REF!)')).toEqual({ error: '#REF!' });
+    expect(ev('SUM(A1,#REF!)+1')).toEqual({ error: '#REF!' });
+    expect(ev('MAX(A1:A2,1/0)')).toEqual({ error: '#DIV/0!' });
+    expect(ev('COUNT(A1:A2,#REF!)')).toBe(2);
+    expect(ev('SUM(A1:A3)')).toBe(30);
+  });
+
   it('shifts relative references from the rule origin', () => {
     // Written for A1, evaluated at A2: A1 → A2, $A$1 stays.
     expect(ev('A1', ctx(1, 0))).toBe(20);
