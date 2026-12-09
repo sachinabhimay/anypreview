@@ -1,7 +1,7 @@
 ---
 id: C0G
 title: Excel chart text in sheet search and extractText
-status: in-progress
+status: done
 priority: P3
 size: S
 area: citations
@@ -9,6 +9,7 @@ depends: [C0C]
 spec: docs/specs/citations.spec.md
 owner: citations-sheets-slides
 branch: claude/citations-sheets-slides
+pr: 57
 created: 2026-12-09
 updated: 2026-12-09
 ---
@@ -18,3 +19,5 @@ C0C made chart titles, axis titles and data labels searchable in Word and PowerP
 ## Log
 
 - 2026-12-09: claimed by citations-sheets-slides
+- 2026-12-09: in review (#57)
+- 2026-12-09: done (#57)
