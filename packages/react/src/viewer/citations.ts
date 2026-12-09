@@ -1,7 +1,7 @@
 /**
  * The citations slice of the controller (CIT-1 to CIT-6, CIT-14, CIT-17): the list, each
  * citation's status, the active one, highlights, and going to a citation. Matching is loaded on
- * demand (`citations/matcher`), so viewers without citations never load it.
+ * demand (`citations/resolve`), so viewers without citations never load it.
  */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type RefObject } from 'react';
 import { revealRange } from '../search';
@@ -35,6 +35,8 @@ export interface CitationOptions {
   citations?: Citation[];
   onCitationsResolved?: (results: CitationResult[]) => void;
   onCitationClick?: (citation: Citation, result: CitationResult) => void;
+  /** `false`: match large texts on the main thread too (the viewer's `workers` option). */
+  workers?: boolean;
 }
 
 interface Inputs {
@@ -164,8 +166,9 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     const run = { list, text, regions, ac };
     inflight.current = run;
     if (resolved.current?.list !== list) setResults({ list, map: new Map() });
-    void import('../citations/matcher')
-      .then(({ resolveCitations }) => resolveCitations(list, src ? { text: src.text, spans: src.spans } : undefined, { pageCount, regions, signal: ac.signal }))
+    // Texts over 1 MB are matched in a worker.
+    void import('../citations/resolve')
+      .then(({ resolveCitations }) => resolveCitations(list, src ? { text: src.text, spans: src.spans } : undefined, { pageCount, regions, signal: ac.signal, workers: callbacks.current.workers }))
       .then(
         (res) => {
           if (ac.signal.aborted || inflight.current !== run) return;

@@ -169,6 +169,34 @@ describe('resolving stays responsive', () => {
     expect(ticks).toBeGreaterThan(0);
     expect(performance.now() - started).toBeLessThan(5000);
 
+  });
+
+  it('finds a 4,000-character quote with typos without holding the thread over 50 ms (C1B)', async () => {
+    const words = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon'.split(' ');
+    const page = (p: number) => Array.from({ length: 400 }, (_, i) => `${words[(p * 7 + i * 3) % words.length]} ${p}-${i}`).join(' ');
+    const big = pagesText(Array.from({ length: 40 }, (_, p) => page(p)));
+    const at = big.text.indexOf('-100 ', big.spans[25]!.start) - 2;
+    const exact = big.text.slice(at, at + 4000).trimEnd();
+    // One changed character in every 100: 40 edits, within the 10% allowed.
+    const quote = [...exact].map((c, i) => (i % 100 === 50 ? (c === 'x' ? 'y' : 'x') : c)).join('');
+    let last = performance.now();
+    let longest = 0;
+    let running = true;
+    const watch = () => {
+      const now = performance.now();
+      longest = Math.max(longest, now - last);
+      last = now;
+      if (running) setTimeout(watch, 0);
+    };
+    setTimeout(watch, 0);
+    const r = await one({ type: 'quote', quote }, big);
+    running = false;
+    expect(r).toMatchObject({ status: 'approximate', page: 26, start: at, end: at + exact.length });
+    expect(r.distance).toBeLessThanOrEqual(40);
+    expect(longest).toBeLessThan(50);
+  });
+
+  it('can be cancelled', async () => {
     const ac = new AbortController();
     const p = resolveCitations([{ id: 'a', target: { type: 'quote', quote: 'zzz not there at all zzz' } }], pagesText(['other ' + 'text '.repeat(200000)]), { pageCount: 1, signal: ac.signal });
     ac.abort();

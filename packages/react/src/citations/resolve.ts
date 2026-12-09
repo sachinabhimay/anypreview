@@ -1,0 +1,100 @@
+/**
+ * Where citations are resolved (C1B): on the main thread in slices, or, for a text over 1 MB, in a
+ * worker so the page stays responsive. Quote and character targets go to the worker; the rest
+ * (pages, regions, which need the renderer) resolve here. Falls back to the main thread when a
+ * worker cannot start (a Content-Security-Policy, server rendering) or with `workers: false`.
+ * The viewer's one entry into citation matching: loaded only by viewers with citations.
+ */
+import { resolveCitations as resolveHere, type MatchText, type ResolveOptions } from './matcher';
+import { MAX_CITATIONS, type Citation, type CitationResult } from './types';
+
+/** Texts at least this long (UTF-16 code units, about 1 MB) are matched in the worker. */
+export const WORKER_MIN_CHARS = 1 << 20;
+
+export type MatchRequest =
+  | { type: 'resolve'; id: number; list: Citation[]; spans: MatchText['spans']; pageCount: number; text?: string }
+  | { type: 'cancel'; id: number };
+export type MatchResponse = { id: number; results: CitationResult[] } | { id: number; error: { name: string; message: string } };
+
+/** Like the matcher's `AbortError` (the worker's errors come back by name). */
+function abortError(): Error {
+  const e = new Error('Citation resolving was cancelled');
+  e.name = 'AbortError';
+  return e;
+}
+
+let worker: Worker | undefined;
+let broken = false;
+/** The text the worker holds, so it is sent only when it changes. */
+let sent: string | undefined;
+let nextId = 1;
+const jobs = new Map<number, { resolve: (r: CitationResult[]) => void; reject: (e: Error) => void; fallback: () => void }>();
+
+function getWorker(): Worker | undefined {
+  if (broken || typeof Worker === 'undefined') return undefined;
+  if (worker) return worker;
+  try {
+    worker = new Worker(new URL('./matcher.worker.ts', import.meta.url), { type: 'module' });
+  } catch {
+    broken = true;
+    return undefined;
+  }
+  worker.onmessage = (e: MessageEvent<MatchResponse>) => {
+    const job = jobs.get(e.data.id);
+    if (!job) return;
+    jobs.delete(e.data.id);
+    if ('error' in e.data) {
+      const err = e.data.error.name === 'AbortError' ? abortError() : new Error(e.data.error.message);
+      job.reject(err);
+    } else job.resolve(e.data.results);
+  };
+  // The worker could not load: match on the main thread from now on.
+  worker.onerror = (e) => {
+    e.preventDefault?.();
+    broken = true;
+    worker?.terminate();
+    worker = undefined;
+    sent = undefined;
+    for (const job of jobs.values()) job.fallback();
+    jobs.clear();
+  };
+  return worker;
+}
+
+/** Whether a text is matched in the worker. */
+export const usesWorker = (t: MatchText | undefined, workers = true) => !!t && workers && t.text.length >= WORKER_MIN_CHARS && !broken && typeof Worker !== 'undefined';
+
+/** Like the matcher's `resolveCitations`, with quote and character targets of large texts matched in a worker. */
+export async function resolveCitations(list: Citation[], t: MatchText | undefined, options: ResolveOptions & { workers?: boolean }): Promise<CitationResult[]> {
+  const textual = (c: Citation) => c.target?.type === 'quote' || c.target?.type === 'chars';
+  const w = usesWorker(t, options.workers) && list.some(textual) ? getWorker() : undefined;
+  if (!w || !t) return resolveHere(list, t, options);
+  // The worker takes the textual targets; the list's order is kept. Over the limit is reported here.
+  const within = list.slice(0, MAX_CITATIONS);
+  const remote = within.filter(textual);
+  const local = within.filter((c) => !textual(c));
+  const signal = options.signal;
+  const fromWorker = new Promise<CitationResult[]>((resolve, reject) => {
+    if (signal?.aborted) return reject(abortError());
+    const id = nextId++;
+    const fallback = () => resolveHere(remote, t, options).then(resolve, reject);
+    jobs.set(id, { resolve, reject, fallback });
+    const text = sent === t.text ? undefined : t.text;
+    sent = t.text;
+    w.postMessage({ type: 'resolve', id, list: remote, spans: t.spans, pageCount: options.pageCount, text } satisfies MatchRequest);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        if (!jobs.delete(id)) return;
+        w.postMessage({ type: 'cancel', id } satisfies MatchRequest);
+        reject(abortError());
+      },
+      { once: true },
+    );
+  });
+  const [there, here] = await Promise.all([fromWorker, local.length ? resolveHere(local, t, options) : Promise.resolve([])]);
+  // Each part comes back in its own order: take them in turn by target kind.
+  let r = 0;
+  let h = 0;
+  return list.map((c, i): CitationResult => (i >= MAX_CITATIONS ? { id: c.id, status: 'not-found', reason: 'limit' } : textual(c) ? there[r++]! : here[h++]!));
+}

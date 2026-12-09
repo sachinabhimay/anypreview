@@ -51,3 +51,19 @@ test.describe('chars with a quote (C4B)', () => {
     expect(on).toMatchObject({ status: 'found', via: 'chars', start });
   });
 });
+
+test.describe('matching in a worker (C1B)', () => {
+  test('a text over 1 MB is matched in a worker, and its citations are found', async ({ page }) => {
+    const workers: string[] = [];
+    page.on('worker', (w) => workers.push(w.url()));
+    await open(page, 'large.log');
+    const results = await cite(page, [
+      { id: 'far', target: { type: 'quote', quote: 'request 90000 served in' } },
+      { id: 'typo', target: { type: 'quote', quote: 'request 45000 servd in' } },
+    ]);
+    expect(results.map((r) => r.status)).toEqual(['found', 'approximate']);
+    expect(workers.some((u) => /matcher\.worker/.test(u))).toBe(true);
+    await page.evaluate(() => window.__cite.handle()!.citations.goTo('far'));
+    await expect.poll(() => page.locator('.dp-body').evaluate((b) => b.textContent?.includes('request 90000 served in') ?? false), { timeout: 15_000 }).toBe(true);
+  });
+});

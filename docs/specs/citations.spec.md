@@ -168,7 +168,8 @@ sample, unit by unit, in Chromium, Firefox and WebKit.
 - **Performance:**
   - Resolving 100 quote citations in a 500-page PDF or 181-page Word document shall finish within 2 s, in slices with no task over 50 ms.
   - Going to a resolved citation shall paint its highlight within 300 ms of its page being drawn.
-  - Matching runs in a worker when the text is over 1 MB.
+  - Matching runs in a worker when the text is over 1 MB (quote and `chars` targets; with `workers: false`, or where a worker cannot start, on the main thread in slices). The edit-distance step for a long quote is kept to a band of `k` around the diagonal and yields every 64 rows.
+  - `npm run bench:citations` checks these budgets (see `docs/benchmarks.md`).
 - **Limits:** at most 1,000 citations a document and 4,000 characters a quote. Anything over the limit is reported as `not-found` with the reason `limit`, never dropped silently.
 - **Security:**
   - Citation text and labels are treated as plain text and never parsed as HTML.

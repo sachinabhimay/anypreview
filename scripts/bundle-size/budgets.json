@@ -53,14 +53,6 @@
       "gzip": 1500,
       "brotli": 1400
     },
-    "matcher": {
-      "gzip": 3600,
-      "brotli": 3300
-    },
-    "matcher+region": {
-      "gzip": 1700,
-      "brotli": 1600
-    },
     "media": {
       "gzip": 1300,
       "brotli": 1200
@@ -88,6 +80,14 @@
     "pptx": {
       "gzip": 26600,
       "brotli": 24000
+    },
+    "resolve": {
+      "gzip": 9300,
+      "brotli": 8500
+    },
+    "resolve+region": {
+      "gzip": 1700,
+      "brotli": 1600
     },
     "tiff": {
       "gzip": 8800,
