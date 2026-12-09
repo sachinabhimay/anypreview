@@ -167,13 +167,15 @@ Spreadsheet answers cite cells; deck answers cite slides and the shapes on them.
 { type: 'cells', sheet: 1, range: '3:5' }
 { type: 'cells', sheet: 'Data', range: "A1,C3:D4" }
 { type: 'cells', sheet: 1, range: "'Q1 data'!B2:B9" }
-// A defined name: workbook-wide, or scoped to the cited sheet (which wins).
+// A defined name: workbook-wide, or scoped to the cited sheet (which wins). It may span sheets.
 { type: 'cells', sheet: 'Summary', range: 'Totals' }
 // A slide, and a shape on it by name, by id, or by place.
 { type: 'slide', slide: 3 }
 { type: 'slide', slide: 3, shape: 'Title 1' }
 { type: 'slide', slide: 3, shape: '4' }
 { type: 'slide', slide: 3, shape: 0 }
+// A shape of a SmartArt diagram, by its modelId (braces optional).
+{ type: 'slide', slide: 3, shape: '{6A0C1E2B-61F7-4B5C-9C1D-2F0E8A7B3C41}' }
 ```
 
 **Cells.** `sheet` is the sheet's name (case-insensitive, as Excel compares them) or its 1-based place among the sheet tabs shown; hidden sheets are not counted and can't be cited. A sheet named in the range (`'Q1 data'!B2`) wins over `sheet`. `range` is what Excel's name box takes: `B2`, `A1:C5`, `C:E`, `3:5`, `$A$1`, several areas separated by commas, or a defined name.
@@ -183,9 +185,12 @@ Spreadsheet answers cite cells; deck answers cite slides and the shapes on them.
 - `goTo` opens the sheet and scrolls the range into view, also in large sheets where rows and columns far from the view are not drawn yet. Marked cells that are not drawn get their highlight when they scroll in.
 - The cells are tinted and the range is outlined on its outer edges; clicking a marked cell calls `onCitationClick`. In forced-colors mode each cell is outlined instead.
 - The result's `cells` lists the cells shown, widened and clipped, as `{ r1, c1, r2, c2 }` (0-based, inclusive). `page` is the sheet's place among the tabs.
+- A defined name whose ranges are on several sheets marks each sheet's cells. The result's `sheets` lists each sheet's part in workbook order (`{ page, name, cells }`); `page` and `cells` are the first sheet's and `pageEnd` the last's. Its ranges on hidden sheets are left out. `goTo` opens the first sheet; `next()` and `prev()` step through its other sheets before moving on, and the Citations panel names them: "Totals (Summary, Detail)".
 - A CSV or TSV file is one sheet: any `sheet` name, or `1`. Rows count the file's lines, as a spreadsheet app numbers them: with the header row on, row 1 is the header.
 
-**Slides.** `slide` is 1-based. Without `shape` the whole slide is outlined. A string `shape` is the shape's name (`"Title 1"`, case-insensitive) or its id in the file (`"4"`); a number is its 0-based place among the slide's own shapes, in drawing order. Shapes from the slide's master and layout (logos, footers) are not counted, and a group counts as one, though its members can be cited by name or id. The shape's box is drawn in the slide's region layer, turned with the shape; a member of a turned or flipped group is turned with its group too. While the slideshow is on, `goTo` shows the cited slide in it, with the shape outlined, even a hidden slide (the counter then says Hidden, and the arrow keys go on to the shown slides around it). A defined name whose ranges are on several sheets can't be cited yet: cite each sheet's range.
+**Slides.** `slide` is 1-based. Without `shape` the whole slide is outlined. A string `shape` is the shape's name (`"Title 1"`, case-insensitive) or its id in the file (`"4"`); a number is its 0-based place among the slide's own shapes, in drawing order. Shapes from the slide's master and layout (logos, footers) are not counted, and a group counts as one, though its members can be cited by name or id. The shape's box is drawn in the slide's region layer, turned with the shape; a member of a turned or flipped group is turned with its group too. While the slideshow is on, `goTo` shows the cited slide in it, with the shape outlined, even a hidden slide (the counter then says Hidden, and the arrow keys go on to the shown slides around it).
+
+SmartArt diagrams are drawn from the copy PowerPoint stores with them. The diagram counts as one shape, cited by its frame's name (`"Diagram 2"`) or id; each drawn shape in it is cited by its `modelId`, a GUID such as `{6A0C…}` (braces and case don't matter), since the drawing's own ids are all 0 and its names empty. A chart is one shape: its plot area, series and labels are not cited apart (quote a label instead: chart titles, axis titles and data labels are part of the text).
 
 In document order, cell citations on a sheet come by their top-left cell (row, then column), and shape citations on a slide by their top edge.
 

@@ -9,6 +9,7 @@ import {
   formatValue,
   resolveGoTo,
   selectionStats,
+  sheetCharts,
   textAt,
   parseCellRef,
   rangeOf,
@@ -210,9 +211,10 @@ function WorkbookView({
         return new Promise((done) => waiters.current.set(i, [...(waiters.current.get(i) ?? []), done]));
       },
       paint: (results, activeId) => setCited((prev) => cellShapes(prev, host.sheets, results, activeId)),
-      show: (r) => {
-        const i = sheetOfPage(host.sheets, r.page);
-        const range = r.cells?.[0];
+      show: (r, part = 0) => {
+        const at = r.sheets?.[part] ?? r;
+        const i = sheetOfPage(host.sheets, at.page);
+        const range = at.cells?.[0];
         if (i === undefined || !range) return;
         setActive(i);
         // Lay the grid out far enough to draw the range, then scroll it into view.
@@ -1245,16 +1247,23 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
 
   // Windowed sheets: search reads every cell's shown text from the sheet, block by block. With
   // windowed columns, matches are found cell by cell, so ones in unmounted columns can be revealed.
+  // Then one unit a chart (C0G): charts are drawn after the grid, always mounted.
   useEffect(() => {
     if (!virtual && !colsVirtual) {
       onInfo?.({ searchIndex: undefined });
       return;
     }
     const units = virtual ? blocks : [[0, layout.rows.length] as [number, number]];
-    const element = (b: number) => tableRef.current?.querySelector(`tbody[data-block="${b}"]`) ?? null;
+    const charts = sheetCharts(sheet);
+    const chartAt = (b: number) => charts[b - units.length];
+    const chartElement = (b: number) => canvasRef.current?.querySelector(`[data-drawing="${chartAt(b)!.drawing}"] svg`) ?? null;
+    const chartUnit = (b: number) => chartAt(b)!.lines.map((l) => `${l}\n`).join('');
+    const showChart = (b: number) => chartElement(b)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const element = (b: number) => (chartAt(b) ? chartElement(b) : (tableRef.current?.querySelector(`tbody[data-block="${b}"]`) ?? null));
     const shown = (r: number, c: number) => sheet.conditional.get(r)?.get(c)?.text ?? textAt(sheet.cells, r, c);
     const parts = (b: number) => {
       const out: Array<{ text: string; element: () => Element | null; reveal: () => void }> = [];
+      if (chartAt(b)) return [{ text: chartUnit(b), element: () => chartElement(b), reveal: () => showChart(b) }];
       const [a, e] = units[b]!;
       for (let i = a; i < e; i++) {
         const r = layout.rows[i]!;
@@ -1276,8 +1285,9 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
     };
     onInfo?.({
       searchIndex: {
-        units: units.length,
+        units: units.length + charts.length,
         text: (b) => {
+          if (chartAt(b)) return chartUnit(b);
           let out = '';
           const [a, e] = units[b]!;
           for (let i = a; i < e; i++) {
@@ -1291,7 +1301,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
           return out;
         },
         element,
-        reveal: (b) => scrollToRowRef.current(layout.rows[units[b]![0]]!),
+        reveal: (b) => (chartAt(b) ? showChart(b) : scrollToRowRef.current(layout.rows[units[b]![0]]!)),
         parts: colsVirtual ? parts : undefined,
       },
     });
@@ -1598,7 +1608,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
       <div ref={outlineRef} className="dp-xl__range" hidden aria-hidden />
       {sheet.drawings.map((d, i) => {
         const box = drawingBox(d, sheet, layout, rowHeaderWidth, colWidth, rowHeight);
-        return box ? <DrawingView key={i} d={d} box={box} media={media} /> : null;
+        return box ? <DrawingView key={i} d={d} box={box} media={media} index={i} /> : null;
       })}
       </div>
       {shownComment && comments.get(shownComment) && (

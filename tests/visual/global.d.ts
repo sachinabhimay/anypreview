@@ -2,7 +2,7 @@ export {};
 
 /** The citation shapes the harness passes through (see packages/react/src/citations/types.ts). */
 type TestCitation = { id: string; label?: string; target: { type: string; [key: string]: unknown } };
-type TestCitationResult = { id: string; status: 'pending' | 'found' | 'approximate' | 'ambiguous' | 'not-found' | 'unsupported'; page?: number; pageEnd?: number; start?: number; end?: number; alsoOn?: number[]; distance?: number; region?: number[]; reason?: string; location?: { kind: string; [key: string]: unknown } };
+type TestCitationResult = { id: string; status: 'pending' | 'found' | 'approximate' | 'ambiguous' | 'not-found' | 'unsupported'; page?: number; pageEnd?: number; start?: number; end?: number; alsoOn?: number[]; distance?: number; region?: number[]; top?: number; reason?: string; location?: { kind: string; [key: string]: unknown } };
 
 declare global {
   type Citation = TestCitation;

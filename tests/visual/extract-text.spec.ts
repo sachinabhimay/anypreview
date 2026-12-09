@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { WorkbookBuilder } from './fixtures/xlsx';
 
 /**
  * extractText (C0) must give exactly the text search reads from the drawn document, unit by unit,
@@ -157,8 +158,10 @@ test.describe('Excel, ODS: sheet by sheet', () => {
         await expect(grid.or(page.locator('.dp-xl__chartsheet'))).toBeVisible();
         await expect(page.locator('.dp-spinner')).toHaveCount(0);
         if (!(await grid.count())) {
-          // A chart sheet: no grid, no text.
-          expect(texts[i], unit.name).toBe('');
+          // A chart sheet: its chart's title, axis titles and data labels (C0G), or nothing.
+          const chart = page.locator('.dp-xl__chartsheet svg.dp-chart');
+          const dom = (await chart.count()) ? await chart.evaluate((el) => window.__text.collect(el)) : '';
+          expect(texts[i], unit.name).toBe(dom);
           continue;
         }
         // Numbers too wide for their column are drawn shortened; their full text is on the cell.
@@ -167,11 +170,70 @@ test.describe('Excel, ODS: sheet by sheet', () => {
           for (const td of copy.querySelectorAll<HTMLElement>('td[data-full]')) td.textContent = td.dataset.full!;
           return window.__text.collect(copy);
         });
+        // Then the floating charts, drawn after the grid (C0G).
+        const charts = await page.locator('.dp-xl__drawing svg.dp-chart').evaluateAll((els) => els.map((el) => window.__text.collect(el)).filter(Boolean));
         // Long sheets draw only the rows near the view (the first ones here): those come first.
         if (await grid.locator('tbody[aria-hidden]').count()) expect(texts[i]!.startsWith(dom), unit.name).toBe(true);
-        else expect(texts[i], unit.name).toBe(dom);
+        else expect(texts[i], unit.name).toBe([dom, ...charts].join('\n'));
+        if (charts.length) expect(texts[i]!.endsWith(charts.join('\n')), unit.name).toBe(true);
         expect(dom.length, unit.name).toBeGreaterThan(0);
       }
+    });
+  }
+});
+
+test.describe('Excel charts in search (C0G)', () => {
+  let served = 0;
+  /** A sheet with a chart beside its cells; `rows` past 2,000 make the grid windowed (a search index). */
+  async function openChartSheet(page: Page, rows: number) {
+    const wb = new WorkbookBuilder();
+    const s = wb.sheet('Sales').row('A1', ['Region', 'Units']);
+    for (let r = 2; r <= rows; r++) s.row(`A${r}`, [`Region ${r - 1}`, r]);
+    s.chart('D2:J16', { title: 'Units by quarter', categories: ['Q1', 'Q2'], series: { name: 'Units', values: [1200, 3400] }, labels: true, axisTitles: ['Quarter', 'Units sold'] });
+    const url = `/__built__/c0g-${++served}-${Date.now()}.xlsx`;
+    await page.route(`**${url}`, (route) => route.fulfill({ status: 200, body: Buffer.from(wb.build()), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    await page.goto(`/harness.html?file=${encodeURIComponent(url)}&theme=light&toolbar=1`);
+    await page.waitForFunction(() => window.__dp?.status === 'loaded', null, { timeout: 30_000 });
+    await expect(page.locator('.dp-xl__drawing svg.dp-chart')).toBeAttached({ timeout: 20_000 });
+  }
+  const search = async (page: Page, query: string) => {
+    if (!(await page.locator('.dp-search__input').isVisible())) await page.getByRole('button', { name: 'Find in document' }).click();
+    await page.locator('.dp-search__input').fill(query);
+  };
+  /** Whether the current search match is in a chart's SVG. */
+  const currentInChart = (page: Page) =>
+    page.evaluate(() => {
+      const hl = (CSS as unknown as { highlights?: Map<string, Set<Range>> }).highlights?.get('dp-search-current');
+      const r = hl && [...hl][0];
+      return r ? !!r.startContainer.parentElement!.closest('svg.dp-chart') : null;
+    });
+  const hasHighlights = (page: Page) => page.evaluate(() => 'highlights' in CSS);
+
+  for (const [what, rows] of [
+    ['drawn whole (search reads the DOM)', 6],
+    ['windowed (search reads its index)', 2500],
+  ] as const) {
+    test(`a sheet ${what}: chart title, axis titles and data labels are found after the cells`, async ({ page }) => {
+      await openChartSheet(page, rows);
+      // The text: cells, then the chart's lines.
+      const result = await extract(page);
+      expect(unitTexts(result)[0]!.endsWith('\nUnits by quarter\nQuarter\nUnits sold\n1200\n3400')).toBe(true);
+      // The title: only in the chart.
+      await search(page, 'by quarter');
+      await expect(page.locator('.dp-search__status')).toHaveText('1 of 1', { timeout: 15_000 });
+      if (await hasHighlights(page)) await expect.poll(() => currentInChart(page)).toBe(true);
+      // "Units": the header cell first, then the chart's title and value axis title.
+      await search(page, 'Units');
+      await expect(page.locator('.dp-search__status')).toHaveText('1 of 3', { timeout: 15_000 });
+      if (await hasHighlights(page)) {
+        await expect.poll(() => currentInChart(page)).toBe(false);
+        await page.locator('.dp-search__input').press('Enter');
+        await expect(page.locator('.dp-search__status')).toHaveText('2 of 3');
+        await expect.poll(() => currentInChart(page)).toBe(true);
+      }
+      // A data label.
+      await search(page, '3400');
+      await expect(page.locator('.dp-search__status')).toHaveText('1 of 1');
     });
   }
 });

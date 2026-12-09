@@ -70,8 +70,9 @@ export interface CellsTarget {
 
 /**
  * A slide (1-based), optionally one shape on it: by name (`"Title 1"`, case-insensitive) or id
- * (`"4"`, the shape's id in the file) as a string, or by 0-based place among the slide's own
- * shapes (master and layout decorations are not counted) as a number.
+ * (`"4"`, the shape's id in the file; a SmartArt shape's `modelId` GUID, braces optional) as a
+ * string, or by 0-based place among the slide's own shapes (master and layout decorations are not
+ * counted) as a number. Group and diagram members are found by name or id only.
  */
 export interface SlideTarget {
   type: 'slide';
@@ -85,6 +86,15 @@ export interface CitationCellRange {
   c1: number;
   r2: number;
   c2: number;
+}
+
+/** One sheet's part of a cell citation over several sheets. */
+export interface CitationSheetCells {
+  /** 1-based sheet, as `page`. */
+  page: number;
+  /** The sheet's name. */
+  name: string;
+  cells: CitationCellRange[];
 }
 
 /**
@@ -141,6 +151,11 @@ export interface CitationResult {
    */
   cells?: CitationCellRange[];
   /**
+   * `cells`, a defined name with ranges on several sheets (C3D): each sheet's cells, in workbook
+   * order. The first is `page` and `cells`; `pageEnd` is the last. Absent for one sheet.
+   */
+  sheets?: CitationSheetCells[];
+  /**
    * Where it starts on its page, from the top (0) to the bottom (1): a region's top edge; for text,
    * where it is on the drawn page, or an estimate from its place in the page's text when the page
    * was not drawn. Orders citations on the same page (C5B).
@@ -195,4 +210,9 @@ export interface CitationText {
   locate?: (start: number, end: number) => CitationLocation | undefined;
   /** The `data-citation-part` the text at `offset` is drawn in (notebook cells), read into a location by `locate`'s absence. */
   partAt?: (offset: number) => string | undefined;
+  /**
+   * How far down page `page` (0-based) the text at `offset` starts, from 0 (top) to 1 (bottom) of
+   * the page as laid out, from the layout without drawing the page (C5C). Undefined when not known.
+   */
+  top?: (page: number, offset: number) => Promise<number | undefined> | number | undefined;
 }

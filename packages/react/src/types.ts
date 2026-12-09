@@ -63,6 +63,13 @@ export interface SearchIndex {
    * `text`, so no match spans two parts.
    */
   parts?: (unit: number) => Array<{ text: string; element: () => Element | null; reveal: () => void }>;
+  /**
+   * For units that are pages: how far down the page the text at `offset` (in the unit's text)
+   * starts, from 0 (top) to 1 (bottom) of the page as laid out (before the viewer's rotation), read
+   * from the layout without drawing the page. Citations order text on pages that are not drawn by
+   * it (C5C). Undefined when it is not known.
+   */
+  top?: (unit: number, offset: number) => Promise<number | undefined> | number | undefined;
 }
 
 /** Draws small previews of pages for the sidebar. */

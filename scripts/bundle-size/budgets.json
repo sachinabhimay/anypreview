@@ -25,6 +25,10 @@
       "gzip": 66300,
       "brotli": 59800
     },
+    "docx+tops": {
+      "gzip": 1400,
+      "brotli": 1300
+    },
     "email": {
       "gzip": 60800,
       "brotli": 53900
@@ -81,21 +85,25 @@
       "gzip": 19100,
       "brotli": 16300
     },
+    "pdf+tops": {
+      "gzip": 1100,
+      "brotli": 1100
+    },
     "pptx": {
       "gzip": 27600,
       "brotli": 25000
     },
     "resolve": {
-      "gzip": 11300,
-      "brotli": 10400
+      "gzip": 11900,
+      "brotli": 10900
     },
     "resolve+attachments": {
       "gzip": 1000,
       "brotli": 900
     },
     "resolve+cells": {
-      "gzip": 2100,
-      "brotli": 1900
+      "gzip": 2300,
+      "brotli": 2100
     },
     "resolve+region": {
       "gzip": 1700,
@@ -114,8 +122,8 @@
       "brotli": 900
     },
     "xlsx": {
-      "gzip": 41600,
-      "brotli": 37600
+      "gzip": 42300,
+      "brotli": 38300
     },
     "xlsx-structure.js": {
       "gzip": 8400,

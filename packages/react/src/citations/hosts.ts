@@ -34,8 +34,11 @@ export interface CitationCells {
   sheet: (index: number) => CitationSheetGrid | undefined | Promise<CitationSheetGrid | undefined>;
   /** Draw the cells of the shown citations (results in list order; `[]` clears). Cells that are not drawn get the highlight when they mount. */
   paint: (results: readonly CitationResult[], active: string | undefined) => void;
-  /** Show the citation's sheet and scroll its cells into view (rows and columns not drawn yet included). */
-  show: (result: CitationResult) => void;
+  /**
+   * Show the citation's sheet and scroll its cells into view (rows and columns not drawn yet
+   * included). `part` picks a sheet of a citation over several (`result.sheets`, C3D); 0 by default.
+   */
+  show: (result: CitationResult, part?: number) => void;
   /** Where a citation's drawn cells are on screen (client px), if any are drawn. */
   rect: (id: string) => DOMRect | undefined;
 }

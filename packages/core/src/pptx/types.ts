@@ -43,7 +43,10 @@ export interface Box {
   rotation: number;
   flipH: boolean;
   flipV: boolean;
-  /** The shape's id on its slide (`cNvPr id` in PowerPoint, `draw:id` / `xml:id` in ODP), as text. */
+  /**
+   * The shape's id on its slide (`cNvPr id` in PowerPoint, `draw:id` / `xml:id` in ODP), as text.
+   * A SmartArt diagram's drawn shapes use their `modelId`, e.g. `{6A0C…}`.
+   */
   shapeId?: string;
   /** The shape's name (`cNvPr name`, e.g. "Title 1"; `draw:name` in ODP). */
   shapeName?: string;

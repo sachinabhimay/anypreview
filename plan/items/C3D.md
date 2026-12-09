@@ -1,7 +1,7 @@
 ---
 id: C3D
 title: "Cell citations: defined names whose ranges span several sheets"
-status: in-progress
+status: done
 priority: P3
 size: M
 area: citations
@@ -9,6 +9,7 @@ depends: [C3]
 spec: docs/specs/citations.spec.md
 owner: citations-sheets-slides
 branch: claude/citations-sheets-slides
+pr: 57
 created: 2026-12-09
 updated: 2026-12-09
 ---
@@ -18,3 +19,5 @@ Split from C3B. A defined name whose ranges are on several sheets resolves as in
 ## Log
 
 - 2026-12-09: claimed by citations-sheets-slides
+- 2026-12-09: in review (#57)
+- 2026-12-09: done (#57)

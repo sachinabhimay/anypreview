@@ -227,8 +227,8 @@ test.describe('email', () => {
     await frameLoaded(page, FRAME, 'Q2 numbers');
     test.skip(!(await page.evaluate(() => 'highlights' in CSS)), 'needs the Highlight API to draw in the frame');
     // WebKit runs no event listener on the document of a frame sandboxed without allow-scripts,
-    // not even the viewer's (plan item C0H).
-    test.skip(browserName === 'webkit', 'WebKit: no listeners in a script-less sandboxed frame (C0H)');
+    // not even the viewer's (plan item C0I).
+    test.skip(browserName === 'webkit', 'WebKit: no listeners in a script-less sandboxed frame (C0I)');
     await cite(page, [{ id: 'b', target: { type: 'quote', quote: 'revenue is up 12%' } }]);
     await goTo(page, 'b');
     await expect.poll(() => frameHighlight(page, FRAME, 'dp-citation-active')).toEqual(['revenue is up 12%']);

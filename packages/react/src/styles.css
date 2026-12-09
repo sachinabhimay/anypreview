@@ -546,6 +546,19 @@
   --min-font-size-inv: calc(1 / var(--min-font-size));
 }
 
+/* A page turned by the viewer: pdf.js lays the text out unturned and marks the layer to be turned. */
+.dp-root .textLayer[data-main-rotation="90"] {
+  transform: rotate(90deg) translateY(-100%);
+}
+
+.dp-root .textLayer[data-main-rotation="180"] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+
+.dp-root .textLayer[data-main-rotation="270"] {
+  transform: rotate(270deg) translateX(-100%);
+}
+
 .dp-root .textLayer :is(span, br) {
   color: transparent;
   position: absolute;

@@ -4,7 +4,8 @@
  * `tests/visual/extract-text.spec.ts` compares them with the DOM for every demo sample.
  * One module per format, so a renderer that reuses one (long decks use `slideText`) loads only it.
  */
-import type { Sheet, Workbook } from '../xlsx/types';
+import { chartText } from '../chart/text';
+import type { Sheet, SheetDrawing, Workbook } from '../xlsx/types';
 
 // ---------- Excel, OpenDocument spreadsheets (renderers/xlsx) ----------
 
@@ -51,11 +52,32 @@ export function sheetText(sheet: Sheet): string {
   return lines.join('\n');
 }
 
-/** The sheets the workbook shows as tabs (hidden ones are left out), with their workbook index. */
+/** A drawing the grid can place: anchored to cells (two corners, or a corner and a size), or at a position with a size. */
+const placed = (d: SheetDrawing) => !!((d.from && (d.to || d.size)) || (d.pos && d.size));
+
+/**
+ * The searchable text of a sheet's charts (C0G): each chart the sheet draws, in file order, with
+ * its place in `sheet.drawings` and its title, axis titles and data labels (`chartText`). Charts
+ * are drawn after the grid, so their text comes after the cells. A chart sheet draws its first chart.
+ */
+export function sheetCharts(sheet: Sheet): Array<{ drawing: number; lines: string[] }> {
+  const out: Array<{ drawing: number; lines: string[] }> = [];
+  for (const [i, d] of sheet.drawings.entries()) {
+    if (d.kind !== 'chart') continue;
+    if (sheet.isChartSheet) return d.chart ? [{ drawing: i, lines: chartText(d.chart) }] : [];
+    if (d.chart && placed(d)) out.push({ drawing: i, lines: chartText(d.chart) });
+  }
+  return out;
+}
+
+/** The sheets the workbook shows as tabs (hidden ones are left out), with their workbook index: cells, then charts. */
 export function workbookTexts(wb: Workbook): Array<{ index: number; name: string; text: string }> {
   const out: Array<{ index: number; name: string; text: string }> = [];
   wb.sheets.forEach((sheet, index) => {
-    if (sheet.state === 'visible') out.push({ index, name: sheet.name, text: sheet.isChartSheet ? '' : sheetText(sheet) });
+    if (sheet.state !== 'visible') return;
+    const cells = sheet.isChartSheet ? '' : sheetText(sheet);
+    const charts = sheetCharts(sheet).flatMap((c) => c.lines);
+    out.push({ index, name: sheet.name, text: [cells, ...charts].filter(Boolean).join('\n') });
   });
   return out;
 }

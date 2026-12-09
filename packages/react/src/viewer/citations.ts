@@ -86,7 +86,9 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   // Bumped when the drawn document changes (pages drawn, re-layout): resolve or paint again.
   const [version, bump] = useReducer((n: number) => n + 1, 0);
   const pendingReveal = useRef<string>(undefined);
-  type Run = { list: Citation[]; text: string | undefined; regions?: RegionPages; cells?: CitationCells; slides?: CitationSlides; attachments?: CitationAttachments; locate?: RendererInfo['citationLocate'] };
+  // `measured`: pages whose text citations were measured drawn (C5C).
+  type Run = { list: Citation[]; text: string | undefined; regions?: RegionPages; cells?: CitationCells; slides?: CitationSlides; attachments?: CitationAttachments; locate?: RendererInfo['citationLocate']; measured?: Set<number> };
+  const resolver = useRef<typeof import('../citations/resolve')>(undefined);
   const resolved = useRef<Run>(undefined);
   const inflight = useRef<Run & { ac: AbortController }>(undefined);
   const regions = info.regionPages;
@@ -217,15 +219,17 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     inflight.current = run;
     if (resolved.current?.list !== list) setResults({ list, map: new Map() });
     // Texts over 1 MB are matched in a worker.
+    const measured = new Set<number>();
     void import('../citations/resolve')
-      .then(({ resolveInView }) =>
-        resolveInView(list, src, { pageCount, regions, cells, slides, attachments, signal: ac.signal, workers: callbacks.current.workers, createMatchWorker: callbacks.current.createMatchWorker, rotation: rotationRef.current, locate }),
-      )
+      .then((mod) => {
+        resolver.current = mod;
+        return mod.resolveInView(list, src, { pageCount, regions, cells, slides, signal: ac.signal, workers: callbacks.current.workers, createMatchWorker: callbacks.current.createMatchWorker, rotation: rotationRef.current, index: info.searchIndex, measured, attachments, locate });
+      })
       .then(
         (res) => {
           if (ac.signal.aborted || inflight.current !== run) return;
           inflight.current = undefined;
-          resolved.current = { list, text, regions, cells, slides, attachments, locate };
+          resolved.current = { list, text, regions, cells, slides, attachments, locate, measured };
           setResults({ list, map: new Map(res.map((r) => [r.id, r])) });
           // The active citation stays if it is still in the list (CIT-2).
           setActive((a) => (a && res.some((r) => r.id === a) ? a : undefined));
@@ -235,7 +239,17 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
           if ((e as Error)?.name !== 'AbortError') console.error(e);
         },
       );
-  }, [list, version, source, pageCount, regions, cells, slides, attachments, locate, callbacks]);
+  }, [list, version, source, pageCount, regions, cells, slides, attachments, locate, callbacks]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Text on pages drawn since resolving is measured there, once per page (C5C): its order may
+  // change then, quietly (nothing is announced), and never again for that page.
+  useEffect(() => {
+    const run = resolved.current;
+    const src = source();
+    if (!run?.measured || !regions || !src || src.text !== run.text || results.list !== list) return;
+    const next = resolver.current?.remeasure([...results.map.values()], src.ranges, regions.element, rotation, run.measured);
+    if (next) setResults({ list, map: new Map(next.map((r) => [r.id, r])) });
+  }, [version, results, list, regions, rotation, source]);
 
   useEffect(
     () => () => {
@@ -351,8 +365,11 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   const activeRef = useRef(active);
   activeRef.current = active;
 
+  // The sheet shown of the active cell citation over several sheets (C3D).
+  const partRef = useRef(0);
   const goTo = useCallback(
-    (cid: string, announce = true) => {
+    /** `part`: the sheet to show of a cell citation over several, -1 for its last. */
+    (cid: string, announce = true, part = 0) => {
       const r = resultsRef.current.find((x) => x.id === cid);
       const c = listRef.current.find((x) => x.id === cid);
       if (!r || !c) return;
@@ -378,7 +395,9 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       if (r.cells && cellsRef.current) {
         // Cells: the renderer shows the sheet and scrolls them into view.
         pendingReveal.current = undefined;
-        cellsRef.current.show(r);
+        const parts = r.sheets?.length ?? 1;
+        partRef.current = part < 0 ? parts - 1 : Math.min(part, parts - 1);
+        cellsRef.current.show(r, partRef.current);
         return;
       }
       if (r.region && r.page) {
@@ -421,8 +440,16 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       const ids = documentOrder(resultsRef.current);
       if (!ids.length) return undefined;
       const at = activeRef.current ? ids.indexOf(activeRef.current) : -1;
+      // A cell citation over several sheets: its other sheets first (C3D).
+      const cur = at < 0 ? undefined : resultsRef.current.find((x) => x.id === ids[at]);
+      const part = partRef.current + dir;
+      if (cur?.sheets && part >= 0 && part < cur.sheets.length && cellsRef.current) {
+        partRef.current = part;
+        cellsRef.current.show(cur, part);
+        return cur.id;
+      }
       const next = at < 0 ? (dir > 0 ? 0 : ids.length - 1) : (at + dir + ids.length) % ids.length;
-      goTo(ids[next]!);
+      goTo(ids[next]!, true, dir < 0 ? -1 : 0);
       return ids[next];
     },
     [goTo],

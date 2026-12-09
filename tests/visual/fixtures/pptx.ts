@@ -1,6 +1,7 @@
 /**
  * A small PPTX deck builder for behaviour tests: slides of rectangles (with an id, a name, a box in
- * px, an optional rotation and text) and groups, on a master with one decoration of its own.
+ * px, an optional rotation and text), groups and SmartArt diagrams (a graphic frame and the drawing
+ * PowerPoint stores beside it), on a master with one decoration of its own.
  * Straight from ECMA-376 PresentationML; plain, erasable TypeScript.
  *
  *   const bytes = new DeckBuilder().slide([{ id: 2, name: 'Title 1', x: 96, y: 54, w: 768, h: 108, text: 'Hello' }]).build();
@@ -27,6 +28,21 @@ export interface GroupSpec {
   /** Clockwise degrees: the group and its members turn together about the group's centre. */
   rot?: number;
   group: ShapeSpec[];
+}
+
+/**
+ * A SmartArt diagram: its graphic frame (id, name, box) and the shapes of its stored drawing, each
+ * with a `modelId` and a box in slide px. The drawing's shapes have `cNvPr id="0"` and no name, as
+ * PowerPoint writes them.
+ */
+export interface SmartArtSpec {
+  id: number;
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  smartArt: Array<{ modelId: string; x: number; y: number; w: number; h: number; text?: string }>;
 }
 
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -58,15 +74,38 @@ function group(g: GroupSpec): string {
   return `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="${g.id}" name="${esc(g.name)}"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr>${xfrm({ ...box, rot: g.rot }, 'a:xfrm', child)}</p:grpSpPr>${g.group.map(shape).join('')}</p:grpSp>`;
 }
 
+const DGM = 'http://schemas.openxmlformats.org/drawingml/2006/diagram';
+const DSP = 'http://schemas.microsoft.com/office/drawing/2008/diagram';
+
+/** The slide's graphic frame for diagram `n` (relationships `rIdDm<n>` and `rIdDr<n>`). */
+function smartArtFrame(s: SmartArtSpec, n: number): string {
+  return (
+    `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${s.id}" name="${esc(s.name)}"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>${xfrm(s, 'p:xfrm')}` +
+    `<a:graphic><a:graphicData uri="${DGM}"><dgm:relIds xmlns:dgm="${DGM}" r:dm="rIdDm${n}" r:lo="" r:qs="" r:cs=""/></a:graphicData></a:graphic></p:graphicFrame>`
+  );
+}
+
+/** The stored drawing: shapes placed from the frame's top-left corner. */
+function smartArtDrawing(s: SmartArtSpec): string {
+  const shapes = s.smartArt.map((d) => {
+    const text = d.text ? `<dsp:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="1800"/><a:t>${esc(d.text)}</a:t></a:r></a:p></dsp:txBody>` : '';
+    return (
+      `<dsp:sp modelId="${esc(d.modelId)}"><dsp:nvSpPr><dsp:cNvPr id="0" name=""/><dsp:cNvSpPr/></dsp:nvSpPr>` +
+      `<dsp:spPr>${xfrm({ ...d, x: d.x - s.x, y: d.y - s.y })}<a:prstGeom prst="roundRect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="4472C4"/></a:solidFill></dsp:spPr>${text}</dsp:sp>`
+    );
+  });
+  return `${XML}<dsp:drawing xmlns:dgm="${DGM}" xmlns:dsp="${DSP}" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><dsp:spTree><dsp:nvGrpSpPr><dsp:cNvPr id="0" name=""/><dsp:cNvGrpSpPr/></dsp:nvGrpSpPr><dsp:grpSpPr/>${shapes.join('')}</dsp:spTree></dsp:drawing>`;
+}
+
 const tree = (items: string) =>
   `<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${items}</p:spTree></p:cSld>`;
 
 export class DeckBuilder {
-  #slides: Array<Array<ShapeSpec | GroupSpec>> = [];
+  #slides: Array<Array<ShapeSpec | GroupSpec | SmartArtSpec>> = [];
   #hidden = new Set<number>();
 
   /** Add a slide; `hidden` leaves it out of the slideshow. */
-  slide(shapes: Array<ShapeSpec | GroupSpec>, options: { hidden?: boolean } = {}): this {
+  slide(shapes: Array<ShapeSpec | GroupSpec | SmartArtSpec>, options: { hidden?: boolean } = {}): this {
     this.#slides.push(shapes);
     if (options.hidden) this.#hidden.add(this.#slides.length - 1);
     return this;
@@ -100,10 +139,23 @@ export class DeckBuilder {
     put('ppt/slideMasters/_rels/slideMaster1.xml.rels', `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/slideLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>`);
     put('ppt/slideLayouts/slideLayout1.xml', `${XML}<p:sldLayout ${NS} type="blank">${tree('')}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`);
     put('ppt/slideLayouts/_rels/slideLayout1.xml.rels', `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>`);
+    let diagrams = 0;
     slides.forEach((shapes, i) => {
-      const items = shapes.map((s) => ('group' in s ? group(s) : shape(s))).join('');
+      const rels: string[] = [`<Relationship Id="rId1" Type="${REL}/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>`];
+      const items = shapes
+        .map((s) => {
+          if ('group' in s) return group(s);
+          if (!('smartArt' in s)) return shape(s);
+          const n = ++diagrams;
+          // The data part points at the drawing through the slide's relationships (dsp:dataModelExt).
+          put(`ppt/diagrams/data${n}.xml`, `${XML}<dgm:dataModel xmlns:dgm="${DGM}" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><dgm:ptLst/><dgm:extLst><a:ext uri="http://schemas.microsoft.com/office/drawing/2008/diagram"><dsp:dataModelExt xmlns:dsp="${DSP}" relId="rIdDr${n}" minVer="http://schemas.openxmlformats.org/drawingml/2006/diagram"/></a:ext></dgm:extLst></dgm:dataModel>`);
+          put(`ppt/diagrams/drawing${n}.xml`, smartArtDrawing(s));
+          rels.push(`<Relationship Id="rIdDm${n}" Type="${REL}/diagramData" Target="../diagrams/data${n}.xml"/>`, `<Relationship Id="rIdDr${n}" Type="http://schemas.microsoft.com/office/2007/relationships/diagramDrawing" Target="../diagrams/drawing${n}.xml"/>`);
+          return smartArtFrame(s, n);
+        })
+        .join('');
       put(`ppt/slides/slide${i + 1}.xml`, `${XML}<p:sld ${NS}${this.#hidden.has(i) ? ' show="0"' : ''}>${tree(items)}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`);
-      put(`ppt/slides/_rels/slide${i + 1}.xml.rels`, `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/slideLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>`);
+      put(`ppt/slides/_rels/slide${i + 1}.xml.rels`, `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`);
     });
     return zipSync(files);
   }

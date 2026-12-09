@@ -38,3 +38,45 @@ describe('citationShapes (C3B)', () => {
     expect(round(shapes)[2]).toEqual(['a', 230, 80, 20, 20, 180, 2]);
   });
 });
+
+describe('SmartArt shapes (C3E)', () => {
+  it('cites the stored drawing’s shapes by modelId, in slide px, without clashing with the slide’s ids', async () => {
+    const { parsePptx } = await import('@anypreview/core');
+    const { DeckBuilder } = await import('../../../tests/visual/fixtures/pptx');
+    const { findShape } = await import('../src/citations/slides');
+    const bytes = new DeckBuilder()
+      .slide([
+        { id: 2, name: 'Title 1', x: 96, y: 27, w: 768, h: 81, text: 'Plan' },
+        {
+          id: 3,
+          name: 'Diagram 2',
+          x: 96,
+          y: 162,
+          w: 768,
+          h: 270,
+          smartArt: [
+            { modelId: '{6A0C1E2B-0000-4000-8000-000000000001}', x: 120, y: 200, w: 200, h: 120, text: 'Gather' },
+            { modelId: '{6A0C1E2B-0000-4000-8000-000000000002}', x: 380, y: 200, w: 200, h: 120, text: 'Build' },
+          ],
+        },
+      ])
+      .build();
+    const slide = parsePptx(bytes).slides[0]!;
+    const shapes = citationShapes(slide.elements);
+    // 960 × 540 px deck: the parser's px are the slide's px.
+    expect(shapes.map((s) => [s.id, s.name, Math.round(s.x), Math.round(s.y), Math.round(s.w), Math.round(s.h), s.depth])).toEqual([
+      ['2', 'Title 1', 96, 27, 768, 81, 0],
+      ['3', 'Diagram 2', 96, 162, 768, 270, 0],
+      ['{6A0C1E2B-0000-4000-8000-000000000001}', undefined, 120, 200, 200, 120, 1],
+      ['{6A0C1E2B-0000-4000-8000-000000000002}', undefined, 380, 200, 200, 120, 1],
+    ]);
+    // By modelId: braces and case don't matter; "0" (the drawing's cNvPr ids) finds nothing.
+    expect(findShape(shapes, '6a0c1e2b-0000-4000-8000-000000000002')?.x).toBe(380);
+    expect(findShape(shapes, '{6A0C1E2B-0000-4000-8000-000000000001}')?.x).toBe(120);
+    expect(findShape(shapes, '#3')?.name).toBe('Diagram 2');
+    expect(findShape(shapes, '0')).toBeUndefined();
+    // Places count the slide's own shapes only: the diagram is one.
+    expect(findShape(shapes, 1)?.name).toBe('Diagram 2');
+    expect(findShape(shapes, 2)).toBeUndefined();
+  });
+});

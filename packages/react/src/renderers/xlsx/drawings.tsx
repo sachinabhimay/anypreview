@@ -46,13 +46,17 @@ export function drawingBox(
   return undefined;
 }
 
-export function DrawingView({ d, box, media }: { d: SheetDrawing; box: { x: number; y: number; w: number; h: number }; media: Map<string, string> }) {
+/**
+ * A drawing over the grid. Charts are searchable (C0G): their title, axis titles and data labels
+ * come after the cells in the sheet's text. `index` is the drawing's place in `sheet.drawings`.
+ */
+export function DrawingView({ d, box, media, index }: { d: SheetDrawing; box: { x: number; y: number; w: number; h: number }; media: Map<string, string>; index?: number }) {
   const style: CSSProperties = { position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h };
   const { m } = useI18n();
   if (d.kind === 'chart' && d.chart) {
     return (
-      <div className="dp-xl__drawing" style={style}>
-        <ChartView chart={d.chart} width={box.w} height={box.h} label={d.name} searchable={false} />
+      <div className="dp-xl__drawing" data-drawing={index} style={style}>
+        <ChartView chart={d.chart} width={box.w} height={box.h} label={d.name} />
       </div>
     );
   }

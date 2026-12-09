@@ -1,6 +1,6 @@
 /**
  * A small XLSX workbook builder for behaviour tests (and the demo's `titles.xlsx`): cells, styles and
- * alignment, merges, frozen panes, column widths and hidden columns, tables and table styles, straight from ECMA-376
+ * alignment, merges, frozen panes, column widths and hidden columns, tables and table styles, floating column charts, straight from ECMA-376
  * SpreadsheetML. Tests build the workbook they need inside the test and serve it with `page.route`.
  *
  * Plain, erasable TypeScript only, so `apps/demo/scripts` can import it with Node's type stripping.
@@ -198,6 +198,34 @@ interface CellEntry {
   style: number;
 }
 
+/** A column chart floating over the sheet: one series, with its values as data labels when `labels`. */
+export interface ChartSpec {
+  title?: string;
+  categories: string[];
+  series: { name: string; values: number[] };
+  labels?: boolean;
+  /** Category and value axis titles. */
+  axisTitles?: [category: string, value: string];
+}
+
+const C_NS = 'xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+const rich = (text: string) => `<c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US"/><a:t>${esc(text)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/>`;
+
+/** A `c:chartSpace` part for `spec`. */
+export function chartPartXml(spec: ChartSpec): string {
+  const n = spec.categories.length;
+  const str = (v: string[]) => `<c:strCache><c:ptCount val="${v.length}"/>${v.map((t, i) => `<c:pt idx="${i}"><c:v>${esc(t)}</c:v></c:pt>`).join('')}</c:strCache>`;
+  const num = `<c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="${n}"/>${spec.series.values.map((v, i) => `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`).join('')}</c:numCache>`;
+  const labels = spec.labels ? '<c:dLbls><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>' : '';
+  const ser = `<c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:strRef><c:f>Sheet1!$B$1</c:f>${str([spec.series.name])}</c:strRef></c:tx>${labels}<c:cat><c:strRef><c:f>Sheet1!$A$2:$A$${n + 1}</c:f>${str(spec.categories)}</c:strRef></c:cat><c:val><c:numRef><c:f>Sheet1!$B$2:$B$${n + 1}</c:f>${num}</c:numRef></c:val></c:ser>`;
+  const axTitle = (i: 0 | 1) => (spec.axisTitles ? `<c:title>${rich(spec.axisTitles[i])}</c:title>` : '');
+  const axes =
+    `<c:catAx><c:axId val="1"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/>${axTitle(0)}<c:crossAx val="2"/></c:catAx>` +
+    `<c:valAx><c:axId val="2"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/>${axTitle(1)}<c:crossAx val="1"/></c:valAx>`;
+  const title = spec.title ? `<c:title>${rich(spec.title)}</c:title><c:autoTitleDeleted val="0"/>` : '<c:autoTitleDeleted val="1"/>';
+  return `${XML}<c:chartSpace ${C_NS}><c:chart>${title}<c:plotArea><c:layout/><c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>${ser}<c:axId val="1"/><c:axId val="2"/></c:barChart>${axes}</c:plotArea><c:plotVisOnly val="1"/></c:chart></c:chartSpace>`;
+}
+
 export class SheetBuilder {
   readonly name: string;
   #styles: Styles;
@@ -211,6 +239,7 @@ export class SheetBuilder {
   #gridLines = true;
   #rtl = false;
   #tables: Array<{ ref: string; spec: TableSpec }> = [];
+  #charts: Array<{ range: string; spec: ChartSpec }> = [];
 
   constructor(name: string, styles: Styles, strings: string[]) {
     this.name = name;
@@ -242,6 +271,34 @@ export class SheetBuilder {
   table(range: string, spec: TableSpec = {}): this {
     this.#tables.push({ ref: range, spec });
     return this;
+  }
+
+  /** Floats a column chart over `range` (its top-left and bottom-right cells, e.g. "A10:F25"). */
+  chart(range: string, spec: ChartSpec): this {
+    this.#charts.push({ range, spec });
+    return this;
+  }
+
+  /** Charts added so far (for the workbook to write their parts). */
+  get charts(): ReadonlyArray<{ range: string; spec: ChartSpec }> {
+    return this.#charts;
+  }
+
+  /** The sheet's drawing part (`xdr:wsDr`): one two-cell anchor a chart, chart `i` at relationship `rIdC<i+1>`. */
+  drawingXml(): string {
+    const XDR = 'xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"';
+    const anchors = this.#charts.map(({ range }, i) => {
+      const [a, b] = range.split(':') as [string, string];
+      const from = parseRef(a);
+      const to = parseRef(b);
+      const corner = (tag: string, p: { row: number; col: number }) => `<xdr:${tag}><xdr:col>${p.col}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${p.row}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:${tag}>`;
+      return (
+        `<xdr:twoCellAnchor>${corner('from', from)}${corner('to', { row: to.row + 1, col: to.col + 1 })}` +
+        `<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${i + 2}" name="Chart ${i + 1}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>` +
+        `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart r:id="rIdC${i + 1}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>`
+      );
+    });
+    return `${XML}<xdr:wsDr ${XDR}>${anchors.join('')}</xdr:wsDr>`;
   }
 
   /** Tables added so far (for the workbook to write their parts). */
@@ -372,10 +429,11 @@ export class SheetBuilder {
         ? `<pane${f.cols ? ` xSplit="${f.cols}"` : ''}${f.rows ? ` ySplit="${f.rows}"` : ''} topLeftCell="${colName(f.cols)}${f.rows + 1}" activePane="bottomRight" state="frozen"/>`
         : '';
     const merges = this.#merges.length ? `<mergeCells count="${this.#merges.length}">${this.#merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '';
+    const drawing = this.#charts.length ? '<drawing r:id="rIdD1"/>' : '';
     const tables = this.#tables.length ? `<tableParts count="${this.#tables.length}">${this.#tables.map((_, i) => `<tablePart r:id="rIdT${i + 1}"/>`).join('')}</tableParts>` : '';
     return (
       `${XML}<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"${this.#gridLines ? '' : ' showGridLines="0"'}${this.#rtl ? ' rightToLeft="1"' : ''}>${pane}</sheetView></sheetViews>` +
-      `<sheetFormatPr defaultRowHeight="15"${this.#defaultWidth ? ` defaultColWidth="${this.#defaultWidth}"` : ''}/>${colsXml}<sheetData>${rows.join('')}</sheetData>${merges}${tables}</worksheet>`
+      `<sheetFormatPr defaultRowHeight="15"${this.#defaultWidth ? ` defaultColWidth="${this.#defaultWidth}"` : ''}/>${colsXml}<sheetData>${rows.join('')}</sheetData>${merges}${drawing}${tables}</worksheet>`
     );
   }
 }
@@ -432,14 +490,29 @@ export class WorkbookBuilder {
     // Tables are numbered across the workbook; each sheet's part points at its own.
     let tableCount = 0;
     const tableOverrides: string[] = [];
+    // So are charts; a sheet with charts gets one drawing part.
+    let chartCount = 0;
     this.#sheets.forEach((s, si) => {
-      if (!s.tables.length) return;
+      if (!s.tables.length && !s.charts.length) return;
       const rels = s.tables.map((_, i) => {
         const id = ++tableCount;
         put(`xl/tables/table${id}.xml`, s.tableXml(i, id));
         tableOverrides.push(`<Override PartName="/xl/tables/table${id}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>`);
         return `<Relationship Id="rIdT${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table${id}.xml"/>`;
       });
+      if (s.charts.length) {
+        const d = si + 1;
+        put(`xl/drawings/drawing${d}.xml`, s.drawingXml());
+        tableOverrides.push(`<Override PartName="/xl/drawings/drawing${d}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`);
+        const chartRels = s.charts.map(({ spec }, i) => {
+          const id = ++chartCount;
+          put(`xl/charts/chart${id}.xml`, chartPartXml(spec));
+          tableOverrides.push(`<Override PartName="/xl/charts/chart${id}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`);
+          return `<Relationship Id="rIdC${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart${id}.xml"/>`;
+        });
+        put(`xl/drawings/_rels/drawing${d}.xml.rels`, `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${chartRels.join('')}</Relationships>`);
+        rels.push(`<Relationship Id="rIdD1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${d}.xml"/>`);
+      }
       put(`xl/worksheets/_rels/sheet${si + 1}.xml.rels`, `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`);
     });
     put(

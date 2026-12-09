@@ -1,14 +1,14 @@
 ---
 id: C0H
-title: Clicks on highlights inside script-less frames in WebKit
+title: "Excel sheet shapes and text boxes: search reads them, extractText leaves them out"
 status: todo
 priority: P3
 size: S
 area: citations
-depends: [C0F]
+depends: [C0G]
 spec: docs/specs/citations.spec.md
 created: 2026-12-09
 updated: 2026-12-09
 ---
 
-C0F goes to a citation when a highlight inside an HTML email body or HTML page frame is clicked, by listening on the frame's document. WebKit runs no event listeners on the document of a frame sandboxed without allow-scripts, so it does nothing there (the Playwright test is skipped on WebKit). Options: a transparent hit layer over the frame that forwards clicks it doesn't hit a highlight with, or listening on the frame element's pointer events.
+Found in C0G. Shapes and text boxes floating over a sheet (SheetDrawing kind 'shapes') are drawn with ElementView and have no data-search-skip, so DOM search and citation text read their text, but extractText (core workbookTexts) leaves drawings out. Offsets past the cells then differ between the two. Either add their text after the cells in drawing order (as C0G does for charts, mirroring slideText for the elements) or mark them data-search-skip. Add a built-workbook case to extract-text.spec.ts.

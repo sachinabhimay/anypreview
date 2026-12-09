@@ -19,7 +19,7 @@ export interface CitationEntry {
   /** Where it is among the shown citations ("Citation 2 of 5"); none when not shown. */
   place?: CitationPlace;
   active: boolean;
-  /** The quote, or what the citation points at ("Area on page 2", "Pages 3–4"). */
+  /** The quote, or what the citation points at ("Area on page 2", "Pages 3–4"; a name over several sheets: "Totals (Sheet1, Sheet2)"). */
   text: string;
   /** Where it was found, in formats without pages: "Lines 12–14", "Cell 3, output", "$.orders[0].note" (C6). */
   where?: string;
@@ -62,7 +62,8 @@ export function citationEntries(list: readonly Citation[], results: readonly Cit
       shown: SHOWN.has(result.status),
       place,
       active: citation.id === active,
-      text: describeTarget(citation, kind, m),
+      // A name over several sheets names them: "Totals (Sheet1, Sheet2)" (C3D).
+      text: result.sheets && citation.target.type === 'cells' ? `${citation.target.range.trim()} (${result.sheets.map((s) => s.name).join(', ')})` : describeTarget(citation, kind, m),
       where: result.location && SHOWN.has(result.status) ? m.citationLocation(result.location) : undefined,
       statusText: m.citationStatus(result.status, result.reason),
       alsoOn: others?.length ? m.citationAlsoOn(kind, others) : undefined,

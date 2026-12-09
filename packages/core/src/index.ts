@@ -78,6 +78,6 @@ export { SearchText } from './extract/sink';
 export { docxBlocks, docxText, docxTextMap } from './extract/docx';
 export type { DocxTextMap, FlowBlock, FlowSpan } from './extract/docx';
 export { slideText } from './extract/slides';
-export { sheetText } from './extract/sheets';
+export { sheetCharts, sheetText } from './extract/sheets';
 export { csvText, jsonText as jsonSearchText } from './extract/data';
 export type { ExtractedText, ExtractTextOptions, TextUnit, TextUnitKind } from './extract/index';

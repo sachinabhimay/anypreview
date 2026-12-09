@@ -93,7 +93,11 @@ function placeholderOf(el: XmlElement): { type: string; idx?: string } | undefin
   return { type: attr(ph, 'type') ?? 'obj', idx: attr(ph, 'idx') };
 }
 
-/** The shape's id and name from its `cNvPr` (for citations of a shape), unless already set. */
+/**
+ * The shape's id and name from its `cNvPr` (for citations of a shape), unless already set. A shape
+ * of a SmartArt drawing (`dsp:sp`) takes its `modelId` (a GUID such as `{6A0C…}`) instead: its
+ * `cNvPr` id is usually 0 and could clash with the slide's own ids (C3E). An empty name is none.
+ */
 function withShapeIds(produced: SlideElement, el: XmlElement): SlideElement {
   let src = el;
   // mc:AlternateContent: the branch that was read.
@@ -103,8 +107,8 @@ function withShapeIds(produced: SlideElement, el: XmlElement): SlideElement {
   }
   const nv = elements(src).find((c) => /^nv(Sp|Pic|GraphicFrame|CxnSp|GrpSp)Pr$/.test(localName(c.name)));
   const cNvPr = element(nv, 'cNvPr');
-  const id = attr(cNvPr, 'id');
-  const name = attr(cNvPr, 'name');
+  const id = attr(src, 'modelId') || attr(cNvPr, 'id');
+  const name = attr(cNvPr, 'name') || undefined;
   if ((id === undefined || produced.shapeId !== undefined) && (name === undefined || produced.shapeName !== undefined)) return produced;
   return { ...produced, shapeId: produced.shapeId ?? id, shapeName: produced.shapeName ?? name };
 }

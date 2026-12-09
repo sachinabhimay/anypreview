@@ -15,6 +15,10 @@ npm run plan -- list --area excel
 npm run plan -- show X1
 ```
 
+## Current focus: stability first (since 9 Dec 2026)
+
+The library is made stable before new features land. P1 holds the bugs (wrong or broken saved files first), the test and CI items that make a green run trustworthy, and the 1.0 release (REL1, last). New features (XE2–XE5, X3–X7, E4C2, E4D, …) stay at P2 and on hold until P1 is done. A bug found along the way is filed at P1.
+
 ## An item
 
 `items/X1.md`:
