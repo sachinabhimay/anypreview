@@ -2,7 +2,7 @@ import type { BaseOp, EditSession, EditSessionOptions } from '@anypreview/core/e
 import type { ComponentType } from 'react';
 import type { DetectionResult, DocKind, RemoteFile } from '@anypreview/core';
 import type { PrintJob } from './print';
-import type { CitationText } from './citations/types';
+import type { CitationLocation, CitationText } from './citations/types';
 import type { RegionPages } from './citations/region';
 import type { CitationCells, CitationSlides } from './citations/hosts';
 
@@ -192,6 +192,11 @@ export interface RendererInfo {
    * pages, for renderers that lay text out themselves (Word). Others use the DOM or `searchIndex`.
    */
   citationText?: CitationText;
+  /**
+   * Where text in the citation text is, for formats without pages (C6): lines of code and XML,
+   * JSON paths. Renderers that mark their parts in the DOM (`data-citation-part`) need not.
+   */
+  citationLocate?: (start: number, end: number, text: string) => CitationLocation | undefined;
   /** The pages region citations can be drawn on, and their sizes (PDF, pictures, Word and PowerPoint pages). */
   regionPages?: RegionPages;
   /** The sheets cell citations can point at, and how to draw them (spreadsheets, CSV). */

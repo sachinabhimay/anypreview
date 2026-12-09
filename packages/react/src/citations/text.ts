@@ -5,7 +5,7 @@
  */
 import { collectText } from '../search';
 import type { SearchIndex } from '../types';
-import type { CitationText } from './types';
+import type { CitationLocation, CitationText } from './types';
 
 type Collected = ReturnType<typeof collectText>;
 
@@ -67,10 +67,50 @@ function pageSpans(t: Collected, root: Element): CitationText['spans'] {
   return spans;
 }
 
+/**
+ * A part a renderer marks with `data-citation-part` (C6): `cell:3`, `output:3` (notebook cells,
+ * 1-based), `subject` or `body` (email).
+ */
+export function partLocation(value: string | null | undefined): CitationLocation | undefined {
+  if (!value) return undefined;
+  if (value === 'subject' || value === 'body') return { kind: 'email', part: value };
+  const [kind, n] = value.split(':');
+  const cell = Number(n);
+  if ((kind === 'cell' || kind === 'output') && Number.isInteger(cell) && cell > 0) return { kind: 'cell', cell, ...(kind === 'output' ? { output: true } : {}) };
+  return undefined;
+}
+
+function frameOf(node: Node): Element | null | undefined {
+  try {
+    return node.ownerDocument && node.ownerDocument !== document ? node.ownerDocument.defaultView?.frameElement : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The part of the drawn document text at `offset` is in, from the nearest `data-citation-part`. */
+function locateIn(t: Collected, offset: number): CitationLocation | undefined {
+  const { nodes } = t;
+  if (!nodes.length) return undefined;
+  let lo = 0;
+  let hi = nodes.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (nodes[mid]!.start <= offset) lo = mid;
+    else hi = mid - 1;
+  }
+  // In a separator after a node: the next node's part.
+  const n = offset >= nodes[lo]!.start + nodes[lo]!.node.length && lo + 1 < nodes.length ? nodes[lo + 1]! : nodes[lo]!;
+  // Text in a frame (an email's HTML body) is in the part around the frame.
+  const el = n.node.parentElement?.closest('[data-citation-part]') ?? frameOf(n.node)?.closest('[data-citation-part]');
+  return partLocation(el?.getAttribute('data-citation-part'));
+}
+
 /** Documents drawn whole: the text search reads from the viewer body. */
 export function domText(root: Element): CitationText {
   const t = collectText(root);
   const paged = pageSpans(t, root);
+  const parts = !!root.querySelector('[data-citation-part]');
   return {
     text: t.text,
     spans: paged.length ? paged : [{ page: 0, start: 0, end: t.text.length }],
@@ -79,6 +119,7 @@ export function domText(root: Element): CitationText {
       return r ? [r] : [];
     },
     reveal: () => undefined,
+    ...(parts ? { locate: (start: number) => locateIn(t, start) } : {}),
   };
 }
 

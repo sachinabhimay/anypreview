@@ -6,7 +6,7 @@
  * The viewer's one entry into citation matching: loaded only by viewers with citations.
  */
 import { resolveCitations as resolveHere, type MatchText, type ResolveOptions } from './matcher';
-import { MAX_CITATIONS, type Citation, type CitationResult, type CitationText } from './types';
+import { MAX_CITATIONS, type Citation, type CitationLocation, type CitationResult, type CitationText } from './types';
 
 /** Texts at least this long (UTF-16 code units, about 1 MB) are matched in the worker. */
 export const WORKER_MIN_CHARS = 1 << 20;
@@ -130,7 +130,25 @@ export function measureTops(results: CitationResult[], ranges: (start: number, e
  * Resolve the viewer's citations against its text (`null`: a document without text), then measure
  * where text on drawn pages starts, to order regions against it.
  */
-export async function resolveInView(list: Citation[], src: CitationText | null, options: ResolveOptions & { workers?: boolean; rotation: number }): Promise<CitationResult[]> {
+export async function resolveInView(
+  list: Citation[],
+  src: CitationText | null,
+  options: ResolveOptions & { workers?: boolean; rotation: number; locate?: (start: number, end: number, text: string) => CitationLocation | undefined },
+): Promise<CitationResult[]> {
   const res = await resolveCitations(list, src ? { text: src.text, spans: src.spans } : undefined, options);
-  return src && options.regions && !options.rotation ? measureTops(res, src.ranges, options.regions.element) : res;
+  const measured = src && options.regions && !options.rotation ? measureTops(res, src.ranges, options.regions.element) : res;
+  return src ? withLocations(measured, src, options.locate) : measured;
 }
+
+/** Where each text citation is, for formats without pages (C6): the renderer's own terms, or the DOM's marked parts. */
+export function withLocations(results: CitationResult[], src: CitationText, locate?: (start: number, end: number, text: string) => CitationLocation | undefined): CitationResult[] {
+  const at = locate ? (s: number, e: number) => locate(s, e, src.text) : src.locate;
+  if (!at) return results;
+  return results.map((r) => {
+    if (r.location || r.start === undefined || r.end === undefined || !SHOWN_STATUS.has(r.status)) return r;
+    const location = at(r.start, r.end);
+    return location ? { ...r, location } : r;
+  });
+}
+
+const SHOWN_STATUS = new Set(['found', 'approximate', 'ambiguous']);

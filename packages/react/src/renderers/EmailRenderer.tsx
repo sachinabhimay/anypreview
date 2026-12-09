@@ -156,7 +156,7 @@ export default function EmailRenderer({ data, theme, options, onInfo }: Renderer
   return (
     <article className="dp-email">
       <header className="dp-email__head">
-        <h1 className="dp-email__subject">{msg.subject || m.noSubject}</h1>
+        <h1 className="dp-email__subject" data-citation-part="subject">{msg.subject || m.noSubject}</h1>
         <dl className="dp-email__fields">
           {rows
             .filter(([, v]) => v)
@@ -207,7 +207,7 @@ export default function EmailRenderer({ data, theme, options, onInfo }: Renderer
           </button>
         </div>
       )}
-      <div className="dp-email__body">
+      <div className="dp-email__body" data-citation-part="body">
         {html ? <HtmlBody html={html} allowRemote={allowRemote} /> : <pre className="dp-email__text">{msg.text ?? ''}</pre>}
       </div>
     </article>

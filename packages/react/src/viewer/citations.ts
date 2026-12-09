@@ -84,13 +84,15 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   // Bumped when the drawn document changes (pages drawn, re-layout): resolve or paint again.
   const [version, bump] = useReducer((n: number) => n + 1, 0);
   const pendingReveal = useRef<string>(undefined);
-  type Run = { list: Citation[]; text: string | undefined; regions?: RegionPages; cells?: CitationCells; slides?: CitationSlides };
+  type Run = { list: Citation[]; text: string | undefined; regions?: RegionPages; cells?: CitationCells; slides?: CitationSlides; locate?: RendererInfo['citationLocate'] };
   const resolved = useRef<Run>(undefined);
   const inflight = useRef<Run & { ac: AbortController }>(undefined);
   const regions = info.regionPages;
   // Sheets and slides that cell and slide citations (C3) point at.
   const cells = info.citationCells;
   const slides = info.citationSlides;
+  // Where text is in formats without pages (C6): lines, JSON paths.
+  const locate = info.citationLocate;
   // The region layer is loaded the first time there is a region or a cited page to draw.
   type Overlay = typeof import('../citations/overlay');
   const [overlay, setOverlay] = useState<Overlay>();
@@ -168,21 +170,21 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     const src = source();
     if (src === undefined) return; // not ready: pending
     const text = src?.text;
-    const same = (r?: Run) => r && r.list === list && r.text === text && r.regions === regions && r.cells === cells && r.slides === slides;
+    const same = (r?: Run) => r && r.list === list && r.text === text && r.regions === regions && r.cells === cells && r.slides === slides && r.locate === locate;
     if (same(resolved.current) || same(inflight.current)) return;
     inflight.current?.ac.abort();
     const ac = new AbortController();
-    const run = { list, text, regions, cells, slides, ac };
+    const run = { list, text, regions, cells, slides, locate, ac };
     inflight.current = run;
     if (resolved.current?.list !== list) setResults({ list, map: new Map() });
     // Texts over 1 MB are matched in a worker.
     void import('../citations/resolve')
-      .then(({ resolveInView }) => resolveInView(list, src, { pageCount, regions, cells, slides, signal: ac.signal, workers: callbacks.current.workers, rotation: rotationRef.current }))
+      .then(({ resolveInView }) => resolveInView(list, src, { pageCount, regions, cells, slides, signal: ac.signal, workers: callbacks.current.workers, rotation: rotationRef.current, locate }))
       .then(
         (res) => {
           if (ac.signal.aborted || inflight.current !== run) return;
           inflight.current = undefined;
-          resolved.current = { list, text, regions, cells, slides };
+          resolved.current = { list, text, regions, cells, slides, locate };
           setResults({ list, map: new Map(res.map((r) => [r.id, r])) });
           // The active citation stays if it is still in the list (CIT-2).
           setActive((a) => (a && res.some((r) => r.id === a) ? a : undefined));
@@ -192,7 +194,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
           if ((e as Error)?.name !== 'AbortError') console.error(e);
         },
       );
-  }, [list, version, source, pageCount, regions, cells, slides, callbacks]);
+  }, [list, version, source, pageCount, regions, cells, slides, locate, callbacks]);
 
   useEffect(
     () => () => {

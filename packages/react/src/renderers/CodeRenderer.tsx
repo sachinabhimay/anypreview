@@ -6,6 +6,7 @@ import { highlightBlocks } from './highlight';
 import { useI18n } from '../messages';
 import { useBlockHeights, useNearBlocks } from '../virtual';
 import { warn } from '../util';
+import { lineLocation, xmlPath } from '../citations/locate';
 
 /** Files up to this size are highlighted in one go on the main thread; larger ones block by block in a worker. */
 const WHOLE_LIMIT = 64 * 1024;
@@ -75,6 +76,19 @@ export default function CodeRenderer({ data, detection, options, onInfo }: Rende
   const near = useNearBlocks(bodyRef, virtual ? blockCount : 0);
   const linesIn = useCallback((b: number) => Math.min(BLOCK_LINES, lineCount - b * BLOCK_LINES), [lineCount]);
   const { height, measure } = useBlockHeights(useCallback((b: number) => linesIn(b) * LINE_PX, [linesIn]));
+
+  // Citations say which lines they are on, and in XML which element (C6).
+  const xml = detection.kind === 'xml';
+  useEffect(() => {
+    onInfo?.({
+      citationLocate: (start, end, t) => {
+        const lines = lineLocation(t, start, end);
+        const path = xml ? xmlPath(t, start) : undefined;
+        return path ? { ...lines, path } : lines;
+      },
+    });
+    return () => onInfo?.({ citationLocate: undefined });
+  }, [xml, onInfo]);
 
   // Windowed: search reads the text of every block; printing prints all of it.
   useEffect(() => {
