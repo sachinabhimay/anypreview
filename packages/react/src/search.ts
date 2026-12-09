@@ -5,6 +5,9 @@
  * Text is read in document order. A match may span inline elements (runs, PDF text spans) but never
  * crosses a block boundary (paragraph, cell, slide shape). Elements marked `data-search-skip` or
  * `aria-hidden="true"` are ignored, as are parts of paragraphs clipped away when split across pages.
+ *
+ * A same-origin frame marked `data-search-frame` (an HTML email body) is read as part of the
+ * document, as one block; its matches are highlighted in the frame's own document (C0B).
  */
 
 export interface SearchOptions {
@@ -19,7 +22,8 @@ const SKIP_CLASSES = [
   'dp-docx__notice', 'dp-docx__measure', 'dp-pptx__caption',
 ];
 const skipByClass = (el: Element) => SKIP_CLASSES.some((c) => el.classList.contains(c));
-const BLOCK_TAGS = new Set(['P', 'DIV', 'LI', 'TD', 'TH', 'TR', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE', 'SECTION', 'ARTICLE', 'FIGURE', 'BLOCKQUOTE', 'BR']);
+// SVG `text` (lower case): each chart label is a block of its own (C0C).
+const BLOCK_TAGS = new Set(['P', 'DIV', 'LI', 'TD', 'TH', 'TR', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE', 'SECTION', 'ARTICLE', 'FIGURE', 'BLOCKQUOTE', 'BR', 'text']);
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -84,6 +88,7 @@ export function collectText(root: Element): { text: string; nodes: Array<{ node:
       // Empty paragraphs hold a zero-width space to keep their height: no text.
       if (n.nodeType === Node.TEXT_NODE) return n.nodeValue && n.nodeValue !== '\u200b' ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
       const el = n as Element;
+      if (el.tagName === 'IFRAME') return el.hasAttribute('data-search-frame') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
       if (skipByClass(el) || el.hasAttribute('data-search-skip') || el.getAttribute('aria-hidden') === 'true' || el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || (el as HTMLElement).hidden) {
         return NodeFilter.FILTER_REJECT;
       }
@@ -97,7 +102,18 @@ export function collectText(root: Element): { text: string; nodes: Array<{ node:
   let lastBlock: Element | null = null;
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     if (n.nodeType !== Node.TEXT_NODE) {
-      text += '\n';
+      const body = (n as Element).tagName === 'IFRAME' ? frameBody(n as HTMLIFrameElement) : undefined;
+      if (!body) {
+        if ((n as Element).tagName === 'BR') text += '\n';
+        continue;
+      }
+      // A frame's text is a block of its own.
+      const inner = collectText(body);
+      if (!inner.nodes.length) continue;
+      if (text) text += '\n';
+      for (const t of inner.nodes) nodes.push({ node: t.node, start: text.length + t.start });
+      text += inner.text;
+      lastBlock = n as Element;
       continue;
     }
     const block = blockOf(n, root);
@@ -107,6 +123,37 @@ export function collectText(root: Element): { text: string; nodes: Array<{ node:
     text += n.nodeValue!;
   }
   return { text, nodes };
+}
+
+/** A same-origin frame's body, once it has loaded. */
+function frameBody(frame: HTMLIFrameElement): HTMLElement | undefined {
+  try {
+    return frame.contentDocument?.body ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Where a node's document sits in the top document's client coordinates (0, 0 outside frames). */
+export function frameOffset(node: Node): [number, number] {
+  let x = 0;
+  let y = 0;
+  for (let doc = node.ownerDocument; doc && doc !== document; ) {
+    const frame = doc.defaultView?.frameElement;
+    if (!frame) break;
+    const r = frame.getBoundingClientRect();
+    x += r.left + frame.clientLeft;
+    y += r.top + frame.clientTop;
+    doc = frame.ownerDocument;
+  }
+  return [x, y];
+}
+
+/** A range's box in the top document's client coordinates (a range in a frame is moved by the frame's place). */
+export function rangeRect(range: Range): DOMRect {
+  const r = range.getBoundingClientRect();
+  const [x, y] = frameOffset(range.startContainer);
+  return x || y ? new DOMRect(r.left + x, r.top + y, r.width, r.height) : r;
 }
 
 /** Find every match of `query` under `root`, in document order. */
@@ -131,7 +178,7 @@ export function findMatches(root: Element, query: string, options: SearchOptions
     if (!m[0].length || m[0].includes('\n')) continue;
     const [sn, so] = locate(m.index!, false);
     const [en, eo] = locate(m.index! + m[0].length, true);
-    const range = document.createRange();
+    const range = sn.ownerDocument.createRange();
     range.setStart(sn, so);
     range.setEnd(en, eo);
     if (!isClipped(range)) ranges.push(range);
@@ -145,28 +192,64 @@ interface HighlightRegistry {
   set(name: string, h: unknown): void;
   delete(name: string): void;
 }
-type HighlightCtor = new (...ranges: Range[]) => unknown;
+type HighlightCtor = new (...ranges: Range[]) => { priority?: number };
+type HighlightWindow = { CSS?: { highlights?: HighlightRegistry }; Highlight?: HighlightCtor };
 
-const registry = (): HighlightRegistry | undefined => (globalThis.CSS as unknown as { highlights?: HighlightRegistry })?.highlights;
-const HighlightClass = (): HighlightCtor | undefined => (globalThis as unknown as { Highlight?: HighlightCtor }).Highlight;
+const registry = (w: HighlightWindow = globalThis as HighlightWindow): HighlightRegistry | undefined => w.CSS?.highlights;
+const HighlightClass = (w: HighlightWindow = globalThis as HighlightWindow): HighlightCtor | undefined => w.Highlight;
 
 const supportsHighlights = () => !!registry() && !!HighlightClass();
+
+/** Frame documents each highlight name was last set in, to clear them when their ranges go. */
+const framesOf = new Map<string, Set<Document>>();
+
+/**
+ * Set a named highlight to these ranges, each in its own document's registry: the page's, or a
+ * same-origin frame's (C0B). The frame styles the highlight names itself (the email body's stylesheet).
+ */
+export function setHighlight(name: string, ranges: Range[], priority = 0) {
+  const byDoc = new Map<Document, Range[]>();
+  for (const r of ranges) {
+    const doc = r.startContainer.ownerDocument ?? document;
+    const list = byDoc.get(doc) ?? [];
+    list.push(r);
+    byDoc.set(doc, list);
+  }
+  const before = framesOf.get(name) ?? new Set<Document>();
+  const now = new Set<Document>();
+  for (const doc of new Set([document, ...before, ...byDoc.keys()])) {
+    const w = doc.defaultView as HighlightWindow | null;
+    const reg = w ? registry(w) : undefined;
+    const H = w ? HighlightClass(w) : undefined;
+    if (!reg || !H) continue;
+    const list = byDoc.get(doc) ?? [];
+    if (doc !== document) {
+      if (!list.length) {
+        reg.delete(name);
+        continue;
+      }
+      now.add(doc);
+    }
+    const h = new H(...list);
+    h.priority = priority;
+    reg.set(name, h);
+  }
+  framesOf.set(name, now);
+}
 
 // One pair of highlights for the page, rebuilt from every viewer's matches (CSS can only style
 // fixed highlight names, and several viewers may be open at once).
 const allMatches = new Map<string, { ranges: Range[]; current: number }>();
 
 function repaint() {
-  const reg = registry();
-  const H = HighlightClass();
-  if (!reg || !H) return;
+  if (!supportsHighlights()) return;
   const others: Range[] = [];
   const currents: Range[] = [];
   for (const { ranges, current } of allMatches.values()) {
     ranges.forEach((r, i) => (i === current ? currents : others).push(r));
   }
-  reg.set('dp-search', new H(...others));
-  reg.set('dp-search-current', new H(...currents));
+  setHighlight('dp-search', others);
+  setHighlight('dp-search-current', currents);
 }
 
 /** Highlight a viewer's matches, marking the current one. */
@@ -189,7 +272,7 @@ export function clearHighlights(id: string) {
 
 /** Scroll the viewer so a match is comfortably in view. */
 export function revealRange(range: Range, scroller: Element) {
-  const r = range.getBoundingClientRect();
+  const r = rangeRect(range);
   const s = scroller.getBoundingClientRect();
   if (!r.width && !r.height) {
     range.startContainer.parentElement?.scrollIntoView({ block: 'center', inline: 'nearest' });

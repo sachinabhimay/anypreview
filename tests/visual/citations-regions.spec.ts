@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { crc32 } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 
 /**
@@ -127,6 +129,23 @@ test.describe('PDF', () => {
     expect((await page.evaluate(() => window.__cite.handle()!.getState().citations)).active).toBe('pt');
   });
 
+  test('a page smaller than the page box\'s minimum size: the overlay covers the bitmap only (C2B)', async ({ page }) => {
+    await open(page, 'report.pdf');
+    await expect(page.locator('.dp-pdf__page[data-state="drawn"]').first()).toBeAttached({ timeout: 20_000 });
+    await cite(page, [{ id: 'all', target: { type: 'region', page: 1, box: [0, 0, 1, 1], units: 'fraction' } }]);
+    // At 20%, US letter is about 163 × 211 px, under the page box's 200 × 260 minimum.
+    await zoomTo(page, 0.2);
+    await expect.poll(() => page.locator('.dp-pdf__page').first().evaluate((el) => Number.parseFloat((el as HTMLElement).style.width))).toBeLessThan(200);
+    await settle(page);
+    const box = await elementBox(page, '.dp-pdf__page', 0);
+    const canvas = await elementBox(page, '.dp-pdf__page canvas', 0);
+    expect(box.h - canvas.h).toBeGreaterThan(20);
+    await expect.poll(async () => {
+      const s = await shapeBox(page, 'all');
+      return s && [s.x - canvas.x, s.y - canvas.y, s.w - canvas.w, s.h - canvas.h].every((d) => Math.abs(d) <= 1.5);
+    }).toBe(true);
+  });
+
   test('a rotated page with a CropBox offset: the box lies over the drawn rectangle, at two zoom levels and turned by the viewer', async ({ page }) => {
     // Unrotated, the CropBox is 400 × 600 from (100, 100); /Rotate 90 shows it 600 × 400.
     const rect: [number, number, number, number] = [150, 600, 100, 50];
@@ -245,6 +264,30 @@ test.describe('pictures', () => {
     await expectAt(page, 'px', '.dp-image__box', 0, [1 - 0.1 - 0.2, 0.1, 0.2, 0.3]);
   });
 
+  test('inches and points at the picture\'s own resolution (C2B)', async ({ page }) => {
+    // landscape.png (1200 × 750 px) with a pHYs chunk saying 300 × 150 DPI.
+    const png = readFileSync(new URL('../../apps/demo/public/samples/landscape.png', import.meta.url));
+    const data = Buffer.alloc(9);
+    data.writeUInt32BE(Math.round(300 / 0.0254), 0);
+    data.writeUInt32BE(Math.round(150 / 0.0254), 4);
+    data[8] = 1;
+    const body = Buffer.concat([Buffer.from('pHYs', 'latin1'), data]);
+    const chunk = Buffer.concat([Buffer.from([0, 0, 0, 9]), body, Buffer.alloc(4)]);
+    chunk.writeUInt32BE(crc32(body), 17);
+    // After the signature (8) and IHDR (25).
+    const dpiPng = Buffer.concat([png.subarray(0, 33), chunk, png.subarray(33)]);
+    await page.route('**/samples/dpi.png', (route) => route.fulfill({ body: dpiPng, contentType: 'image/png' }));
+    await open(page, 'dpi.png');
+    await expect(page.locator('.dp-image__box img')).toBeVisible();
+    await cite(page, [
+      { id: 'in', target: { type: 'region', page: 1, box: [1, 1, 1, 1], units: 'in' } },
+      { id: 'pt', target: { type: 'region', page: 1, box: [72, 144, 72, 72], units: 'pt' } },
+    ]);
+    // One inch is 300 px across and 150 px down.
+    await expectAt(page, 'in', '.dp-image__box', 0, [300 / 1200, 150 / 750, 300 / 1200, 150 / 750]);
+    await expectAt(page, 'pt', '.dp-image__box', 0, [300 / 1200, 300 / 750, 300 / 1200, 150 / 750]);
+  });
+
   test('a TIFF page in its own pixels', async ({ page }) => {
     await open(page, 'scan.tiff');
     await expect(page.locator('.dp-tiff__page img').first()).toBeVisible({ timeout: 20_000 });
@@ -272,6 +315,29 @@ test.describe('Word and PowerPoint', () => {
       expect(k).toBeCloseTo(zoom, 2);
       await expectAt(page, 'in', '.dp-docx__page', 0, [96 / (p.w / k), 96 / (p.h / k), 192 / (p.w / k), 48 / (p.h / k)]);
     }
+  });
+
+  test('a Word page that grows past its set height keeps its own coordinates (C2B)', async ({ page }) => {
+    await open(page, 'report.docx');
+    await expect(page.locator('.dp-docx__page').first()).toBeAttached({ timeout: 20_000 });
+    const set = await page.locator('.dp-docx__page').first().evaluate((el) => Number.parseFloat((el as HTMLElement).style.minHeight));
+    // Content that cannot break (a tall picture, a table row) makes the page taller than its paper.
+    await page.locator('.dp-docx__page').first().evaluate((el) => {
+      const tall = document.createElement('div');
+      tall.style.height = '2000px';
+      el.appendChild(tall);
+    });
+    const grown = await page.locator('.dp-docx__page').first().evaluate((el) => (el as HTMLElement).offsetHeight);
+    expect(grown).toBeGreaterThan(set + 1000);
+    await cite(page, [
+      { id: 'in', target: { type: 'region', page: 1, box: [1, 1, 2, 0.5], units: 'in' } },
+      { id: 'all', target: { type: 'region', page: 1, box: [0, 0, 1, 1], units: 'fraction' } },
+    ]);
+    const k = (await elementBox(page, '.dp-docx__page', 0)).h / grown;
+    // An inch is 96 px from the page's top-left, not stretched over the grown page.
+    await expectAt(page, 'in', '.dp-docx__page', 0, [96 / (((await elementBox(page, '.dp-docx__page', 0)).w) / k), 96 / grown, 192 / ((await elementBox(page, '.dp-docx__page', 0)).w / k), 48 / grown]);
+    // The whole page is the paper, not the grown box.
+    await expectAt(page, 'all', '.dp-docx__page', 0, [0, 0, 1, set / grown]);
   });
 
   test('a slide: fractions of the slide, at two zoom levels, and goTo brings a later slide into view', async ({ page }) => {

@@ -3,7 +3,7 @@ import type { Citation } from '@anypreview/react';
 /**
  * Ready-made citations for the playground's Citations mode, one set per sample. Each one resolves
  * on the real sample file (tests/site/citations.spec.ts checks every one), so a reader sees what a
- * found quote, character range, page and region look like before writing their own.
+ * found quote, character range, page, region, cell range and slide look like before writing their own.
  */
 export const CITATION_EXAMPLES: Record<string, Citation[]> = {
   'report.pdf': [
@@ -29,6 +29,21 @@ export const CITATION_EXAMPLES: Record<string, Citation[]> = {
     { id: '2', label: '[2]', target: { type: 'chars', start: 347, end: 394 } },
     { id: '3', label: '[3]', target: { type: 'pages', from: 4 } },
     { id: '4', label: '[4]', target: { type: 'region', page: 1, box: [0.05, 0.25, 0.9, 0.3], units: 'fraction' } },
+    // A whole slide, and one shape on a slide by its name in the file.
+    { id: '5', label: '[5]', target: { type: 'slide', slide: 4 } },
+    { id: '6', label: '[6]', target: { type: 'slide', slide: 5, shape: 'Chart' } },
+  ],
+  'budget.xlsx': [
+    // A block of cells on a sheet by name, in A1 notation.
+    { id: '1', label: '[1]', target: { type: 'cells', sheet: 'Summary', range: 'B4:D5' } },
+    // A whole column, on a sheet by its place (1-based).
+    { id: '2', label: '[2]', target: { type: 'cells', sheet: 1, range: 'E:E' } },
+    { id: '3', label: '[3]', target: { type: 'cells', sheet: 'Data', range: 'A1:C3' } },
+  ],
+  'people.csv': [
+    // A CSV is one sheet; row 1 is the header line.
+    { id: '1', label: '[1]', target: { type: 'cells', sheet: 1, range: 'B2:D2' } },
+    { id: '2', label: '[2]', target: { type: 'cells', sheet: 1, range: '4:4' } },
   ],
   'README.md': [
     { id: '1', label: '[1]', target: { type: 'quote', quote: 'previews documents in the browser — no server, no uploads' } },

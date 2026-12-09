@@ -450,7 +450,7 @@ export function Playground() {
             />
           ) : (
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Show where an AI answer came from: quotes, character ranges, pages and boxes on a page, found and highlighted in the document, with a panel to step through them. Try the examples, paste your own, or run a provider&apos;s output through its adapter.{' '}
+              Show where an AI answer came from: quotes, character ranges, pages, boxes on a page, spreadsheet cells and slides, found and highlighted in the document, with a panel to step through them. Try the examples, paste your own, or run a provider&apos;s output through its adapter.{' '}
               <a href="/docs/guides/citations" className="underline underline-offset-2 hover:text-foreground">
                 Read the guide
               </a>

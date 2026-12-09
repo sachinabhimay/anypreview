@@ -1,7 +1,7 @@
 ---
 id: C4D
 title: "W3C converters: SvgSelector for region polygons, and bottom-left regions given the page height"
-status: in-progress
+status: done
 priority: P1
 rank: 9
 size: S
@@ -9,7 +9,8 @@ area: citations
 depends: [C4]
 spec: docs/specs/citations.spec.md
 owner: citations-small
-branch: claude/citations-small
+branch: claude/citations-small-816336
+pr: 54
 created: 2026-12-08
 updated: 2026-12-09
 ---
@@ -21,3 +22,5 @@ Found while doing C4.
 ## Log
 
 - 2026-12-09: claimed by citations-small
+- 2026-12-09: in review (#54)
+- 2026-12-09: done (#54)

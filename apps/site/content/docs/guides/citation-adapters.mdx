@@ -52,7 +52,7 @@ const { citations } = fromClaude(message, { documentIndex: 0 });
 | `page_location` (PDF) | A quote of `cited_text`, with a page hint from `start_page_number` to `end_page_number − 1` (the end is exclusive). Without `cited_text`, that page range. |
 | `char_location` (plain text) | The offsets, with `cited_text` as their quote: `{ type: 'chars', start, end, quote }`. The viewer uses the offsets when the text there matches `cited_text`, and finds `cited_text` otherwise, so it works whatever text you sent Claude, and is exact when you sent the text [`extractText`](/docs/guides/text-extraction) returns. The result's `via` says which one placed it (`'chars'` or `'quote'`). `charLocation: 'quote'` gives a quote only; `charLocation: 'chars'` the bare offsets. |
 | `content_block_location` (custom content) | A quote of `cited_text`. Pass `blockPages` (the 1-based page of each content block) to add a page hint. |
-| `search_result_location`, `web_search_result_location` | Skipped (`unsupported-type`): they point at search results, not the document shown. |
+| `search_result_location`, `web_search_result_location` | A `quote` of `cited_text` when [`sources`](#web-pages-and-search-results) lists the result or page the viewer shows; otherwise skipped (`unsupported-type`, or `other-document` when `sources` names other results). |
 
 `documentIndex` is the index of the shown document among the request's documents; citations of other documents are skipped as `other-document`. Leave it out to keep them all.
 
@@ -79,7 +79,7 @@ const { citations, skipped } = fromOpenAI(response, { fileId: shownFileId });
 - Without `include`, there is no text to quote: annotations are skipped as `no-text`. You can also pass the annotations and `{ results }` separately.
 - Assistants API annotations that carry `file_citation.quote` use that quote.
 - Chunks longer than a quote may be (4,000 characters) are cut at a word boundary; `data.truncated` says so.
-- `url_citation` and other annotation types are skipped as `unsupported-type`.
+- `url_citation` carries no text from the page: it cites the `target` you give its page in [`sources`](#web-pages-and-search-results), and is skipped otherwise. Other annotation types are skipped as `unsupported-type`.
 
 ## Gemini
 
@@ -97,7 +97,26 @@ const { citations } = fromGemini(response, { uri: 'gs://my-bucket/report.pdf', r
 
 - Each cited chunk (`groundingChunks[i].retrievedContext`) becomes one quote of its `text`, with a page hint from `ragChunk.pageSpan` when RAG Engine gives one.
 - `groundingSupports` say which part of the *answer* each chunk supports. Their `startIndex` and `endIndex` are UTF-8 byte offsets into the answer, so they are never used to find text in the document. With `responseText`, the adapter reads each claim from the byte offsets (correctly for accented letters and emoji) into `data.claims`.
-- Web results (`groundingChunks[i].web`) are skipped as `unsupported-type`; `uri` keeps only the shown document.
+- Web results (`groundingChunks[i].web`) carry no text from the page: they cite the `target` you give the page in [`sources`](#web-pages-and-search-results), and are skipped otherwise. `uri` keeps only the shown document.
+
+## Web pages and search results
+
+Citations of web search results and search results point at a page or result, not at a document the app sent. When the viewer is showing that page or result (a saved copy, or the search result's own text), list it in `sources` and those citations map to it. Every adapter takes the same table:
+
+```ts
+const sources = [
+  // Claude web_search_result_location (by url) and search_result_location (by source or index).
+  { url: 'https://example.com/press' },
+  { searchResultIndex: 0 },
+  // OpenAI url_citation and Gemini web chunks quote nothing from the page: give a target.
+  { url: 'https://example.com/press', target: { type: 'pages', from: 1 } },
+];
+fromClaude(message, { sources });
+fromOpenAI(response, { sources });
+fromGemini(response, { sources });
+```
+
+URLs are compared without the fragment, `utm_*` parameters (OpenAI adds `utm_source=openai`) or a trailing slash. Claude's citations carry `cited_text`, so they become quotes; OpenAI's `url_citation` and Gemini's web chunks have only the page's address, so they cite the entry's `target`, or are skipped as `no-text` without one. A cited page or result missing from the table is skipped as `other-document`. The citation's `data` has the `url` (and `title`, and Claude's `searchResultIndex`).
 
 ## Azure Document Intelligence
 
@@ -150,6 +169,14 @@ fromW3C(annotation.target.selector); // a selector, or a list of alternatives: t
 | `chars` | `TextPositionSelector` (and a `RangeSelector` of two reads back as one range). Its `quote` is left out; a list of a `TextPositionSelector` and a `TextQuoteSelector` reads back as offsets with that quote |
 | `pages` | `FragmentSelector` `page=2`, or a `RangeSelector` from one page to another |
 | `region` | `page=2` refined by a media fragment, `xywh=percent:…` (fractions) or `xywh=pixel:…`; `page=2&viewrect=…` for points and inches |
+| `region` polygon | `page=2` refined by an `SvgSelector` holding a `<polygon>`: in fractions with `viewBox="0 0 1 1"`, or in pixels. Polygons in points or inches give their bounding `viewrect` |
 | `cells` on sheet 1 | `FragmentSelector` for CSV, RFC 7111 (`conformsTo: CSV_FRAGMENT`): `cell=2,2-4,4`, `row=3-5`, `col=2`. Rows and columns count from 1, the header line included |
 
-Cells on other sheets or by defined name, slides, and regions measured from the bottom-left corner have no selector: `toW3C` returns `undefined`, as `fromW3C` does for selectors it can't show (SVG, time fragments).
+Selectors measure from the top-left corner. A region measured from the bottom left converts when it is in fractions, or when you pass the page's height in the region's units:
+
+```ts
+// Points on US letter, 2 in up from the bottom → page=1&viewrect=72,576,216,72
+toW3C({ type: 'region', page: 1, box: [72, 144, 216, 72], units: 'pt', origin: 'bottom-left' }, { pageHeight: 792 });
+```
+
+For PDF user space, `pageHeight` is the top of the page's CropBox (its height when the box starts at 0). Cells on other sheets or by defined name, slides, and bottom-left regions without `pageHeight` have no selector: `toW3C` returns `undefined`, as `fromW3C` does for selectors it can't show (SVG shapes other than polygons, time fragments).

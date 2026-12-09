@@ -1,5 +1,5 @@
-import { useMemo, type ReactNode } from 'react';
-import { formatValue, type Axis, type ChartModel, type ChartText, type PlotGroup, type Series } from '@anypreview/core';
+import { isValidElement, useMemo, type ReactElement, type ReactNode } from 'react';
+import { dataLabelText, formatValue, pieLabelText, pieValues, type Axis, type ChartModel, type ChartText, type PlotGroup, type Series } from '@anypreview/core';
 import { useI18n } from '../messages';
 
 /** Chart rendering shared by the DOCX, XLSX and PPTX viewers. Pure SVG, sized in px. */
@@ -19,9 +19,15 @@ function measure(text: string, style: ChartText): number {
 
 const lineHeight = (t: ChartText) => t.size * PT * 1.25;
 
-function Label({ x, y, text, style, anchor = 'middle', baseline = 'middle', rotate }: { x: number; y: number; text: string; style: ChartText; anchor?: 'start' | 'middle' | 'end'; baseline?: 'middle' | 'hanging' | 'auto'; rotate?: number }) {
+/**
+ * A text label. `order` marks the labels search reads (C0C: title, axis titles, data labels) and
+ * their reading order, as core's `chartText` lists them; other labels (axis numbers, categories,
+ * the legend) are left out of search.
+ */
+function Label({ x, y, text, style, anchor = 'middle', baseline = 'middle', rotate, order }: { x: number; y: number; text: string; style: ChartText; anchor?: 'start' | 'middle' | 'end'; baseline?: 'middle' | 'hanging' | 'auto'; rotate?: number; order?: number[] }) {
   return (
     <text
+      data-search-skip={order ? undefined : ''}
       x={x}
       y={y}
       fill={style.color}
@@ -168,21 +174,40 @@ export interface ChartViewProps {
   height: number;
   /** Accessible name. */
   label?: string;
+  /** Search reads the title, axis titles and data labels (default true; C0C). */
+  searchable?: boolean;
 }
 
 /** Draw a DrawingML chart as SVG. */
-export function ChartView({ chart, width, height, label }: ChartViewProps) {
+export function ChartView({ chart, width, height, label, searchable = true }: ChartViewProps) {
   const content = useMemo(() => renderChart(chart, width, height), [chart, width, height]);
   const { m } = useI18n();
   return (
-    // Labels and axis numbers are drawn one by one with no reading order: search leaves them out.
-    <svg className="dp-chart" data-search-skip width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label ?? chart.title?.text ?? m.chart} style={{ display: 'block', overflow: 'hidden' }}>
+    <svg className="dp-chart" data-search-skip={searchable ? undefined : ''} width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label ?? chart.title?.text ?? m.chart} style={{ display: 'block', overflow: 'hidden' }}>
       {content}
     </svg>
   );
 }
 
+type Ordered = ReactElement<{ order: number[] }>;
+const ordered = (n: ReactNode): n is Ordered => isValidElement(n) && Array.isArray((n.props as { order?: unknown }).order);
+const before = (a: number[], b: number[]) => {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] ?? -1) !== (b[i] ?? -1)) return (a[i] ?? -1) - (b[i] ?? -1);
+  return 0;
+};
+
+/**
+ * The chart's elements with the labels search reads moved to the end, in reading order (C0C), so
+ * search sees title, axis titles, then data labels, as `chartText` lists them. Labels draw on top
+ * of shapes anyway.
+ */
 function renderChart(model: ChartModel, width: number, height: number): ReactNode {
+  const all = drawChart(model, width, height);
+  const labels = all.filter(ordered).sort((a, b) => before(a.props.order, b.props.order));
+  return [...all.filter((n) => !ordered(n)), ...labels];
+}
+
+function drawChart(model: ChartModel, width: number, height: number): ReactNode[] {
   const out: ReactNode[] = [];
   const pad = Math.max(6, Math.min(width, height) * 0.03);
   let area: Rect = { x: pad, y: pad, w: width - pad * 2, h: height - pad * 2 };
@@ -194,7 +219,7 @@ function renderChart(model: ChartModel, width: number, height: number): ReactNod
   if (model.title) {
     const lh = lineHeight(model.title);
     const lines = model.title.text.split('\n');
-    lines.forEach((t, i) => out.push(<Label key={`title${i}`} x={width / 2} y={area.y + lh * (i + 0.5)} text={t} style={model.title!} />));
+    lines.forEach((t, i) => out.push(<Label key={`title${i}`} x={width / 2} y={area.y + lh * (i + 0.5)} text={t} style={model.title!} order={[0, i]} />));
     area = { ...area, y: area.y + lh * lines.length + pad / 2, h: area.h - lh * lines.length - pad / 2 };
   }
 
@@ -247,7 +272,7 @@ function renderChart(model: ChartModel, width: number, height: number): ReactNod
   }
 
   const pies = model.plots.filter((p) => p.type === 'pie' || p.type === 'doughnut');
-  if (pies.length) out.push(...renderPie(pies[0]!, area));
+  if (pies.length) out.push(...renderPie(pies[0]!, area, model.plots.indexOf(pies[0]!)));
   const radars = model.plots.filter((p) => p.type === 'radar');
   if (radars.length) out.push(...renderRadar(radars, model, area));
   const cartesian = model.plots.filter((p) => p.type !== 'pie' && p.type !== 'doughnut' && p.type !== 'radar');
@@ -274,12 +299,11 @@ function LegendItem({ e, x, y, sw, t }: { e: LegendEntry; x: number; y: number; 
 
 // ---------- pie / doughnut ----------
 
-function renderPie(plot: PlotGroup, area: Rect): ReactNode[] {
+function renderPie(plot: PlotGroup, area: Rect, plotIndex: number): ReactNode[] {
   const out: ReactNode[] = [];
   const s = plot.series[0];
   if (!s) return out;
-  const values = s.values.map((v) => Math.max(0, v ?? 0));
-  const total = values.reduce((a, b) => a + b, 0) || 1;
+  const { values, total } = pieValues(s);
   const labels = s.labels;
   const labelRoom = labels && (labels.position === 'outEnd' || labels.position === 'bestFit' || !labels.position) ? lineHeight(labels.text) * 1.6 : 0;
   const r = Math.max(4, Math.min(area.w, area.h) / 2 - labelRoom);
@@ -309,10 +333,6 @@ function renderPie(plot: PlotGroup, area: Rect): ReactNode[] {
     out.push(<path key={`slice${i}`} d={d} fill={fill} stroke="#ffffff" strokeWidth={1} fillRule="evenodd" />);
 
     if (labels) {
-      const parts: string[] = [];
-      if (labels.showCategory) parts.push(s.categories[i] ?? '');
-      if (labels.showValue) parts.push(fmt(v, labels.numFmt ?? s.numFmt));
-      if (labels.showPercent) parts.push(`${Math.round((v / total) * 100)}%`);
       const inside = labels.position === 'ctr' || labels.position === 'inEnd' || (labels.position === 'bestFit' && sweep > 0.5);
       const lr = inside ? (inner ? (r + inner) / 2 : r * 0.62) : r + lineHeight(labels.text) * 0.9;
       out.push(
@@ -320,9 +340,10 @@ function renderPie(plot: PlotGroup, area: Rect): ReactNode[] {
           key={`pl${i}`}
           x={cx + ox + Math.cos(mid) * lr}
           y={cy + oy + Math.sin(mid) * lr}
-          text={parts.join(', ')}
+          text={pieLabelText(s, i, v, total)}
           style={inside && labels.text.color === '#595959' ? { ...labels.text, color: '#ffffff' } : labels.text}
           anchor={inside ? 'middle' : Math.cos(mid) >= 0 ? 'start' : 'end'}
+          order={[3, plotIndex, 0, i]}
         />,
       );
     }
@@ -466,18 +487,18 @@ function renderCartesian(plots: PlotGroup[], model: ChartModel, area: Rect, inne
   if (valAxis?.title?.text) {
     out.push(
       horizontal ? (
-        <Label key="vt" x={plot.x + plot.w / 2} y={area.y + area.h - valTitleH / 2} text={valAxis.title.text} style={valAxis.title} />
+        <Label key="vt" x={plot.x + plot.w / 2} y={area.y + area.h - valTitleH / 2} text={valAxis.title.text} style={valAxis.title} order={[2]} />
       ) : (
-        <Label key="vt" x={area.x + valTitleH / 2} y={plot.y + plot.h / 2} text={valAxis.title.text} style={valAxis.title} rotate={-90} />
+        <Label key="vt" x={area.x + valTitleH / 2} y={plot.y + plot.h / 2} text={valAxis.title.text} style={valAxis.title} rotate={-90} order={[2]} />
       ),
     );
   }
   if (catAxis?.title?.text) {
     out.push(
       horizontal ? (
-        <Label key="ct" x={area.x + catTitleH / 2} y={plot.y + plot.h / 2} text={catAxis.title.text} style={catAxis.title} rotate={-90} />
+        <Label key="ct" x={area.x + catTitleH / 2} y={plot.y + plot.h / 2} text={catAxis.title.text} style={catAxis.title} rotate={-90} order={[1]} />
       ) : (
-        <Label key="ct" x={plot.x + plot.w / 2} y={area.y + area.h - catTitleH / 2} text={catAxis.title.text} style={catAxis.title} />
+        <Label key="ct" x={plot.x + plot.w / 2} y={area.y + area.h - catTitleH / 2} text={catAxis.title.text} style={catAxis.title} order={[1]} />
       ),
     );
   }
@@ -527,11 +548,10 @@ function renderCartesian(plots: PlotGroup[], model: ChartModel, area: Rect, inne
   const pushLabel = (key: string, x: number, y: number, s: Series, v: number, i: number, anchor: 'start' | 'middle' | 'end' = 'middle') => {
     const l = s.labels;
     if (!l) return;
-    const parts: string[] = [];
-    if (l.showSeries) parts.push(s.name);
-    if (l.showCategory) parts.push(s.categories[i] ?? '');
-    if (l.showValue) parts.push(fmt(v, l.numFmt ?? s.numFmt));
-    labelsOut.push(<Label key={key} x={x} y={y} text={parts.join(', ')} style={l.text} anchor={anchor} />);
+    // Reading order: plot in file order, series, point (C0C).
+    const p = plots.find((g) => g.series.includes(s));
+    const order = [3, p ? model.plots.indexOf(p) : 0, p ? p.series.indexOf(s) : 0, i];
+    labelsOut.push(<Label key={key} x={x} y={y} text={dataLabelText(s, i, v)} style={l.text} anchor={anchor} order={order} />);
   };
 
   // Plots in file order: areas first so lines and bars draw on top.

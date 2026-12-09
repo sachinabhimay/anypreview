@@ -37,7 +37,10 @@ function layerOf(el: HTMLElement, viewer: string): SVGSVGElement {
   return svg;
 }
 
-/** Fill, stroke and stroke width of each kind of shape: inactive, then active. */
+/**
+ * Fill, stroke and stroke width of each kind of shape: inactive, then active. Every stroke is 3:1
+ * or more against a white page (WCAG 1.4.11; pages stay white in the dark theme), C1C.
+ */
 type Look = [fill: string, stroke: string, width: string];
 const LOOK: Record<RegionShape['kind'], [Look, Look]> = {
   region: [
@@ -45,7 +48,7 @@ const LOOK: Record<RegionShape['kind'], [Look, Look]> = {
     ['rgba(56,132,255,0.3)', 'rgb(20,84,210)', '3'],
   ],
   page: [
-    ['none', 'rgba(36,104,230,0.55)', '2'],
+    ['none', 'rgba(36,104,230,0.85)', '2'],
     ['none', 'rgb(20,84,210)', '4'],
   ],
 };
@@ -67,6 +70,14 @@ export function paintRegions(viewer: string, pages: RegionPages, shapes: RegionS
     if (!el) continue;
     const svg = layerOf(el, viewer);
     used.add(svg);
+    // Only the part of the element that is the page (C2B), else all of it (the stylesheet's 100%).
+    // In percent of the element, so the layer follows zoom without being placed again.
+    const area = pages.area?.(page, el);
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const ok = area && area.width > 0 && area.height > 0 && w > 0 && h > 0;
+    svg.style.width = ok ? `${fmt((area.width / w) * 100)}%` : '';
+    svg.style.height = ok ? `${fmt((area.height / h) * 100)}%` : '';
     // Page outlines first, then inactive regions, the active one on top.
     list.sort((a, b) => Number(a.kind === 'region') - Number(b.kind === 'region') || Number(a.active) - Number(b.active));
     const frag = document.createDocumentFragment();

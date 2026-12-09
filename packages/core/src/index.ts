@@ -68,6 +68,7 @@ export { resolveColor as resolveDrawingColor, readColorScheme, readClrMap, DEFAU
 export type { ColorContext as DrawingColorContext } from './drawingml/color';
 export { presetGeometry, customGeometry, presetNames } from './drawingml/geometry';
 export { parseChartXml, parseChartPart } from './chart/parse';
+export { chartText, dataLabelText, pieLabelText, pieValues } from './chart/text';
 export type * from './chart/types';
 export { fingerprint } from './fingerprint';
 export { parseRtf, isRtf } from './rtf/parse';

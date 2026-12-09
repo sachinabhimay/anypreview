@@ -118,6 +118,29 @@ test.describe('PowerPoint, ODP: slide by slide', () => {
   }
 });
 
+test('PowerPoint chart: title and data labels, in order, in search and extractText (C0C)', async ({ page }) => {
+  await page.goto(`/harness.html?file=${encodeURIComponent('/samples/slides.pptx')}&theme=light&toolbar=1`);
+  await page.waitForFunction(() => window.__dp?.status === 'loaded', null, { timeout: 30_000 });
+  const chart = page.locator('.dp-chart').first();
+  await expect(chart).toBeAttached({ timeout: 20_000 });
+  // The labels search reads, in reading order: the title, then the data labels.
+  const labels = await chart.evaluate((svg) => [...svg.querySelectorAll('text:not([data-search-skip])')].map((t) => t.textContent));
+  expect(labels[0]).toBe('Documents opened vs. median open time');
+  expect(labels.length).toBeGreaterThan(3);
+  const slide = Number(await chart.evaluate((svg) => svg.closest('[data-slide]')!.getAttribute('data-slide')));
+  const result = await extract(page);
+  expect(unitTexts(result)[slide - 1]).toContain(labels.join('\n'));
+  // Axis numbers and the legend stay out.
+  const skipped = await chart.evaluate((svg) => svg.querySelectorAll('text[data-search-skip]').length);
+  expect(skipped).toBeGreaterThan(0);
+  // Search finds the chart title.
+  await page.getByRole('button', { name: 'Find in document' }).click();
+  await page.locator('.dp-search__input').fill('median open time');
+  await expect(page.locator('.dp-search__status')).toHaveText('1 of 1', { timeout: 15_000 });
+  if (await page.evaluate(() => 'highlights' in CSS))
+    expect(await page.evaluate(() => [...(CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get('dp-search-current')!].map((r) => r.startContainer.parentElement!.closest('svg')?.classList.contains('dp-chart')))).toEqual([true]);
+});
+
 test.describe('Excel, ODS: sheet by sheet', () => {
   for (const file of ['budget.xlsx', 'sheets.xlsx', 'budget.ods']) {
     test(file, async ({ page }) => {
@@ -232,4 +255,56 @@ test('Email: subject, then the body', async ({ page }) => {
       })
     : await page.locator('.dp-email__text').evaluate((el) => window.__text.collect(el));
   expect(result.text).toBe([subject, body].filter(Boolean).join('\n'));
+  // Search reads the HTML body through its frame (C0B): the viewer's search text ends with the
+  // same body text extractText gives (header fields, which extractText leaves out, come before).
+  const view = await page.locator('.dp-body').evaluate((el) => window.__text.collect(el));
+  expect(body.length).toBeGreaterThan(20);
+  expect(view.endsWith(`\n${body}`)).toBe(true);
+});
+
+test.describe('Email HTML body: search and citations inside the body frame (C0B)', () => {
+  /** A highlight's ranges in the body frame's own registry. */
+  const frameHighlight = (page: Page, name: string) =>
+    page.locator('iframe.dp-email__frame').evaluate((f: HTMLIFrameElement, n) => {
+      const reg = (f.contentWindow as unknown as { CSS: { highlights: Map<string, Set<Range>> } }).CSS.highlights;
+      return [...(reg.get(n) ?? [])].map((r) => r.toString());
+    }, name);
+
+  test('a match in the body is counted and highlighted in the frame', async ({ page }) => {
+    await page.goto(`/harness.html?file=${encodeURIComponent('/samples/message.eml')}&theme=light&toolbar=1`);
+    await page.waitForFunction(() => window.__dp?.status === 'loaded', null, { timeout: 30_000 });
+    const frame = page.locator('iframe.dp-email__frame');
+    await expect(frame).toBeAttached();
+    await expect.poll(() => frame.evaluate((f: HTMLIFrameElement) => !!f.contentDocument?.body?.textContent?.includes('Q2 numbers'))).toBe(true);
+    await page.getByRole('button', { name: 'Find in document' }).click();
+    await page.locator('.dp-search__input').fill('Q2 numbers');
+    await expect(page.locator('.dp-search__status')).toHaveText('1 of 1', { timeout: 15_000 });
+    const supported = await page.evaluate(() => 'highlights' in CSS);
+    if (supported) {
+      await expect.poll(() => frameHighlight(page, 'dp-search-current')).toEqual(['Q2 numbers']);
+      // The frame gets the highlight colours.
+      expect(await frame.evaluate((f: HTMLIFrameElement) => [...f.contentDocument!.querySelectorAll('style')].some((s) => s.textContent!.includes('::highlight(dp-search)')))).toBe(true);
+    }
+    await page.locator('.dp-search__input').fill('see the attached CSV');
+    await expect(page.locator('.dp-search__status')).toHaveText('1 of 1');
+  });
+
+  test('a citation quoting the body is found and highlighted in the frame', async ({ page }) => {
+    await open(page, 'message.eml');
+    await expect.poll(() => page.locator('iframe.dp-email__frame').evaluate((f: HTMLIFrameElement) => !!f.contentDocument?.body?.textContent?.includes('Q2 numbers'))).toBe(true);
+    await expect
+      .poll(async () => {
+        const before = await page.evaluate(() => window.__cite.resolved.length);
+        await page.evaluate(() => window.__cite.handle()!.citations.set([{ id: 'b', target: { type: 'quote', quote: 'revenue is up 12%' } }]));
+        await page.waitForFunction((n) => window.__cite.resolved.length > n, before);
+        return page.evaluate(() => window.__cite.resolved[window.__cite.resolved.length - 1]![0]!.status);
+      })
+      .toBe('found');
+    await page.evaluate(() => window.__cite.handle()!.citations.goTo('b'));
+    if (await page.evaluate(() => 'highlights' in CSS)) await expect.poll(() => frameHighlight(page, 'dp-citation-active')).toEqual(['revenue is up 12%']);
+    // Its keyboard mark sits over the text in the frame, not at the top of the viewer.
+    const mark = await page.locator('.dp-citation-mark[data-citation="b"]').boundingBox();
+    const frameBox = await page.locator('iframe.dp-email__frame').boundingBox();
+    expect(mark && frameBox && mark.y >= frameBox.y && mark.y <= frameBox.y + frameBox.height).toBe(true);
+  });
 });

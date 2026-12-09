@@ -178,3 +178,22 @@ describe('resolving (§6)', () => {
     expect((await resolveCitations(list, { text: 'x', spans: [{ page: 0, start: 0, end: 1 }] }, { pageCount: 1 }))[0]).toMatchObject({ status: 'unsupported' });
   });
 });
+
+describe('picture resolution (C2B)', () => {
+  it('maps inches and points through the picture\'s own DPI, per axis', () => {
+    const scan: RegionGeometry = { width: 2550, height: 3300, unit: 'px', dpi: { x: 300, y: 300 } };
+    // One inch in from the top-left, half an inch square: 300 px at 300 DPI.
+    close(bounds(regionToFractions(box([1, 1, 0.5, 0.5], 'in'), scan)), [300 / 2550, 300 / 3300, 150 / 2550, 150 / 3300]);
+    // 72 pt is an inch.
+    close(bounds(regionToFractions(box([72, 72, 36, 36], 'pt'), scan)), [300 / 2550, 300 / 3300, 150 / 2550, 150 / 3300]);
+    // Pixels are the picture's pixels whatever the DPI.
+    close(bounds(regionToFractions(box([255, 330, 255, 330], 'px'), scan)), [0.1, 0.1, 0.1, 0.1]);
+    // A fax-like 204 × 98 DPI picture.
+    const fax: RegionGeometry = { width: 1728, height: 1100, unit: 'px', dpi: { x: 204, y: 98 } };
+    close(bounds(regionToFractions(box([1, 1, 1, 1], 'in'), fax)), [204 / 1728, 98 / 1100, 204 / 1728, 98 / 1100]);
+  });
+  it('uses 96 px per inch without a usable DPI', () => {
+    close(bounds(regionToFractions(box([1, 1, 1, 1], 'in'), picture)), [0.096, 0.192, 0.096, 0.192]);
+    close(bounds(regionToFractions(box([1, 1, 1, 1], 'in'), { ...picture, dpi: { x: 0, y: NaN } })), [0.096, 0.192, 0.096, 0.192]);
+  });
+});

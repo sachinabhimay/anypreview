@@ -5,7 +5,7 @@
  * One module per format, so a renderer that reuses one (long decks use `slideText`) loads only it.
  */
 import type { Block, DocxDocument, Inline } from '../docx/types';
-import { SearchText } from './sink';
+import { chartLines, SearchText } from './sink';
 import { slideElement } from './slides';
 
 // ---------- Word, OpenDocument text, RTF (renderers/docx/blocks.tsx) ----------
@@ -38,10 +38,12 @@ function inlines(t: SearchText, list: Inline[]): void {
         // Pre-drawn shapes (SmartArt) are drawn by the slide renderer.
         for (const el of inl.elements) slideElement(t, el);
         break;
-      // Pictures and charts hold no searchable text; page fields are left out (search skips them,
-      // their value depends on the layout); comment marks are empty.
-      case 'image':
       case 'chart':
+        chartLines(t, inl.chart);
+        break;
+      // Pictures hold no searchable text; page fields are left out (search skips them, their
+      // value depends on the layout); comment marks are empty.
+      case 'image':
       case 'field':
       case 'commentRef':
         break;

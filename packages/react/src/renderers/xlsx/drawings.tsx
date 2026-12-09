@@ -52,7 +52,7 @@ export function DrawingView({ d, box, media }: { d: SheetDrawing; box: { x: numb
   if (d.kind === 'chart' && d.chart) {
     return (
       <div className="dp-xl__drawing" style={style}>
-        <ChartView chart={d.chart} width={box.w} height={box.h} label={d.name} />
+        <ChartView chart={d.chart} width={box.w} height={box.h} label={d.name} searchable={false} />
       </div>
     );
   }
