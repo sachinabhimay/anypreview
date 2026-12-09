@@ -1,7 +1,7 @@
 ---
 id: C1B
 title: "Citations: match in a worker for texts over 1 MB, and a performance check"
-status: review
+status: done
 priority: P1
 rank: 3
 size: S
@@ -21,3 +21,4 @@ C1 matches on the main thread in slices of about 12 ms (normalising, exact and a
 
 - 2026-12-09: claimed by citations-quality
 - 2026-12-09: in review (#51)
+- 2026-12-09: done (#51)

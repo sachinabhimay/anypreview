@@ -1,7 +1,7 @@
 ---
 id: C4B
 title: "Citations: a chars target with a quote fallback, so Claude char_location offsets are tried first and the quote used when they miss"
-status: review
+status: done
 priority: P1
 rank: 2
 size: S
@@ -23,3 +23,4 @@ Found while doing C4.
 
 - 2026-12-09: claimed by citations-quality
 - 2026-12-09: in review (#51)
+- 2026-12-09: done (#51)

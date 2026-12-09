@@ -1,7 +1,7 @@
 ---
 id: C5B
 title: "Citations: order region and page citations among text on the same page; re-announce a repeated citation"
-status: review
+status: done
 priority: P1
 rank: 4
 size: S
@@ -21,3 +21,4 @@ Document order (panel, next/prev, Tab marks) sorts by page, then text offset. Re
 
 - 2026-12-09: claimed by citations-quality
 - 2026-12-09: in review (#51)
+- 2026-12-09: done (#51)
