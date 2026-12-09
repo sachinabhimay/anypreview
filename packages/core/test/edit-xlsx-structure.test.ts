@@ -306,3 +306,20 @@ describe('loading', () => {
     expect(session.getState().model.structure).toHaveLength(1);
   });
 });
+
+describe('formulas that lose a reference (XE1H)', () => {
+  it('replace an empty cached value instead of adding a second <v>', async () => {
+    const wb = new WorkbookBuilder();
+    wb.sheet('S').set('A1', 1).set('B1', 2).set('C1', { formula: 'A1+B1' });
+    // An empty cached value, as Apache POI writes it.
+    const bytes = withParts(wb.build(), (p) => {
+      p['xl/worksheets/sheet1.xml'] = p['xl/worksheets/sheet1.xml']!.replace(/<f>A1\+B1<\/f>(<v>[^<]*<\/v>)?/, '<f>A1+B1</f><v/>');
+    });
+    expect(part(bytes, 'xl/worksheets/sheet1.xml')).toContain('<f>A1+B1</f><v/>');
+    const { op, save } = await edit(bytes);
+    op({ type: 'xlsx.delete', sheet: 0, axis: 'col', at: 0, count: 1 });
+    const out = await save();
+    const xml = part(out.bytes, 'xl/worksheets/sheet1.xml');
+    expect(xml).toContain('<c t="e" r="B1"><f>#REF!+A1</f><v>#REF!</v></c>');
+  });
+});

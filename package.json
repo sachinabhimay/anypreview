@@ -10,7 +10,7 @@
     "dev": "npm run dev -w @anypreview/demo",
     "build": "npm run build -w @anypreview/core && npm run build -w @anypreview/react && npm run build -w @anypreview/demo",
     "test": "npm run test -w @anypreview/core -w @anypreview/react",
-    "typecheck": "tsc -p packages/core && tsc -p packages/react && tsc -p apps/demo && tsc -p tests/visual",
+    "typecheck": "tsc -p packages/core && tsc -p packages/react && tsc -p apps/demo && tsc -p tests/visual && tsc -p tests/xlsx-verify",
     "lint": "oxlint --deny-warnings --report-unused-disable-directives packages apps/demo/src apps/demo/scripts apps/site/app apps/site/components apps/site/lib tests scripts benchmarks",
     "plan": "node scripts/plan/cli.mjs",
     "test:plan": "node --test scripts/plan/lib.test.mjs",

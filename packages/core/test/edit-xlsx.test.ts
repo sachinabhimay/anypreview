@@ -6,6 +6,7 @@ import { cellAt, parseXlsx } from '../src';
 import { createEditSession, openXlsxForEditing, parseCellInput, patchSheetXml, XlsxEditError, type XlsxCellInput } from '../src/edit';
 import { setFullCalcOnLoad } from '../src/edit/xlsx';
 import { readZip } from '../src/zip/archive';
+import { WorkbookBuilder } from '../../../tests/visual/fixtures/xlsx';
 // @ts-expect-error -- plain JS module without types
 import { buildSampleXlsx } from '../../../apps/demo/scripts/xlsx-sample.mjs';
 
@@ -184,5 +185,46 @@ describe.skipIf(!corpus.length)('XLSX editing on the corpus', () => {
     const saved = await session.save();
     const wb = parseXlsx(saved);
     expect(cellAt(wb.sheets[index]!.cells, 9999, 200)?.value).toBe('AnyPreview edit');
+  });
+});
+
+describe('editing a table header (XE1H)', () => {
+  const table = () => {
+    const wb = new WorkbookBuilder();
+    wb.sheet('S').row('A1', ['Name', 'Qty', 'Note']).row('A2', ['a', 1, 'x']).row('A3', ['b', 2, 'y']).table('A1:C3');
+    return wb.build();
+  };
+  const columns = (bytes: Uint8Array) => [...strFromU8(unzipSync(bytes)['xl/tables/table1.xml']!).matchAll(/<tableColumn [^>]*name="([^"]*)"/g)].map((m) => m[1]);
+  const save = async (cells: Array<[number, number, XlsxCellInput]>) => {
+    const bytes = table();
+    const file = openXlsxForEditing(bytes);
+    const session = createEditSession(file.driver, bytes, file.model);
+    session.dispatch({ type: 'xlsx.setCells', sheet: 0, cells });
+    return session.save();
+  };
+
+  it('renames the table column, as Excel does, so the header and the column name agree', async () => {
+    const out = await save([[0, 0, { kind: 'string', value: 'Full <name> & "title"' }], [0, 1, { kind: 'number', value: 2024 }]]);
+    expect(columns(out)).toEqual(['Full &lt;name&gt; &amp; &quot;title&quot;', '2024', 'Note']);
+    const s = parseXlsx(out).sheets[0]!;
+    expect(cellAt(s.cells, 0, 0)?.value).toBe('Full <name> & "title"');
+    // A number typed into a header is stored as its text.
+    expect(cellAt(s.cells, 0, 1)?.value).toBe('2024');
+    expect(s.tables[0]!.columns.map((c) => c.name)).toEqual(['Full <name> & "title"', '2024', 'Note']);
+  });
+
+  it('names a cleared header ColumnN and numbers a name another column has', async () => {
+    const out = await save([[0, 0, { kind: 'blank' }], [0, 2, { kind: 'string', value: 'qty' }]]);
+    expect(columns(out)).toEqual(['Column1', 'Qty', 'qty2']);
+    expect(cellAt(parseXlsx(out).sheets[0]!.cells, 0, 2)?.value).toBe('qty2');
+  });
+
+  it('refuses a formula in a header cell', () => {
+    const bytes = table();
+    const file = openXlsxForEditing(bytes);
+    const session = createEditSession(file.driver, bytes, file.model);
+    expect(() => session.dispatch({ type: 'xlsx.setCells', sheet: 0, cells: [[0, 1, { kind: 'formula', formula: 'A2' }]] })).toThrow(XlsxEditError);
+    // Below the header, formulas are fine.
+    session.dispatch({ type: 'xlsx.setCells', sheet: 0, cells: [[1, 1, { kind: 'formula', formula: 'A2' }]] });
   });
 });

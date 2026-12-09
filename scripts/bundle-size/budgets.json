@@ -2,8 +2,8 @@
   "$comment": "Bundle-size budgets in bytes, per format (see scripts/bundle-size/check.mjs). Regenerate with: npm run size:update",
   "units": {
     "base": {
-      "gzip": 130300,
-      "brotli": 113400
+      "gzip": 130900,
+      "brotli": 113800
     },
     "citationspanel": {
       "gzip": 1900,
