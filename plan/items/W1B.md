@@ -1,13 +1,14 @@
 ---
 id: W1B
 title: "Word: merged cell content taller than its rows on a page is not carried to the next page"
-status: in-progress
+status: review
 priority: P1
 rank: 4
 size: M
 area: word
 owner: word-w1b
 branch: claude/word-w1b
+pr: 61
 created: 2026-12-08
 updated: 2026-12-09
 ---
@@ -28,3 +29,4 @@ This is Word's model as described in its layout of `w:vMerge` and as observed in
 
 - 2026-12-09: stability first (9 Dec 2026): P1, rank 4
 - 2026-12-09: claimed by word-w1b
+- 2026-12-09: in review (#61)
