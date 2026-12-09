@@ -14,6 +14,7 @@ AnyPreview shows documents inside your React app. Give it a file, bytes or a URL
 - **A complete viewer.** Toolbar, search, thumbnails and outline, zoom, rotation, printing, full screen, keyboard shortcuts, translations, right-to-left UI and screen-reader support are built in.
 - **Your own UI when you want it.** The [headless hooks](/docs/headless) expose everything the stock viewer does, so you can build a toolbar or a whole layout that matches your design system.
 - **Large files.** Parsing runs in Web Workers, and long PDFs, huge sheets, CSVs and logs only draw what is on screen.
+- **Citations for AI answers.** Pass the quotes, character ranges, pages or boxes a model cited and the viewer highlights them, with a panel to step through them. Adapters turn Claude, OpenAI, Gemini, Azure Document Intelligence and Textract output into citations. See [Citations](/docs/guides/citations) and [Citation adapters](/docs/guides/citation-adapters).
 - **Editing, when you turn it on** (experimental). Annotate and fill in PDFs, and edit Word text, Excel cells and CSV and TSV tables, with undo, save status, autosave and drafts. Saving writes the same format back and keeps everything you did not change. See [Editing](/docs/guides/editing).
 
 ## Packages
@@ -30,5 +31,7 @@ AnyPreview shows documents inside your React app. Give it a file, bytes or a URL
   <Card title="Usage" href="/docs/usage" description="Sources, props and the imperative handle." />
   <Card title="Formats" href="/docs/formats/word" description="What each format supports, with live examples." />
   <Card title="Editing" href="/docs/guides/editing" description="Annotate PDFs, fill in forms and edit tables." />
-  <Card title="Playground" href="/playground" description="Try your own files and copy the code." />
+  <Card title="Citations" href="/docs/guides/citations" description="Highlight where an AI answer came from." />
+  <Card title="Citation adapters" href="/docs/guides/citation-adapters" description="Claude, OpenAI, Gemini, Azure and Textract output as citations." />
+  <Card title="Playground" href="/playground" description="Try your own files and citations, and copy the code." />
 </Cards>

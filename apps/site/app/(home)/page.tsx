@@ -42,16 +42,32 @@ const EDITING: { name: string; href: string; detail: string }[] = [
   { name: 'CSV and TSV', href: '/docs/guides/editing#csv-and-tsv', detail: 'Cells, rows and columns, copy and paste. Saved in the file’s own delimiter, quoting, line endings and encoding.' },
 ];
 
+const CITE = `import { DocViewer } from '${pkg.react}';
+import { fromClaude } from '${pkg.react}/citations';
+
+const { citations } = fromClaude(message, { documentIndex: 0 });
+
+<DocViewer source={file} citations={citations} showCitations />`;
+
+/** What a citation can point at. */
+const CITATIONS: { name: string; detail: string }[] = [
+  { name: 'Quotes', detail: 'Found even with different line breaks, hyphenation, curly quotes or a few typos, and highlighted in place.' },
+  { name: 'Character ranges', detail: 'Offsets into the text extractText returns, so text you sent the model maps back exactly.' },
+  { name: 'Pages and boxes', detail: 'Whole pages, or boxes from Textract, Azure Document Intelligence or a PDF library, drawn on the page.' },
+  { name: 'From any provider', detail: 'Adapters for Claude, OpenAI, Gemini, Azure and Textract turn their output into citations, and say what they skipped.' },
+];
+
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareSourceCode',
   name: appName,
   description: tagline,
-  keywords: 'react document viewer, react document editor, docx, xlsx, pptx, pdf, pdf annotation, pdf form filling, csv editor',
+  keywords: 'react document viewer, react document editor, docx, xlsx, pptx, pdf, pdf annotation, pdf form filling, csv editor, ai citations, citation highlighting',
   featureList: [
     'View Word, Excel, PowerPoint, PDF, OpenDocument, CSV, Markdown, code, images, email and archives',
     ...EDITING.map((e) => `Edit ${e.name}: ${e.detail}`),
     'Undo and redo, save status, autosave and draft recovery',
+    'Citations: highlight the quotes, pages and boxes an AI answer came from, with adapters for Claude, OpenAI, Gemini, Azure Document Intelligence and AWS Textract',
   ],
   softwareVersion: version,
   codeRepository: repoUrl,
@@ -146,6 +162,36 @@ export default function HomePage() {
             </div>
           ))}
         </dl>
+      </section>
+
+      <section className="mt-24 grid gap-10 md:grid-cols-[1fr_2fr]" aria-labelledby="citations">
+        <div>
+          <h2 id="citations" className="text-2xl font-semibold tracking-tight">
+            Show where an answer came from
+          </h2>
+          <p className="mt-3 max-w-[34ch] text-muted-foreground">
+            Your app asks an AI model about a document and gets citations back. Pass them to the viewer: it finds each one, highlights it, and lists them in a panel so readers can check the answer against the source.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium">
+            <Link href="/docs/guides/citations" className="text-primary underline-offset-4 hover:underline">
+              Read about citations
+            </Link>
+            <Link href="/playground?sample=report.pdf&citations=examples" className="text-primary underline-offset-4 hover:underline">
+              Try citations in the playground
+            </Link>
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-6">
+          <dl className="grid gap-x-10 gap-y-5 sm:grid-cols-2">
+            {CITATIONS.map((c) => (
+              <div key={c.name}>
+                <dt className="font-medium">{c.name}</dt>
+                <dd className="mt-1 text-[0.95rem] leading-relaxed text-muted-foreground">{c.detail}</dd>
+              </div>
+            ))}
+          </dl>
+          <DynamicCodeBlock lang="tsx" code={CITE} />
+        </div>
       </section>
 
       <section className="mt-24 grid gap-10 md:grid-cols-[1fr_2fr]" aria-labelledby="start">
