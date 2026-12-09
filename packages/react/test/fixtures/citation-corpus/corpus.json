@@ -1,0 +1,5636 @@
+{
+ "documents": [
+  {
+   "id": "report-pdf",
+   "format": "pdf",
+   "pages": [
+    "Northwind Logistics — Annual Report 2025\nLetter from the chief executive\nThis was a year of steady progress. Revenue grew by 12 percent to $4.2 billion, driven by strong\ndemand for same-day delivery in our three largest markets. Operating margin improved to 9.1\npercent, the highest level since the company was founded in 1998.\nWe opened 14 new distribution centres and retired 6 older sites that could no longer be modern-\nised economically. The network now covers 92 percent of the population within a four-hour drive.\nOur employees made this possible. Voluntary turnover fell to 11 percent, and 68 percent of warehouse\nstaff took part in the new certiﬁcation programme for forklift and conveyor safety.",
+    "Financial review\nCost of sales rose more slowly than revenue, as fuel prices eased in the second half and the new\nrouting software cut empty miles by roughly a ﬁfth. Selling and administrative expenses were ﬂat\nin absolute terms.\nCapital expenditure reached $310 million, of which $190 million went to automation in the central\nhub at Dayton. The board approved a further $250 million for electric vans over the next three\nyears, subject to the availability of charging capacity at each depot.\nNet debt ended the year at 1.4 times earnings before interest, tax, depreciation and amortisation,\nwithin the target range of 1.0 to 2.0 times. No major reﬁnancing falls due before 2028.",
+    "Risks and outlook\nThe principal risks remain labour availability, fuel costs and the pace of regulatory change for\nzero-emission zones. A prolonged cyber incident affecting the routing platform would disrupt de-\nliveries across every region; the company tested its recovery plan twice during the year.\nFor 2026, management expects revenue growth of 8 to 10 percent and a modest improvement in margin.\nRevenue grew by 12 percent in the fourth quarter alone, which gives the plan a strong starting point.\nThe dividend will rise to 64 cents a share, payable in two instalments."
+   ]
+  },
+  {
+   "id": "policy-docx",
+   "format": "docx",
+   "pages": [
+    "Remote Work Policy\n1. Purpose\nThis policy sets out how employees may work away from the office while keeping customer data safe and teams connected.\n2. Eligibility\nAny employee who has completed their probation period may request up to three remote days a week. Managers should approve a request unless the role requires daily presence on site — for example, reception, facilities or laboratory work.\n3. Equipment\nThe company provides a laptop, a monitor and a headset. Employees are responsible for a “safe and quiet” workspace and a reliable internet connection of at least 20 Mbit/s.\n4. Security\nConfidential documents must never be printed at home. Screens must lock after five minutes of inactivity, and public Wi‑Fi may only be used through the company’s VPN.\n5. Working hours\nCore hours are 10:00 to 15:00 in the employee’s local time zone. Outside core hours, colleagues should not expect an immediate reply to messages.\n6. Review\nHuman Resources will review this policy every twelve months, or sooner if the law changes. Questions should be sent to the people team rather than to line managers."
+   ]
+  },
+  {
+   "id": "billing-py",
+   "format": "code",
+   "pages": [
+    "\"\"\"Billing helpers: invoices, taxes and late fees.\"\"\"\nfrom dataclasses import dataclass\nfrom decimal import Decimal, ROUND_HALF_UP\n\nLATE_FEE_RATE = Decimal(\"0.015\")  # 1.5% per month, capped below\nMAX_LATE_FEE = Decimal(\"250.00\")\n\n\n@dataclass\nclass Invoice:\n    number: str\n    amount: Decimal\n    days_overdue: int = 0\n\n    def late_fee(self) -> Decimal:\n        \"\"\"The fee owed for paying late: 1.5% of the amount for each started month, at most 250.\"\"\"\n        if self.days_overdue <= 0:\n            return Decimal(\"0.00\")\n        months = (self.days_overdue + 29) // 30\n        fee = self.amount * LATE_FEE_RATE * months\n        return min(fee, MAX_LATE_FEE).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n\n\ndef total_with_tax(amount: Decimal, rate: Decimal) -> Decimal:\n    \"\"\"Add sales tax, rounding half up to the cent as the tax office requires.\"\"\"\n    return (amount * (1 + rate)).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n\n\ndef overdue(invoices: list[Invoice]) -> list[Invoice]:\n    # Oldest first, so reminders go out for the longest-unpaid invoices before the rest.\n    return sorted((i for i in invoices if i.days_overdue > 0), key=lambda i: -i.days_overdue)\n"
+   ]
+  },
+  {
+   "id": "orders-json",
+   "format": "json",
+   "pages": [
+    "{\n\"store\": \"Harbour Street Books\",\n\"currency\": \"EUR\",\n\"orders\": [\n{\n\"id\": \"A-1001\",\n\"customer\": \"Mira Okafor\",\n\"items\": [\n{\n\"title\": \"The Quiet Engineer\",\n\"quantity\": 2,\n\"price\": 18.5\n},\n{\n\"title\": \"Maps of Forgotten Rivers\",\n\"quantity\": 1,\n\"price\": 24\n}\n],\n\"status\": \"shipped\",\n\"note\": \"Leave the parcel with the neighbour at number 14 if nobody answers.\"\n},\n{\n\"id\": \"A-1002\",\n\"customer\": \"Jonas Lindqvist\",\n\"items\": [\n{\n\"title\": \"A Short History of Tea\",\n\"quantity\": 3,\n\"price\": 12.75\n}\n],\n\"status\": \"awaiting payment\",\n\"note\": \"Customer asked for gift wrapping and a handwritten card.\"\n}\n],\n\"returns_policy\": \"Books may be returned within 30 days in their original condition.\"\n}"
+   ]
+  },
+  {
+   "id": "message-eml",
+   "format": "email",
+   "pages": [
+    "Re: Venue for the spring offsite\nHi all,\nThanks for the suggestions. After visiting both places, I would go with the Lakeside Lodge: it has a meeting room for 40 people, rooms for everyone on site and it is only an hour from the station.\nThe other option, the Old Mill, was cheaper, but the meeting room only seats 25 and the nearest hotel is a twenty-minute walk away.\nThe lodge can hold the dates of 14–16 April until Friday. If nobody objects by Thursday noon, I’ll sign the contract and send out the travel details.\nDietary requirements and accessibility needs should go to Priya by the end of the month.\nBest,\nDaniel"
+   ]
+  },
+  {
+   "id": "analysis-ipynb",
+   "format": "notebook",
+   "pages": [
+    "Air quality in the city centre\nThis notebook looks at hourly PM2.5 readings from the three monitoring stations between January and June.\nimport pandas as pd\ndf = pd.read_csv(\"readings.csv\", parse_dates=[\"time\"])\ndf.groupby(\"station\")[\"pm25\"].mean().round(1)\nstation\nCentral     18.4\nHarbour     12.9\nNorthgate   15.2\nName: pm25, dtype: float64\nFindings\nThe Central station had the highest average concentration, about 43 percent above Harbour. Readings peaked on weekday mornings between 7 and 9, which matches the rush hour.\ndf[df.pm25 > 35].shape[0]\n127\nOn 127 hours the concentration exceeded the daily guideline value of 35 micrograms per cubic metre."
+   ]
+  },
+  {
+   "id": "guide-html",
+   "format": "html",
+   "pages": [
+    "Getting started with the field kit\nBefore you go\nCharge the tablet and both battery packs overnight. A full charge lasts about eight hours of mapping, or a little less in cold weather.\nDownload the offline map tiles for your survey area while you still have a good connection. Tiles for a typical area take around 300 MB.\nOn site\nTurn on the GPS receiver first and wait for the status light to turn green; this can take up to two minutes under trees.\nRecord each sample point with a photo of the ground, a photo facing north, and a short note.\nTroubleshooting\nIf the receiver loses its fix, step into open ground and wait. Do not restart the tablet, as unsaved points may be lost.\nContact the equipment desk at extension 4410 for replacement cables."
+   ]
+  },
+  {
+   "id": "feed-xml",
+   "format": "xml",
+   "pages": [
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\">\n  <channel>\n    <title>City Council News</title>\n    <link>https://example.org/news</link>\n    <description>Updates from the council and its committees.</description>\n    <item>\n      <title>New cycle lanes on Station Road</title>\n      <description>Work on the protected cycle lanes starts on 3 March and will take about six weeks. Bus stops will move temporarily.</description>\n      <pubDate>Mon, 17 Feb 2025 09:00:00 GMT</pubDate>\n    </item>\n    <item>\n      <title>Library opening hours extended</title>\n      <description>From April, the central library will stay open until 20:00 on weekdays and open on Sunday afternoons.</description>\n      <pubDate>Thu, 20 Feb 2025 14:30:00 GMT</pubDate>\n    </item>\n  </channel>\n</rss>\n"
+   ]
+  }
+ ],
+ "entries": [
+  {
+   "id": "report-pdf/exact/1",
+   "doc": "report-pdf",
+   "kind": "exact",
+   "target": {
+    "type": "quote",
+    "quote": "Letter from the chief executive This was a year of steady progress."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 41,
+    "end": 108,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/exact/2",
+   "doc": "report-pdf",
+   "kind": "exact",
+   "target": {
+    "type": "quote",
+    "quote": "Our employees made this possible."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 521,
+    "end": 554,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/whitespace/1",
+   "doc": "report-pdf",
+   "kind": "whitespace",
+   "target": {
+    "type": "quote",
+    "quote": "  We opened 14 new distribution centres and retired 6 older\n\t sites   that could no longer be modernised economically. "
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 328,
+    "end": 442,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/whitespace/2",
+   "doc": "report-pdf",
+   "kind": "whitespace",
+   "target": {
+    "type": "quote",
+    "quote": "  Capital expenditure reached $310 million, of which $190 million\n\t went   to automation in the central hub at Dayton. "
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 936,
+    "end": 1048,
+    "page": 2
+   }
+  },
+  {
+   "id": "report-pdf/line-breaks/1",
+   "doc": "report-pdf",
+   "kind": "line-breaks",
+   "target": {
+    "type": "quote",
+    "quote": "Voluntary turnover fell to 11 percent, and 68 percent of warehouse\nstaff took part in the new certiﬁcation programme for forklift and conveyor safety."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 555,
+    "end": 705,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/line-breaks/2",
+   "doc": "report-pdf",
+   "kind": "line-breaks",
+   "target": {
+    "type": "quote",
+    "quote": "The principal risks remain labour availability, fuel costs and the pace of regulatory change for\nzero-emission zones."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 1405,
+    "end": 1522,
+    "page": 3
+   }
+  },
+  {
+   "id": "report-pdf/missing-space/1",
+   "doc": "report-pdf",
+   "kind": "missing-space",
+   "target": {
+    "type": "quote",
+    "quote": "The board approved a further $250 million for electricvans over the next three years, subject to the availability of charging capacity at each depot."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 1049,
+    "end": 1199,
+    "page": 2
+   }
+  },
+  {
+   "id": "report-pdf/missing-space/2",
+   "doc": "report-pdf",
+   "kind": "missing-space",
+   "target": {
+    "type": "quote",
+    "quote": "Revenue grew by 12 percent in thefourth quarter alone, which gives the plan a strong starting point."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 1788,
+    "end": 1889,
+    "page": 3
+   }
+  },
+  {
+   "id": "report-pdf/typo/1",
+   "doc": "report-pdf",
+   "kind": "typo",
+   "target": {
+    "type": "quote",
+    "quote": "A prolonged cyber incident affecting the routing platform would desrupt deliveries across every region; the company tested its recovery plan twice during the year."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 1523,
+    "end": 1688,
+    "page": 3
+   }
+  },
+  {
+   "id": "report-pdf/typo/2",
+   "doc": "report-pdf",
+   "kind": "typo",
+   "target": {
+    "type": "quote",
+    "quote": "demand for same-day delevery in our three largest markets."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 170,
+    "end": 228,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/two-typos/1",
+   "doc": "report-pdf",
+   "kind": "two-typos",
+   "target": {
+    "type": "quote",
+    "quote": "The dividend will irse to 64 cents a share, payabe in two instalments."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 1890,
+    "end": 1961,
+    "page": 3
+   }
+  },
+  {
+   "id": "report-pdf/two-typos/2",
+   "doc": "report-pdf",
+   "kind": "two-typos",
+   "target": {
+    "type": "quote",
+    "quote": "The network now covres 92 percent of the population wthin a four-hour drive."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 443,
+    "end": 520,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/punctuation/1",
+   "doc": "report-pdf",
+   "kind": "punctuation",
+   "target": {
+    "type": "quote",
+    "quote": "percent; the highest level since the company was founded in 1998."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 262,
+    "end": 327,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/punctuation/2",
+   "doc": "report-pdf",
+   "kind": "punctuation",
+   "target": {
+    "type": "quote",
+    "quote": "Cost of sales rose more slowly than revenue; as fuel prices eased in the second half and the new routing software cut empty miles by roughly a fifth."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 723,
+    "end": 871,
+    "page": 2
+   }
+  },
+  {
+   "id": "report-pdf/ligature/1",
+   "doc": "report-pdf",
+   "kind": "ligature",
+   "target": {
+    "type": "quote",
+    "quote": "No major reﬁnancing falls due before 2028."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 1344,
+    "end": 1386,
+    "page": 2
+   }
+  },
+  {
+   "id": "report-pdf/ligature/2",
+   "doc": "report-pdf",
+   "kind": "ligature",
+   "target": {
+    "type": "quote",
+    "quote": "Cost of sales rose more slowly than revenue, as fuel prices eased in the second half and the new routing software cut empty miles by roughly a ﬁfth."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 723,
+    "end": 871,
+    "page": 2
+   }
+  },
+  {
+   "id": "report-pdf/lower-case/1",
+   "doc": "report-pdf",
+   "kind": "lower-case",
+   "target": {
+    "type": "quote",
+    "quote": "revenue grew by 12 percent in the fourth quarter alone, which gives the plan a strong starting point."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 1788,
+    "end": 1889,
+    "page": 3
+   }
+  },
+  {
+   "id": "report-pdf/lower-case/2",
+   "doc": "report-pdf",
+   "kind": "lower-case",
+   "target": {
+    "type": "quote",
+    "quote": "we opened 14 new distribution centres and retired 6 older sites that could no longer be modernised economically."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 328,
+    "end": 442,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/trailing-ellipsis/1",
+   "doc": "report-pdf",
+   "kind": "trailing-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "demand for same-day delivery in…"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 170,
+    "end": 201,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/trailing-ellipsis/2",
+   "doc": "report-pdf",
+   "kind": "trailing-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "Voluntary turnover fell to 11 percent, and 68 percent of warehouse staff took part in the…"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 555,
+    "end": 644,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/leading-ellipsis/1",
+   "doc": "report-pdf",
+   "kind": "leading-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "...of the population within a four-hour drive."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 477,
+    "end": 520,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/leading-ellipsis/2",
+   "doc": "report-pdf",
+   "kind": "leading-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "...the next three years, subject to the availability of charging capacity at each depot."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 1114,
+    "end": 1199,
+    "page": 2
+   }
+  },
+  {
+   "id": "report-pdf/middle-ellipsis/1",
+   "doc": "report-pdf",
+   "kind": "middle-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "Cost of sales rose more slowly than revenue, as fuel … routing software cut empty miles by roughly a fifth."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 723,
+    "end": 871,
+    "page": 2
+   }
+  },
+  {
+   "id": "report-pdf/middle-ellipsis/2",
+   "doc": "report-pdf",
+   "kind": "middle-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "A prolonged cyber incident affecting the routing platform … company tested its recovery plan twice during the year."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 1523,
+    "end": 1688,
+    "page": 3
+   }
+  },
+  {
+   "id": "report-pdf/wrapped-in-quotes/1",
+   "doc": "report-pdf",
+   "kind": "wrapped-in-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "\"No major refinancing falls due before 2028.\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 1344,
+    "end": 1386,
+    "page": 2
+   }
+  },
+  {
+   "id": "report-pdf/wrapped-in-quotes/2",
+   "doc": "report-pdf",
+   "kind": "wrapped-in-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "\"The dividend will rise to 64 cents a share, payable in two instalments.\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 1890,
+    "end": 1961,
+    "page": 3
+   }
+  },
+  {
+   "id": "report-pdf/truncated-mid-word/1",
+   "doc": "report-pdf",
+   "kind": "truncated-mid-word",
+   "target": {
+    "type": "quote",
+    "quote": "For 2026, management expects revenue growth of 8 to 10 percent and a modest im"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 1689,
+    "end": 1767,
+    "page": 3
+   }
+  },
+  {
+   "id": "report-pdf/truncated-mid-word/2",
+   "doc": "report-pdf",
+   "kind": "truncated-mid-word",
+   "target": {
+    "type": "quote",
+    "quote": "percent, the highest level since the company was fou"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 262,
+    "end": 314,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/changed-number/1",
+   "doc": "report-pdf",
+   "kind": "changed-number",
+   "target": {
+    "type": "quote",
+    "quote": "No major refinancing falls due before 3028."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 1344,
+    "end": 1386,
+    "page": 2
+   }
+  },
+  {
+   "id": "report-pdf/changed-number/2",
+   "doc": "report-pdf",
+   "kind": "changed-number",
+   "target": {
+    "type": "quote",
+    "quote": "The dividend will rise to 74 cents a share, payable in two instalments."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 1890,
+    "end": 1961,
+    "page": 3
+   }
+  },
+  {
+   "id": "report-pdf/light-paraphrase/1",
+   "doc": "report-pdf",
+   "kind": "light-paraphrase",
+   "target": {
+    "type": "quote",
+    "quote": "For 2026, management anticipates revenue growth of 8 to 10 percent and a modest improvement in margin."
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 1689,
+    "end": 1787,
+    "page": 3
+   }
+  },
+  {
+   "id": "report-pdf/light-paraphrase/2",
+   "doc": "report-pdf",
+   "kind": "light-paraphrase",
+   "target": {
+    "type": "quote",
+    "quote": "percent, the greatest level since the company was founded in 1998."
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 262,
+    "end": 327,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/dropped-word/1",
+   "doc": "report-pdf",
+   "kind": "dropped-word",
+   "target": {
+    "type": "quote",
+    "quote": "Voluntary turnover fell to 11 percent, and 68 percent warehouse staff took part in the new certification programme for forklift and conveyor safety."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 555,
+    "end": 705,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/dropped-word/2",
+   "doc": "report-pdf",
+   "kind": "dropped-word",
+   "target": {
+    "type": "quote",
+    "quote": "The principal risks remain labour availability, costs and the pace of regulatory change for zero-emission zones."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 1405,
+    "end": 1522,
+    "page": 3
+   }
+  },
+  {
+   "id": "report-pdf/swapped-words/1",
+   "doc": "report-pdf",
+   "kind": "swapped-words",
+   "target": {
+    "type": "quote",
+    "quote": "The board approved a further $250 million for electric vans over the next three years, to subject the availability of charging capacity at each depot."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 1049,
+    "end": 1199,
+    "page": 2
+   }
+  },
+  {
+   "id": "report-pdf/swapped-words/2",
+   "doc": "report-pdf",
+   "kind": "swapped-words",
+   "target": {
+    "type": "quote",
+    "quote": "Revenue grew by 12 percent in the fourth quarter alone, gives which the plan a strong starting point."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 1788,
+    "end": 1889,
+    "page": 3
+   }
+  },
+  {
+   "id": "report-pdf/number-format/1",
+   "doc": "report-pdf",
+   "kind": "number-format",
+   "target": {
+    "type": "quote",
+    "quote": "Voluntary turnover fell to 11%, and 68 percent of warehouse staff took part in the new certification programme for forklift and conveyor safety."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 555,
+    "end": 705,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/number-format/2",
+   "doc": "report-pdf",
+   "kind": "number-format",
+   "target": {
+    "type": "quote",
+    "quote": "The network now covers 92% of the population within a four-hour drive."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 443,
+    "end": 520,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/three-typos/1",
+   "doc": "report-pdf",
+   "kind": "three-typos",
+   "target": {
+    "type": "quote",
+    "quote": "The dividend wxll rise to 64 cents a xhare, payable in txo instalments."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 1890,
+    "end": 1961,
+    "page": 3
+   }
+  },
+  {
+   "id": "report-pdf/three-typos/2",
+   "doc": "report-pdf",
+   "kind": "three-typos",
+   "target": {
+    "type": "quote",
+    "quote": "The network now xovers 92 percent of txe population within a xour-hour drive."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 443,
+    "end": 520,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/wrong-page/1",
+   "doc": "report-pdf",
+   "kind": "wrong-page",
+   "target": {
+    "type": "quote",
+    "quote": "percent, the highest level since the company was founded in 1998.",
+    "page": 2
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 262,
+    "end": 327,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/wrong-page/2",
+   "doc": "report-pdf",
+   "kind": "wrong-page",
+   "target": {
+    "type": "quote",
+    "quote": "Cost of sales rose more slowly than revenue, as fuel prices eased in the second half and the new routing software cut empty miles by roughly a fifth.",
+    "page": 3
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 723,
+    "end": 871,
+    "page": 2
+   }
+  },
+  {
+   "id": "report-pdf/page-hint/1",
+   "doc": "report-pdf",
+   "kind": "page-hint",
+   "target": {
+    "type": "quote",
+    "quote": "Our employees made this possible.",
+    "page": 1
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 521,
+    "end": 554,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/page-hint/2",
+   "doc": "report-pdf",
+   "kind": "page-hint",
+   "target": {
+    "type": "quote",
+    "quote": "No major refinancing falls due before 2028.",
+    "page": 2
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 1344,
+    "end": 1386,
+    "page": 2
+   }
+  },
+  {
+   "id": "report-pdf/chars-shifted/1",
+   "doc": "report-pdf",
+   "kind": "chars-shifted",
+   "target": {
+    "type": "chars",
+    "start": 939,
+    "end": 1051,
+    "quote": "Capital expenditure reached $310 million, of which $190 million went to automation in the central hub at Dayton."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 936,
+    "end": 1048,
+    "page": 2
+   }
+  },
+  {
+   "id": "report-pdf/chars-shifted/2",
+   "doc": "report-pdf",
+   "kind": "chars-shifted",
+   "target": {
+    "type": "chars",
+    "start": 1692,
+    "end": 1790,
+    "quote": "For 2026, management expects revenue growth of 8 to 10 percent and a modest improvement in margin."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 1689,
+    "end": 1787,
+    "page": 3
+   }
+  },
+  {
+   "id": "report-pdf/chars-exact/1",
+   "doc": "report-pdf",
+   "kind": "chars-exact",
+   "target": {
+    "type": "chars",
+    "start": 1405,
+    "end": 1522,
+    "quote": "The principal risks remain labour availability, fuel costs and the pace of regulatory change for zero-emission zones."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 1405,
+    "end": 1522,
+    "page": 3
+   }
+  },
+  {
+   "id": "report-pdf/chars-exact/2",
+   "doc": "report-pdf",
+   "kind": "chars-exact",
+   "target": {
+    "type": "chars",
+    "start": 41,
+    "end": 108,
+    "quote": "Letter from the chief executive This was a year of steady progress."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 41,
+    "end": 108,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/chars-typo/1",
+   "doc": "report-pdf",
+   "kind": "chars-typo",
+   "target": {
+    "type": "chars",
+    "start": 1788,
+    "end": 1889,
+    "quote": "Revenue grew by 12 percent in the fourth quarter aoone, which gives the plan a strong starting point."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 1788,
+    "end": 1889,
+    "page": 3
+   }
+  },
+  {
+   "id": "report-pdf/chars-typo/2",
+   "doc": "report-pdf",
+   "kind": "chars-typo",
+   "target": {
+    "type": "chars",
+    "start": 328,
+    "end": 442,
+    "quote": "We opened 14 new distribution centres and retired 6 older oites that could no longer be modernised economically."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 328,
+    "end": 442,
+    "page": 1
+   }
+  },
+  {
+   "id": "report-pdf/merged/1",
+   "doc": "report-pdf",
+   "kind": "merged",
+   "target": {
+    "type": "quote",
+    "quote": "Letter from the chief executive This was a year of steady progress. The dividend will rise to 64 cents a share, payable in two instalments."
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 41,
+    "end": 108,
+    "alt": [
+     1890,
+     1961
+    ]
+   }
+  },
+  {
+   "id": "report-pdf/merged/2",
+   "doc": "report-pdf",
+   "kind": "merged",
+   "target": {
+    "type": "quote",
+    "quote": "demand for same-day delivery in our three largest markets. Revenue grew by 12 percent in the fourth quarter alone, which gives the plan a strong starting point."
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 170,
+    "end": 228,
+    "alt": [
+     1788,
+     1889
+    ]
+   }
+  },
+  {
+   "id": "report-pdf/absent/1",
+   "doc": "report-pdf",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "Revenue fell by 3 percent as demand for same-day delivery weakened in every market."
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "report-pdf/absent/2",
+   "doc": "report-pdf",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "The company plans to sell its European operations by the end of 2026."
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "report-pdf/absent/3",
+   "doc": "report-pdf",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "The board approved a share buyback of $500 million over two years."
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "report-pdf/absent/4",
+   "doc": "report-pdf",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "Operating margin was the lowest since the company was founded."
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "report-pdf/absent/5",
+   "doc": "report-pdf",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "Sales grew by twelve per cent thanks to booming next-day orders in key regions."
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "policy-docx/exact/1",
+   "doc": "policy-docx",
+   "kind": "exact",
+   "target": {
+    "type": "quote",
+    "quote": "This policy sets out how employees may work away from the office while keeping customer data safe and teams connected."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 30,
+    "end": 148,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/exact/2",
+   "doc": "policy-docx",
+   "kind": "exact",
+   "target": {
+    "type": "quote",
+    "quote": "Confidential documents must never be printed at home."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 599,
+    "end": 652,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/whitespace/1",
+   "doc": "policy-docx",
+   "kind": "whitespace",
+   "target": {
+    "type": "quote",
+    "quote": "  The company provides a laptop,\n\t a   monitor and a headset. "
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 414,
+    "end": 469,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/whitespace/2",
+   "doc": "policy-docx",
+   "kind": "whitespace",
+   "target": {
+    "type": "quote",
+    "quote": "  Outside core hours, colleagues should not\n\t expect   an immediate reply to messages. "
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 848,
+    "end": 928,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/missing-space/1",
+   "doc": "policy-docx",
+   "kind": "missing-space",
+   "target": {
+    "type": "quote",
+    "quote": "Human Resources will review thispolicy every twelve months, or sooner if the law changes."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 939,
+    "end": 1029,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/missing-space/2",
+   "doc": "policy-docx",
+   "kind": "missing-space",
+   "target": {
+    "type": "quote",
+    "quote": "The company providesa laptop, a monitor and a headset."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 414,
+    "end": 469,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/typo/1",
+   "doc": "policy-docx",
+   "kind": "typo",
+   "target": {
+    "type": "quote",
+    "quote": "Any employee who has completed their peobation period may request up to three remote days a week."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 164,
+    "end": 261,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/typo/2",
+   "doc": "policy-docx",
+   "kind": "typo",
+   "target": {
+    "type": "quote",
+    "quote": "Screens must lock after five minutes of inaceivity, and public Wi‑Fi may only be used through the company’s VPN."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 653,
+    "end": 765,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/two-typos/1",
+   "doc": "policy-docx",
+   "kind": "two-typos",
+   "target": {
+    "type": "quote",
+    "quote": "Employees are responsible for a “asfe and quiet” workspace and a reliable internet onnection of at least 20 Mbit/s."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 470,
+    "end": 586,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/two-typos/2",
+   "doc": "policy-docx",
+   "kind": "two-typos",
+   "target": {
+    "type": "quote",
+    "quote": "Human Resources will rveiew this policy every twelve months, or ooner if the law changes."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 939,
+    "end": 1029,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/punctuation/1",
+   "doc": "policy-docx",
+   "kind": "punctuation",
+   "target": {
+    "type": "quote",
+    "quote": "Core hours are 10:00 to 15:00 in the employee’s local time zone!"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 783,
+    "end": 847,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/punctuation/2",
+   "doc": "policy-docx",
+   "kind": "punctuation",
+   "target": {
+    "type": "quote",
+    "quote": "Any employee who has completed their probation period may request up to three remote days a week!"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 164,
+    "end": 261,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/typographic-quotes/1",
+   "doc": "policy-docx",
+   "kind": "typographic-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "Employees are responsible for a \"safe and quiet\" workspace and a reliable internet connection of at least 20 Mbit/s."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 470,
+    "end": 586,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/typographic-quotes/2",
+   "doc": "policy-docx",
+   "kind": "typographic-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "Managers should approve a request unless the role requires daily presence on site - for example, reception, facilities or laboratory work."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 262,
+    "end": 400,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/dashes/1",
+   "doc": "policy-docx",
+   "kind": "dashes",
+   "target": {
+    "type": "quote",
+    "quote": "Managers should approve a request unless the role requires daily presence on site -- for example, reception, facilities or laboratory work."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 262,
+    "end": 400,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/ligature/1",
+   "doc": "policy-docx",
+   "kind": "ligature",
+   "target": {
+    "type": "quote",
+    "quote": "Conﬁdential documents must never be printed at home."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 599,
+    "end": 652,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/ligature/2",
+   "doc": "policy-docx",
+   "kind": "ligature",
+   "target": {
+    "type": "quote",
+    "quote": "Screens must lock after ﬁve minutes of inactivity, and public Wi‑Fi may only be used through the company’s VPN."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 653,
+    "end": 765,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/lower-case/1",
+   "doc": "policy-docx",
+   "kind": "lower-case",
+   "target": {
+    "type": "quote",
+    "quote": "outside core hours, colleagues should not expect an immediate reply to messages."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 848,
+    "end": 928,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/lower-case/2",
+   "doc": "policy-docx",
+   "kind": "lower-case",
+   "target": {
+    "type": "quote",
+    "quote": "managers should approve a request unless the role requires daily presence on site — for example, reception, facilities or laboratory work."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 262,
+    "end": 400,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/trailing-ellipsis/1",
+   "doc": "policy-docx",
+   "kind": "trailing-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "This policy sets out how employees may work away from the office while…"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 30,
+    "end": 100,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/trailing-ellipsis/2",
+   "doc": "policy-docx",
+   "kind": "trailing-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "Confidential documents must…"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 599,
+    "end": 626,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/leading-ellipsis/1",
+   "doc": "policy-docx",
+   "kind": "leading-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "...laptop, a monitor and a headset."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 437,
+    "end": 469,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/leading-ellipsis/2",
+   "doc": "policy-docx",
+   "kind": "leading-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "...not expect an immediate reply to messages."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 886,
+    "end": 928,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/middle-ellipsis/1",
+   "doc": "policy-docx",
+   "kind": "middle-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "Screens must lock after five minutes of … only be used through the company’s VPN."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 653,
+    "end": 765,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/middle-ellipsis/2",
+   "doc": "policy-docx",
+   "kind": "middle-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "This policy sets out how employees may … customer data safe and teams connected."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 30,
+    "end": 148,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/wrapped-in-quotes/1",
+   "doc": "policy-docx",
+   "kind": "wrapped-in-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "\"Human Resources will review this policy every twelve months, or sooner if the law changes.\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 939,
+    "end": 1029,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/wrapped-in-quotes/2",
+   "doc": "policy-docx",
+   "kind": "wrapped-in-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "\"The company provides a laptop, a monitor and a headset.\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 414,
+    "end": 469,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/truncated-mid-word/1",
+   "doc": "policy-docx",
+   "kind": "truncated-mid-word",
+   "target": {
+    "type": "quote",
+    "quote": "Any employee who has completed their probation period may request up to three"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 164,
+    "end": 241,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/truncated-mid-word/2",
+   "doc": "policy-docx",
+   "kind": "truncated-mid-word",
+   "target": {
+    "type": "quote",
+    "quote": "Screens must lock after five minutes of inactivity, and public Wi‑Fi may only be used thr"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 653,
+    "end": 742,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/changed-number/1",
+   "doc": "policy-docx",
+   "kind": "changed-number",
+   "target": {
+    "type": "quote",
+    "quote": "Employees are responsible for a “safe and quiet” workspace and a reliable internet connection of at least 30 Mbit/s."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 470,
+    "end": 586,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/changed-number/2",
+   "doc": "policy-docx",
+   "kind": "changed-number",
+   "target": {
+    "type": "quote",
+    "quote": "Core hours are 20:00 to 15:00 in the employee’s local time zone."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 783,
+    "end": 847,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/light-paraphrase/1",
+   "doc": "policy-docx",
+   "kind": "light-paraphrase",
+   "target": {
+    "type": "quote",
+    "quote": "Any employee who has completed their probation period may ask for up to three remote days a week."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 164,
+    "end": 261,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/light-paraphrase/2",
+   "doc": "policy-docx",
+   "kind": "light-paraphrase",
+   "target": {
+    "type": "quote",
+    "quote": "Screens should lock after five minutes of inactivity, and public Wi‑Fi may only be used through the company’s VPN."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 653,
+    "end": 765,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/dropped-word/1",
+   "doc": "policy-docx",
+   "kind": "dropped-word",
+   "target": {
+    "type": "quote",
+    "quote": "Questions should be sent to people team rather than to line managers."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 1030,
+    "end": 1103,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/dropped-word/2",
+   "doc": "policy-docx",
+   "kind": "dropped-word",
+   "target": {
+    "type": "quote",
+    "quote": "Employees are responsible for a “safe and quiet” workspace a reliable internet connection of at least 20 Mbit/s."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 470,
+    "end": 586,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/swapped-words/1",
+   "doc": "policy-docx",
+   "kind": "swapped-words",
+   "target": {
+    "type": "quote",
+    "quote": "Managers should approve a request unless the role requires daily presence site on — for example, reception, facilities or laboratory work."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 262,
+    "end": 400,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/swapped-words/2",
+   "doc": "policy-docx",
+   "kind": "swapped-words",
+   "target": {
+    "type": "quote",
+    "quote": "Core hours are 10:00 to 15:00 in the employee’s time local zone."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 783,
+    "end": 847,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/number-format/1",
+   "doc": "policy-docx",
+   "kind": "number-format",
+   "target": {
+    "type": "quote",
+    "quote": "Core hours are 10 o’clock to 15:00 in the employee’s local time zone."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 783,
+    "end": 847,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/three-typos/1",
+   "doc": "policy-docx",
+   "kind": "three-typos",
+   "target": {
+    "type": "quote",
+    "quote": "Outside core houxs, colleagues should not xxpect an immediate rexly to messages."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 848,
+    "end": 928,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/three-typos/2",
+   "doc": "policy-docx",
+   "kind": "three-typos",
+   "target": {
+    "type": "quote",
+    "quote": "Managers should approve a rxquest unless the role requires daily presxnce on site — for example, reception, faxilities or laboratory work."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 262,
+    "end": 400,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/page-hint/1",
+   "doc": "policy-docx",
+   "kind": "page-hint",
+   "target": {
+    "type": "quote",
+    "quote": "The company provides a laptop, a monitor and a headset.",
+    "page": 1
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 414,
+    "end": 469,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/page-hint/2",
+   "doc": "policy-docx",
+   "kind": "page-hint",
+   "target": {
+    "type": "quote",
+    "quote": "Outside core hours, colleagues should not expect an immediate reply to messages.",
+    "page": 1
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 848,
+    "end": 928,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/chars-shifted/1",
+   "doc": "policy-docx",
+   "kind": "chars-shifted",
+   "target": {
+    "type": "chars",
+    "start": 656,
+    "end": 768,
+    "quote": "Screens must lock after five minutes of inactivity, and public Wi‑Fi may only be used through the company’s VPN."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 653,
+    "end": 765,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/chars-shifted/2",
+   "doc": "policy-docx",
+   "kind": "chars-shifted",
+   "target": {
+    "type": "chars",
+    "start": 33,
+    "end": 151,
+    "quote": "This policy sets out how employees may work away from the office while keeping customer data safe and teams connected."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 30,
+    "end": 148,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/chars-exact/1",
+   "doc": "policy-docx",
+   "kind": "chars-exact",
+   "target": {
+    "type": "chars",
+    "start": 939,
+    "end": 1029,
+    "quote": "Human Resources will review this policy every twelve months, or sooner if the law changes."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 939,
+    "end": 1029,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/chars-exact/2",
+   "doc": "policy-docx",
+   "kind": "chars-exact",
+   "target": {
+    "type": "chars",
+    "start": 414,
+    "end": 469,
+    "quote": "The company provides a laptop, a monitor and a headset."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 414,
+    "end": 469,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/chars-typo/1",
+   "doc": "policy-docx",
+   "kind": "chars-typo",
+   "target": {
+    "type": "chars",
+    "start": 164,
+    "end": 261,
+    "quote": "Any employee who has completed their probation poriod may request up to three remote days a week."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 164,
+    "end": 261,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/chars-typo/2",
+   "doc": "policy-docx",
+   "kind": "chars-typo",
+   "target": {
+    "type": "chars",
+    "start": 653,
+    "end": 765,
+    "quote": "Screens must lock after five minutes of inactivity, and oublic Wi‑Fi may only be used through the company’s VPN."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 653,
+    "end": 765,
+    "page": 1
+   }
+  },
+  {
+   "id": "policy-docx/merged/1",
+   "doc": "policy-docx",
+   "kind": "merged",
+   "target": {
+    "type": "quote",
+    "quote": "This policy sets out how employees may work away from the office while keeping customer data safe and teams connected. Questions should be sent to the people team rather than to line managers."
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 30,
+    "end": 148,
+    "alt": [
+     1030,
+     1103
+    ]
+   }
+  },
+  {
+   "id": "policy-docx/merged/2",
+   "doc": "policy-docx",
+   "kind": "merged",
+   "target": {
+    "type": "quote",
+    "quote": "Any employee who has completed their probation period may request up to three remote days a week. Human Resources will review this policy every twelve months, or sooner if the law changes."
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 164,
+    "end": 261,
+    "alt": [
+     939,
+     1029
+    ]
+   }
+  },
+  {
+   "id": "policy-docx/absent/1",
+   "doc": "policy-docx",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "Employees may work remotely five days a week without approval."
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "policy-docx/absent/2",
+   "doc": "policy-docx",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "The company reimburses home internet costs up to 50 euros a month."
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "policy-docx/absent/3",
+   "doc": "policy-docx",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "Staff who have finished probation can ask to work from home on up to three days weekly."
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "policy-docx/absent/4",
+   "doc": "policy-docx",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "Personal devices may be used for confidential work if they run antivirus software."
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "billing-py/exact/1",
+   "doc": "billing-py",
+   "kind": "exact",
+   "target": {
+    "type": "quote",
+    "quote": "\"\"\"Billing helpers: invoices, taxes and late fees.\"\"\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 0,
+    "end": 53,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/exact/2",
+   "doc": "billing-py",
+   "kind": "exact",
+   "target": {
+    "type": "quote",
+    "quote": "class Invoice:"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 243,
+    "end": 257,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/whitespace/1",
+   "doc": "billing-py",
+   "kind": "whitespace",
+   "target": {
+    "type": "quote",
+    "quote": "  LATE_FEE_RATE = Decimal(\"0.015\")\n\t #   1.5% per month, capped below "
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 132,
+    "end": 196,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/whitespace/2",
+   "doc": "billing-py",
+   "kind": "whitespace",
+   "target": {
+    "type": "quote",
+    "quote": "  def late_fee(self)\n\t ->   Decimal: "
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 325,
+    "end": 355,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/missing-space/1",
+   "doc": "billing-py",
+   "kind": "missing-space",
+   "target": {
+    "type": "quote",
+    "quote": "\"\"\"The fee owed for paying late:1.5% of the amount for each started month, at most 250.\"\"\""
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 364,
+    "end": 455,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/missing-space/2",
+   "doc": "billing-py",
+   "kind": "missing-space",
+   "target": {
+    "type": "quote",
+    "quote": "return min(fee, MAX_LATE_FEE).quantize(Decimal(\"0.01\"),rounding=ROUND_HALF_UP)"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 633,
+    "end": 712,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/typo/1",
+   "doc": "billing-py",
+   "kind": "typo",
+   "target": {
+    "type": "quote",
+    "quote": "months = (self.eays_overdue + 29) // 30"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 534,
+    "end": 573,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/typo/2",
+   "doc": "billing-py",
+   "kind": "typo",
+   "target": {
+    "type": "quote",
+    "quote": "return (amount * (1 + rate)).quentize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 864,
+    "end": 942,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/two-typos/1",
+   "doc": "billing-py",
+   "kind": "two-typos",
+   "target": {
+    "type": "quote",
+    "quote": "def total_with_atx(amount: Decimal, rate: Dcimal) -> Decimal:"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 715,
+    "end": 777,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/two-typos/2",
+   "doc": "billing-py",
+   "kind": "two-typos",
+   "target": {
+    "type": "quote",
+    "quote": "return sorted((i for i ni invoices if i.days_overdue > 0), key=ambda i: -i.days_overdue)"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 1093,
+    "end": 1182,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/punctuation/1",
+   "doc": "billing-py",
+   "kind": "punctuation",
+   "target": {
+    "type": "quote",
+    "quote": "from decimal import Decimal; ROUND_HALF_UP"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 88,
+    "end": 130,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/punctuation/2",
+   "doc": "billing-py",
+   "kind": "punctuation",
+   "target": {
+    "type": "quote",
+    "quote": "return (amount * (1 + rate)).quantize(Decimal(\"0.01\"); rounding=ROUND_HALF_UP)"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 864,
+    "end": 942,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/typographic-quotes/1",
+   "doc": "billing-py",
+   "kind": "typographic-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "“”“Billing helpers: invoices, taxes and late fees.”“”"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 0,
+    "end": 53,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/typographic-quotes/2",
+   "doc": "billing-py",
+   "kind": "typographic-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "MAX_LATE_FEE = Decimal(“250.00”)"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 197,
+    "end": 229,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/ligature/1",
+   "doc": "billing-py",
+   "kind": "ligature",
+   "target": {
+    "type": "quote",
+    "quote": "\"\"\"Add sales tax, rounding half up to the cent as the tax ofﬁce requires.\"\"\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 782,
+    "end": 859,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/ligature/2",
+   "doc": "billing-py",
+   "kind": "ligature",
+   "target": {
+    "type": "quote",
+    "quote": "# Oldest ﬁrst, so reminders go out for the longest-unpaid invoices before the rest."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 1004,
+    "end": 1088,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/lower-case/1",
+   "doc": "billing-py",
+   "kind": "lower-case",
+   "target": {
+    "type": "quote",
+    "quote": "\"\"\"the fee owed for paying late: 1.5% of the amount for each started month, at most 250.\"\"\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 364,
+    "end": 455,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/lower-case/2",
+   "doc": "billing-py",
+   "kind": "lower-case",
+   "target": {
+    "type": "quote",
+    "quote": "return min(fee, max_late_fee).quantize(decimal(\"0.01\"), rounding=round_half_up)"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 633,
+    "end": 712,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/trailing-ellipsis/1",
+   "doc": "billing-py",
+   "kind": "trailing-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "return (amount * (1 +…"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 864,
+    "end": 885,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/trailing-ellipsis/2",
+   "doc": "billing-py",
+   "kind": "trailing-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "from dataclasses…"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 54,
+    "end": 70,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/leading-ellipsis/1",
+   "doc": "billing-py",
+   "kind": "leading-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "...Decimal, rate: Decimal) -> Decimal:"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 742,
+    "end": 777,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/leading-ellipsis/2",
+   "doc": "billing-py",
+   "kind": "leading-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "...i.days_overdue > 0), key=lambda i: -i.days_overdue)"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 1131,
+    "end": 1182,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/middle-ellipsis/1",
+   "doc": "billing-py",
+   "kind": "middle-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "return (amount * (1 + … rounding=ROUND_HALF_UP)"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 864,
+    "end": 942,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/middle-ellipsis/2",
+   "doc": "billing-py",
+   "kind": "middle-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "\"\"\"Add sales tax, rounding … tax office requires.\"\"\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 782,
+    "end": 859,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/wrapped-in-quotes/1",
+   "doc": "billing-py",
+   "kind": "wrapped-in-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "\"\"\"\"Billing helpers: invoices, taxes and late fees.\"\"\"\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 0,
+    "end": 53,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/wrapped-in-quotes/2",
+   "doc": "billing-py",
+   "kind": "wrapped-in-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "\"class Invoice:\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 243,
+    "end": 257,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/truncated-mid-word/1",
+   "doc": "billing-py",
+   "kind": "truncated-mid-word",
+   "target": {
+    "type": "quote",
+    "quote": "LATE_FEE_RATE = Decimal(\"0.015\") # 1.5% per month,"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 132,
+    "end": 183,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/truncated-mid-word/2",
+   "doc": "billing-py",
+   "kind": "truncated-mid-word",
+   "target": {
+    "type": "quote",
+    "quote": "fee = self.amount * LATE_FEE_RATE"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 582,
+    "end": 615,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/changed-number/1",
+   "doc": "billing-py",
+   "kind": "changed-number",
+   "target": {
+    "type": "quote",
+    "quote": "return Decimal(\"1.00\")"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 503,
+    "end": 525,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/changed-number/2",
+   "doc": "billing-py",
+   "kind": "changed-number",
+   "target": {
+    "type": "quote",
+    "quote": "if self.days_overdue <= 1:"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 464,
+    "end": 490,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/light-paraphrase/1",
+   "doc": "billing-py",
+   "kind": "light-paraphrase",
+   "target": {
+    "type": "quote",
+    "quote": "\"\"\"The fee owed for paying late: 1.5% of the amount for each begun month, at most 250.\"\"\""
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 364,
+    "end": 455,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/light-paraphrase/2",
+   "doc": "billing-py",
+   "kind": "light-paraphrase",
+   "target": {
+    "type": "quote",
+    "quote": "# Oldest initially, so reminders go out for the longest-unpaid invoices before the rest."
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 1004,
+    "end": 1088,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/dropped-word/1",
+   "doc": "billing-py",
+   "kind": "dropped-word",
+   "target": {
+    "type": "quote",
+    "quote": "\"\"\"Add sales tax, rounding half to the cent as the tax office requires.\"\"\""
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 782,
+    "end": 859,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/dropped-word/2",
+   "doc": "billing-py",
+   "kind": "dropped-word",
+   "target": {
+    "type": "quote",
+    "quote": "return sorted((i for i in invoices i.days_overdue > 0), key=lambda i: -i.days_overdue)"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 1093,
+    "end": 1182,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/swapped-words/1",
+   "doc": "billing-py",
+   "kind": "swapped-words",
+   "target": {
+    "type": "quote",
+    "quote": "\"\"\"The fee owed for paying late: 1.5% of the for amount each started month, at most 250.\"\"\""
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 364,
+    "end": 455,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/swapped-words/2",
+   "doc": "billing-py",
+   "kind": "swapped-words",
+   "target": {
+    "type": "quote",
+    "quote": "# Oldest first, so reminders go out for the longest-unpaid before invoices the rest."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 1004,
+    "end": 1088,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/three-typos/1",
+   "doc": "billing-py",
+   "kind": "three-typos",
+   "target": {
+    "type": "quote",
+    "quote": "\"\"\"Billing xelpers: invoicxs, taxes and laxe fees.\"\"\""
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 0,
+    "end": 53,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/three-typos/2",
+   "doc": "billing-py",
+   "kind": "three-typos",
+   "target": {
+    "type": "quote",
+    "quote": "def total_wixh_tax(amount: Decixal, rate: Decimal) -> xecimal:"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 715,
+    "end": 777,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/page-hint/1",
+   "doc": "billing-py",
+   "kind": "page-hint",
+   "target": {
+    "type": "quote",
+    "quote": "amount: Decimal",
+    "page": 1
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 278,
+    "end": 293,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/page-hint/2",
+   "doc": "billing-py",
+   "kind": "page-hint",
+   "target": {
+    "type": "quote",
+    "quote": "return Decimal(\"0.00\")",
+    "page": 1
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 503,
+    "end": 525,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/chars-shifted/1",
+   "doc": "billing-py",
+   "kind": "chars-shifted",
+   "target": {
+    "type": "chars",
+    "start": 367,
+    "end": 458,
+    "quote": "\"\"\"The fee owed for paying late: 1.5% of the amount for each started month, at most 250.\"\"\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 364,
+    "end": 455,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/chars-shifted/2",
+   "doc": "billing-py",
+   "kind": "chars-shifted",
+   "target": {
+    "type": "chars",
+    "start": 636,
+    "end": 715,
+    "quote": "return min(fee, MAX_LATE_FEE).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 633,
+    "end": 712,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/chars-exact/1",
+   "doc": "billing-py",
+   "kind": "chars-exact",
+   "target": {
+    "type": "chars",
+    "start": 534,
+    "end": 573,
+    "quote": "months = (self.days_overdue + 29) // 30"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 534,
+    "end": 573,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/chars-exact/2",
+   "doc": "billing-py",
+   "kind": "chars-exact",
+   "target": {
+    "type": "chars",
+    "start": 864,
+    "end": 942,
+    "quote": "return (amount * (1 + rate)).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 864,
+    "end": 942,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/chars-typo/1",
+   "doc": "billing-py",
+   "kind": "chars-typo",
+   "target": {
+    "type": "chars",
+    "start": 715,
+    "end": 777,
+    "quote": "def total_with_tax(amount: Decioal, rate: Decimal) -> Decimal:"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 715,
+    "end": 777,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/chars-typo/2",
+   "doc": "billing-py",
+   "kind": "chars-typo",
+   "target": {
+    "type": "chars",
+    "start": 1093,
+    "end": 1182,
+    "quote": "return sorted((i for i in invoices if i.days_averdue > 0), key=lambda i: -i.days_overdue)"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 1093,
+    "end": 1182,
+    "page": 1
+   }
+  },
+  {
+   "id": "billing-py/merged/1",
+   "doc": "billing-py",
+   "kind": "merged",
+   "target": {
+    "type": "quote",
+    "quote": "\"\"\"Billing helpers: invoices, taxes and late fees.\"\"\" return sorted((i for i in invoices if i.days_overdue > 0), key=lambda i: -i.days_overdue)"
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 0,
+    "end": 53,
+    "alt": [
+     1093,
+     1182
+    ]
+   }
+  },
+  {
+   "id": "billing-py/merged/2",
+   "doc": "billing-py",
+   "kind": "merged",
+   "target": {
+    "type": "quote",
+    "quote": "from dataclasses import dataclass # Oldest first, so reminders go out for the longest-unpaid invoices before the rest."
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 54,
+    "end": 87,
+    "alt": [
+     1004,
+     1088
+    ]
+   }
+  },
+  {
+   "id": "billing-py/absent/1",
+   "doc": "billing-py",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "LATE_FEE_RATE = Decimal(\"0.05\")  # 5% per week"
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "billing-py/absent/2",
+   "doc": "billing-py",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "def refund(invoice: Invoice) -> Decimal:"
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "billing-py/absent/3",
+   "doc": "billing-py",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "raise ValueError(\"invoice already paid\")"
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "orders-json/exact/1",
+   "doc": "orders-json",
+   "kind": "exact",
+   "target": {
+    "type": "quote",
+    "quote": "\"store\": \"Harbour Street Books\","
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 2,
+    "end": 34,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/exact/2",
+   "doc": "orders-json",
+   "kind": "exact",
+   "target": {
+    "type": "quote",
+    "quote": "\"quantity\": 2,"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 155,
+    "end": 169,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/whitespace/1",
+   "doc": "orders-json",
+   "kind": "whitespace",
+   "target": {
+    "type": "quote",
+    "quote": "  \"customer\": \"Mira\n\t Okafor\", "
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 84,
+    "end": 110,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/whitespace/2",
+   "doc": "orders-json",
+   "kind": "whitespace",
+   "target": {
+    "type": "quote",
+    "quote": "  \"quantity\":\n\t 3, "
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 457,
+    "end": 471,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/missing-space/1",
+   "doc": "orders-json",
+   "kind": "missing-space",
+   "target": {
+    "type": "quote",
+    "quote": "\"note\": \"Leave the parcelwith the neighbour at number 14 if nobody answers.\""
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 279,
+    "end": 356,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/missing-space/2",
+   "doc": "orders-json",
+   "kind": "missing-space",
+   "target": {
+    "type": "quote",
+    "quote": "\"title\": \"Mapsof Forgotten Rivers\","
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 189,
+    "end": 225,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/typo/1",
+   "doc": "orders-json",
+   "kind": "typo",
+   "target": {
+    "type": "quote",
+    "quote": "\"title\": \"A Seort History of Tea\","
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 422,
+    "end": 456,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/typo/2",
+   "doc": "orders-json",
+   "kind": "typo",
+   "target": {
+    "type": "quote",
+    "quote": "\"returns_policy\": \"Books may be reeurned within 30 days in their original condition.\""
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 594,
+    "end": 679,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/two-typos/1",
+   "doc": "orders-json",
+   "kind": "two-typos",
+   "target": {
+    "type": "quote",
+    "quote": "\"title\": \"A hSort Histoy of Tea\","
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 422,
+    "end": 456,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/two-typos/2",
+   "doc": "orders-json",
+   "kind": "two-typos",
+   "target": {
+    "type": "quote",
+    "quote": "\"returns_policy\": \"Bokos may be returned within 30 days in heir original condition.\""
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 594,
+    "end": 679,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/punctuation/1",
+   "doc": "orders-json",
+   "kind": "punctuation",
+   "target": {
+    "type": "quote",
+    "quote": "\"store\": \"Harbour Street Books\";"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 2,
+    "end": 34,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/punctuation/2",
+   "doc": "orders-json",
+   "kind": "punctuation",
+   "target": {
+    "type": "quote",
+    "quote": "\"quantity\": 2;"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 155,
+    "end": 169,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/typographic-quotes/1",
+   "doc": "orders-json",
+   "kind": "typographic-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "“customer”: “Mira Okafor”,"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 84,
+    "end": 110,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/typographic-quotes/2",
+   "doc": "orders-json",
+   "kind": "typographic-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "“status”: “shipped”,"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 258,
+    "end": 278,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/lower-case/1",
+   "doc": "orders-json",
+   "kind": "lower-case",
+   "target": {
+    "type": "quote",
+    "quote": "\"title\": \"a short history of tea\","
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 422,
+    "end": 456,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/lower-case/2",
+   "doc": "orders-json",
+   "kind": "lower-case",
+   "target": {
+    "type": "quote",
+    "quote": "\"returns_policy\": \"books may be returned within 30 days in their original condition.\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 594,
+    "end": 679,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/trailing-ellipsis/1",
+   "doc": "orders-json",
+   "kind": "trailing-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "\"title\": \"A Short…"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 422,
+    "end": 439,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/trailing-ellipsis/2",
+   "doc": "orders-json",
+   "kind": "trailing-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "\"returns_policy\": \"Books may be returned within 30…"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 594,
+    "end": 644,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/leading-ellipsis/1",
+   "doc": "orders-json",
+   "kind": "leading-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "...Street Books\","
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 20,
+    "end": 34,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/leading-ellipsis/2",
+   "doc": "orders-json",
+   "kind": "leading-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "...History of Tea\","
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 440,
+    "end": 456,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/middle-ellipsis/1",
+   "doc": "orders-json",
+   "kind": "middle-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "\"returns_policy\": \"Books may … in their original condition.\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 594,
+    "end": 679,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/middle-ellipsis/2",
+   "doc": "orders-json",
+   "kind": "middle-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "\"note\": \"Leave the parcel … 14 if nobody answers.\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 279,
+    "end": 356,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/wrapped-in-quotes/1",
+   "doc": "orders-json",
+   "kind": "wrapped-in-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "\"\"title\": \"Maps of Forgotten Rivers\",\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 189,
+    "end": 225,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/wrapped-in-quotes/2",
+   "doc": "orders-json",
+   "kind": "wrapped-in-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "\"\"customer\": \"Jonas Lindqvist\",\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 378,
+    "end": 408,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/truncated-mid-word/1",
+   "doc": "orders-json",
+   "kind": "truncated-mid-word",
+   "target": {
+    "type": "quote",
+    "quote": "\"note\": \"Leave the parcel with the neighbour at number 14 if "
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 279,
+    "end": 339,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/truncated-mid-word/2",
+   "doc": "orders-json",
+   "kind": "truncated-mid-word",
+   "target": {
+    "type": "quote",
+    "quote": "\"note\": \"Customer asked for gift wrapping and a hand"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 522,
+    "end": 574,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/changed-number/1",
+   "doc": "orders-json",
+   "kind": "changed-number",
+   "target": {
+    "type": "quote",
+    "quote": "\"returns_policy\": \"Books may be returned within 40 days in their original condition.\""
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 594,
+    "end": 679,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/changed-number/2",
+   "doc": "orders-json",
+   "kind": "changed-number",
+   "target": {
+    "type": "quote",
+    "quote": "\"note\": \"Leave the parcel with the neighbour at number 24 if nobody answers.\""
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 279,
+    "end": 356,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/dropped-word/1",
+   "doc": "orders-json",
+   "kind": "dropped-word",
+   "target": {
+    "type": "quote",
+    "quote": "\"returns_policy\": \"Books may be returned 30 days in their original condition.\""
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 594,
+    "end": 679,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/dropped-word/2",
+   "doc": "orders-json",
+   "kind": "dropped-word",
+   "target": {
+    "type": "quote",
+    "quote": "\"note\": \"Leave the parcel with neighbour at number 14 if nobody answers.\""
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 279,
+    "end": 356,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/swapped-words/1",
+   "doc": "orders-json",
+   "kind": "swapped-words",
+   "target": {
+    "type": "quote",
+    "quote": "\"returns_policy\": \"Books may be returned within 30 in days their original condition.\""
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 594,
+    "end": 679,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/swapped-words/2",
+   "doc": "orders-json",
+   "kind": "swapped-words",
+   "target": {
+    "type": "quote",
+    "quote": "\"note\": \"Leave the parcel with the neighbour number at 14 if nobody answers.\""
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 279,
+    "end": 356,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/three-typos/1",
+   "doc": "orders-json",
+   "kind": "three-typos",
+   "target": {
+    "type": "quote",
+    "quote": "\"note\": \"Leave xhe parcel with the neixhbour at number 14 if xobody answers.\""
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 279,
+    "end": 356,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/three-typos/2",
+   "doc": "orders-json",
+   "kind": "three-typos",
+   "target": {
+    "type": "quote",
+    "quote": "\"title\": \"xaps of xorgotten xivers\","
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 189,
+    "end": 225,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/page-hint/1",
+   "doc": "orders-json",
+   "kind": "page-hint",
+   "target": {
+    "type": "quote",
+    "quote": "\"status\": \"awaiting payment\",",
+    "page": 1
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 492,
+    "end": 521,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/page-hint/2",
+   "doc": "orders-json",
+   "kind": "page-hint",
+   "target": {
+    "type": "quote",
+    "quote": "\"id\": \"A-1001\",",
+    "page": 1
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 68,
+    "end": 83,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/chars-shifted/1",
+   "doc": "orders-json",
+   "kind": "chars-shifted",
+   "target": {
+    "type": "chars",
+    "start": 5,
+    "end": 37,
+    "quote": "\"store\": \"Harbour Street Books\","
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 2,
+    "end": 34,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/chars-shifted/2",
+   "doc": "orders-json",
+   "kind": "chars-shifted",
+   "target": {
+    "type": "chars",
+    "start": 158,
+    "end": 172,
+    "quote": "\"quantity\": 2,"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 155,
+    "end": 169,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/chars-exact/1",
+   "doc": "orders-json",
+   "kind": "chars-exact",
+   "target": {
+    "type": "chars",
+    "start": 84,
+    "end": 110,
+    "quote": "\"customer\": \"Mira Okafor\","
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 84,
+    "end": 110,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/chars-exact/2",
+   "doc": "orders-json",
+   "kind": "chars-exact",
+   "target": {
+    "type": "chars",
+    "start": 258,
+    "end": 278,
+    "quote": "\"status\": \"shipped\","
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 258,
+    "end": 278,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/chars-typo/1",
+   "doc": "orders-json",
+   "kind": "chars-typo",
+   "target": {
+    "type": "chars",
+    "start": 189,
+    "end": 225,
+    "quote": "\"title\": \"Maps of oorgotten Rivers\","
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 189,
+    "end": 225,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/chars-typo/2",
+   "doc": "orders-json",
+   "kind": "chars-typo",
+   "target": {
+    "type": "chars",
+    "start": 378,
+    "end": 408,
+    "quote": "\"customer\": \"Jooas Lindqvist\","
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 378,
+    "end": 408,
+    "page": 1
+   }
+  },
+  {
+   "id": "orders-json/merged/1",
+   "doc": "orders-json",
+   "kind": "merged",
+   "target": {
+    "type": "quote",
+    "quote": "\"store\": \"Harbour Street Books\", \"returns_policy\": \"Books may be returned within 30 days in their original condition.\""
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 2,
+    "end": 34,
+    "alt": [
+     594,
+     679
+    ]
+   }
+  },
+  {
+   "id": "orders-json/merged/2",
+   "doc": "orders-json",
+   "kind": "merged",
+   "target": {
+    "type": "quote",
+    "quote": "\"currency\": \"EUR\", \"note\": \"Customer asked for gift wrapping and a handwritten card.\""
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 35,
+    "end": 53,
+    "alt": [
+     522,
+     588
+    ]
+   }
+  },
+  {
+   "id": "orders-json/absent/1",
+   "doc": "orders-json",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "\"status\": \"cancelled\","
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "orders-json/absent/2",
+   "doc": "orders-json",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "\"customer\": \"Anna Schmidt\","
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "orders-json/absent/3",
+   "doc": "orders-json",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "\"returns_policy\": \"No returns on sale items.\""
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "message-eml/exact/1",
+   "doc": "message-eml",
+   "kind": "exact",
+   "target": {
+    "type": "quote",
+    "quote": "Hi all, Thanks for the suggestions."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 33,
+    "end": 68,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/whitespace/1",
+   "doc": "message-eml",
+   "kind": "whitespace",
+   "target": {
+    "type": "quote",
+    "quote": "  The lodge can hold the dates\n\t of   14–16 April until Friday. "
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 370,
+    "end": 427,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/line-breaks/1",
+   "doc": "message-eml",
+   "kind": "line-breaks",
+   "target": {
+    "type": "quote",
+    "quote": "Hi all,\nThanks for the suggestions."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 33,
+    "end": 68,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/missing-space/1",
+   "doc": "message-eml",
+   "kind": "missing-space",
+   "target": {
+    "type": "quote",
+    "quote": "The lodge can hold thedates of 14–16 April until Friday."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 370,
+    "end": 427,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/typo/1",
+   "doc": "message-eml",
+   "kind": "typo",
+   "target": {
+    "type": "quote",
+    "quote": "Hi all, Thanks eor the suggestions."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 33,
+    "end": 68,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/two-typos/1",
+   "doc": "message-eml",
+   "kind": "two-typos",
+   "target": {
+    "type": "quote",
+    "quote": "The lodge can ohld the dates of 14–16 Aril until Friday."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 370,
+    "end": 427,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/punctuation/1",
+   "doc": "message-eml",
+   "kind": "punctuation",
+   "target": {
+    "type": "quote",
+    "quote": "Hi all; Thanks for the suggestions."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 33,
+    "end": 68,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/typographic-quotes/1",
+   "doc": "message-eml",
+   "kind": "typographic-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "The lodge can hold the dates of 14-16 April until Friday."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 370,
+    "end": 427,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/dashes/1",
+   "doc": "message-eml",
+   "kind": "dashes",
+   "target": {
+    "type": "quote",
+    "quote": "The lodge can hold the dates of 14 to 16 April until Friday."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 370,
+    "end": 427,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/lower-case/1",
+   "doc": "message-eml",
+   "kind": "lower-case",
+   "target": {
+    "type": "quote",
+    "quote": "hi all, thanks for the suggestions."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 33,
+    "end": 68,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/trailing-ellipsis/1",
+   "doc": "message-eml",
+   "kind": "trailing-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "The lodge can hold the dates of…"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 370,
+    "end": 401,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/leading-ellipsis/1",
+   "doc": "message-eml",
+   "kind": "leading-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "...for the suggestions."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 48,
+    "end": 68,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/middle-ellipsis/1",
+   "doc": "message-eml",
+   "kind": "middle-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "The lodge can hold … April until Friday."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 370,
+    "end": 427,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/wrapped-in-quotes/1",
+   "doc": "message-eml",
+   "kind": "wrapped-in-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "\"Hi all, Thanks for the suggestions.\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 33,
+    "end": 68,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/truncated-mid-word/1",
+   "doc": "message-eml",
+   "kind": "truncated-mid-word",
+   "target": {
+    "type": "quote",
+    "quote": "The lodge can hold the dates of 14–16 April u"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 370,
+    "end": 415,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/changed-number/1",
+   "doc": "message-eml",
+   "kind": "changed-number",
+   "target": {
+    "type": "quote",
+    "quote": "The lodge can hold the dates of 24–16 April until Friday."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 370,
+    "end": 427,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/light-paraphrase/1",
+   "doc": "message-eml",
+   "kind": "light-paraphrase",
+   "target": {
+    "type": "quote",
+    "quote": "The other option, the Old Mill, was less expensive, but the meeting room only seats 25 and the nearest hotel is a twenty-minute walk away."
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 238,
+    "end": 369,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/dropped-word/1",
+   "doc": "message-eml",
+   "kind": "dropped-word",
+   "target": {
+    "type": "quote",
+    "quote": "Dietary requirements and accessibility needs should to Priya by the end of the month."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 520,
+    "end": 608,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/swapped-words/1",
+   "doc": "message-eml",
+   "kind": "swapped-words",
+   "target": {
+    "type": "quote",
+    "quote": "The lodge can hold the dates of 14–16 until April Friday."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 370,
+    "end": 427,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/three-typos/1",
+   "doc": "message-eml",
+   "kind": "three-typos",
+   "target": {
+    "type": "quote",
+    "quote": "The lodge cxn hold the dates xf 14–16 April uxtil Friday."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 370,
+    "end": 427,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/page-hint/1",
+   "doc": "message-eml",
+   "kind": "page-hint",
+   "target": {
+    "type": "quote",
+    "quote": "The lodge can hold the dates of 14–16 April until Friday.",
+    "page": 1
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 370,
+    "end": 427,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/chars-shifted/1",
+   "doc": "message-eml",
+   "kind": "chars-shifted",
+   "target": {
+    "type": "chars",
+    "start": 36,
+    "end": 71,
+    "quote": "Hi all, Thanks for the suggestions."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 33,
+    "end": 68,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/chars-exact/1",
+   "doc": "message-eml",
+   "kind": "chars-exact",
+   "target": {
+    "type": "chars",
+    "start": 370,
+    "end": 427,
+    "quote": "The lodge can hold the dates of 14–16 April until Friday."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 370,
+    "end": 427,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/chars-typo/1",
+   "doc": "message-eml",
+   "kind": "chars-typo",
+   "target": {
+    "type": "chars",
+    "start": 33,
+    "end": 68,
+    "quote": "Hi all, Thanks for ohe suggestions."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 33,
+    "end": 68,
+    "page": 1
+   }
+  },
+  {
+   "id": "message-eml/merged/1",
+   "doc": "message-eml",
+   "kind": "merged",
+   "target": {
+    "type": "quote",
+    "quote": "Hi all, Thanks for the suggestions. Dietary requirements and accessibility needs should go to Priya by the end of the month."
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 33,
+    "end": 68,
+    "alt": [
+     520,
+     608
+    ]
+   }
+  },
+  {
+   "id": "message-eml/merged/2",
+   "doc": "message-eml",
+   "kind": "merged",
+   "target": {
+    "type": "quote",
+    "quote": "After visiting both places, I would go with the Lakeside Lodge: it has a meeting room for 40 people, rooms for everyone on site and it is only an hour from the station. If nobody objects by Thursday noon, I’ll sign the contract and send out the travel details."
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 69,
+    "end": 237,
+    "alt": [
+     428,
+     519
+    ]
+   }
+  },
+  {
+   "id": "message-eml/absent/1",
+   "doc": "message-eml",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "I booked the Old Mill because it was the cheapest option we found."
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "message-eml/absent/2",
+   "doc": "message-eml",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "The offsite has been postponed until the autumn."
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "message-eml/absent/3",
+   "doc": "message-eml",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "Daniel suggests the lodge since it fits forty people and guests can sleep there."
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "analysis-ipynb/exact/1",
+   "doc": "analysis-ipynb",
+   "kind": "exact",
+   "target": {
+    "type": "quote",
+    "quote": "5 readings from the three monitoring stations between January and June."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 65,
+    "end": 136,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/whitespace/1",
+   "doc": "analysis-ipynb",
+   "kind": "whitespace",
+   "target": {
+    "type": "quote",
+    "quote": "  127 On 127 hours the concentration exceeded the daily\n\t guideline   value of 35 micrograms per cubic metre. "
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 552,
+    "end": 655,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/line-breaks/1",
+   "doc": "analysis-ipynb",
+   "kind": "line-breaks",
+   "target": {
+    "type": "quote",
+    "quote": "127\nOn 127 hours the concentration exceeded the daily guideline value of 35 micrograms per cubic metre."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 552,
+    "end": 655,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/missing-space/1",
+   "doc": "analysis-ipynb",
+   "kind": "missing-space",
+   "target": {
+    "type": "quote",
+    "quote": "Name: pm25, dtype: float64 Findings The Centralstation had the highest average concentration, about 43 percent above Harbour."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 317,
+    "end": 443,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/typo/1",
+   "doc": "analysis-ipynb",
+   "kind": "typo",
+   "target": {
+    "type": "quote",
+    "quote": "5 readings from the three moeitoring stations between January and June."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 65,
+    "end": 136,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/two-typos/1",
+   "doc": "analysis-ipynb",
+   "kind": "two-typos",
+   "target": {
+    "type": "quote",
+    "quote": "127 On 127 hours the concnetration exceeded the daily guideline value of 35 icrograms per cubic metre."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 552,
+    "end": 655,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/punctuation/1",
+   "doc": "analysis-ipynb",
+   "kind": "punctuation",
+   "target": {
+    "type": "quote",
+    "quote": "Readings peaked on weekday mornings between 7 and 9; which matches the rush hour."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 444,
+    "end": 525,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/ligature/1",
+   "doc": "analysis-ipynb",
+   "kind": "ligature",
+   "target": {
+    "type": "quote",
+    "quote": "Name: pm25, dtype: ﬂoat64 Findings The Central station had the highest average concentration, about 43 percent above Harbour."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 317,
+    "end": 443,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/lower-case/1",
+   "doc": "analysis-ipynb",
+   "kind": "lower-case",
+   "target": {
+    "type": "quote",
+    "quote": "readings peaked on weekday mornings between 7 and 9, which matches the rush hour."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 444,
+    "end": 525,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/trailing-ellipsis/1",
+   "doc": "analysis-ipynb",
+   "kind": "trailing-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "Name: pm25, dtype: float64 Findings The Central station had the highest…"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 317,
+    "end": 388,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/leading-ellipsis/1",
+   "doc": "analysis-ipynb",
+   "kind": "leading-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "...stations between January and June."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 102,
+    "end": 136,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/middle-ellipsis/1",
+   "doc": "analysis-ipynb",
+   "kind": "middle-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "127 On 127 hours the concentration … of 35 micrograms per cubic metre."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 552,
+    "end": 655,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/wrapped-in-quotes/1",
+   "doc": "analysis-ipynb",
+   "kind": "wrapped-in-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "\"Readings peaked on weekday mornings between 7 and 9, which matches the rush hour.\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 444,
+    "end": 525,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/truncated-mid-word/1",
+   "doc": "analysis-ipynb",
+   "kind": "truncated-mid-word",
+   "target": {
+    "type": "quote",
+    "quote": "Name: pm25, dtype: float64 Findings The Central station had the highest average concentration, about"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 317,
+    "end": 417,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/changed-number/1",
+   "doc": "analysis-ipynb",
+   "kind": "changed-number",
+   "target": {
+    "type": "quote",
+    "quote": "6 readings from the three monitoring stations between January and June."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 65,
+    "end": 136,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/light-paraphrase/1",
+   "doc": "analysis-ipynb",
+   "kind": "light-paraphrase",
+   "target": {
+    "type": "quote",
+    "quote": "Name: pm25, dtype: float64 Findings The Central station had the highest average concentration, roughly 43 percent above Harbour."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 317,
+    "end": 443,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/dropped-word/1",
+   "doc": "analysis-ipynb",
+   "kind": "dropped-word",
+   "target": {
+    "type": "quote",
+    "quote": "Readings peaked on weekday mornings between 7 9, which matches the rush hour."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 444,
+    "end": 525,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/swapped-words/1",
+   "doc": "analysis-ipynb",
+   "kind": "swapped-words",
+   "target": {
+    "type": "quote",
+    "quote": "Name: pm25, dtype: float64 Findings The Central station had the average highest concentration, about 43 percent above Harbour."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 317,
+    "end": 443,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/number-format/1",
+   "doc": "analysis-ipynb",
+   "kind": "number-format",
+   "target": {
+    "type": "quote",
+    "quote": "Name: pm25, dtype: float64 Findings The Central station had the highest average concentration, about 43% above Harbour."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 317,
+    "end": 443,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/three-typos/1",
+   "doc": "analysis-ipynb",
+   "kind": "three-typos",
+   "target": {
+    "type": "quote",
+    "quote": "127 On 127 hours the xoncentration exceeded the daixy guideline value of 35 microgxams per cubic metre."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 552,
+    "end": 655,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/page-hint/1",
+   "doc": "analysis-ipynb",
+   "kind": "page-hint",
+   "target": {
+    "type": "quote",
+    "quote": "Name: pm25, dtype: float64 Findings The Central station had the highest average concentration, about 43 percent above Harbour.",
+    "page": 1
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 317,
+    "end": 443,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/chars-shifted/1",
+   "doc": "analysis-ipynb",
+   "kind": "chars-shifted",
+   "target": {
+    "type": "chars",
+    "start": 68,
+    "end": 139,
+    "quote": "5 readings from the three monitoring stations between January and June."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 65,
+    "end": 136,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/chars-exact/1",
+   "doc": "analysis-ipynb",
+   "kind": "chars-exact",
+   "target": {
+    "type": "chars",
+    "start": 552,
+    "end": 655,
+    "quote": "127 On 127 hours the concentration exceeded the daily guideline value of 35 micrograms per cubic metre."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 552,
+    "end": 655,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/chars-typo/1",
+   "doc": "analysis-ipynb",
+   "kind": "chars-typo",
+   "target": {
+    "type": "chars",
+    "start": 444,
+    "end": 525,
+    "quote": "Readings peaked on weekday mornings betwoen 7 and 9, which matches the rush hour."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 444,
+    "end": 525,
+    "page": 1
+   }
+  },
+  {
+   "id": "analysis-ipynb/merged/1",
+   "doc": "analysis-ipynb",
+   "kind": "merged",
+   "target": {
+    "type": "quote",
+    "quote": "5 readings from the three monitoring stations between January and June. 127 On 127 hours the concentration exceeded the daily guideline value of 35 micrograms per cubic metre."
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 65,
+    "end": 136,
+    "alt": [
+     552,
+     655
+    ]
+   }
+  },
+  {
+   "id": "analysis-ipynb/merged/2",
+   "doc": "analysis-ipynb",
+   "kind": "merged",
+   "target": {
+    "type": "quote",
+    "quote": "Name: pm25, dtype: float64 Findings The Central station had the highest average concentration, about 43 percent above Harbour. Readings peaked on weekday mornings between 7 and 9, which matches the rush hour."
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 317,
+    "end": 443,
+    "alt": [
+     444,
+     525
+    ]
+   }
+  },
+  {
+   "id": "analysis-ipynb/absent/1",
+   "doc": "analysis-ipynb",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "The Harbour station had the highest average concentration of all stations."
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "analysis-ipynb/absent/2",
+   "doc": "analysis-ipynb",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "Readings were lowest during the evening rush hour."
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "analysis-ipynb/absent/3",
+   "doc": "analysis-ipynb",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "df.groupby(\"day\")[\"no2\"].max()"
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "guide-html/exact/1",
+   "doc": "guide-html",
+   "kind": "exact",
+   "target": {
+    "type": "quote",
+    "quote": "Before you go Charge the tablet and both battery packs overnight."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 35,
+    "end": 100,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/exact/2",
+   "doc": "guide-html",
+   "kind": "exact",
+   "target": {
+    "type": "quote",
+    "quote": "Record each sample point with a photo of the ground, a photo facing north, and a short note."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 451,
+    "end": 543,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/whitespace/1",
+   "doc": "guide-html",
+   "kind": "whitespace",
+   "target": {
+    "type": "quote",
+    "quote": "  Tiles for a typical area\n\t take   around 300 MB. "
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 277,
+    "end": 321,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/whitespace/2",
+   "doc": "guide-html",
+   "kind": "whitespace",
+   "target": {
+    "type": "quote",
+    "quote": "  Contact the equipment desk at extension\n\t 4410   for replacement cables. "
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 681,
+    "end": 749,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/line-breaks/1",
+   "doc": "guide-html",
+   "kind": "line-breaks",
+   "target": {
+    "type": "quote",
+    "quote": "Before you go\nCharge the tablet and both battery packs overnight."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 35,
+    "end": 100,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/missing-space/1",
+   "doc": "guide-html",
+   "kind": "missing-space",
+   "target": {
+    "type": "quote",
+    "quote": "Before you go Charge thetablet and both battery packs overnight."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 35,
+    "end": 100,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/missing-space/2",
+   "doc": "guide-html",
+   "kind": "missing-space",
+   "target": {
+    "type": "quote",
+    "quote": "Record each sample point with aphoto of the ground, a photo facing north, and a short note."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 451,
+    "end": 543,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/typo/1",
+   "doc": "guide-html",
+   "kind": "typo",
+   "target": {
+    "type": "quote",
+    "quote": "Tiles for a typicel area take around 300 MB."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 277,
+    "end": 321,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/typo/2",
+   "doc": "guide-html",
+   "kind": "typo",
+   "target": {
+    "type": "quote",
+    "quote": "Contact the equipment desk et extension 4410 for replacement cables."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 681,
+    "end": 749,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/two-typos/1",
+   "doc": "guide-html",
+   "kind": "two-typos",
+   "target": {
+    "type": "quote",
+    "quote": "If the receiver olses its fix, step into opn ground and wait."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 560,
+    "end": 622,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/two-typos/2",
+   "doc": "guide-html",
+   "kind": "two-typos",
+   "target": {
+    "type": "quote",
+    "quote": "Download the offline mpa tiles for your survey area while you sill have a good connection."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 185,
+    "end": 276,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/punctuation/1",
+   "doc": "guide-html",
+   "kind": "punctuation",
+   "target": {
+    "type": "quote",
+    "quote": "Before you go Charge the tablet and both battery packs overnight!"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 35,
+    "end": 100,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/punctuation/2",
+   "doc": "guide-html",
+   "kind": "punctuation",
+   "target": {
+    "type": "quote",
+    "quote": "Record each sample point with a photo of the ground; a photo facing north, and a short note."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 451,
+    "end": 543,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/ligature/1",
+   "doc": "guide-html",
+   "kind": "ligature",
+   "target": {
+    "type": "quote",
+    "quote": "If the receiver loses its ﬁx, step into open ground and wait."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 560,
+    "end": 622,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/ligature/2",
+   "doc": "guide-html",
+   "kind": "ligature",
+   "target": {
+    "type": "quote",
+    "quote": "Download the ofﬂine map tiles for your survey area while you still have a good connection."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 185,
+    "end": 276,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/lower-case/1",
+   "doc": "guide-html",
+   "kind": "lower-case",
+   "target": {
+    "type": "quote",
+    "quote": "tiles for a typical area take around 300 mb."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 277,
+    "end": 321,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/lower-case/2",
+   "doc": "guide-html",
+   "kind": "lower-case",
+   "target": {
+    "type": "quote",
+    "quote": "contact the equipment desk at extension 4410 for replacement cables."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 681,
+    "end": 749,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/trailing-ellipsis/1",
+   "doc": "guide-html",
+   "kind": "trailing-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "If the receiver loses its fix, step…"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 560,
+    "end": 595,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/trailing-ellipsis/2",
+   "doc": "guide-html",
+   "kind": "trailing-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "Download the offline map tiles for your survey area…"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 185,
+    "end": 236,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/leading-ellipsis/1",
+   "doc": "guide-html",
+   "kind": "leading-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "...and both battery packs overnight."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 67,
+    "end": 100,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/leading-ellipsis/2",
+   "doc": "guide-html",
+   "kind": "leading-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "...of the ground, a photo facing north, and a short note."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 489,
+    "end": 543,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/middle-ellipsis/1",
+   "doc": "guide-html",
+   "kind": "middle-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "Contact the equipment … for replacement cables."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 681,
+    "end": 749,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/middle-ellipsis/2",
+   "doc": "guide-html",
+   "kind": "middle-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "Turn on the GPS receiver first and wait … can take up to two minutes under trees."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 330,
+    "end": 450,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/wrapped-in-quotes/1",
+   "doc": "guide-html",
+   "kind": "wrapped-in-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "\"If the receiver loses its fix, step into open ground and wait.\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 560,
+    "end": 622,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/wrapped-in-quotes/2",
+   "doc": "guide-html",
+   "kind": "wrapped-in-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "\"Download the offline map tiles for your survey area while you still have a good connection.\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 185,
+    "end": 276,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/truncated-mid-word/1",
+   "doc": "guide-html",
+   "kind": "truncated-mid-word",
+   "target": {
+    "type": "quote",
+    "quote": "Before you go Charge the tablet and both battery pac"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 35,
+    "end": 87,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/truncated-mid-word/2",
+   "doc": "guide-html",
+   "kind": "truncated-mid-word",
+   "target": {
+    "type": "quote",
+    "quote": "Record each sample point with a photo of the ground, a photo facing north"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 451,
+    "end": 524,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/changed-number/1",
+   "doc": "guide-html",
+   "kind": "changed-number",
+   "target": {
+    "type": "quote",
+    "quote": "Tiles for a typical area take around 400 MB."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 277,
+    "end": 321,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/changed-number/2",
+   "doc": "guide-html",
+   "kind": "changed-number",
+   "target": {
+    "type": "quote",
+    "quote": "Contact the equipment desk at extension 5410 for replacement cables."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 681,
+    "end": 749,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/light-paraphrase/1",
+   "doc": "guide-html",
+   "kind": "light-paraphrase",
+   "target": {
+    "type": "quote",
+    "quote": "If the receiver loses its fix, step into open ground and hold on."
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 560,
+    "end": 622,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/light-paraphrase/2",
+   "doc": "guide-html",
+   "kind": "light-paraphrase",
+   "target": {
+    "type": "quote",
+    "quote": "Turn on the GPS receiver first and hold on for the status light to turn green; this can take up to two minutes under trees."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 330,
+    "end": 450,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/dropped-word/1",
+   "doc": "guide-html",
+   "kind": "dropped-word",
+   "target": {
+    "type": "quote",
+    "quote": "Before you go Charge tablet and both battery packs overnight."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 35,
+    "end": 100,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/dropped-word/2",
+   "doc": "guide-html",
+   "kind": "dropped-word",
+   "target": {
+    "type": "quote",
+    "quote": "Record each sample point with a photo the ground, a photo facing north, and a short note."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 451,
+    "end": 543,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/swapped-words/1",
+   "doc": "guide-html",
+   "kind": "swapped-words",
+   "target": {
+    "type": "quote",
+    "quote": "Tiles for a typical area around take 300 MB."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 277,
+    "end": 321,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/swapped-words/2",
+   "doc": "guide-html",
+   "kind": "swapped-words",
+   "target": {
+    "type": "quote",
+    "quote": "Turn on the GPS receiver first and wait for the status light to turn green; can this take up to two minutes under trees."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 330,
+    "end": 450,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/three-typos/1",
+   "doc": "guide-html",
+   "kind": "three-typos",
+   "target": {
+    "type": "quote",
+    "quote": "Before you go xharge the tablet xnd both battery pacxs overnight."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 35,
+    "end": 100,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/three-typos/2",
+   "doc": "guide-html",
+   "kind": "three-typos",
+   "target": {
+    "type": "quote",
+    "quote": "Record each sample xoint with a photo of the gxound, a photo facing north, xnd a short note."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 451,
+    "end": 543,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/page-hint/1",
+   "doc": "guide-html",
+   "kind": "page-hint",
+   "target": {
+    "type": "quote",
+    "quote": "If the receiver loses its fix, step into open ground and wait.",
+    "page": 1
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 560,
+    "end": 622,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/page-hint/2",
+   "doc": "guide-html",
+   "kind": "page-hint",
+   "target": {
+    "type": "quote",
+    "quote": "Download the offline map tiles for your survey area while you still have a good connection.",
+    "page": 1
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 185,
+    "end": 276,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/chars-shifted/1",
+   "doc": "guide-html",
+   "kind": "chars-shifted",
+   "target": {
+    "type": "chars",
+    "start": 38,
+    "end": 103,
+    "quote": "Before you go Charge the tablet and both battery packs overnight."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 35,
+    "end": 100,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/chars-shifted/2",
+   "doc": "guide-html",
+   "kind": "chars-shifted",
+   "target": {
+    "type": "chars",
+    "start": 454,
+    "end": 546,
+    "quote": "Record each sample point with a photo of the ground, a photo facing north, and a short note."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 451,
+    "end": 543,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/chars-exact/1",
+   "doc": "guide-html",
+   "kind": "chars-exact",
+   "target": {
+    "type": "chars",
+    "start": 277,
+    "end": 321,
+    "quote": "Tiles for a typical area take around 300 MB."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 277,
+    "end": 321,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/chars-exact/2",
+   "doc": "guide-html",
+   "kind": "chars-exact",
+   "target": {
+    "type": "chars",
+    "start": 681,
+    "end": 749,
+    "quote": "Contact the equipment desk at extension 4410 for replacement cables."
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 681,
+    "end": 749,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/chars-typo/1",
+   "doc": "guide-html",
+   "kind": "chars-typo",
+   "target": {
+    "type": "chars",
+    "start": 560,
+    "end": 622,
+    "quote": "If the receiver loses its fix, otep into open ground and wait."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 560,
+    "end": 622,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/chars-typo/2",
+   "doc": "guide-html",
+   "kind": "chars-typo",
+   "target": {
+    "type": "chars",
+    "start": 185,
+    "end": 276,
+    "quote": "Download the offline map tiles for your survey orea while you still have a good connection."
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 185,
+    "end": 276,
+    "page": 1
+   }
+  },
+  {
+   "id": "guide-html/merged/1",
+   "doc": "guide-html",
+   "kind": "merged",
+   "target": {
+    "type": "quote",
+    "quote": "Before you go Charge the tablet and both battery packs overnight. Contact the equipment desk at extension 4410 for replacement cables."
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 35,
+    "end": 100,
+    "alt": [
+     681,
+     749
+    ]
+   }
+  },
+  {
+   "id": "guide-html/merged/2",
+   "doc": "guide-html",
+   "kind": "merged",
+   "target": {
+    "type": "quote",
+    "quote": "A full charge lasts about eight hours of mapping, or a little less in cold weather. Do not restart the tablet, as unsaved points may be lost."
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 101,
+    "end": 184,
+    "alt": [
+     623,
+     680
+    ]
+   }
+  },
+  {
+   "id": "guide-html/absent/1",
+   "doc": "guide-html",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "Restart the tablet whenever the receiver loses its fix."
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "guide-html/absent/2",
+   "doc": "guide-html",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "A full charge lasts about two days of continuous mapping."
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "guide-html/absent/3",
+   "doc": "guide-html",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "Call the help desk at extension 5520 to report a broken tablet."
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "feed-xml/exact/1",
+   "doc": "feed-xml",
+   "kind": "exact",
+   "target": {
+    "type": "quote",
+    "quote": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 0,
+    "end": 38,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/exact/2",
+   "doc": "feed-xml",
+   "kind": "exact",
+   "target": {
+    "type": "quote",
+    "quote": "<title>New cycle lanes on Station Road</title>"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 243,
+    "end": 289,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/whitespace/1",
+   "doc": "feed-xml",
+   "kind": "whitespace",
+   "target": {
+    "type": "quote",
+    "quote": "  <title>Library opening\n\t hours   extended</title> "
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 523,
+    "end": 568,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/whitespace/2",
+   "doc": "feed-xml",
+   "kind": "whitespace",
+   "target": {
+    "type": "quote",
+    "quote": "  <title>City Council\n\t News</title> "
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 75,
+    "end": 107,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/missing-space/1",
+   "doc": "feed-xml",
+   "kind": "missing-space",
+   "target": {
+    "type": "quote",
+    "quote": "<description>From April, the central librarywill stay open until 20:00 on weekdays and open on Sunday afternoons.</description>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 575,
+    "end": 703,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/missing-space/2",
+   "doc": "feed-xml",
+   "kind": "missing-space",
+   "target": {
+    "type": "quote",
+    "quote": "<title>Library openinghours extended</title>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 523,
+    "end": 568,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/typo/1",
+   "doc": "feed-xml",
+   "kind": "typo",
+   "target": {
+    "type": "quote",
+    "quote": "<description>Work on the protected cycle lanes starts on 3 earch and will take about six weeks. Bus stops will move temporarily.</description>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 296,
+    "end": 438,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/typo/2",
+   "doc": "feed-xml",
+   "kind": "typo",
+   "target": {
+    "type": "quote",
+    "quote": "<?xml version=\"1.0\" ancoding=\"UTF-8\"?>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 0,
+    "end": 38,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/two-typos/1",
+   "doc": "feed-xml",
+   "kind": "two-typos",
+   "target": {
+    "type": "quote",
+    "quote": "<description>Updaets from the council and its comittees.</description>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 154,
+    "end": 225,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/two-typos/2",
+   "doc": "feed-xml",
+   "kind": "two-typos",
+   "target": {
+    "type": "quote",
+    "quote": "<description>From April, the cenrtal library will stay open until 20:00 on weekdays and oen on Sunday afternoons.</description>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 575,
+    "end": 703,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/punctuation/1",
+   "doc": "feed-xml",
+   "kind": "punctuation",
+   "target": {
+    "type": "quote",
+    "quote": "<pubDate>Mon; 17 Feb 2025 09:00:00 GMT</pubDate>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 445,
+    "end": 493,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/punctuation/2",
+   "doc": "feed-xml",
+   "kind": "punctuation",
+   "target": {
+    "type": "quote",
+    "quote": "<pubDate>Thu; 20 Feb 2025 14:30:00 GMT</pubDate>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 710,
+    "end": 758,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/typographic-quotes/1",
+   "doc": "feed-xml",
+   "kind": "typographic-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "<rss version=“2.0”>"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 39,
+    "end": 58,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/typographic-quotes/2",
+   "doc": "feed-xml",
+   "kind": "typographic-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "<?xml version=“1.0” encoding=“UTF-8”?>"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 0,
+    "end": 38,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/lower-case/1",
+   "doc": "feed-xml",
+   "kind": "lower-case",
+   "target": {
+    "type": "quote",
+    "quote": "<title>library opening hours extended</title>"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 523,
+    "end": 568,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/lower-case/2",
+   "doc": "feed-xml",
+   "kind": "lower-case",
+   "target": {
+    "type": "quote",
+    "quote": "<title>city council news</title>"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 75,
+    "end": 107,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/trailing-ellipsis/1",
+   "doc": "feed-xml",
+   "kind": "trailing-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "<?xml version=\"1.0\"…"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 0,
+    "end": 19,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/trailing-ellipsis/2",
+   "doc": "feed-xml",
+   "kind": "trailing-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "<title>New cycle lanes on…"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 243,
+    "end": 268,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/leading-ellipsis/1",
+   "doc": "feed-xml",
+   "kind": "leading-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "...hours extended</title>"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 546,
+    "end": 568,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/leading-ellipsis/2",
+   "doc": "feed-xml",
+   "kind": "leading-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "...2025 09:00:00 GMT</pubDate>"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 466,
+    "end": 493,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/middle-ellipsis/1",
+   "doc": "feed-xml",
+   "kind": "middle-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "<description>Work on the protected cycle lanes … Bus stops will move temporarily.</description>"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 296,
+    "end": 438,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/middle-ellipsis/2",
+   "doc": "feed-xml",
+   "kind": "middle-ellipsis",
+   "target": {
+    "type": "quote",
+    "quote": "<description>From April, the central library … and open on Sunday afternoons.</description>"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 575,
+    "end": 703,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/wrapped-in-quotes/1",
+   "doc": "feed-xml",
+   "kind": "wrapped-in-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "\"<description>From April, the central library will stay open until 20:00 on weekdays and open on Sunday afternoons.</description>\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 575,
+    "end": 703,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/wrapped-in-quotes/2",
+   "doc": "feed-xml",
+   "kind": "wrapped-in-quotes",
+   "target": {
+    "type": "quote",
+    "quote": "\"<link>https://example.org/news</link>\""
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 112,
+    "end": 149,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/truncated-mid-word/1",
+   "doc": "feed-xml",
+   "kind": "truncated-mid-word",
+   "target": {
+    "type": "quote",
+    "quote": "<description>Work on the protected cycle lanes starts on 3 March and will take about six weeks. Bus stops will mo"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 296,
+    "end": 409,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/truncated-mid-word/2",
+   "doc": "feed-xml",
+   "kind": "truncated-mid-word",
+   "target": {
+    "type": "quote",
+    "quote": "<title>New cycle lanes on Station Ro"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 243,
+    "end": 279,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/changed-number/1",
+   "doc": "feed-xml",
+   "kind": "changed-number",
+   "target": {
+    "type": "quote",
+    "quote": "<description>From April, the central library will stay open until 30:00 on weekdays and open on Sunday afternoons.</description>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 575,
+    "end": 703,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/changed-number/2",
+   "doc": "feed-xml",
+   "kind": "changed-number",
+   "target": {
+    "type": "quote",
+    "quote": "<pubDate>Mon, 27 Feb 2025 09:00:00 GMT</pubDate>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 445,
+    "end": 493,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/light-paraphrase/1",
+   "doc": "feed-xml",
+   "kind": "light-paraphrase",
+   "target": {
+    "type": "quote",
+    "quote": "<description>Work on the protected cycle lanes starts on 3 March and will take roughly six weeks. Bus stops will move temporarily.</description>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 296,
+    "end": 438,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/dropped-word/1",
+   "doc": "feed-xml",
+   "kind": "dropped-word",
+   "target": {
+    "type": "quote",
+    "quote": "<description>From April, the central library will open until 20:00 on weekdays and open on Sunday afternoons.</description>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 575,
+    "end": 703,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/dropped-word/2",
+   "doc": "feed-xml",
+   "kind": "dropped-word",
+   "target": {
+    "type": "quote",
+    "quote": "<description>Work on the protected cycle lanes starts on 3 and will take about six weeks. Bus stops will move temporarily.</description>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 296,
+    "end": 438,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/swapped-words/1",
+   "doc": "feed-xml",
+   "kind": "swapped-words",
+   "target": {
+    "type": "quote",
+    "quote": "<description>Work on the protected cycle lanes starts on 3 March and take will about six weeks. Bus stops will move temporarily.</description>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 296,
+    "end": 438,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/swapped-words/2",
+   "doc": "feed-xml",
+   "kind": "swapped-words",
+   "target": {
+    "type": "quote",
+    "quote": "<description>Updates from the council its and committees.</description>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 154,
+    "end": 225,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/number-format/1",
+   "doc": "feed-xml",
+   "kind": "number-format",
+   "target": {
+    "type": "quote",
+    "quote": "<pubDate>Thu, 20 Feb 2025 14:30 o’clock GMT</pubDate>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 710,
+    "end": 758,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/number-format/2",
+   "doc": "feed-xml",
+   "kind": "number-format",
+   "target": {
+    "type": "quote",
+    "quote": "<description>From April, the central library will stay open until 20 o’clock on weekdays and open on Sunday afternoons.</description>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 575,
+    "end": 703,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/three-typos/1",
+   "doc": "feed-xml",
+   "kind": "three-typos",
+   "target": {
+    "type": "quote",
+    "quote": "<title>Lixrary opening xours extended</xitle>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 523,
+    "end": 568,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/three-typos/2",
+   "doc": "feed-xml",
+   "kind": "three-typos",
+   "target": {
+    "type": "quote",
+    "quote": "<title>xity Counxil News</xitle>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 75,
+    "end": 107,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/page-hint/1",
+   "doc": "feed-xml",
+   "kind": "page-hint",
+   "target": {
+    "type": "quote",
+    "quote": "<link>https://example.org/news</link>",
+    "page": 1
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 112,
+    "end": 149,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/page-hint/2",
+   "doc": "feed-xml",
+   "kind": "page-hint",
+   "target": {
+    "type": "quote",
+    "quote": "<title>Library opening hours extended</title>",
+    "page": 1
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 523,
+    "end": 568,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/chars-shifted/1",
+   "doc": "feed-xml",
+   "kind": "chars-shifted",
+   "target": {
+    "type": "chars",
+    "start": 299,
+    "end": 441,
+    "quote": "<description>Work on the protected cycle lanes starts on 3 March and will take about six weeks. Bus stops will move temporarily.</description>"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 296,
+    "end": 438,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/chars-shifted/2",
+   "doc": "feed-xml",
+   "kind": "chars-shifted",
+   "target": {
+    "type": "chars",
+    "start": 3,
+    "end": 41,
+    "quote": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 0,
+    "end": 38,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/chars-exact/1",
+   "doc": "feed-xml",
+   "kind": "chars-exact",
+   "target": {
+    "type": "chars",
+    "start": 575,
+    "end": 703,
+    "quote": "<description>From April, the central library will stay open until 20:00 on weekdays and open on Sunday afternoons.</description>"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 575,
+    "end": 703,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/chars-exact/2",
+   "doc": "feed-xml",
+   "kind": "chars-exact",
+   "target": {
+    "type": "chars",
+    "start": 112,
+    "end": 149,
+    "quote": "<link>https://example.org/news</link>"
+   },
+   "expect": {
+    "outcome": "exact",
+    "start": 112,
+    "end": 149,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/chars-typo/1",
+   "doc": "feed-xml",
+   "kind": "chars-typo",
+   "target": {
+    "type": "chars",
+    "start": 296,
+    "end": 438,
+    "quote": "<description>Work on the protected cycle lanes starts on 3 March and wiol take about six weeks. Bus stops will move temporarily.</description>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 296,
+    "end": 438,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/chars-typo/2",
+   "doc": "feed-xml",
+   "kind": "chars-typo",
+   "target": {
+    "type": "chars",
+    "start": 0,
+    "end": 38,
+    "quote": "<?xml version=\"1.0\" oncoding=\"UTF-8\"?>"
+   },
+   "expect": {
+    "outcome": "approximate",
+    "start": 0,
+    "end": 38,
+    "page": 1
+   }
+  },
+  {
+   "id": "feed-xml/merged/1",
+   "doc": "feed-xml",
+   "kind": "merged",
+   "target": {
+    "type": "quote",
+    "quote": "<?xml version=\"1.0\" encoding=\"UTF-8\"?> <pubDate>Thu, 20 Feb 2025 14:30:00 GMT</pubDate>"
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 0,
+    "end": 38,
+    "alt": [
+     710,
+     758
+    ]
+   }
+  },
+  {
+   "id": "feed-xml/merged/2",
+   "doc": "feed-xml",
+   "kind": "merged",
+   "target": {
+    "type": "quote",
+    "quote": "<rss version=\"2.0\"> <description>From April, the central library will stay open until 20:00 on weekdays and open on Sunday afternoons.</description>"
+   },
+   "expect": {
+    "outcome": "partial",
+    "start": 39,
+    "end": 58,
+    "alt": [
+     575,
+     703
+    ]
+   }
+  },
+  {
+   "id": "feed-xml/absent/1",
+   "doc": "feed-xml",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "<title>New bus lanes on Station Road</title>"
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "feed-xml/absent/2",
+   "doc": "feed-xml",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "The central library will close on Sundays from April."
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  },
+  {
+   "id": "feed-xml/absent/3",
+   "doc": "feed-xml",
+   "kind": "absent",
+   "target": {
+    "type": "quote",
+    "quote": "<pubDate>Fri, 21 Feb 2025 10:00:00 GMT</pubDate>"
+   },
+   "expect": {
+    "outcome": "unresolved"
+   }
+  }
+ ]
+}

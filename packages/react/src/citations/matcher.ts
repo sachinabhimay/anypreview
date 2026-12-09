@@ -307,33 +307,90 @@ async function resolveQuote(id: string, target: QuoteTarget, t: MatchText, doc: 
   const all = await exact(0, text.length);
   if (all.length) return pick(all, false);
 
-  // Approximate: at most 10% of the quote's characters differ.
-  const k = Math.floor(q.length / 10);
-  if (k < 1) return { id, status: 'not-found', reason: 'no-match' };
-  const approx = async (from: number, to: number): Promise<Candidate[]> => {
-    // Best end in each run of hits (hits within a quote's length belong to one place).
-    const ends: Array<{ end: number; d: number }> = [];
-    await approximate(text, from, Math.min(text.length, to), q, k, slicer, (end, d) => {
-      const last = ends[ends.length - 1];
-      if (last && end - last.end < q.length) {
-        if (d < last.d) Object.assign(last, { end, d });
-      } else if (ends.length < 1000) ends.push({ end, d });
-    });
-    const out: Candidate[] = [];
-    for (const { end } of ends) {
-      const { start, d } = await matchStart(text, end, q, k, slicer);
-      if (d <= k) out.push({ start, end, d });
+  // Approximately: at most 10% of the quote's characters differ.
+  const approximateMatch = async (q: string): Promise<CitationResult> => {
+    const k = Math.floor(q.length / 10);
+    if (k < 1) return { id, status: 'not-found', reason: 'no-match' };
+    const approx = async (from: number, to: number): Promise<Candidate[]> => {
+      // Best end in each run of hits (hits within a quote's length belong to one place).
+      const ends: Array<{ end: number; d: number }> = [];
+      await approximate(text, from, Math.min(text.length, to), q, k, slicer, (end, d) => {
+        const last = ends[ends.length - 1];
+        if (last && end - last.end < q.length) {
+          if (d < last.d) Object.assign(last, { end, d });
+        } else if (ends.length < 1000) ends.push({ end, d });
+      });
+      const out: Candidate[] = [];
+      for (const { end } of ends) {
+        const { start, d } = await matchStart(text, end, q, k, slicer);
+        if (d <= k) out.push({ start, end, d });
+      }
+      return out;
+    };
+    if (hint) {
+      const found = await approx(Math.max(0, hint[0] - q.length - k), hint[1] + q.length + k);
+      const inHint = found.filter((c) => c.start >= hint[0] - k && c.start < hint[1]);
+      if (inHint.length) return pick(inHint, true);
     }
-    return out;
+    const found = await approx(0, text.length);
+    if (found.length) return pick(found, true);
+    return { id, status: 'not-found', reason: 'no-match' };
   };
-  if (hint) {
-    const found = await approx(Math.max(0, hint[0] - q.length - k), hint[1] + q.length + k);
-    const inHint = found.filter((c) => c.start >= hint[0] - k && c.start < hint[1]);
-    if (inHint.length) return pick(inHint, true);
+
+  // As quoted, not as written (C6): wrapped in quote marks, or cut short with an ellipsis at
+  // either end or in the middle ("…", "...", "[…]"). The parts are found in order, close together.
+  const parts = quoteParts(q);
+  if (parts.join(' ') !== q) {
+    const inOrder = async (from: number, to: number): Promise<Candidate[]> => {
+      const out: Candidate[] = [];
+      const head = parts[0]!;
+      const gap = Math.max(400, q.length * 4);
+      for (let i = text.indexOf(head, from); i >= 0 && i < to && out.length < 1000; i = text.indexOf(head, i + 1)) {
+        let end = i + head.length;
+        for (let p = 1; p < parts.length && end >= 0; p++) {
+          const at = text.indexOf(parts[p]!, end);
+          end = at >= 0 && at - end <= gap ? at + parts[p]!.length : -1;
+        }
+        if (end >= 0) out.push({ start: i, end, d: 0 });
+        await slicer.tick();
+      }
+      return out;
+    };
+    if (hint) {
+      const found = await inOrder(hint[0], hint[1]);
+      if (found.length) return pick(found, false);
+    }
+    const found = await inOrder(0, text.length);
+    if (found.length) return pick(found, false);
   }
-  const found = await approx(0, text.length);
-  if (found.length) return pick(found, true);
-  return { id, status: 'not-found', reason: 'no-match' };
+  // Approximately, the longest part when the quote was cut in pieces.
+  const longest = parts.reduce((a, b) => (b.length > a.length ? b : a), '');
+  return approximateMatch(longest || q);
+
+}
+
+/**
+ * The pieces of a quote as a model quotes it: without quote marks around the whole of it, split at
+ * ellipses ("...", "…" and "[...]" after normalising). Pieces are never empty; a quote that is all
+ * ellipsis keeps its text.
+ */
+export function quoteParts(q: string): string[] {
+  let s = q;
+  const wrap = s[0];
+  if (s.length > 2 && (wrap === '"' || wrap === "'") && s[s.length - 1] === wrap) s = s.slice(1, -1).trim();
+  // Without regexes (no backtracking on long runs of brackets): "[" or "(" before an ellipsis and
+  // "]" or ")" after it go with it.
+  const parts = s
+    .split('...')
+    .map((p) => {
+      let a = 0;
+      let b = p.length;
+      while (a < b && ' ]).'.includes(p[a]!)) a++;
+      while (b > a && ' [('.includes(p[b - 1]!)) b--;
+      return p.slice(a, b);
+    })
+    .filter(Boolean);
+  return parts.length ? parts : [q];
 }
 
 /**
