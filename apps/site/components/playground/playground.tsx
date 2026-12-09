@@ -2,7 +2,8 @@
 import { Check, Copy, Download, FileUp, Link2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DynamicCodeBlock } from 'fumadocs-ui/components/dynamic-codeblock';
-import { pseudoMessages, type DocSource, type DocViewerHandle, type EditOptions, type Messages } from '@anypreview/react';
+import { pseudoMessages, type Citation, type CitationResult, type DocSource, type DocViewerHandle, type EditOptions, type Messages } from '@anypreview/react';
+import type { AdapterResult } from '@anypreview/react/citations';
 import { indexedDbDraftStore } from '@anypreview/react/drafts-indexeddb';
 import { Viewer } from '@/components/viewer/doc-viewer';
 import { Button } from '@/components/ui/button';
@@ -12,7 +13,9 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrig
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { CITATION_EXAMPLES, PROVIDER_EXAMPLES, type ProviderId } from '@/lib/citation-examples';
 import { SAMPLES, sampleUrl } from '@/lib/samples';
+import { CitationsControls, runAdapter, type CiteTab } from './citations-controls';
 import { pkg } from '@/lib/shared';
 
 type Theme = 'auto' | 'light' | 'dark';
@@ -62,16 +65,38 @@ type Picked = { kind: 'sample'; file: string } | { kind: 'file'; file: File } | 
 
 const GROUPS = [...new Set(SAMPLES.map((s) => s.group))];
 
-function readQuery(): Picked {
-  if (typeof window === 'undefined') return { kind: 'sample', file: SAMPLES[0]!.file };
+/** Citations mode in the URL: `?citations=examples`, `json`, or a provider id. */
+type CiteQuery = { tab: CiteTab; provider?: ProviderId } | undefined;
+
+function readQuery(): { picked: Picked; cite: CiteQuery } {
   const q = new URLSearchParams(window.location.search);
+  const c = q.get('citations');
+  const example = PROVIDER_EXAMPLES.find((p) => p.id === c);
+  const provider = example?.id;
   const sample = q.get('sample');
-  if (sample && SAMPLES.some((s) => s.file === sample)) return { kind: 'sample', file: sample };
-  return { kind: 'sample', file: SAMPLES[0]!.file };
+  // A provider link with no sample opens the one its example cites.
+  const picked: Picked = { kind: 'sample', file: sample && SAMPLES.some((s) => s.file === sample) ? sample : (example?.sample ?? SAMPLES[0]!.file) };
+  const cite: CiteQuery = provider ? { tab: 'provider', provider } : c === 'json' ? { tab: 'json' } : c !== null ? { tab: 'examples' } : undefined;
+  return { picked, cite };
 }
 
+/** Keep the open sample and the citations mode in the URL, so a link opens the same view. */
+function writeQuery(file: string | undefined, cite: CiteQuery) {
+  const q = new URLSearchParams();
+  if (file) q.set('sample', file);
+  if (cite) q.set('citations', cite.tab === 'provider' ? (cite.provider ?? 'claude') : cite.tab);
+  const s = q.toString();
+  window.history.replaceState(null, '', s ? `?${s}` : window.location.pathname);
+}
+
+/** Where the snippet's citations come from. */
+type CiteCode = { kind: 'list'; list: Citation[] } | { kind: 'provider'; provider: ProviderId } | undefined;
+
+/** A citation as a TypeScript object literal on one line. */
+const literal = (c: Citation) => JSON.stringify({ id: c.id, label: c.label, target: c.target }).replace(/"(\w+)":/g, '$1: ').replace(/,(?=\S)/g, ', ').replace(/\{(?=\S)/g, '{ ').replace(/(?<=\S)\}/g, ' }');
+
 /** Generated JSX for the current options: what a developer would paste into their app. */
-function codeFor(o: Options, picked: Picked): string {
+function codeFor(o: Options, picked: Picked, cite: CiteCode): string {
   const props: string[] = [];
   props.push(picked.kind === 'url' ? `source="${picked.url}"` : picked.kind === 'sample' ? `source="/files/${picked.file}"` : 'source={file}');
   if (o.theme !== 'auto') props.push(`theme="${o.theme}"`);
@@ -91,15 +116,23 @@ function codeFor(o: Options, picked: Picked): string {
     props.push(edit.length ? `edit={{ ${edit.join(', ')} }}` : 'edit');
     props.push('onSave={(bytes) => upload(bytes)}');
   }
+  if (cite) props.push('citations={citations}', 'showCitations');
   const attrs = props.length > 2 ? `\n      ${props.join('\n      ')}\n    ` : ` ${props.join(' ')} `;
-  const arg = picked.kind === 'file' ? '{ file }: { file: File }' : '';
-  const names = o.lang === 'en' ? 'DocViewer' : 'DocViewer, pseudoMessages';
-  const extra = o.edit && o.drafts ? `import { indexedDbDraftStore } from '${pkg.react}/drafts-indexeddb';\n\nconst drafts = indexedDbDraftStore();\n` : '';
+  const provider = cite?.kind === 'provider' ? PROVIDER_EXAMPLES.find((p) => p.id === cite.provider) : undefined;
+  // The adapter's input (message, response…) is a prop, like the file.
+  const input = provider?.call.match(/\((\w+)/)?.[1];
+  const args = [picked.kind === 'file' ? ['file', 'File'] : undefined, input ? [input, 'unknown'] : undefined].filter((a): a is string[] => !!a);
+  const arg = args.length ? `{ ${args.map((a) => a[0]).join(', ')} }: { ${args.map((a) => `${a[0]}: ${a[1]}`).join('; ')} }` : '';
+  const names = ['DocViewer', o.lang === 'en' ? '' : 'pseudoMessages', cite?.kind === 'list' ? 'type Citation' : ''].filter(Boolean).join(', ');
+  let extra = o.edit && o.drafts ? `import { indexedDbDraftStore } from '${pkg.react}/drafts-indexeddb';\n\nconst drafts = indexedDbDraftStore();\n` : '';
+  if (provider) extra = `import { ${provider.call.split('(')[0]} } from '${pkg.react}/citations';\n${extra}`;
+  if (cite?.kind === 'list') extra += `\nconst citations: Citation[] = [${cite.list.map((c) => `\n  ${literal(c)},`).join('')}${cite.list.length ? '\n' : ''}];\n`;
+  const body = provider ? `  const { citations } = ${provider.call};\n` : '';
   return `import { ${names} } from '${pkg.react}';
 import '${pkg.react}/styles.css';
 ${extra}
 export function Preview(${arg}) {
-  return (
+${body}  return (
     <div style={{ height: 600 }}>
       <DocViewer${attrs}/>
     </div>
@@ -148,7 +181,24 @@ export function Playground() {
   const viewer = useRef<DocViewerHandle>(null);
   const [lastSaved, setLastSaved] = useState<{ bytes: Uint8Array; name: string; mime: string }>();
 
-  useEffect(() => setPicked(readQuery()), []);
+  // Citations mode.
+  const [cite, setCite] = useState<CiteQuery>();
+  const [provider, setProvider] = useState<ProviderId>('claude');
+  const [jsonList, setJsonList] = useState<Citation[]>([]);
+  const [adapterResult, setAdapterResult] = useState<AdapterResult>();
+  const [citeResults, setCiteResults] = useState<CitationResult[]>();
+  /** The provider whose example payload last ran on its own (on opening the tab or a shared link). */
+  const runExample = useRef<string>(undefined);
+
+  useEffect(() => {
+    const q = readQuery();
+    setPicked(q.picked);
+    if (q.cite) {
+      setCite(q.cite);
+      if (q.cite.provider) setProvider(q.cite.provider);
+      if (q.picked.kind === 'sample') setJsonList(CITATION_EXAMPLES[q.picked.file] ?? []);
+    }
+  }, []);
 
   const set = <K extends keyof Options>(key: K, value: Options[K]) => setOptions((o) => ({ ...o, [key]: value }));
   const note = useCallback((line: string) => setLog((l) => [line, ...l].slice(0, 30)), []);
@@ -157,7 +207,15 @@ export function Playground() {
   const fileName = picked.kind === 'file' ? picked.file.name : picked.kind === 'sample' ? picked.file : undefined;
   const messages = useMemo<Partial<Messages> | undefined>(() => (options.lang === 'en' ? undefined : pseudoMessages({ rtl: options.lang === 'pseudo-rtl' })), [options.lang]);
   const html = useMemo(() => ({ allowScripts: options.htmlScripts }), [options.htmlScripts]);
-  const code = codeFor(options, picked);
+  const sampleFile = picked.kind === 'sample' ? picked.file : undefined;
+  const citations = useMemo<Citation[] | undefined>(() => {
+    if (!cite) return undefined;
+    if (cite.tab === 'json') return jsonList;
+    if (cite.tab === 'provider') return adapterResult?.citations ?? [];
+    return (sampleFile && CITATION_EXAMPLES[sampleFile]) || [];
+  }, [cite, jsonList, adapterResult, sampleFile]);
+  useEffect(() => setCiteResults(undefined), [citations]);
+  const code = codeFor(options, picked, cite ? (cite.tab === 'provider' ? { kind: 'provider', provider } : { kind: 'list', list: citations ?? [] }) : undefined);
   const edit = useMemo<EditOptions | undefined>(
     () =>
       options.edit
@@ -187,13 +245,42 @@ export function Playground() {
 
   const pickSample = (file: string) => {
     setPicked({ kind: 'sample', file });
-    window.history.replaceState(null, '', `?sample=${encodeURIComponent(file)}`);
+    // A new document: the JSON editor starts from its examples.
+    setJsonList(CITATION_EXAMPLES[file] ?? []);
+    writeQuery(file, cite);
   };
   const openFile = (file: File | undefined) => {
     if (!file) return;
     setPicked({ kind: 'file', file });
-    window.history.replaceState(null, '', window.location.pathname);
+    setJsonList([]);
+    writeQuery(undefined, cite);
   };
+  const changeCite = (next: CiteQuery) => {
+    setCite(next);
+    writeQuery(sampleFile, next);
+  };
+  const runProvider = async (id: ProviderId, payload: unknown) => {
+    const example = PROVIDER_EXAMPLES.find((p) => p.id === id)!;
+    const result = await runAdapter(id, payload);
+    setAdapterResult(result);
+    note(`${example.name} adapter: ${result.citations.length} citations, ${result.skipped.length} skipped`);
+  };
+  // Picking a provider opens the sample its example cites, and runs the example.
+  const pickProvider = (id: ProviderId) => {
+    const file = PROVIDER_EXAMPLES.find((p) => p.id === id)!.sample;
+    const next: CiteQuery = { tab: 'provider', provider: id };
+    setProvider(id);
+    setAdapterResult(undefined);
+    runExample.current = undefined;
+    setCite(next);
+    if (picked.kind === 'sample' && picked.file !== file) setPicked({ kind: 'sample', file });
+    writeQuery(picked.kind === 'sample' ? file : undefined, next);
+  };
+  useEffect(() => {
+    if (cite?.tab !== 'provider' || adapterResult || runExample.current === provider) return;
+    runExample.current = provider;
+    void runProvider(provider, PROVIDER_EXAMPLES.find((p) => p.id === provider)!.payload);
+  });
 
   return (
     <div className="grid min-h-0 flex-1 lg:grid-cols-[22rem_1fr]">
@@ -327,6 +414,53 @@ export function Playground() {
 
         <Separator />
 
+        <section className="flex flex-col gap-4" aria-labelledby="pg-citations">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="pg-citations" className="text-sm font-semibold">
+              Citations
+            </h2>
+            <Switch
+              id="pg-cite"
+              aria-label="Turn citations on"
+              checked={!!cite}
+              onCheckedChange={(v) => {
+                if (v && sampleFile) setJsonList(CITATION_EXAMPLES[sampleFile] ?? []);
+                changeCite(v ? { tab: 'examples' } : undefined);
+              }}
+            />
+          </div>
+          {cite ? (
+            <CitationsControls
+              file={sampleFile}
+              tab={cite.tab}
+              onTab={(tab) => {
+                // The editor starts from what is shown.
+                if (tab === 'json' && cite.tab !== 'json' && citations) setJsonList(citations);
+                if (tab === 'provider') pickProvider(provider);
+                else changeCite({ tab });
+              }}
+              provider={provider}
+              onProvider={pickProvider}
+              citations={citations ?? []}
+              results={citeResults}
+              adapterResult={adapterResult}
+              onApply={setJsonList}
+              onRun={(id, payload) => void runProvider(id, payload)}
+              onPickSample={pickSample}
+            />
+          ) : (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Show where an AI answer came from: quotes, character ranges, pages and boxes on a page, found and highlighted in the document, with a panel to step through them. Try the examples, paste your own, or run a provider&apos;s output through its adapter.{' '}
+              <a href="/docs/guides/citations" className="underline underline-offset-2 hover:text-foreground">
+                Read the guide
+              </a>
+              .
+            </p>
+          )}
+        </section>
+
+        <Separator />
+
         <section className="flex flex-col gap-3" aria-labelledby="pg-code">
           <div className="flex items-center justify-between">
             <h2 id="pg-code" className="text-sm font-semibold">
@@ -403,6 +537,13 @@ export function Playground() {
             onSave={onSave}
             onChange={(c) => note(`${c.source}: ${c.ops.map((o) => o.type).join(', ') || 'change'}`)}
             onSaveStateChange={(st) => note(`save status: ${st}`)}
+            citations={citations}
+            showCitations={!!cite}
+            onCitationsResolved={(r) => {
+              setCiteResults(r);
+              if (r.length) note(`citations: ${r.map((x) => x.status).join(', ')}`);
+            }}
+            onCitationClick={(c) => note(`citation click: ${c.label ?? c.id}`)}
           />
         </div>
         {dragging && (
