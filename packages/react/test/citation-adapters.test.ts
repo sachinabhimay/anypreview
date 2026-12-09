@@ -279,13 +279,46 @@ describe('W3C selectors', () => {
     expect(fromW3C(selector)).toEqual(target);
   });
 
-  it('converts inches to points and polygons to their box; leaves out what a selector cannot say', () => {
+  it('converts inches to points and point polygons to their box; leaves out what a selector cannot say', () => {
     expect(toW3C({ type: 'region', page: 1, box: [1, 2, 0.5, 0.25], units: 'in' })).toEqual({ type: 'FragmentSelector', conformsTo: PDF_FRAGMENT, value: 'page=1&viewrect=72,144,36,18' });
-    expect(toW3C({ type: 'region', page: 1, polygon: [0.1, 0.1, 0.5, 0.1, 0.5, 0.3, 0.1, 0.3], units: 'fraction' })).toMatchObject({ refinedBy: { value: 'xywh=percent:10,10,40,20' } });
+    expect(toW3C({ type: 'region', page: 1, polygon: [72, 72, 144, 72, 144, 108], units: 'pt' })).toEqual({ type: 'FragmentSelector', conformsTo: PDF_FRAGMENT, value: 'page=1&viewrect=72,72,72,36' });
+    // Bottom-left points need the page's height.
     expect(toW3C({ type: 'region', page: 1, box: [0, 0, 10, 10], units: 'pt', origin: 'bottom-left' })).toBeUndefined();
+    expect(toW3C({ type: 'region', page: 1, box: [0, 0, 10, 10], units: 'pt', origin: 'bottom-left' }, { pageHeight: Number.NaN })).toBeUndefined();
     expect(toW3C({ type: 'region', page: 1, box: [0, Number.NaN, 10, 10], units: 'pt' })).toBeUndefined();
     expect(toW3C({ type: 'cells', sheet: 'Summary', range: 'B2:D4' })).toBeUndefined();
     expect(toW3C({ type: 'slide', slide: 2 })).toBeUndefined();
+  });
+
+  it('polygons in fractions and pixels become SvgSelectors, and come back (C4D)', () => {
+    const frac: CitationTarget = { type: 'region', page: 2, polygon: [0.1, 0.1, 0.5, 0.12, 0.45, 0.3], units: 'fraction', origin: 'top-left' };
+    const sel = toW3C(frac);
+    expect(sel).toEqual({
+      type: 'FragmentSelector',
+      conformsTo: PDF_FRAGMENT,
+      value: 'page=2',
+      refinedBy: { type: 'SvgSelector', value: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1" preserveAspectRatio="none"><polygon points="0.1,0.1 0.5,0.12 0.45,0.3"/></svg>' },
+    });
+    expect(fromW3C(sel)).toEqual(frac);
+    const px: CitationTarget = { type: 'region', page: 1, polygon: [10, 20, 110, 20, 110, 60, 10, 60], units: 'px', origin: 'top-left' };
+    expect(fromW3C(toW3C(px))).toEqual(px);
+    // An SvgSelector from another tool: single quotes, extra attributes, pixels.
+    expect(fromW3C({ type: 'SvgSelector', value: "<svg xmlns='http://www.w3.org/2000/svg' width='800'><polygon class='x' points='1 2, 3 4, 5 6' /></svg>" })).toEqual({ type: 'region', page: 1, polygon: [1, 2, 3, 4, 5, 6], units: 'px', origin: 'top-left' });
+    // Shapes it can't read.
+    expect(fromW3C({ type: 'SvgSelector', value: '<svg><circle cx="1" cy="1" r="1"/></svg>' })).toBeUndefined();
+    expect(fromW3C({ type: 'SvgSelector', value: '<svg><polygon points="1,2 3"/></svg>' })).toBeUndefined();
+    expect(fromW3C({ type: 'SvgSelector', value: '<svg><polygon data-points="1,2 3,4 5,6"/></svg>' })).toBeUndefined();
+  });
+
+  it('bottom-left regions convert in fractions, or with pageHeight (C4D)', () => {
+    // Fractions: y flips without a page height.
+    expect(toW3C({ type: 'region', page: 1, box: [0.1, 0.7, 0.3, 0.1], units: 'fraction', origin: 'bottom-left' })).toMatchObject({ refinedBy: { value: 'xywh=percent:10,20,30,10' } });
+    // US letter in points: a box 1 in from the left and 2 in up from the bottom.
+    expect(toW3C({ type: 'region', page: 3, box: [72, 144, 216, 72], units: 'pt', origin: 'bottom-left' }, { pageHeight: 792 })).toEqual({ type: 'FragmentSelector', conformsTo: PDF_FRAGMENT, value: 'page=3&viewrect=72,576,216,72' });
+    // Inches with the height in inches.
+    expect(toW3C({ type: 'region', page: 1, box: [1, 2, 3, 1], units: 'in', origin: 'bottom-left' }, { pageHeight: 11 })).toEqual({ type: 'FragmentSelector', conformsTo: PDF_FRAGMENT, value: 'page=1&viewrect=72,576,216,72' });
+    // The way back gives the same place measured from the top.
+    expect(fromW3C(toW3C({ type: 'region', page: 3, box: [72, 144, 216, 72], units: 'pt', origin: 'bottom-left' }, { pageHeight: 792 }))).toEqual({ type: 'region', page: 3, box: [72, 576, 216, 72], units: 'pt', origin: 'top-left' });
   });
 
   it('reads alternatives, bare media fragments, position ranges, and rejects what it cannot show', () => {

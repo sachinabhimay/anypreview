@@ -150,5 +150,13 @@ fromW3C(annotation.target.selector); // a selector, or a list of alternatives: t
 | `chars` | `TextPositionSelector` (and a `RangeSelector` of two reads back as one range). Its `quote` is left out; a list of a `TextPositionSelector` and a `TextQuoteSelector` reads back as offsets with that quote |
 | `pages` | `FragmentSelector` `page=2`, or a `RangeSelector` from one page to another |
 | `region` | `page=2` refined by a media fragment, `xywh=percent:…` (fractions) or `xywh=pixel:…`; `page=2&viewrect=…` for points and inches |
+| `region` polygon | `page=2` refined by an `SvgSelector` holding a `<polygon>`: in fractions with `viewBox="0 0 1 1"`, or in pixels. Polygons in points or inches give their bounding `viewrect` |
 
-Cell ranges, slides, and regions measured from the bottom-left corner have no selector: `toW3C` returns `undefined`, as `fromW3C` does for selectors it can't show (SVG, time fragments).
+Selectors measure from the top-left corner. A region measured from the bottom left converts when it is in fractions, or when you pass the page's height in the region's units:
+
+```ts
+// Points on US letter, 2 in up from the bottom → page=1&viewrect=72,576,216,72
+toW3C({ type: 'region', page: 1, box: [72, 144, 216, 72], units: 'pt', origin: 'bottom-left' }, { pageHeight: 792 });
+```
+
+For PDF user space, `pageHeight` is the top of the page's CropBox (its height when the box starts at 0). Cell ranges, slides, and bottom-left regions without `pageHeight` have no selector: `toW3C` returns `undefined`, as `fromW3C` does for selectors it can't show (SVG shapes other than polygons, time fragments).
