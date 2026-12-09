@@ -57,6 +57,6 @@ Screenshot baselines are kept per browser and per OS, and CI compares against th
    ```
 
    `specs` (spec files or filters) and `browsers` are optional; the default is every spec in all three browsers. Add `-f dry_run=true` to see the commit in the run summary without pushing it.
-3. It runs `playwright test --update-snapshots=changed` in the same Playwright container CI uses (the version in the branch's `package-lock.json`), commits only the changed or new `linux/*.png` files to your branch as "Update Linux screenshot baselines (…)", and starts CI on the branch. Pull, then look at the new images in the pull request before merging.
+3. It runs `playwright test --update-snapshots=changed` in the same Playwright container CI uses (the version in the branch's `package-lock.json`), commits only the changed or new `linux/*.png` files to your branch as "Update Linux screenshot baselines (…)", and gets CI going on that commit: a push with the workflow token leaves the pull request's CI run waiting for approval, so the workflow approves that run itself (with no open pull request, it starts CI on the branch). Nobody needs to re-run anything. Pull, then look at the new images in the pull request before merging.
 
 Running on the branch keeps its code out of `main`'s cache scope. It refuses `main`, the default branch, protected branches and tags, and pushes fast-forward only: if you push while it runs, it pushes nothing, so run it again. If a test fails for another reason than a screenshot, nothing is committed; the Playwright report is attached to the run.
