@@ -160,6 +160,12 @@ Quotes are matched against the same text search reads, after normalising both si
 
 If there is no exact match, a match with up to 10% of the quote's characters different is accepted and reported as `approximate`. Matching runs in short slices so the page stays responsive on long documents.
 
+Approximate matching on long text runs in a worker. If your bundler or Content Security Policy cannot load the bundled worker, pass `createMatchWorker` to start it yourself (for example from a `blob:` URL). Without a worker, matching falls back to the main thread and still returns the same results.
+
+```tsx
+<DocViewer source={file} citations={citations} createMatchWorker={() => new Worker('/workers/matcher.worker.js', { type: 'module' })} />
+```
+
 ## Statuses
 
 Each result has a `status`, and where it was found: `page`, `pageEnd`, and `start`/`end` offsets into the extracted text.

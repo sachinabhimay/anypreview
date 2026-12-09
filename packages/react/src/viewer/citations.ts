@@ -37,6 +37,8 @@ export interface CitationOptions {
   onCitationClick?: (citation: Citation, result: CitationResult) => void;
   /** `false`: match large texts on the main thread too (the viewer's `workers` option). */
   workers?: boolean;
+  /** The app's own matching worker (the viewer's `createMatchWorker` option, C1E). */
+  createMatchWorker?: () => Worker;
 }
 
 interface Inputs {
@@ -171,7 +173,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     if (resolved.current?.list !== list) setResults({ list, map: new Map() });
     // Texts over 1 MB are matched in a worker.
     void import('../citations/resolve')
-      .then(({ resolveInView }) => resolveInView(list, src, { pageCount, regions, signal: ac.signal, workers: callbacks.current.workers, rotation: rotationRef.current }))
+      .then(({ resolveInView }) => resolveInView(list, src, { pageCount, regions, signal: ac.signal, workers: callbacks.current.workers, createMatchWorker: callbacks.current.createMatchWorker, rotation: rotationRef.current }))
       .then(
         (res) => {
           if (ac.signal.aborted || inflight.current !== run) return;

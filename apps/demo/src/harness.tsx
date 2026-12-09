@@ -1,6 +1,6 @@
 // Bare viewer used by the visual regression tests: renders one file full-window and reports status.
 //   /harness.html?file=/corpus/poi/sample.docx&theme=light&toolbar=0[&password=...][&remember=1][&lang=pseudo|pseudo-rtl][&locale=ar]
-//   [&ui=custom][&slot=toolbar][&toolbar=custom][&links=intercept][&workers=0|broken]
+//   [&ui=custom][&slot=toolbar][&toolbar=custom][&links=intercept][&workers=0|broken][&matchworker=blob]
 //   [&edit=1|lines][&mode=edit][&save=ok|fail|download][&autosave=debounced|immediate][&leave=1][&drafts=idb][&docid=…]
 //   Citations: window.__cite drives the viewer's citations and records its events; [&cite=panel] shows the Citations panel.
 import { createRoot } from 'react-dom/client';
@@ -14,13 +14,25 @@ import { CustomViewer } from './CustomViewer';
 import { extractText, type ExtractedText } from '@anypreview/react';
 // Search's own text reader, so tests compare extractText with exactly what search sees.
 import { collectText } from '../../../packages/react/src/search';
+import matcherWorkerUrl from '../../../packages/react/src/citations/matcher.worker.ts?worker&url';
 
 /** A worker that fails to load, to check the viewer's fallbacks. */
 const brokenWorker = () => new Worker(URL.createObjectURL(new Blob(['throw new Error("worker failed to load")'], { type: 'text/javascript' })));
 
+/**
+ * An app-supplied citation matching worker (C1E), started from a blob: URL as an app under a
+ * strict CSP (`worker-src blob:`) might: it loads the matcher worker module. Counted in __matchWorkers.
+ */
+const blobMatchWorker = () => {
+  window.__matchWorkers = (window.__matchWorkers ?? 0) + 1;
+  const src = `import ${JSON.stringify(new URL(matcherWorkerUrl, location.href).href)};`;
+  return new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })), { type: 'module' });
+};
+
 declare global {
   interface Window {
     __dp: { status: 'loading' | 'loaded' | 'error'; kind?: string; error?: string; loadedAt?: number };
+    __matchWorkers?: number;
     /** Editing checks: what onSave received, every save status and change. */
     __edit: { saved: string[]; savedBase64: string[]; statuses: string[]; changes: string[]; failSaves: number };
     /** Text checks: extractText over the open file, and search's text of an element. */
@@ -96,6 +108,7 @@ createRoot(document.getElementById('root')!).render(
     workers={params.get('workers') !== '0'}
     createParseWorker={params.get('workers') === 'broken' ? brokenWorker : undefined}
     createHighlightWorker={params.get('workers') === 'broken' ? brokenWorker : undefined}
+    createMatchWorker={params.get('matchworker') === 'blob' ? blobMatchWorker : undefined}
     // Headless API checks: a replaced toolbar slot, and intercepted links.
     {...(params.get('slot') === 'toolbar'
       ? { slots: { toolbar: (v: DocViewerController) => <div className="test-slot">{`${v.fileName ?? ''} · ${v.pageCount} · ${v.status}`}</div> } }
