@@ -4,6 +4,7 @@ import type { DetectionResult, DocKind, RemoteFile } from '@anypreview/core';
 import type { PrintJob } from './print';
 import type { CitationText } from './citations/types';
 import type { RegionPages } from './citations/region';
+import type { CitationCells, CitationSlides } from './citations/hosts';
 
 export type ThemeMode = 'light' | 'dark' | 'auto';
 
@@ -199,6 +200,10 @@ export interface RendererInfo {
   citationText?: CitationText;
   /** The pages region citations can be drawn on, and their sizes (PDF, pictures, Word and PowerPoint pages). */
   regionPages?: RegionPages;
+  /** The sheets cell citations can point at, and how to draw them (spreadsheets, CSV). */
+  citationCells?: CitationCells;
+  /** The slides and shapes slide citations can point at (decks). */
+  citationSlides?: CitationSlides;
   /** What to print. Without it the viewer prints a copy of what is on screen. */
   print?: () => PrintJob | Promise<PrintJob>;
   /** The editing session, when editing is on and the renderer can edit this document. */

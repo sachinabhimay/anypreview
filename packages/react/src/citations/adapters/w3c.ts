@@ -1,5 +1,7 @@
 import type { CitationTarget, QuoteTarget, RegionTarget } from '../types';
 import { isFiniteNumber, isIndex, isObject, polygonBox, str } from './common';
+import { cellsToFragment, CSV_FRAGMENT, fragmentToCells } from './csv-fragment';
+export { CSV_FRAGMENT };
 
 /**
  * Converters between citation targets and W3C Web Annotation selectors
@@ -12,14 +14,16 @@ import { isFiniteNumber, isIndex, isObject, polygonBox, str } from './common';
  * | `pages` | `FragmentSelector` `page=2` (RFC 3778), or a `RangeSelector` from one page to another |
  * | `region` | `FragmentSelector` `page=2` refined by a media fragment `xywh=percent:…` (fractions) or `xywh=pixel:…` (px); `page=2&viewrect=…` (pt and in) |
  * | `region` polygon | `FragmentSelector` `page=2` refined by an `SvgSelector` with a `<polygon>` (fractions: `viewBox="0 0 1 1"`; px: the picture's pixels); in pt and in, its bounding `viewrect` |
+ * | `cells` on sheet 1 | `FragmentSelector` for CSV (RFC 7111): `cell=2,2-9,4`, `row=3-5`, `col=2` |
  *
  * A `chars` target's `quote` is left out (one selector says one thing); `fromW3C` reads a list
  * holding a `TextPositionSelector` and a `TextQuoteSelector` back as offsets with their quote.
  *
- * `cells` and `slide` targets have no selector. Selectors measure from the top left: a region
- * measured from the bottom left converts when it is in fractions, or when `pageHeight` gives the
- * page's height in the region's units (for PDF user space, the top of the CropBox). Otherwise
- * `toW3C` returns undefined.
+ * `cells` targets on other sheets, by defined name or with mixed kinds of area, and `slide`
+ * targets have no selector. Selectors measure from the top left: a region measured from the
+ * bottom left converts when it is in fractions, or when `pageHeight` gives the page's height in
+ * the region's units (for PDF user space, the top of the CropBox). Otherwise `toW3C` returns
+ * undefined.
  */
 
 export const PDF_FRAGMENT = 'http://tools.ietf.org/rfc/rfc3778';
@@ -66,6 +70,10 @@ export function toW3C(target: CitationTarget, options: ToW3COptions = {}): W3CSe
       return pageFragment(target.from);
     case 'region':
       return regionSelector(target, options);
+    case 'cells': {
+      const value = cellsToFragment(target);
+      return value ? { type: 'FragmentSelector', conformsTo: CSV_FRAGMENT, value } : undefined;
+    }
     default:
       return undefined;
   }
@@ -217,6 +225,8 @@ export function fromW3C(selector: unknown): CitationTarget | undefined {
       return isIndex(start) && isIndex(end) && end > start ? { type: 'chars', start, end } : undefined;
     }
     case 'FragmentSelector': {
+      const value = str(selector.value);
+      if (value && (selector.conformsTo === CSV_FRAGMENT || /^#?(row|col|cell)=/.test(value))) return fragmentToCells(value);
       const pdf = pdfParams(selector);
       const media = pdf ? undefined : xywh(selector);
       if (media) return { type: 'region', page: 1, ...media, origin: 'top-left' };

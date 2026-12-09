@@ -60,7 +60,7 @@ describe('citationEntries', () => {
     expect(by.c!.text).toBe('First on page 1');
     expect(by.c!.statusText).toBe('Approximate match');
     expect(by.d!.text).toBe('Area on page 3');
-    expect(by.e!.text).toBe('B2:D4 on sheet Summary');
+    expect(by.e!.text).toBe('Summary!B2:D4');
     expect(by.e!.statusText).toBe('Not supported in this format');
     expect(by.b!.statusText).toBe('Not found');
     // The page shown is not repeated in "also on".

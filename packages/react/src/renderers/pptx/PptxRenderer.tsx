@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { slideText, type Presentation, type Slide } from '@anypreview/core';
-import type { RendererProps, ThumbnailProvider } from '../../types';
+import { slideText, type Presentation, type Slide, type SlideElement } from '@anypreview/core';
+import type { NavigationHandle, RendererProps, ThumbnailProvider } from '../../types';
+import type { CitationSlideShape } from '../../citations/hosts';
 import { useNearBlocks } from '../../virtual';
 import { useBlobUrls } from '../../useObjectUrl';
 import { useFitScale, usePageTracking } from '../../fit';
@@ -106,7 +107,24 @@ function PresentationView({ pres, zoom, onInfo, registerNavigation }: { pres: Pr
   // Fit modes use one slide plus its caption and the gutter around it.
   const natural = useMemo(() => ({ w: pres.width + 48, h: pres.height + 72 }), [pres]);
   const scale = useFitScale(rootRef, zoom, natural, onInfo, { x: 0, y: 0 });
-  usePageTracking(rootRef, '[data-slide]', pres.slides.length, onInfo, registerNavigation, 'slide');
+  // While presenting, going to a page (a citation, the toolbar) shows that slide in the slideshow.
+  const presentingRef = useRef(presenting);
+  presentingRef.current = presenting;
+  const register = useCallback(
+    (nav: NavigationHandle | null) =>
+      registerNavigation?.(
+        nav && {
+          ...nav,
+          goTo: (page, offset) => {
+            if (presentingRef.current !== undefined) setPresenting(Math.min(Math.max(page, 1), pres.slides.length));
+            else nav.goTo(page, offset);
+          },
+        },
+      ),
+    [registerNavigation, pres.slides.length],
+  );
+  usePageTracking(rootRef, '[data-slide]', pres.slides.length, onInfo, registerNavigation && register, 'slide');
+  const stageRef = useRef<HTMLDivElement>(null);
 
   // Long decks: only slides near the view are drawn; the others keep their frame (and size).
   const long = pres.slides.length > LONG_DECK;
@@ -157,16 +175,42 @@ function PresentationView({ pres, zoom, onInfo, registerNavigation }: { pres: Pr
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const element = (u: number) => root.querySelector<HTMLElement>(`[data-slide="${u + 1}"] .dp-pptx__frame`);
+    // In the slideshow, only the slide shown is drawn, on the stage; going to another slide shows it.
+    const element = (u: number) =>
+      presenting !== undefined ? (presenting === u + 1 ? stageRef.current : null) : root.querySelector<HTMLElement>(`[data-slide="${u + 1}"] .dp-pptx__frame`);
     onInfo?.({
       regionPages: {
         count: pres.slides.length,
         geometry: () => ({ width: pres.width * 0.75, height: pres.height * 0.75, unit: 'pt' }),
         element,
-        reveal: (u) => root.querySelector(`[data-slide="${u + 1}"]`)?.scrollIntoView({ block: 'start' }),
+        reveal: (u) => {
+          if (presenting !== undefined) setPresenting(u + 1);
+          else root.querySelector(`[data-slide="${u + 1}"]`)?.scrollIntoView({ block: 'start' });
+        },
       },
     });
     return () => onInfo?.({ regionPages: undefined });
+  }, [pres, onInfo, presenting]);
+
+  // Slide and shape citations (C3): each slide's own shapes, by id, name and place.
+  useEffect(() => {
+    const shapes = (u: number): CitationSlideShape[] | undefined => {
+      const slide = pres.slides[u];
+      if (!slide) return undefined;
+      const out: CitationSlideShape[] = [];
+      // Group members are placed in their group's box.
+      const walk = (list: SlideElement[], depth: number, ox: number, oy: number) => {
+        for (const e of list) {
+          if (e.inherited) continue;
+          out.push({ id: e.shapeId, name: e.shapeName, x: ox + e.x, y: oy + e.y, w: e.w, h: e.h, rotation: e.rotation, depth });
+          if (e.type === 'group') walk(e.children, depth + 1, ox + e.x, oy + e.y);
+        }
+      };
+      walk(slide.elements, 0, 0, 0);
+      return out;
+    };
+    onInfo?.({ citationSlides: { count: pres.slides.length, width: pres.width, height: pres.height, shapes } });
+    return () => onInfo?.({ citationSlides: undefined });
   }, [pres, onInfo]);
 
   return (
@@ -213,7 +257,7 @@ function PresentationView({ pres, zoom, onInfo, registerNavigation }: { pres: Pr
           ))}
         </div>
       </div>
-      {presenting !== undefined && <Presenter pres={pres} index={presenting} onChange={setPresenting} onClose={() => setPresenting(undefined)} />}
+      {presenting !== undefined && <Presenter pres={pres} index={presenting} onChange={setPresenting} onClose={() => setPresenting(undefined)} stageRef={stageRef} />}
     </SlideContext.Provider>
   );
 }
@@ -233,7 +277,20 @@ function slidesPrintJob(root: HTMLElement, pres: Presentation): PrintJob {
   return { pages };
 }
 
-function Presenter({ pres, index, onChange, onClose }: { pres: Presentation; index: number; onChange: (n: number) => void; onClose: () => void }) {
+function Presenter({
+  pres,
+  index,
+  onChange,
+  onClose,
+  stageRef,
+}: {
+  pres: Presentation;
+  index: number;
+  onChange: (n: number) => void;
+  onClose: () => void;
+  /** The stage, where citations of the slide shown are drawn. */
+  stageRef?: Ref<HTMLDivElement>;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
   const { m, num, dir } = useI18n();
@@ -303,7 +360,7 @@ function Presenter({ pres, index, onChange, onClose }: { pres: Presentation; ind
         e.preventDefault();
       }}
     >
-      <div className="dp-presenter__stage" style={{ width: pres.width * scale, height: pres.height * scale }}>
+      <div ref={stageRef} className="dp-presenter__stage" style={{ width: pres.width * scale, height: pres.height * scale }}>
         {prevSlide && (
           <div className="dp-presenter__layer" aria-hidden>
             <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left' }}>

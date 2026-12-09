@@ -36,10 +36,29 @@ export const SAMPLE_ANSWERS: Record<string, Answer> = {
     citations: [{ id: '1', label: '[1]', target: { type: 'region', page: 1, box: [0.08, 0.1, 0.84, 0.25], units: 'fraction' } }],
   },
   'slides.pptx': {
-    text: 'The deck opens with its title [1]; its second slide is cited whole [2].',
+    text: 'The deck opens with its title [1]; its second slide is cited whole [2]; the third slide draws a star [3] and a callout [4].',
     citations: [
       { id: '1', label: '[1]', target: { type: 'region', page: 1, box: [0.05, 0.25, 0.9, 0.3], units: 'fraction' } },
       { id: '2', label: '[2]', target: { type: 'pages', from: 2 } },
+      // A shape by name, and by its id in the file (C3).
+      { id: '3', label: '[3]', target: { type: 'slide', slide: 3, shape: 'Star' } },
+      { id: '4', label: '[4]', target: { type: 'slide', slide: 3, shape: '14' } },
+    ],
+  },
+  'budget.xlsx': {
+    text: 'January’s revenue and costs [1] explain the margin; a note on the sheet covers March [2]; the Data sheet lists every order total [3].',
+    citations: [
+      { id: '1', label: '[1]', target: { type: 'cells', sheet: 'Summary', range: 'B4:C4' } },
+      // G4 is merged down to G7: the whole note is marked.
+      { id: '2', label: '[2]', target: { type: 'cells', sheet: 'Summary', range: 'G4' } },
+      { id: '3', label: '[3]', target: { type: 'cells', sheet: 'Data', range: 'E:E' } },
+    ],
+  },
+  'people.csv': {
+    text: 'The first three people in the file [1] and where they lived [2].',
+    citations: [
+      { id: '1', label: '[1]', target: { type: 'cells', sheet: 1, range: 'B2:B4' } },
+      { id: '2', label: '[2]', target: { type: 'cells', sheet: 1, range: 'D2:D4' } },
     ],
   },
   'report.docx': {
