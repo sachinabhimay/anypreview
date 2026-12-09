@@ -22,7 +22,8 @@ const SKIP_CLASSES = [
   'dp-docx__notice', 'dp-docx__measure', 'dp-pptx__caption',
 ];
 const skipByClass = (el: Element) => SKIP_CLASSES.some((c) => el.classList.contains(c));
-const BLOCK_TAGS = new Set(['P', 'DIV', 'LI', 'TD', 'TH', 'TR', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE', 'SECTION', 'ARTICLE', 'FIGURE', 'BLOCKQUOTE', 'BR']);
+// SVG `text` (lower case): each chart label is a block of its own (C0C).
+const BLOCK_TAGS = new Set(['P', 'DIV', 'LI', 'TD', 'TH', 'TR', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE', 'SECTION', 'ARTICLE', 'FIGURE', 'BLOCKQUOTE', 'BR', 'text']);
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

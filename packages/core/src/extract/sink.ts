@@ -1,3 +1,6 @@
+import { chartText } from '../chart/text';
+import type { ChartModel } from '../chart/types';
+
 /**
  * Builds text the way in-viewer search reads it from the DOM (`collectText` in
  * `@anypreview/react`): text nodes in document order, one "\n" where text moves to another block
@@ -67,6 +70,11 @@ export class SearchText {
   toString(): string {
     return this.out;
   }
+}
+
+/** A chart's title, axis titles and data labels, each a block (an SVG `<text>`), as search reads them (C0C). */
+export function chartLines(t: SearchText, chart: ChartModel): void {
+  for (const line of chartText(chart)) t.block(() => t.text(line));
 }
 
 /**

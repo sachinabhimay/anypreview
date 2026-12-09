@@ -5,7 +5,7 @@
  * One module per format, so a renderer that reuses one (long decks use `slideText`) loads only it.
  */
 import type { Presentation, Slide, SlideElement, TextBody } from '../pptx/types';
-import { SearchText } from './sink';
+import { chartLines, SearchText } from './sink';
 
 // ---------- PowerPoint, OpenDocument presentations (renderers/pptx/slide.tsx) ----------
 
@@ -41,8 +41,10 @@ export function slideElement(t: SearchText, el: SlideElement): void {
     case 'placeholder':
       t.block(() => t.text(el.label));
       break;
-    case 'picture':
     case 'chart':
+      t.block(() => chartLines(t, el.chart));
+      break;
+    case 'picture':
       break;
   }
 }

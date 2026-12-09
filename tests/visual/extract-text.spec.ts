@@ -118,6 +118,29 @@ test.describe('PowerPoint, ODP: slide by slide', () => {
   }
 });
 
+test('PowerPoint chart: title and data labels, in order, in search and extractText (C0C)', async ({ page }) => {
+  await page.goto(`/harness.html?file=${encodeURIComponent('/samples/slides.pptx')}&theme=light&toolbar=1`);
+  await page.waitForFunction(() => window.__dp?.status === 'loaded', null, { timeout: 30_000 });
+  const chart = page.locator('.dp-chart').first();
+  await expect(chart).toBeAttached({ timeout: 20_000 });
+  // The labels search reads, in reading order: the title, then the data labels.
+  const labels = await chart.evaluate((svg) => [...svg.querySelectorAll('text:not([data-search-skip])')].map((t) => t.textContent));
+  expect(labels[0]).toBe('Documents opened vs. median open time');
+  expect(labels.length).toBeGreaterThan(3);
+  const slide = Number(await chart.evaluate((svg) => svg.closest('[data-slide]')!.getAttribute('data-slide')));
+  const result = await extract(page);
+  expect(unitTexts(result)[slide - 1]).toContain(labels.join('\n'));
+  // Axis numbers and the legend stay out.
+  const skipped = await chart.evaluate((svg) => svg.querySelectorAll('text[data-search-skip]').length);
+  expect(skipped).toBeGreaterThan(0);
+  // Search finds the chart title.
+  await page.getByRole('button', { name: 'Find in document' }).click();
+  await page.locator('.dp-search__input').fill('median open time');
+  await expect(page.locator('.dp-search__status')).toHaveText('1 of 1', { timeout: 15_000 });
+  if (await page.evaluate(() => 'highlights' in CSS))
+    expect(await page.evaluate(() => [...(CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get('dp-search-current')!].map((r) => r.startContainer.parentElement!.closest('svg')?.classList.contains('dp-chart')))).toEqual([true]);
+});
+
 test.describe('Excel, ODS: sheet by sheet', () => {
   for (const file of ['budget.xlsx', 'sheets.xlsx', 'budget.ods']) {
     test(file, async ({ page }) => {
