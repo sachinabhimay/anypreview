@@ -138,7 +138,9 @@ export default function TiffRenderer({ data, zoom, rotation, onInfo, registerNav
           const p = pages[u];
           if (!p) return undefined;
           const { w, h } = upright(p);
-          return { width: w, height: h, unit: 'px' };
+          // The scan's own resolution, so inches map exactly (C2B); turned with the page.
+          const dpi = p.dpi && (p.orientation >= 5 ? { x: p.dpi.y, y: p.dpi.x } : p.dpi);
+          return { width: w, height: h, unit: 'px', ...(dpi ? { dpi } : {}) };
         },
         element,
         reveal: (u) => element(u)?.scrollIntoView({ block: 'start' }),

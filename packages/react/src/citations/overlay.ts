@@ -70,6 +70,14 @@ export function paintRegions(viewer: string, pages: RegionPages, shapes: RegionS
     if (!el) continue;
     const svg = layerOf(el, viewer);
     used.add(svg);
+    // Only the part of the element that is the page (C2B), else all of it (the stylesheet's 100%).
+    // In percent of the element, so the layer follows zoom without being placed again.
+    const area = pages.area?.(page, el);
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const ok = area && area.width > 0 && area.height > 0 && w > 0 && h > 0;
+    svg.style.width = ok ? `${fmt((area.width / w) * 100)}%` : '';
+    svg.style.height = ok ? `${fmt((area.height / h) * 100)}%` : '';
     // Page outlines first, then inactive regions, the active one on top.
     list.sort((a, b) => Number(a.kind === 'region') - Number(b.kind === 'region') || Number(a.active) - Number(b.active));
     const frag = document.createDocumentFragment();

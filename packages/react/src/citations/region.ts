@@ -11,7 +11,8 @@
  *   from the user-space origin (so a CropBox that does not start at 0,0 is allowed for).
  *
  * Units: `pt` is a PDF user-space unit (1/72 in, times the page's UserUnit, which is nearly always
- * 1); `in` and `px` are physical (1 in = 72 pt = 96 px). On pictures, `px` are the picture's pixels.
+ * 1); `in` and `px` are physical (1 in = 72 pt = 96 px). On pictures, `px` are the picture's pixels,
+ * and an inch is the picture's own resolution (its DPI, when the file records one) or 96 px (C2B).
  */
 import type { CitationResult, RegionTarget } from './types';
 
@@ -24,6 +25,8 @@ export interface RegionGeometry {
   unit: 'pt' | 'px';
   /** PDF pages: the visible box in user space (`[x0, y0, x1, y1]`, the CropBox), `/Rotate` and UserUnit. */
   pdf?: { view: [number, number, number, number]; rotate: number; userUnit: number };
+  /** Pictures: pixels per inch across and down, as the file records them (as shown, after any turn). */
+  dpi?: { x: number; y: number };
 }
 
 /** The pages a renderer can draw region citations on (`RendererInfo.regionPages`). */
@@ -36,6 +39,12 @@ export interface RegionPages {
    * viewer's rotation, which the viewer applies to the shapes.
    */
   element: (page: number) => HTMLElement | null;
+  /**
+   * The part of the element that is the page, from its top-left corner, in the element's own CSS px
+   * (before any transform), when that is not the whole element: a PDF page smaller than the page
+   * box's minimum size, or a Word page that grew past its set height. The overlay covers this part.
+   */
+  area?: (page: number, el: HTMLElement) => { width: number; height: number } | undefined;
   /** Bring a page (0-based) into view so it gets drawn. */
   reveal: (page: number) => void;
 }
@@ -67,18 +76,20 @@ export function turnPoints(points: number[], deg: number): number[] {
   return out;
 }
 
-/** How many of the page's own units one unit of `units` is. */
-function unitScale(units: RegionTarget['units'], g: RegionGeometry): number | undefined {
+/** How many of the page's own units one unit of `units` is, across and down. */
+function unitScale(units: RegionTarget['units'], g: RegionGeometry): [number, number] | undefined {
   const uu = g.pdf?.userUnit && g.pdf.userUnit > 0 ? g.pdf.userUnit : 1;
   if (g.unit === 'pt') {
-    if (units === 'pt') return 1;
-    if (units === 'in') return 72 / uu;
-    if (units === 'px') return 72 / 96 / uu;
-  } else {
-    if (units === 'px') return 1;
-    if (units === 'in') return 96;
-    if (units === 'pt') return 96 / 72;
+    if (units === 'pt') return [1, 1];
+    if (units === 'in') return [72 / uu, 72 / uu];
+    if (units === 'px') return [72 / 96 / uu, 72 / 96 / uu];
+    return undefined;
   }
+  if (units === 'px') return [1, 1];
+  const dx = g.dpi && g.dpi.x > 0 && Number.isFinite(g.dpi.x) ? g.dpi.x : 96;
+  const dy = g.dpi && g.dpi.y > 0 && Number.isFinite(g.dpi.y) ? g.dpi.y : 96;
+  if (units === 'in') return [dx, dy];
+  if (units === 'pt') return [dx / 72, dy / 72];
   return undefined;
 }
 
@@ -112,18 +123,19 @@ export function regionToFractions(t: RegionTarget, g: RegionGeometry): number[] 
   }
   const k = unitScale(units, g);
   if (k === undefined) return undefined;
+  const [kx, ky] = k;
   if (g.pdf && origin === 'bottom-left') {
     // PDF user space: before /Rotate, y up, from the user-space origin.
     const [x0, y0, x1, y1] = g.pdf.view;
     const w = x1 - x0;
     const h = y1 - y0;
     if (!(w > 0) || !(h > 0)) return undefined;
-    for (let i = 0; i < pts.length; i += 2) out.push(...turn((pts[i]! * k - x0) / w, (y1 - pts[i + 1]! * k) / h, g.pdf.rotate));
+    for (let i = 0; i < pts.length; i += 2) out.push(...turn((pts[i]! * kx - x0) / w, (y1 - pts[i + 1]! * ky) / h, g.pdf.rotate));
     return out;
   }
   for (let i = 0; i < pts.length; i += 2) {
-    const x = (pts[i]! * k) / g.width;
-    const y = (pts[i + 1]! * k) / g.height;
+    const x = (pts[i]! * kx) / g.width;
+    const y = (pts[i + 1]! * ky) / g.height;
     out.push(x, origin === 'bottom-left' ? 1 - y : y);
   }
   return out;

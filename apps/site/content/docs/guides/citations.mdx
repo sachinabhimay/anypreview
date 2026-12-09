@@ -136,13 +136,13 @@ Layout and OCR tools (Textract, Azure Document Intelligence, PDF libraries) repo
 | `units` | Meaning |
 | --- | --- |
 | `fraction` | 0 to 1 of the page's width and height, as the page is shown |
-| `pt` | Points (1/72 in). On a PDF, PDF user-space units, as PDF tools report them (a page's `UserUnit` scales them, as in the PDF) |
-| `in` | Inches |
+| `pt` | Points (1/72 in; on a picture, at its own resolution as for `in`). On a PDF, PDF user-space units, as PDF tools report them (a page's `UserUnit` scales them, as in the PDF) |
+| `in` | Inches. On a picture, at the resolution the file records (JPEG JFIF or EXIF, PNG `pHYs`, TIFF), else 96 px an inch |
 | `px` | A picture's own pixels; on pages, CSS pixels (1/96 in) |
 
 `origin` is `top-left` (y measured down from the top of the page as shown) for every unit, except `pt` on a PDF, which defaults to `bottom-left`: PDF coordinates, with y up from the bottom of the unrotated page. Those are taken as the PDF has them: the page's `/Rotate`, a CropBox that does not start at 0,0 and `UserUnit` are all allowed for, so a box from a PDF library lines up without converting it. Any other unit with `origin: 'bottom-left'` measures y up from the bottom edge.
 
-The box is drawn in a layer on its page, so it follows zoom, scrolling and the viewer's rotation. `goTo` scrolls it into view and draws it more strongly; clicking it calls `onCitationClick`.
+The box is drawn in a layer on its page, so it follows zoom, scrolling and the viewer's rotation. On a Word page that grew past its paper height (content that could not break), units and fractions are of the paper, from its top-left corner. `goTo` scrolls it into view and draws it more strongly; clicking it calls `onCitationClick`.
 
 | Case | Result |
 | --- | --- |
