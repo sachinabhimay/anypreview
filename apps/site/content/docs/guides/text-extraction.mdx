@@ -38,7 +38,7 @@ const { text, units } = extractText(bytes, { type: 'docx' });
 | PDF | one per page | In the text layer's order, with its line breaks |
 | Word, ODT, RTF | one `document` | The body, then footnotes, then endnotes. Headers, footers and page numbers are left out. Pages depend on the layout, so there are no page units. Word tracked changes: the text with every change accepted, as the viewer's Simple Markup and No Markup show it; pass `markup: 'original'` (every change rejected) or `markup: 'all'` (inserted and deleted text both, as All Markup shows it) for the others |
 | PowerPoint, ODP | one per slide | Shape text, bullets followed by a tab, table cells. Speaker notes are left out |
-| Excel, ODS | one per visible sheet (with `name`; `index` is the workbook's) | Each shown cell's text, row by row. Hidden rows and columns are left out |
+| Excel, ODS | one per visible sheet (with `name`; `index` is the workbook's) | Each shown cell's text, row by row. Hidden rows and columns are left out. Then each floating Excel chart's title, axis titles and data labels, one per line, in file order; a chart sheet's text is its chart's |
 | CSV, TSV | one `sheet` | Non-empty cells, header first, one per line |
 | JSON | one `document` | The tree fully expanded, one row per line |
 | Markdown, notebook | one `document` | The rendered view; notebook prompts are left out |

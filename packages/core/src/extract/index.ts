@@ -23,7 +23,7 @@ import { csvText, jsonText } from './data';
 export { SearchText } from './sink';
 export { docxBlocks, docxText } from './docx';
 export { slideText } from './slides';
-export { sheetText } from './sheets';
+export { sheetCharts, sheetText } from './sheets';
 export { csvText, jsonText } from './data';
 
 /** What a unit of the text is: a page (PDF), sheet, slide, or the whole document when it has no fixed pages. */

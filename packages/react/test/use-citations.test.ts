@@ -55,6 +55,14 @@ describe('citationEntries', () => {
     expect(entries.every((e) => !e.place || e.place.count === 4)).toBe(true);
   });
 
+  it('names the sheets of a name over several sheets (C3D)', () => {
+    const cite: Citation = { id: 'n', target: { type: 'cells', sheet: 'Intro', range: 'Totals' } };
+    const one: CitationResult = { id: 'n', status: 'found', page: 1, cells: [{ r1: 0, c1: 0, r2: 0, c2: 0 }] };
+    const many: CitationResult = { ...one, pageEnd: 2, sheets: [{ page: 1, name: 'Sheet1', cells: one.cells! }, { page: 2, name: 'Q1 data', cells: one.cells! }] };
+    expect(citationEntries([cite], [many], undefined, 'sheet', m)[0]!.text).toBe('Totals (Sheet1, Q1 data)');
+    expect(citationEntries([cite], [one], undefined, 'sheet', m)[0]!.text).toBe('Intro!Totals');
+  });
+
   it('describes each target and status in words', () => {
     const by = Object.fromEntries(entries.map((e) => [e.citation.id, e]));
     expect(by.c!.text).toBe('First on page 1');

@@ -86,8 +86,8 @@
       "brotli": 8800
     },
     "resolve+cells": {
-      "gzip": 2100,
-      "brotli": 1900
+      "gzip": 2300,
+      "brotli": 2100
     },
     "resolve+region": {
       "gzip": 1700,
@@ -106,8 +106,8 @@
       "brotli": 900
     },
     "xlsx": {
-      "gzip": 41600,
-      "brotli": 37600
+      "gzip": 42300,
+      "brotli": 38300
     },
     "xlsx-structure.js": {
       "gzip": 8400,

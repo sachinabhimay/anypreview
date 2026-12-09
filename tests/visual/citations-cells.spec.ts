@@ -21,10 +21,10 @@ const TYPES: Record<string, string> = {
 };
 
 /** Opens bytes built in the test in the harness. */
-async function openBuilt(page: Page, bytes: Uint8Array | string, ext: 'xlsx' | 'pptx' | 'csv') {
+async function openBuilt(page: Page, bytes: Uint8Array | string, ext: 'xlsx' | 'pptx' | 'csv', query = '') {
   const url = `/__built__/c3-${++served}-${Date.now()}.${ext}`;
   await page.route(`**${url}`, (route) => route.fulfill({ status: 200, body: typeof bytes === 'string' ? bytes : Buffer.from(bytes), contentType: TYPES[ext] }));
-  await page.goto(`/harness.html?file=${encodeURIComponent(url)}&theme=light`);
+  await page.goto(`/harness.html?file=${encodeURIComponent(url)}&theme=light${query}`);
   await page.waitForFunction(() => window.__dp?.status !== 'loading', null, { timeout: 25_000 });
   expect(await page.evaluate(() => window.__dp.status)).toBe('loaded');
 }
@@ -35,6 +35,9 @@ async function cite(page: Page, list: Citation[]) {
   await page.waitForFunction((n) => window.__cite.resolved.length > n, before, { timeout: 20_000 });
   return page.evaluate(() => window.__cite.resolved[window.__cite.resolved.length - 1]!);
 }
+
+/** The active entry of the Citations panel. */
+const activeEntry = (page: Page) => page.locator('[data-citation-entry]:has(> [aria-current="true"])');
 
 const goTo = (page: Page, id: string) => page.evaluate((cid) => window.__cite.handle()!.citations.goTo(cid), id);
 
@@ -154,6 +157,59 @@ test.describe('Excel cells', () => {
     expect(box.t).toBeCloseTo(a.y, 0);
     expect(box.r).toBeCloseTo(z.x + z.width, 0);
     expect(box.b).toBeCloseTo(z.y + z.height, 0);
+  });
+
+  test('a defined name over several sheets marks each sheet’s cells; next and prev step through its sheets (C3D)', async ({ page }) => {
+    const wb = new WorkbookBuilder();
+    wb.sheet('Intro').set('A1', 'Budget 2026');
+    const sum = wb.sheet('Summary');
+    for (let r = 1; r <= 6; r++) sum.row(`A${r}`, [`Line ${r}`, r * 10]);
+    const det = wb.sheet('Detail');
+    for (let r = 1; r <= 6; r++) det.row(`A${r}`, [`Item ${r}`, r, r * 2]);
+    // Listed Detail first: parts still come in workbook order.
+    wb.name('Totals', '(Detail!$C$2:$C$3,Summary!$B$5:$B$6)');
+    await openBuilt(page, wb.build(), 'xlsx', '&cite=panel');
+    const [r] = await cite(page, [
+      { id: 'tot', label: '[1]', target: { type: 'cells', sheet: 'Intro', range: 'Totals' } },
+      { id: 'one', label: '[2]', target: { type: 'cells', sheet: 'Detail', range: 'A1' } },
+    ]);
+    expect(r).toMatchObject({
+      status: 'found',
+      page: 2,
+      pageEnd: 3,
+      cells: [{ r1: 4, c1: 1, r2: 5, c2: 1 }],
+      sheets: [
+        { page: 2, name: 'Summary', cells: [{ r1: 4, c1: 1, r2: 5, c2: 1 }] },
+        { page: 3, name: 'Detail', cells: [{ r1: 1, c1: 2, r2: 2, c2: 2 }] },
+      ],
+    });
+    // The panel names both sheets.
+    await expect(page.getByRole('list', { name: 'Citations' }).getByRole('button').first()).toContainText('Totals (Summary, Detail)');
+    const tab = (name: string) => page.getByRole('tab', { name, exact: true });
+    // goTo: the first sheet.
+    await goTo(page, 'tot');
+    await expect(tab('Summary')).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => markedCells(page, 'tot')).toEqual(['B5', 'B6']);
+    // next: the same citation's other sheet, then the next citation.
+    const next = () => page.evaluate(() => window.__cite.handle()!.citations.next());
+    const prev = () => page.evaluate(() => window.__cite.handle()!.citations.prev());
+    await next();
+    await expect(tab('Detail')).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => markedCells(page, 'tot')).toEqual(['C2', 'C3']);
+    await expect(activeEntry(page)).toHaveAttribute('data-citation-entry', 'tot');
+    await next();
+    await expect(activeEntry(page)).toHaveAttribute('data-citation-entry', 'one');
+    await expect.poll(() => markedCells(page, 'one')).toEqual(['A1']);
+    // prev comes back to its last sheet, then its first.
+    await prev();
+    await expect(activeEntry(page)).toHaveAttribute('data-citation-entry', 'tot');
+    await expect(tab('Detail')).toHaveAttribute('aria-selected', 'true');
+    await prev();
+    await expect(tab('Summary')).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => markedCells(page, 'tot')).toEqual(['B5', 'B6']);
+    // Nothing on the sheet the name does not touch.
+    await tab('Intro').click();
+    await expect(page.locator('.dp-xl td[data-citation-cells]')).toHaveCount(0);
   });
 
   test('clicking a marked cell reports the citation (CIT-6)', async ({ page }) => {
@@ -329,6 +385,52 @@ test.describe('PowerPoint slides and shapes', () => {
       return [(box.x - frame.x) / frame.width, (box.y - frame.y) / frame.height, box.width / frame.width, box.height / frame.height].map((n) => Math.round(n * 100) / 100);
     });
     expect(drawn).toEqual(r2(frac(642, 48, 108, 144)));
+  });
+
+  test('SmartArt shapes are cited by their modelId and outlined where the diagram draws them (C3E)', async ({ page }) => {
+    const bytes = new DeckBuilder()
+      .slide([
+        { id: 2, name: 'Title 1', x: 96, y: 27, w: 768, h: 81, text: 'Process' },
+        {
+          id: 3,
+          name: 'Diagram 2',
+          x: 96,
+          y: 162,
+          w: 768,
+          h: 270,
+          smartArt: [
+            { modelId: '{6A0C1E2B-0000-4000-8000-000000000001}', x: 120, y: 220, w: 200, h: 120, text: 'Gather' },
+            { modelId: '{6A0C1E2B-0000-4000-8000-000000000002}', x: 380, y: 220, w: 200, h: 120, text: 'Build' },
+          ],
+        },
+      ])
+      .build();
+    await openBuilt(page, bytes, 'pptx');
+    const res = await cite(page, [
+      { id: 'build', target: { type: 'slide', slide: 1, shape: '6a0c1e2b-0000-4000-8000-000000000002' } },
+      { id: 'gather', target: { type: 'slide', slide: 1, shape: '{6A0C1E2B-0000-4000-8000-000000000001}' } },
+      { id: 'diagram', target: { type: 'slide', slide: 1, shape: 'Diagram 2' } },
+      // The drawing's own cNvPr ids (0) are not used.
+      { id: 'zero', target: { type: 'slide', slide: 1, shape: '0' } },
+    ]);
+    expect(res.map((r) => [r.id, r.status])).toEqual([
+      ['build', 'found'],
+      ['gather', 'found'],
+      ['diagram', 'found'],
+      ['zero', 'not-found'],
+    ]);
+    await goTo(page, 'build');
+    await expect.poll(() => shapeFractions(page, 'build')).toEqual(frac(380, 220, 200, 120));
+    expect(await shapeFractions(page, 'gather')).toEqual(frac(120, 220, 200, 120));
+    expect(await shapeFractions(page, 'diagram')).toEqual(frac(96, 162, 768, 270));
+    // The outline sits on the drawn diagram shape: the element holding "Build".
+    const drawn = await page.evaluate(() => {
+      const frame = document.querySelector('.dp-pptx__frame')!.getBoundingClientRect();
+      const el = [...document.querySelectorAll<HTMLElement>('.dp-pptx__frame .dp-slide__el')].filter((e) => e.textContent?.trim() === 'Build').pop()!;
+      const box = el.getBoundingClientRect();
+      return [(box.x - frame.x) / frame.width, (box.y - frame.y) / frame.height, box.width / frame.width, box.height / frame.height].map((n) => Math.round(n * 100) / 100);
+    });
+    expect(drawn).toEqual(frac(380, 220, 200, 120).map((n) => Math.round(n * 100) / 100));
   });
 
   test('goTo a hidden slide while presenting shows it, and stepping goes on to the next shown slide (C3B)', async ({ page }) => {
