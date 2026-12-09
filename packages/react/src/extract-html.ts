@@ -92,10 +92,13 @@ export function notebookText(bytes: Uint8Array, encoding?: string): string {
   return textOf(root);
 }
 
-/** The visible text of an HTML document's body (scripts, styles and templates left out). */
+/**
+ * The visible text of an HTML document's body (scripts, styles and templates left out). `noscript`
+ * is kept: HTML pages and email bodies are shown with scripts off, so its content is drawn (C0E).
+ */
 function bodyText(html: string): string {
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  doc.querySelectorAll('script, style, template, noscript').forEach((el) => el.remove());
+  doc.querySelectorAll('script, style, template').forEach((el) => el.remove());
   return doc.body ? textOf(doc.body) : '';
 }
 

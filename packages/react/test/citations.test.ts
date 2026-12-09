@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normalize } from '../src/citations/normalize';
-import { AbortError, resolveCitations, type MatchText } from '../src/citations/matcher';
+import { AbortError, quoteParts, resolveCitations, type MatchText } from '../src/citations/matcher';
 import type { Citation, CitationTarget } from '../src/citations/types';
 
 /** Pages joined by "\n", as extractText gives them. */
@@ -29,6 +29,37 @@ describe('normalize (CIT-8)', () => {
     expect(n.text).toBe('a "b" c');
     for (let i = 0; i < n.text.length; i++) expect(n.from[i]).toBeLessThan(n.to[i]!);
     expect(src.slice(n.from[2], n.to[4])).toBe('“b”');
+  });
+});
+
+describe('quotes as models write them (C6)', () => {
+  const t = pagesText(['Intro.', 'The board approved a further $250 million for electric vans over the next three years, subject to charging capacity.']);
+
+  it('splits a quote at ellipses and drops quote marks around it', () => {
+    expect(quoteParts('"the board approved"')).toEqual(['the board approved']);
+    expect(quoteParts('the board ... next three years')).toEqual(['the board', 'next three years']);
+    expect(quoteParts('...for electric vans [...] subject to...')).toEqual(['for electric vans', 'subject to']);
+    expect(quoteParts('...')).toEqual(['...']);
+  });
+
+  it('finds a quote cut short with a leading or trailing ellipsis as found, not approximate', async () => {
+    const r = await one({ type: 'quote', quote: 'The board approved a further $250 million…' }, t);
+    expect(r.status).toBe('found');
+    expect(cited(t, r)).toBe('The board approved a further $250 million');
+    expect(cited(t, await one({ type: 'quote', quote: '... subject to charging capacity.' }, t))).toBe('subject to charging capacity.');
+  });
+
+  it('spans a quote with a gap from its first part to its last', async () => {
+    const r = await one({ type: 'quote', quote: '“The board approved […] over the next three years”', page: 2 }, t);
+    expect(r).toMatchObject({ status: 'found', page: 2 });
+    expect(cited(t, r)).toBe('The board approved a further $250 million for electric vans over the next three years');
+  });
+
+  it('keeps an ellipsis that is part of the text (code), and does not join parts far apart', async () => {
+    const code = pagesText(['function f(...args) { return g(...args); }']);
+    expect(cited(code, await one({ type: 'quote', quote: 'g(...args)' }, code))).toBe('g(...args)');
+    const far = pagesText([`alpha beta gamma. ${'filler text '.repeat(200)}delta epsilon zeta.`]);
+    expect((await one({ type: 'quote', quote: 'alpha beta gamma ... delta epsilon zeta' }, far)).status).not.toBe('found');
   });
 });
 

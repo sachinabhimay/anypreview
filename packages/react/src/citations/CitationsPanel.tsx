@@ -63,10 +63,14 @@ export default function CitationsPanel({ viewer, onJump }: { viewer: DocViewerCo
               >
                 <span className="dp-cite__head">
                   {e.citation.label && <span className="dp-cite__label">{e.citation.label}</span>}
-                  {e.result.page !== undefined && (
-                    <span className="dp-cite__page">
-                      {m.pageName(viewer.pageKind)} {num(e.result.page)}
-                    </span>
+                  {e.where ? (
+                    <span className="dp-cite__page dp-cite__where">{e.where}</span>
+                  ) : (
+                    e.result.page !== undefined && (
+                      <span className="dp-cite__page">
+                        {m.pageName(viewer.pageKind)} {num(e.result.page)}
+                      </span>
+                    )
                   )}
                 </span>
                 <span className="dp-cite__text" data-quote={e.citation.target.type === 'quote' || undefined}>

@@ -260,4 +260,34 @@ Regions and cited pages are SVG shapes in a layer on each page. Style them with:
 
 ## Formats
 
-Quotes and character offsets work in PDF, Word, ODT, RTF, Markdown, text and code today; regions in PDF, Word and PowerPoint pages, pictures and TIFF; cells in Excel, ODS, CSV and TSV; slides and shapes in PowerPoint and ODP. Other formats with text resolve quotes too; their checks are on the [roadmap](https://github.com/sachinabhimay/anypreview/blob/main/docs/specs/citations.spec.md).
+Quotes and character offsets work in every format with text: PDF, Word, ODT, RTF, PowerPoint, ODP, spreadsheets, Markdown, text, code, XML, JSON, notebooks, email and HTML pages. Regions work in PDF, Word and PowerPoint pages, pictures and TIFF; cells in Excel, ODS, CSV and TSV; slides and shapes in PowerPoint and ODP.
+
+Formats without pages say where a citation is, and the citations panel shows it where it shows the page:
+
+| Format | Where | Notes |
+| --- | --- | --- |
+| Code, text | `Lines 12–14` | Large files are drawn in windows; going to a citation draws its lines first |
+| XML | `/rss/channel/item/description (line 8)` | The element path, `[2]` from a second element of the same name |
+| JSON | `$.features[2].description` | Collapsed rows open when you go to a citation inside them. The raw view is cited too |
+| Notebook | `Cell 3`, `Cell 3, output` | Markdown, code and raw cells, and their outputs |
+| Email | `Subject`, `Message body` | The HTML body is read and highlighted inside its frame; clicking a highlight there goes to it (not in Safari yet) |
+| HTML page | — | Read and highlighted inside the page's frame. With `html.allowScripts` the page runs in an isolated frame the viewer can't read, so text citations are `unsupported` |
+
+Read it from `onCitationsResolved` as `result.location`.
+
+### Email attachments
+
+Point at text inside an attachment with an `attachment` target. The attachment is named by file name (case-insensitive) or 0-based place, and `target` is a quote or chars target read in the attachment's own text:
+
+```ts
+{
+  id: '4',
+  target: { type: 'attachment', attachment: 'notes.txt', target: { type: 'quote', quote: 'ship on Friday' } },
+}
+```
+
+It resolves without opening the attachment; going to it opens the attachment in the email's preview and highlights it there. Its `location` is `{ kind: 'attachment', name, page?, location? }`. Region, cells and slide targets inside attachments are `unsupported` for now.
+
+### How well quotes match
+
+A corpus of 367 quotes across eight formats (typos, line breaks, ligatures, typographic quotes and dashes, ellipses, truncation, paraphrase, wrong page hints, and quotes that aren't there) runs in CI. Today 97.5% are found at the right place, with no wrong matches; quotes with words swapped or numbers reformatted (`15,000` for `15000`) are the ones still missed.

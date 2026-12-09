@@ -48,7 +48,10 @@ type CitationTarget =
   // Spreadsheet cells: a sheet name or 1-based index, and an A1 range.
   | { type: 'cells'; sheet: string | number; range: string }
   // A slide, optionally one shape on it (by name or 0-based order).
-  | { type: 'slide'; slide: number; shape?: string | number };
+  | { type: 'slide'; slide: number; shape?: string | number }
+  // Inside an email's attachment (by name, case-insensitive, or 0-based place): `target` is read
+  // in the attachment's own text (C6).
+  | { type: 'attachment'; attachment: string | number; target: CitationTarget };
 ```
 
 This follows the W3C Web Annotation selectors without copying their JSON-LD:
@@ -57,6 +60,18 @@ This follows the W3C Web Annotation selectors without copying their JSON-LD:
 - `region` matches the `xywh` media fragment and PDF `viewrect`.
 
 Converters to and from W3C selectors are part of C4 (`toW3C`, `fromW3C`).
+
+**Where a citation is (C6).** Formats without pages add `location` to a shown result, and the
+citations panel shows it where it shows the page for paged formats:
+
+```ts
+type CitationLocation =
+  | { kind: 'lines'; from: number; to: number; path?: string } // code and text; XML adds the element path
+  | { kind: 'path'; path: string }                              // JSON: `$.features[2].description`
+  | { kind: 'cell'; cell: number; output?: boolean }            // notebook cells, 1-based
+  | { kind: 'email'; part: 'subject' | 'body' }
+  | { kind: 'attachment'; name: string; page?: number; location?: CitationLocation };
+```
 
 ### Formats × targets
 
@@ -68,6 +83,12 @@ Converters to and from W3C selectors are part of C4 (`toW3C`, `fromW3C`).
 | PowerPoint, ODP | ✅ | ✅ | ✅ (slides) | ✅ fractions of a slide | | ✅ |
 | Images, TIFF, HEIC | | | ✅ (TIFF pages) | ✅ px or fractions | | |
 | Markdown, text, code, JSON, XML, HTML, email, notebook | ✅ | ✅ | | | | |
+
+Email also takes `attachment` targets: a quote or chars target is read in the attachment's text
+without drawing it, and going to the citation opens the attachment in the email's nested viewer.
+Region, cells and slide targets inside attachments are `unsupported` for now (C6C). HTML pages
+shown with `html.allowScripts` have no text to cite: their text targets are `unsupported`
+(reason `no-text`, see §6.1).
 
 A target the format can't show resolves as `unsupported` (see §6), never as a wrong highlight.
 
@@ -147,12 +168,12 @@ A target the format can't show resolves as `unsupported` (see §6), never as a w
 | PowerPoint, ODP | `slide` each | core | shape text paragraph by paragraph (bullet, `"\t"`, runs), table cells, placeholders' labels, charts' title, axis titles and data labels (C0C), in drawing order | speaker notes, slide numbers under the slide, pictures, axis numbers and legends |
 | Excel, ODS | `sheet` per visible sheet | core | each shown cell's text (conditional formats applied), row by row, one per line; then each floating chart's title, axis titles and data labels, one per line, charts in file order (they are drawn after the grid); a chart sheet's unit is its chart's text (C0G) | hidden rows and columns, cells covered by a merge, values a data bar or icon set hides, row and column headers, pictures and shapes, a chart's axis numbers and legend, comments. A number too wide for its column is drawn shortened (`1.2E+07`, `####`); the text has the full value |
 | CSV, TSV | one `sheet` | core | non-empty cells, header row first, one per line | row numbers, generated column names (A, B…) |
-| JSON | one `document` | core | the tree fully expanded, one row per line without indentation (`"key": value,`) | toggles. Collapsed rows show "3 items" in the view: a resolver opens the path first |
+| JSON | one `document` | core | the tree fully expanded, one row per line without indentation (`"key": value,`) | toggles. Collapsed rows show "3 items" in the view: going to a citation opens the rows above it first (C6). The raw view is cited in its own text |
 | Text, code, XML | one `document` | core | the decoded text | line numbers. The view ends every line with `"\n"`, so it may have one more final newline |
 | Markdown | one `document` | react (markdown-it, sanitised, in an inert document) | the rendered view | the source view |
 | Notebook | one `document` | react | Markdown cells as rendered, code cell sources, outputs (text, HTML, Markdown, errors) | prompts (`In [1]:`), images |
-| Email | one `document` | react | the subject, then the plain-text body, or the HTML body's text after sanitising | header fields (their labels and date format follow the viewer's language), attachments. Search and citations read the HTML body through its frame (C0B) |
-| HTML | one `document` | react | the page body's text | scripts, styles, templates. The view has search off (C0E) |
+| Email | one `document` | react | the subject, then the plain-text body, or the HTML body's text after sanitising | header fields (their labels and date format follow the viewer's language), attachments (cited with `attachment` targets). Search and citations read the HTML body through its frame (C0B); a click on a highlight in it goes to the citation (C0F, not WebKit: C0I) |
+| HTML | one `document` | react | the page body's text, `noscript` included | scripts, styles, templates. Search and citations read the page through its frame unless scripts are allowed (§6.1). `tests/visual/extract-text.spec.ts` checks it against the view (C0E) |
 
 Images, media and archives have no text: `extractText` throws `TextExtractionUnsupportedError`.
 
@@ -223,18 +244,53 @@ sample, unit by unit, in Chromium, Firefox and WebKit.
 | Document still loading or not drawn | `pending` | Resolved when its text arrives |
 | Over the limits | `not-found` (reason `limit`) | Reported, not dropped |
 | Document changed by editing | (re-resolved) | Citations resolve again against the new text |
+| Attachment not in the email | `not-found` (reason `out-of-range`) | — |
+| Target inside an attachment the email can't read, or an attachment inside an attachment | `unsupported` / `invalid` | Region, cells and slide targets in attachments are C6C |
+| HTML page shown with scripts allowed | `unsupported` (reason `no-text`) | The page is in an opaque-origin frame the viewer can't read (§6.1) |
+
+### 6.1 HTML pages: what the frame may do (C6)
+
+An HTML page is drawn in an `<iframe srcdoc>` after DOMPurify, with a CSP `<meta>` that allows no
+scripts, forms, plugins or network fetches other than images and styles the page names. The frame
+is sandboxed one of two ways, never both:
+
+- **Default (no scripts):** `sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"`.
+  Same-origin lets search and citations read the page and paint highlights in it, as with email
+  bodies (C0B). Scripts can't run: the sandbox has no `allow-scripts`, the CSP forbids them, and
+  DOMPurify removed them. Forms, plugins, top navigation and meta refresh are blocked by the sandbox.
+- **`html.allowScripts`:** `sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"`,
+  without `allow-same-origin`: the page runs in an opaque origin and can't reach the viewer, its
+  storage or its cookies. The viewer can't read it either, so search is off and text citations are
+  `unsupported` (`no-text`).
+
+`allow-scripts` with `allow-same-origin` would let the page remove its own sandbox, so the two
+are never combined, and the frame is remounted when the option changes. If a link in the page
+navigates the frame (to another page of the app's origin, say), the viewer stops reading it as soon
+as it is not the `about:srcdoc` document it drew. Page CSS can restyle the highlight pseudo-elements
+in its own frame; that changes how a highlight looks, never what the viewer reads or where it goes.
+
+### 6.2 Match quality (C6)
+
+`packages/react/test/fixtures/citation-corpus` holds 367 quotes over eight documents in different
+formats (PDF with hyphenation and ligatures, Word, code, JSON, email, notebook, HTML, XML), made by
+a deterministic generator (`build.mjs`) from real passages: exact copies, whitespace and line
+breaks, typos, punctuation, typographic quotes and dashes, ligatures, case, ellipses, truncation,
+paraphrase, swapped words, reformatted numbers, wrong page hints, shifted offsets, and quotes that
+are in no document. `citation-corpus.test.ts` resolves them all and fails below its thresholds:
+precision 99%, recall 96%, exact matches 98%, no false positives (results on 9 Dec 2026: 100%,
+97.5%, 100%, 0). Swapped words and reformatted numbers are the misses (C6B).
 
 ## 7. Implementation plan
 
 | Item | What | Size |
 | --- | --- | --- |
-| **C0** | `extractText` in core for every text format, with per-unit offsets matching `SearchIndex`; tests that compare it with DOM search text per format (contract in §3.1). Follow-ups: C0B (HTML email bodies, done), C0C (chart text in Word and PowerPoint, done), C0G (Excel chart text, done), C0D (Word offsets → pages), C0E (HTML page parity, after C6) | M |
+| **C0** | `extractText` in core for every text format, with per-unit offsets matching `SearchIndex`; tests that compare it with DOM search text per format (contract in §3.1). Follow-ups: C0B (HTML email bodies, done), C0C (chart text in Word and PowerPoint, done), C0G (Excel chart text, done), C0D (Word offsets → pages), C0E (HTML page parity, done), C0F (clicks in HTML email bodies, done; WebKit is C0I) | M |
 | **C1** | Types, `citations` prop, controller API (`set`, `goTo`, `next`, `prev`, `active`, statuses), events; the quote and chars resolver (normalisation, prefix/suffix, approximate match in slices or a worker); text highlights through the Custom Highlight API with overlay fallback. PDF, Word, Markdown and text first | L |
 | **C2** | Regions: overlay layer per page for PDF (pt and bottom-left origin, rotation, CropBox), images and TIFF (px), Word and PowerPoint pages (fractions) | M |
 | **C3** | Cells and slides: Excel and ODS range outline (sheet switch, merges, windowed rows and columns), CSV; PowerPoint slide and shape outline | M |
 | **C4** | Adapters: Claude, OpenAI, Gemini, Azure Document Intelligence, Textract; W3C selector converters. Fixtures recorded from each API's documented examples | M |
 | **C5** | Citations panel in the sidebar, keyboard and screen-reader support, headless hook `useCitations`, docs page with a live example, playground tab | M |
-| **C6** | Remaining formats: email, notebook, HTML, JSON and XML trees, code; an approximate-match quality corpus of 200+ quotes with typos, across formats | M |
+| **C6** | Remaining formats: email, notebook, HTML, JSON and XML trees, code; an approximate-match quality corpus of 200+ quotes with typos, across formats (done). Follow-ups: C6B (swapped words, reformatted numbers), C6C (non-text targets inside attachments) | M |
 
 Every item ships with:
 - behaviour-based Playwright tests (positions, statuses, events; no screenshots);
