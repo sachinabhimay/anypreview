@@ -873,10 +873,10 @@ function PageItemView({ doc, item }: { doc: DocxDocument; item: PageItem }) {
   const block = doc.sections[item.section]!.blocks[item.block] as Block;
   // Which block this is ("section:block"), for mapping text offsets to pages.
   const key = `${item.section}:${item.block}`;
-  if (item.rows && block.type === 'table') {
+  if ((item.rows || item.heights) && block.type === 'table') {
     return (
       <BlockBox block={block} data-key={key}>
-        <TableView table={block} rowStart={item.rows[0]} rowEnd={item.rows[1]} repeatHeader={item.repeatHeader} />
+        <TableView table={block} rowStart={item.rows?.[0]} rowEnd={item.rows?.[1]} repeatHeader={item.repeatHeader} heights={item.heights} cells={item.cells} />
       </BlockBox>
     );
   }

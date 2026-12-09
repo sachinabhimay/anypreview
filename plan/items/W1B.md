@@ -16,6 +16,14 @@ Found while fixing W1. A vertically merged cell (DOCX `w:vMerge`, RTF `\clvmrg`)
 
 Done looks like: the paginator knows how much of a merged cell's content each piece holds (line cuts inside the cell, as paragraphs have), the first piece is cut between lines and the rest drawn in the continued piece (`tableGrid.ts` / `TableView` in `packages/react/src/renderers/docx/`). Test with a merge whose text is longer than its rows on the first page.
 
+## How Word lays it out (what this follows)
+
+- Each row is as tall as its own cells need. A merged cell's content that needs more than the rows it spans makes the **last** of those rows taller; the other rows keep their height.
+- When the merge crosses a page break, the rows on the first page keep their own heights. The content is cut between lines at the page edge (never through a floating picture) and the rest carries on in the merge's continuation on the next page, below any repeated header rows.
+- If the rest needs more room than the merge's rows on that page, the merge's last row grows and pushes the rows after it down.
+
+This is Word's model as described in its layout of `w:vMerge` and as observed in documents; it was not checked side by side against Word on this machine. Open edges, each a plan item: a row taller than a page is not split (W1C), an exact-height last row grows instead of clipping (W1D), long documents index carried text on the first page (W1E).
+
 ## Log
 
 - 2026-12-09: stability first (9 Dec 2026): P1, rank 4

@@ -2,9 +2,9 @@
  * Which cells a piece of a Word table draws, and where. Pure (no DOM), so it can be tested on its own.
  *
  * A table split across pages draws some of its rows on each page. A vertically merged cell that
- * spans the page break is drawn on both: its own row's piece holds the content, and the piece on
- * the next page continues the merge (empty, with the same shading and borders), as Word does. That
- * keeps every other cell of the continued rows in its own column.
+ * spans the page break is drawn on both, as Word does: the piece on the next page continues the
+ * merge with the same shading and borders, and the content carries on in it where the paginator
+ * cut it (`CellClip`). That keeps every other cell of the continued rows in its own column.
  */
 import type { Table as WordTable } from '@anypreview/core';
 
@@ -14,11 +14,12 @@ type Table = { rows: Array<{ cells: TableCell[] }> };
 /** One cell as drawn in a table piece. */
 export interface DrawnCell {
   cell: TableCell;
-  /** Grid column of the cell's left edge. */
+  /** Row where the cell starts, and the grid column of its left edge. */
+  row: number;
   col: number;
   /** Rows of this piece the cell spans (from its first drawn row). */
   rowSpan: number;
-  /** The cell starts on an earlier row that this piece doesn't draw: draw it empty. */
+  /** The cell starts on an earlier row that this piece doesn't draw. */
   continued: boolean;
 }
 
@@ -62,7 +63,7 @@ export function tablePiece(table: Table, rows: number[], grid = tableGrid(table)
       if (p > 0 && grid[rows[p - 1]!]?.[c] === o) continue;
       let span = 1;
       while (p + span < rows.length && grid[rows[p + span]!]?.[c] === o) span++;
-      out.push({ cell: o.cell, col: c, rowSpan: span, continued: o.row !== r });
+      out.push({ cell: o.cell, row: o.row, col: c, rowSpan: span, continued: o.row !== r });
     }
     return out;
   });

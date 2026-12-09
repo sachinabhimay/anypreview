@@ -152,3 +152,103 @@ test('RTF: a \\clvmrg cell split by a page break keeps the other cells in their 
   await open(page, 'merged-break.rtf', mergedRtf(30, 5), 'rtf');
   await checkSplitMerge(page, 5);
 });
+
+/*
+ * W1B: a merged cell's content taller than the rows it spans on a page. Word cuts the content
+ * between lines at the page edge and carries the rest into the merge's continuation on the next
+ * page; the rows on the first page keep their own heights, and if the rest needs more room than
+ * the merge's rows there, the merge's last row grows and pushes the rows after it down.
+ */
+
+/** "Word1 Word2 …", so every word can be found on the page that shows it. */
+const words = (n: number) => Array.from({ length: n }, (_, i) => `Word${i + 1}`).join(' ');
+
+interface MergedView {
+  /** Words of the merged cell visible on this page (not clipped away), in order. */
+  words: string[];
+  /** Every visible word lies inside the cell's box. */
+  inside: boolean;
+  cell: { top: number; bottom: number };
+  table: { bottom: number };
+  /** Bottom of the page's text area (the bottom margin starts there). */
+  areaBottom: number;
+  /** Top of each row by table row index. */
+  rowTops: Record<number, number>;
+}
+
+/** The merged cell (middle column, holding "Word…" text) as drawn on each page. */
+async function mergedViews(page: Page): Promise<MergedView[]> {
+  return page.locator('.dp-docx__page').evaluateAll((pages) =>
+    pages.flatMap((pg) => {
+      const table = pg.querySelector<HTMLTableElement>('table.dp-docx__table');
+      const td = [...(table?.querySelectorAll<HTMLTableCellElement>('td[data-col="1"]') ?? [])].find((c) => (c.rowSpan > 1 || c.dataset.continued) && /Word\d/.test(c.textContent ?? ''));
+      if (!table || !td) return [];
+      const box = td.getBoundingClientRect();
+      const slice = td.querySelector('.dp-docx__slice')?.getBoundingClientRect() ?? box;
+      const shown: string[] = [];
+      let inside = true;
+      const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        for (const m of n.textContent!.matchAll(/Word\d+/g)) {
+          const range = document.createRange();
+          range.setStart(n, m.index!);
+          range.setEnd(n, m.index! + m[0].length);
+          const r = range.getBoundingClientRect();
+          const mid = (r.top + r.bottom) / 2;
+          if (mid < slice.top || mid > slice.bottom) continue;
+          shown.push(m[0]);
+          if (r.top < box.top - 0.5 || r.bottom > box.bottom + 0.5 || r.left < box.left - 0.5 || r.right > box.right + 0.5) inside = false;
+        }
+      }
+      const p = pg.getBoundingClientRect();
+      const scale = p.height / (pg as HTMLElement).offsetHeight;
+      const rowTops: Record<number, number> = {};
+      for (const tr of table.rows) rowTops[Number(tr.dataset.row)] = tr.getBoundingClientRect().top;
+      return [{ words: shown, inside, cell: { top: box.top, bottom: box.bottom }, table: { bottom: table.getBoundingClientRect().bottom }, areaBottom: p.bottom - 96 * scale, rowTops }];
+    }),
+  );
+}
+
+/** The merged text shows once, in order, split over the pages, inside the cell and above the page margin. */
+function expectCarried(views: MergedView[], n: number) {
+  expect(views.length, 'the merged cell is drawn on two pages').toBe(2);
+  const [one, two] = views as [MergedView, MergedView];
+  expect(one.words.length, 'some text stays on page 1').toBeGreaterThan(0);
+  expect(two.words.length, 'the rest carries on to page 2').toBeGreaterThan(0);
+  expect([...one.words, ...two.words]).toEqual(words(n).split(' '));
+  for (const v of views) {
+    expect(v.inside, 'every visible word is inside the cell').toBe(true);
+    expect(v.table.bottom, 'the table piece ends above the bottom margin').toBeLessThanOrEqual(v.areaBottom + 1);
+  }
+}
+
+test('DOCX: a merged cell taller than its rows on page 1 carries its text on to page 2', async ({ page }) => {
+  const docx = buildMergedTableDocx({ rows: 30, rule: 'atLeast', mergeFrom: 15, mergeRows: 16, mergedText: words(120) }) as Uint8Array;
+  await open(page, 'merged-long.docx', docx, 'docx');
+  const views = await mergedViews(page);
+  expectCarried(views, 120);
+  // Page 2 continues the merge below the repeated header, and every row keeps its columns.
+  const [one, two] = await pieces(page);
+  // On page 1 the merge's rows keep their own height (the content is cut, not the rows stretched).
+  for (const r of one!.rows.filter((r) => r.row >= 15)) expect(Math.abs(r.bottom - r.top - 40), `row ${r.row}`).toBeLessThanOrEqual(1.5);
+  expect(two!.rows[0]!.row).toBe(0);
+  expectColumnsKept(two!);
+});
+
+test('DOCX: the rest of a merged cell grows its last row on the next page and pushes the rows after it down', async ({ page }) => {
+  // The merge covers rows 15–22; most of it falls on page 2, where only two of its rows are.
+  const docx = buildMergedTableDocx({ rows: 30, rule: 'atLeast', mergeFrom: 15, mergeRows: 8, mergedText: words(120) }) as Uint8Array;
+  await open(page, 'merged-grow.docx', docx, 'docx');
+  const views = await mergedViews(page);
+  expectCarried(views, 120);
+  const two = views[1]!;
+  // Row 23 starts below the end of the merge, which is taller than its two 40 px rows.
+  expect(two.rowTops[23]!).toBeGreaterThanOrEqual(two.cell.bottom - 1);
+  expect(two.cell.bottom - two.cell.top).toBeGreaterThan(100);
+});
+
+test('RTF: a \\clvmrg cell taller than its rows on page 1 carries its text on to page 2', async ({ page }) => {
+  const rtf = mergedRtf(30, 15).replace('Merged', words(120)).replaceAll('\\trrh-600', '\\trrh600');
+  await open(page, 'merged-long.rtf', rtf, 'rtf');
+  expectCarried(await mergedViews(page), 120);
+});
