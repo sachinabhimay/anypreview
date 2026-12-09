@@ -99,6 +99,10 @@ describe('the package checks catch what Excel repairs', () => {
     expect(m).toContain('rIdX points at xl/theme/theme1.xml, which is not in the package');
     expect(m).toContainEqual(expect.stringContaining('</sheetDat> closes <sheetData>'));
   });
+  it('a cell with two values', () => {
+    const bytes = patch(base().build(), 'xl/worksheets/sheet1.xml', (x) => x.replace('<v>1</v>', '<v>1</v><v/>'));
+    expect(messages(bytes)).toContainEqual(expect.stringContaining('<v> appears twice'));
+  });
   it('a reference past the last row and a duplicate defined name', () => {
     const wb = base();
     wb.sheet('S').set('D1', { formula: 'SUM(A1:A1048577)' });

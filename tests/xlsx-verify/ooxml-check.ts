@@ -418,6 +418,14 @@ function checkWorksheet(pkg: Pkg, sheet: SheetInfo, strings: string[]) {
       if (pos.row !== r - 1) pkg.problem(part, `cell ${where} is in <row r="${r}">`);
       if (pos.col <= lastCol) pkg.problem(part, `cell ${where} comes after column ${colName(lastCol)} in its row`);
       lastCol = pos.col;
+      // CT_Cell: <f>, <v>, <is>, <extLst>, each at most once, in that order.
+      let lastChild = -1;
+      for (const child of c.children) {
+        const at = ['f', 'v', 'is', 'extLst'].indexOf(child.local);
+        if (at < 0) continue;
+        if (at <= lastChild) pkg.problem(part, `cell ${where}: <${child.local}> ${at === lastChild ? 'appears twice' : 'is out of order'}`);
+        lastChild = at;
+      }
       const t = c.attrs.get('t') ?? 'n';
       const v = kid(c, 'v')?.text;
       const f = kid(c, 'f');

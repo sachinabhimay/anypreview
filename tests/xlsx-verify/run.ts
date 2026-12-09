@@ -25,6 +25,7 @@ import { frozenWorkbook, planFor, reportWorkbook, runScenario, tablesWorkbook, t
 import { KNOWN_ISSUES, knownIssue } from './known-issues.ts';
 import { checkXlsx, type Problem } from './ooxml-check.ts';
 import { titlesWorkbook } from '../visual/fixtures/xlsx.ts';
+import { strFromU8, unzipSync } from 'fflate';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -115,13 +116,33 @@ function libreOffice(files: string[], outDir: string, profile: string): LoResult
 
 const sameNumber = (a: number, b: number) => a === b || Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
 
+/**
+ * Sheets that hold a pivot table. LibreOffice rebuilds pivot tables from their cache when it saves,
+ * so the cells it writes there say nothing about our file; they are not compared.
+ */
+function pivotSheets(bytes: Uint8Array): Set<string> {
+  const files = unzipSync(bytes);
+  const text = (path: string) => (files[path] ? strFromU8(files[path]) : '');
+  const wbRels = new Map([...text('xl/_rels/workbook.xml.rels').matchAll(/<Relationship\b[^>]*>/g)].map((m) => [/\bId="([^"]*)"/.exec(m[0])?.[1], /\bTarget="([^"]*)"/.exec(m[0])?.[1]]));
+  const out = new Set<string>();
+  for (const m of text('xl/workbook.xml').matchAll(/<(?:\w+:)?sheet\b[^>]*>/g)) {
+    const name = /\bname="([^"]*)"/.exec(m[0])?.[1];
+    const target = wbRels.get(/\b[\w]+:id="([^"]*)"/.exec(m[0])?.[1]);
+    if (!name || !target) continue;
+    const path = target.startsWith('/') ? target.slice(1) : `xl/${target}`;
+    const rels = text(path.replace(/([^/]+)$/, '_rels/$1.rels'));
+    if (/relationships\/pivotTable"/.test(rels)) out.add(name.replace(/&amp;/g, '&').replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
+  }
+  return out;
+}
+
 /** Differences in cell values between our saved file and LibreOffice's copy of it (at most `max`). */
-function compareCells(ours: Workbook, theirs: Workbook, max = 10): string[] {
+function compareCells(ours: Workbook, theirs: Workbook, max = 10, skip: Set<string> = new Set()): string[] {
   const diffs: string[] = [];
   const add = (s: string) => diffs.length < max && diffs.push(s);
   const plain = (c: Cell) => c.formula === undefined && c.value !== '';
   for (const sheet of ours.sheets) {
-    if (sheet.isChartSheet) continue;
+    if (sheet.isChartSheet || skip.has(sheet.name)) continue;
     const other = theirs.sheets.find((s) => s.name === sheet.name);
     if (!other) {
       add(`sheet ${sheet.name} is missing`);
@@ -144,10 +165,11 @@ function compareCells(ours: Workbook, theirs: Workbook, max = 10): string[] {
         add(`${at}: ${JSON.stringify(cell.value)} lost`);
         continue;
       }
-      const ok =
-        typeof cell.value === 'number' && typeof t.value === 'number'
-          ? sameNumber(cell.value, t.value)
-          : cell.value === t.value || (cell.type === 'error' && t.type === 'error');
+      // LibreOffice may write a boolean as 1 or 0 with a TRUE/FALSE number format.
+      const num = (v: Cell['value']) => (typeof v === 'boolean' ? Number(v) : v);
+      const a = num(cell.value);
+      const b = num(t.value);
+      const ok = typeof a === 'number' && typeof b === 'number' ? sameNumber(a, b) : a === b || (cell.type === 'error' && t.type === 'error');
       if (!ok) add(`${at}: ${JSON.stringify(cell.value)} became ${JSON.stringify(t.value)}`);
     }
     for (const [k, t] of theirCells) if (plain(t)) add(`${sheet.name} ${k}: LibreOffice has ${JSON.stringify(t.value)} where we have nothing`);
@@ -191,6 +213,7 @@ async function main() {
   const lib: Library = { core: { parseXlsx }, edit: { openXlsxForEditing, createEditSession, XlsxEditError } };
   const reports: FileReport[] = [];
   const sourceFailures: string[] = [];
+  const notes: string[] = [];
   const knownUsed = new Set<string>();
   const baseline = new Map<string, Set<string>>();
   const list = await sources();
@@ -255,7 +278,9 @@ async function main() {
         continue;
       }
       const theirOriginal = parseXlsx(new Uint8Array(readFileSync(join(out, 'lo', '_originals', `${source.name}.xlsx`))));
-      const originalDiffs = new Set(compareCells(parseXlsx(source.bytes), theirOriginal, 1000).map((d) => d.replace(/R\d+C\d+|\d+,\d+/g, '#')));
+      const pivots = pivotSheets(source.bytes);
+      if (pivots.size) notes.push(`${source.name}: sheets with pivot tables (${[...pivots].join(', ')}) are not compared after LibreOffice, which rebuilds pivot tables`);
+      const originalDiffs = new Set(compareCells(parseXlsx(source.bytes), theirOriginal, 1000, pivots).map((d) => d.replace(/R\d+C\d+|\d+,\d+/g, '#')));
       const lo = libreOffice(
         mine.map((x) => join(out, 'files', source.name, `${x.result.scenario}.xlsx`)),
         join(out, 'lo', source.name),
@@ -270,7 +295,7 @@ async function main() {
         }
         const theirs = parseXlsx(new Uint8Array(readFileSync(join(out, 'lo', source.name, name))));
         // Differences LibreOffice already has with the original file are about LibreOffice, not the edit.
-        for (const d of compareCells(parseXlsx(result.saved!), theirs)) if (!originalDiffs.has(d.replace(/R\d+C\d+|\d+,\d+/g, '#'))) report(r, `after a LibreOffice round trip: ${d}`);
+        for (const d of compareCells(parseXlsx(result.saved!), theirs, 10, pivots)) if (!originalDiffs.has(d.replace(/R\d+C\d+|\d+,\d+/g, '#'))) report(r, `after a LibreOffice round trip: ${d}`);
       }
     }
     loNote = `${((Date.now() - t1) / 1000).toFixed(1)} s`;
@@ -321,6 +346,7 @@ async function main() {
     for (const [k, n] of [...counts].slice(0, 30)) lines.push(`- ${k} × ${n}`);
     lines.push('');
   }
+  if (notes.length) lines.push('### Notes', '', ...notes.map((s) => `- ${s}`), '');
   if (stale.length) lines.push('### Known issues that no longer happen (remove them from known-issues.ts)', '', ...stale.map((k) => `- ${k.item}: ${k.message.source}`), '');
   const summary = lines.join('\n');
   writeFileSync(join(out, 'summary.md'), summary);
