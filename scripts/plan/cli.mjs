@@ -3,13 +3,39 @@
  * The project plan from the command line (`npm run plan -- <command>`). Items live in
  * `plan/items/<ID>.md`; see `plan/README.md` for the workflow.
  */
-import { existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { addLog, board, check, FIELDS, loadItems, nextItems, PRIORITIES, saveItem, SIZES, sortItems, STATUSES, today, waitingOn } from './lib.mjs';
+import {
+  addLog,
+  archivable,
+  board,
+  byMonth,
+  check,
+  FIELDS,
+  formatArchive,
+  formatArchiveSection,
+  isDate,
+  loadArchive,
+  loadItems,
+  mergeArchive,
+  nextItems,
+  parseArchive,
+  PRIORITIES,
+  saveItem,
+  SIZES,
+  sortItems,
+  startOfMonth,
+  STATUSES,
+  toArchived,
+  today,
+  waitingOn,
+} from './lib.mjs';
 
 const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const dir = join(root, 'plan', 'items');
+const archiveDir = join(root, 'plan', 'archive');
 
 const HELP = `Usage: npm run plan -- <command>
 
@@ -24,8 +50,11 @@ const HELP = `Usage: npm run plan -- <command>
   set <ID> key=value [key=value …]         Change fields (${FIELDS.filter((f) => f !== 'id').join(', ')})
   log <ID> <message>                       Add a dated line to the item's log
   check                                    Validate every item (runs in CI)
+  archive [--before YYYY-MM-DD] [--dry-run]
+                                           Move done items finished before the date (default: the
+                                           1st of this month) into plan/archive/YYYY-MM.md
 
-Statuses: ${STATUSES.join(', ')}. Priorities: ${PRIORITIES.join(' (now), ')} (someday). Sizes: ${SIZES.join(', ')}.`;
+Statuses: ${STATUSES.join(', ')}. Priorities: ${PRIORITIES.join(', ')} (P0 first, P3 someday). Sizes: ${SIZES.join(', ')}.`;
 
 function parseArgs(argv) {
   const pos = [];
@@ -51,19 +80,32 @@ function fail(message) {
 }
 
 const items = existsSync(dir) ? loadItems(dir) : [];
-const find = (id) => items.find((i) => i.id === id?.toUpperCase()) ?? fail(`No item ${id}. Try: npm run plan -- list --all`);
+const archived = loadArchive(archiveDir);
+const findArchived = (id) => archived.find((a) => a.id === id?.toUpperCase());
+const find = (id) =>
+  items.find((i) => i.id === id?.toUpperCase()) ??
+  fail(findArchived(id) ? `${findArchived(id).id} is done and archived in plan/${findArchived(id).file}: it can't change.` : `No item ${id}. Try: npm run plan -- list --all`);
 /** Save one changed item, refusing a change that would break the plan. */
 function save(item) {
   item.updated = today();
-  const errors = check(items).filter((e) => e.includes(item.id));
+  const errors = check(items, archived).filter((e) => e.includes(item.id));
   if (errors.length) fail(errors.join('\n'));
   saveItem(dir, item);
 }
 const line = (i) => {
-  const wait = i.status === 'todo' ? waitingOn(i, items) : [];
-  const extra = [i.owner && `@${i.owner}`, i.pr && `#${i.pr}`, wait.length && `waits on ${wait.join(', ')}`].filter(Boolean).join(' ');
+  const wait = i.status === 'todo' ? waitingOn(i, items, archived) : [];
+  const extra = [i.owner && `@${i.owner}`, i.pr && `#${i.pr}`, i.archived && `archived ${i.archived}`, wait.length && `waits on ${wait.join(', ')}`].filter(Boolean).join(' ');
   return `${i.id.padEnd(6)} ${i.priority} ${(i.size ?? '').padEnd(3)} ${i.status.padEnd(11)} ${i.area.padEnd(10)} ${i.title}${extra ? `  (${extra})` : ''}`;
 };
+
+/** A git command's trimmed output, or undefined when git is missing or fails. */
+function git(args) {
+  try {
+    return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 const { pos, opts } = parseArgs(process.argv.slice(2));
 const [cmd, id, ...rest] = pos;
@@ -71,19 +113,25 @@ const [cmd, id, ...rest] = pos;
 switch (cmd) {
   case 'list': {
     const statuses = typeof opts.status === 'string' ? opts.status.split(',') : undefined;
-    const shown = sortItems(items).filter((i) => (statuses ? statuses.includes(i.status) : opts.all || !['done', 'deferred'].includes(i.status)) && (!opts.area || i.area === opts.area));
+    const shown = sortItems(opts.all || statuses?.includes('done') ? [...items, ...archived] : items).filter((i) => (statuses ? statuses.includes(i.status) : opts.all || !['done', 'deferred'].includes(i.status)) && (!opts.area || i.area === opts.area));
     console.log(shown.map(line).join('\n') || 'Nothing to show.');
     break;
   }
   case 'next': {
-    const list = nextItems(items, { count: Number(opts.count) || 3, area: opts.area });
+    const list = nextItems(items, { count: Number(opts.count) || 3, area: opts.area, archived });
     console.log(list.map(line).join('\n') || 'Nothing is ready: everything open is owned or waiting on other items.');
     break;
   }
   case 'board':
-    console.log(board(items));
+    console.log(board(items, { archived }));
     break;
   case 'show': {
+    const old = items.some((i) => i.id === id?.toUpperCase()) ? undefined : findArchived(id);
+    if (old) {
+      console.log(`${line(old)}\nfile: plan/${old.file}\n`);
+      console.log(formatArchiveSection(old).trim());
+      break;
+    }
     const it = find(id);
     console.log(line(it));
     console.log(`file: plan/items/${it.file}${it.spec ? `\nspec: ${it.spec}` : ''}${it.depends.length ? `\ndepends: ${it.depends.join(', ')}` : ''}${it.branch ? `\nbranch: ${it.branch}` : ''}\n`);
@@ -93,6 +141,7 @@ switch (cmd) {
   case 'add': {
     if (!id || typeof opts.title !== 'string' || typeof opts.area !== 'string') fail('add needs <ID> --title "…" --area name');
     if (items.some((i) => i.id === id.toUpperCase())) fail(`${id} exists already`);
+    if (findArchived(id)) fail(`${id.toUpperCase()} exists already: it is done and archived in plan/${findArchived(id).file}. Pick another id.`);
     const it = {
       id: id.toUpperCase(),
       title: opts.title,
@@ -114,7 +163,7 @@ switch (cmd) {
     const it = find(id);
     if (typeof opts.owner !== 'string') fail('claim needs --owner <session or person>');
     if (it.owner && it.owner !== opts.owner) fail(`${it.id} is owned by ${it.owner}`);
-    const wait = waitingOn(it, items);
+    const wait = waitingOn(it, items, archived);
     if (wait.length && !opts.force) fail(`${it.id} waits on ${wait.join(', ')} (use --force to start anyway)`);
     Object.assign(it, { status: 'in-progress', owner: opts.owner, branch: typeof opts.branch === 'string' ? opts.branch : it.branch });
     addLog(it, `claimed by ${opts.owner}`);
@@ -156,9 +205,41 @@ switch (cmd) {
     break;
   }
   case 'check': {
-    const errors = check(items);
+    const errors = check(items, archived);
     if (errors.length) fail(`Plan has ${errors.length} problem(s):\n${errors.join('\n')}`);
-    console.log(`Plan OK: ${items.length} items.`);
+    console.log(`Plan OK: ${items.length} items${archived.length ? `, ${archived.length} archived` : ''}.`);
+    break;
+  }
+  case 'archive': {
+    if (id) fail('archive takes no id: npm run plan -- archive [--before YYYY-MM-DD] [--dry-run]');
+    const before = opts.before === undefined ? startOfMonth() : opts.before;
+    if (!isDate(before)) fail(`--before needs a date like 2026-12-01, not "${before}"`);
+    const moving = archivable(items, before);
+    if (!moving.length) {
+      console.log(`Nothing to archive: no item was done before ${before}.`);
+      break;
+    }
+    const errors = check(
+      items.filter((i) => !moving.includes(i)),
+      [...archived, ...moving.map((i) => ({ ...i, file: 'archive' }))],
+    );
+    if (errors.length) fail(`Archiving would break the plan:\n${errors.join('\n')}`);
+    const repoUrl = git(['remote', 'get-url', 'origin'])?.replace(/^git@([^:]+):/, 'https://$1/');
+    const entries = moving.map((i) => toArchived(i, { commit: git(['log', '-1', '--format=%H', '--', join(dir, i.file)]), repoUrl }));
+    for (const [month, added] of byMonth(entries)) {
+      const file = join(archiveDir, `${month}.md`);
+      const existing = existsSync(file) ? parseArchive(readFileSync(file, 'utf8'), `archive/${month}.md`) : [];
+      const ids = added.map((a) => a.id).join(', ');
+      if (opts['dry-run']) {
+        console.log(`Would move ${added.length} to plan/archive/${month}.md: ${ids}`);
+        continue;
+      }
+      mkdirSync(archiveDir, { recursive: true });
+      writeFileSync(file, formatArchive(month, mergeArchive(existing, added)));
+      console.log(`Moved ${added.length} to plan/archive/${month}.md: ${ids}`);
+    }
+    if (!opts['dry-run']) for (const i of moving) unlinkSync(join(dir, i.file));
+    console.log(`${opts['dry-run'] ? 'Would archive' : 'Archived'} ${moving.length} done item(s) finished before ${before}; ${items.length - moving.length} item files left.`);
     break;
   }
   default:
