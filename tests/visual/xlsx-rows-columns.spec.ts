@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { cellAt, parseXlsx } from '../../packages/core/src/index';
 import { WorkbookBuilder } from './fixtures/xlsx';

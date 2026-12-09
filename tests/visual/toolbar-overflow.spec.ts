@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 
 /** The toolbar stays on one line; what does not fit moves into the More menu (UX S6). */
 

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 
 /**
  * Printing. The print frame's print() is replaced so the test can inspect exactly what would be

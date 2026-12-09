@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures/test";
 
 /**
  * Citation order on pages that are not drawn (C5C): text is placed on its page from the layout

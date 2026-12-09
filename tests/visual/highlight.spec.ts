@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 
 /** Large code files are highlighted block by block in a worker; the view stays windowed. */
 

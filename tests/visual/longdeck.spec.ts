@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 
 /** Long decks draw only the slides near the view; navigation, search and thumbnails reach every slide. */
 

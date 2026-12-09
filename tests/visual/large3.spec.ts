@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 
 /** Large workbooks: rows are windowed; frozen rows, keyboard, search and copy still cover the sheet. */
 

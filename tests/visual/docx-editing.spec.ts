@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 import { parseDocx, type Block, type DocxDocument, type Paragraph } from '../../packages/core/src/index';
 
 /** Word editing (E4a, E4b): paragraphs open in an editor over the page; saving patches only them. */

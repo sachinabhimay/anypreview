@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 
 /**
  * Citations (C1): quotes and character offsets resolve to the right place, are highlighted with the

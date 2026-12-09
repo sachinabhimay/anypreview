@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 
 /** Large Office and CSV files parse in a worker; the viewer falls back to the main thread when needed. */
 

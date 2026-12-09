@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 
 /**
  * Citations in the formats without pages (C6): JSON trees, code, XML, notebooks. For each, a quote
