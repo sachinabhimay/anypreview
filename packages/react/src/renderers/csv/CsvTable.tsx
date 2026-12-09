@@ -3,10 +3,12 @@
  * search and printing over every row. The editor (CsvEditor) draws the same table with `grid`
  * hooks for its cells and keys.
  */
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, type HTMLAttributes, type ReactNode, type Ref, type RefObject, type TdHTMLAttributes } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type HTMLAttributes, type ReactNode, type Ref, type RefObject, type TdHTMLAttributes } from 'react';
 import type { RendererProps } from '../../types';
 import { useI18n } from '../../messages';
 import { useBlockHeights, useNearBlocks } from '../../virtual';
+import { cellCitation, cellShapes, citationsInRows, citedCellsRect, type RowCitation } from '../../citations/cell-look';
+import type { CellShape } from '../../citations/hosts';
 
 export function columnName(index: number): string {
   let name = '';
@@ -19,6 +21,8 @@ const VIRTUAL_MIN_ROWS = 1000;
 export const BLOCK_ROWS = 200;
 /** Row height before a block has been measured (13px text, 6px padding, border). */
 const ROW_PX = 29;
+/** A CSV file is one unnamed sheet for cell citations. */
+const SHEETS = [{ name: '' }];
 const FONT = "13px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
 /** Column widths for the windowed table, from the header and a sample of rows (so they never jump). */
@@ -78,28 +82,53 @@ export function CsvTable({ header, body, cols, onInfo, grid, handle }: CsvTableP
   const widths = useMemo(() => (virtual ? columnWidths(header, body, cols) : undefined), [widthsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const rowNumWidth = Math.max(44, String(body.length).length * 8 + 20);
 
-  useImperativeHandle(
-    handle,
-    () => ({
-      reveal: (r, c) => {
-        const find = () => tableRef.current?.querySelector<HTMLElement>(`[data-cell="${r},${c}"]`);
-        const el = find();
-        if (el) {
-          el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-          return;
-        }
-        // Not mounted: scroll to where its group is, then to the cell once the group has mounted.
-        const scroller = scrollRef.current;
-        if (!scroller || !virtual) return;
-        const b = Math.floor(r / BLOCK_ROWS);
-        let top = 0;
-        for (let i = 0; i < b; i++) top += height(i);
-        scroller.scrollTop = top + (r % BLOCK_ROWS) * ROW_PX - scroller.clientHeight / 2;
-        requestAnimationFrame(() => requestAnimationFrame(() => find()?.scrollIntoView({ block: 'nearest', inline: 'nearest' })));
-      },
-    }),
+  /** Scroll a body cell into view, mounting its group of rows first if needed. */
+  const reveal = useCallback(
+    (r: number, c: number) => {
+      const find = () => tableRef.current?.querySelector<HTMLElement>(`tbody [data-cell="${r},${c}"], tbody tr[data-row="${r}"] > td:nth-of-type(${c + 1})`);
+      const el = find();
+      if (el) {
+        el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        return;
+      }
+      // Not mounted: scroll to where its group is, then to the cell once the group has mounted.
+      const scroller = scrollRef.current;
+      if (!scroller || !virtual) return;
+      const b = Math.floor(r / BLOCK_ROWS);
+      let top = 0;
+      for (let i = 0; i < b; i++) top += height(i);
+      scroller.scrollTop = top + (r % BLOCK_ROWS) * ROW_PX - scroller.clientHeight / 2;
+      requestAnimationFrame(() => requestAnimationFrame(() => find()?.scrollIntoView({ block: 'nearest', inline: 'nearest' })));
+    },
     [virtual, height],
   );
+  useImperativeHandle(handle, () => ({ reveal }), [reveal]);
+
+  // Citations of cells (C3). Rows count the file's lines, as a spreadsheet numbers them: with the
+  // header row on, row 1 is the header.
+  const [cited, setCited] = useState<readonly CellShape[]>([]);
+  const headerRows = header ? 1 : 0;
+  useEffect(() => {
+    onInfo?.({
+      citationCells: {
+        sheets: SHEETS,
+        anySheetName: true,
+        sheet: () => ({ rows: body.length + headerRows, cols, merges: [] }),
+        paint: (results, active) => setCited((prev) => cellShapes(prev, SHEETS, results, active)),
+        show: (r) => {
+          const range = r.cells?.[0];
+          if (!range) return;
+          if (range.r1 < headerRows) {
+            scrollRef.current?.scrollTo({ top: 0 });
+            tableRef.current?.querySelector<HTMLElement>(`thead th:nth-of-type(${range.c1 + 1})`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          } else reveal(range.r1 - headerRows, range.c1);
+        },
+        rect: (id) => citedCellsRect(scrollRef.current, id),
+      },
+    });
+    return () => onInfo?.({ citationCells: undefined });
+  }, [body.length, headerRows, cols, reveal, onInfo]);
+  const citeCell = (cites: readonly RowCitation[] | undefined, fileRow: number, c: number) => (cites?.length ? cellCitation(cites, { r1: fileRow, c1: c, r2: fileRow, c2: c }) : undefined);
 
   // Windowed: search reads every row; printing prints the whole table.
   useEffect(() => {
@@ -125,22 +154,36 @@ export function CsvTable({ header, body, cols, onInfo, grid, handle }: CsvTableP
     });
   }, [virtual, blockCount, body, cols, rowsIn, onInfo]);
 
-  const row = (r: number) => (
-    <tr key={r} aria-rowindex={grid ? r + 2 : undefined}>
-      <th scope="row" className="dp-table__rownum" data-search-skip>
-        {r + 1}
-      </th>
-      {Array.from({ length: cols }, (_, c) => {
-        const v = body[r]![c] ?? '';
-        const content = grid?.content?.(r, c);
-        return (
-          <td key={c} data-cell={grid ? `${r},${c}` : undefined} data-numeric={v !== '' && !Number.isNaN(Number(v)) ? true : undefined} {...grid?.cell(r, c)}>
-            {content ?? v}
-          </td>
-        );
-      })}
-    </tr>
-  );
+  const row = (r: number) => {
+    const cites = cited.length ? citationsInRows(cited, 0, r + headerRows) : undefined;
+    return (
+      <tr key={r} data-row={r} aria-rowindex={grid ? r + 2 : undefined}>
+        <th scope="row" className="dp-table__rownum" data-search-skip>
+          {r + 1}
+        </th>
+        {Array.from({ length: cols }, (_, c) => {
+          const v = body[r]![c] ?? '';
+          const content = grid?.content?.(r, c);
+          const g = grid?.cell(r, c);
+          const cite = citeCell(cites, r + headerRows, c);
+          return (
+            <td
+              key={c}
+              data-cell={grid ? `${r},${c}` : undefined}
+              data-numeric={v !== '' && !Number.isNaN(Number(v)) ? true : undefined}
+              {...g}
+              data-citation-cells={cite?.ids}
+              className={[g?.className, cite?.className].filter(Boolean).join(' ') || undefined}
+              style={cite ? { ...g?.style, boxShadow: cite.boxShadow } : g?.style}
+            >
+              {content ?? v}
+            </td>
+          );
+        })}
+      </tr>
+    );
+  };
+  const headCites = header && cited.length ? citationsInRows(cited, 0, 0) : undefined;
 
   return (
     // Scrolls on its own (the header stays in view), so it is a keyboard stop, unless the grid
@@ -167,12 +210,22 @@ export function CsvTable({ header, body, cols, onInfo, grid, handle }: CsvTableP
         <thead>
           <tr aria-rowindex={grid ? 1 : undefined}>
             <td className="dp-table__corner" />
-            {Array.from({ length: cols }, (_, c) => (
-              // Without a header row the columns are named A, B, C…: names, not data.
-              <th key={c} scope="col" data-search-skip={header ? undefined : true}>
-                {header ? header[c] ?? '' : columnName(c)}
-              </th>
-            ))}
+            {Array.from({ length: cols }, (_, c) => {
+              const cite = citeCell(headCites, 0, c);
+              return (
+                // Without a header row the columns are named A, B, C…: names, not data.
+                <th
+                  key={c}
+                  scope="col"
+                  data-search-skip={header ? undefined : true}
+                  data-citation-cells={cite?.ids}
+                  className={cite?.className}
+                  style={cite ? { boxShadow: cite.boxShadow } : undefined}
+                >
+                  {header ? header[c] ?? '' : columnName(c)}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         {virtual ? (

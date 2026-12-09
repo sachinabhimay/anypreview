@@ -54,18 +54,37 @@ export interface RegionTarget {
   origin?: 'top-left' | 'bottom-left';
 }
 
-/** Spreadsheet cells. Not shown yet (plan item C3): resolves as `unsupported`. */
+/**
+ * Spreadsheet cells (Excel, ODS, CSV and TSV).
+ * - `sheet`: the sheet's name, or its 1-based place among the sheet tabs shown (hidden sheets are
+ *   not counted). A CSV file has one sheet: any name, or 1.
+ * - `range`: `B2`, `A1:C5`, whole columns `C:E`, whole rows `3:5`, several areas `A1,C3:D4`, a
+ *   sheet-qualified reference `'Q1 data'!B2:B9` (its sheet wins over `sheet`), or a defined name,
+ *   workbook- or sheet-scoped (`Totals`, `Data!LocalName`).
+ */
 export interface CellsTarget {
   type: 'cells';
   sheet: string | number;
   range: string;
 }
 
-/** A slide, optionally one shape on it. Not shown yet (plan item C3): resolves as `unsupported`. */
+/**
+ * A slide (1-based), optionally one shape on it: by name (`"Title 1"`, case-insensitive) or id
+ * (`"4"`, the shape's id in the file) as a string, or by 0-based place among the slide's own
+ * shapes (master and layout decorations are not counted) as a number.
+ */
 export interface SlideTarget {
   type: 'slide';
   slide: number;
   shape?: string | number;
+}
+
+/** A block of cells: 0-based rows and columns, inclusive. */
+export interface CitationCellRange {
+  r1: number;
+  c1: number;
+  r2: number;
+  c2: number;
 }
 
 export type CitationTarget = QuoteTarget | CharsTarget | PagesTarget | RegionTarget | CellsTarget | SlideTarget;
@@ -104,6 +123,11 @@ export interface CitationResult {
   distance?: number;
   /** `region`: the shape drawn, clipped to the page, as flat `[x1, y1, …]` fractions of the page as shown (top-left origin). */
   region?: number[];
+  /**
+   * `cells`: the cells shown on the sheet (`page`), widened to whole merged areas and clipped to the
+   * sheet's used range.
+   */
+  cells?: CitationCellRange[];
   /**
    * Where it starts on its page, from the top (0) to the bottom (1): a region's top edge; for text,
    * where it is on the drawn page, or an estimate from its place in the page's text when the page

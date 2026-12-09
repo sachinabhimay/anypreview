@@ -316,6 +316,8 @@ export interface Messages {
 
 const NAMES: Record<PageKind, string> = { page: 'Page', slide: 'Slide', sheet: 'Sheet' };
 const lower = (k: PageKind) => NAMES[k].toLowerCase();
+/** A sheet name as a reference prefix: quoted unless it is a plain word. */
+const sheetPrefix = (name: string) => (/^[A-Za-z_][\w.]*$/.test(name) ? name : `'${name.replace(/'/g, "''")}'`);
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
 
 export const en: Messages = {
@@ -483,9 +485,10 @@ export const en: Messages = {
       case 'region':
         return `Area on ${lower(k)} ${t.page}`;
       case 'cells':
-        return `${t.range} on sheet ${t.sheet}`;
+        // "Sheet1!B2:D9" (quoted as Excel writes it when needed); a range with its own sheet as is.
+        return t.range.includes('!') ? t.range : typeof t.sheet === 'number' ? `Sheet ${t.sheet}, ${t.range}` : `${sheetPrefix(t.sheet)}!${t.range}`;
       case 'slide':
-        return `Slide ${t.slide}`;
+        return t.shape === undefined || t.shape === null ? `Slide ${t.slide}` : `Slide ${t.slide}, ${typeof t.shape === 'number' ? `shape ${t.shape + 1}` : t.shape}`;
     }
   },
   nextCitation: 'Next citation',

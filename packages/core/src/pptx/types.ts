@@ -43,6 +43,12 @@ export interface Box {
   rotation: number;
   flipH: boolean;
   flipV: boolean;
+  /** The shape's id on its slide (`cNvPr id` in PowerPoint, `draw:id` / `xml:id` in ODP), as text. */
+  shapeId?: string;
+  /** The shape's name (`cNvPr name`, e.g. "Title 1"; `draw:name` in ODP). */
+  shapeName?: string;
+  /** Drawn from the slide's master or layout, not the slide itself. */
+  inherited?: boolean;
 }
 
 export type SlideElement = ShapeElement | PictureElement | TableElement | GroupElement | PlaceholderElement | ChartElement;

@@ -57,6 +57,8 @@ export type {
   RegionTarget,
   CellsTarget,
   SlideTarget,
+  CitationCellRange,
 } from './citations/types';
+export type { CitationCells, CitationSheetGrid, CellShape, CitationSlides, CitationSlideShape } from './citations/hosts';
 export { useCitations } from './citations/useCitations';
 export type { CitationEntry, CitationPlace, CitationsView } from './citations/useCitations';

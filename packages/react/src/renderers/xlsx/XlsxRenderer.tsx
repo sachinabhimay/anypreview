@@ -38,6 +38,8 @@ import { drawingBox, DrawingView } from './drawings';
 import { sheetPrintJob } from './print';
 import { ChartSheetView } from './ChartSheetView';
 import { spillAt, spillsFromOutside, textAnchor, type OverflowModel, type Spill } from './overflow';
+import { cellCitation, cellShapes, citationsInRows, citedCellsRect, sheetOfPage } from '../../citations/cell-look';
+import type { CellShape, CitationCells, CitationSheetGrid } from '../../citations/hosts';
 
 /** Sheets with more visible rows than this mount groups of rows only near the view. */
 const VIRTUAL_MIN_ROWS = 2000;
@@ -178,6 +180,54 @@ function WorkbookView({
     setSelection(ref);
     setPendingScroll(ref);
   };
+
+  // ---- citations (C3): the sheets cell citations point at, and the cited cells to draw ----
+  const { sheetError } = book;
+  const [cited, setCited] = useState<readonly CellShape[]>([]);
+  // Sheets a citation is waiting for (read on demand, like a tab shown for the first time).
+  const waiters = useRef(new Map<number, Array<(grid: CitationSheetGrid | undefined) => void>>());
+  const gridOf = (s: Sheet): CitationSheetGrid => ({ rows: s.isChartSheet ? 0 : s.rowCount, cols: s.isChartSheet ? 0 : s.colCount, merges: s.merges });
+  useEffect(() => {
+    for (const [i, list] of waiters.current) {
+      const s = wb.sheets[i];
+      const failed = sheetError(i);
+      if (s && !s.pending) list.forEach((done) => done(gridOf(s)));
+      else if (!s || failed) list.forEach((done) => done(undefined));
+      else continue;
+      waiters.current.delete(i);
+    }
+  }, [wb, sheetError]);
+  useEffect(() => {
+    const host: CitationCells = {
+      sheets: wb.sheets.map((s) => ({ name: s.name, hidden: s.state !== 'visible' })),
+      names: wb.definedNames,
+      sheet: (i) => {
+        const s = wb.sheets[i];
+        if (!s) return undefined;
+        if (!s.pending) return gridOf(s);
+        if (sheetError(i)) return undefined;
+        load(i);
+        return new Promise((done) => waiters.current.set(i, [...(waiters.current.get(i) ?? []), done]));
+      },
+      paint: (results, activeId) => setCited((prev) => cellShapes(prev, host.sheets, results, activeId)),
+      show: (r) => {
+        const i = sheetOfPage(host.sheets, r.page);
+        const range = r.cells?.[0];
+        if (i === undefined || !range) return;
+        setActive(i);
+        // Lay the grid out far enough to draw the range, then scroll it into view.
+        setReach((all) => {
+          const cur = all[i];
+          return { ...all, [i]: { row: Math.max(cur?.row ?? 0, range.r2), col: Math.max(cur?.col ?? 0, range.c2) } };
+        });
+        setPendingScroll({ row: range.r1, col: range.c1, end: { row: range.r2, col: range.c2 } });
+      },
+      rect: (id) => citedCellsRect(rootRef.current, id),
+    };
+    onInfo?.({ citationCells: host });
+    return () => onInfo?.({ citationCells: undefined });
+  }, [wb, sheetError, load, setActive, onInfo]);
+  const sheetCited = useMemo(() => cited.filter((c) => c.sheet === active), [cited, active]);
 
   // ---- editing: an edit layer over the sheet, a cell editor and the formula bar share one text ----
   const model = useXlsxModel(xl?.session);
@@ -416,6 +466,7 @@ function WorkbookView({
         onSelect={setSelection}
         onLink={followLink}
         reach={reach[active]}
+        cited={sheetCited}
         scrollTo={pendingScroll}
         onScrolled={() => setPendingScroll(undefined)}
         onInfo={onInfo}
@@ -497,6 +548,8 @@ interface GridProps {
   onLink: (href: string) => void;
   /** A cell Go To went to: rows and columns are laid out at least that far. */
   reach?: { row: number; col: number };
+  /** Citations of cells on this sheet (C3), drawn on their cells. */
+  cited: readonly CellShape[];
   scrollTo?: Selection;
   onScrolled: () => void;
   onInfo?: RendererProps['onInfo'];
@@ -506,7 +559,7 @@ interface GridProps {
   api: React.RefObject<GridApi | null>;
 }
 
-function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelect, onLink, reach, scrollTo, onScrolled, onInfo, cellView, edit, api }: GridProps) {
+function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelect, onLink, reach, cited, scrollTo, onScrolled, onInfo, cellView, edit, api }: GridProps) {
   const reachRow = reach?.row ?? 0;
   const reachCol = reach?.col ?? 0;
   const layout = useMemo(() => computeLayout(sheet, { row: reachRow, col: reachCol }), [sheet, reachRow, reachCol]);
@@ -528,6 +581,8 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
 
   const colWidth = (c: number) => sizes?.cols[c] ?? sheet.cols.get(c)?.width ?? sheet.defaultColWidth;
   const rowHeight = (r: number) => sizes?.rows[r] ?? sheet.rows.get(r)?.height ?? sheet.defaultRowHeight;
+  const hiddenRowAt = (r: number) => !!sheet.rows.get(r)?.hidden;
+  const hiddenColAt = (c: number) => !!sheet.cols.get(c)?.hidden;
   const rowHeaderWidth = Math.max(36, String((layout.rows[layout.rows.length - 1] ?? 0) + 1).length * 8 + 14);
 
   // Offsets for frozen (sticky) rows and columns.
@@ -554,12 +609,17 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
 
   useEffect(() => {
     if (!scrollTo) return;
-    const el = scrollRef.current?.querySelector<HTMLElement>(`[data-cell="${scrollTo.row},${scrollTo.col}"]`);
-    if (el) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    else {
-      scrollToRowRef.current(scrollTo.row);
-      scrollToColRef.current(scrollTo.col);
-    }
+    const go = (row: number, col: number) => {
+      const el = scrollRef.current?.querySelector<HTMLElement>(`[data-cell="${row},${col}"]`);
+      if (el) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      else {
+        scrollToRowRef.current(row);
+        scrollToColRef.current(col);
+      }
+    };
+    // A range (a cited one): its far corner first, then its first cell, so a range that fits is all in view.
+    if (scrollTo.end) go(scrollTo.end.row, scrollTo.end.col);
+    go(scrollTo.row, scrollTo.col);
     onScrolled();
   }, [scrollTo, onScrolled]);
 
@@ -1308,6 +1368,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
         </thead>
         {renderBody((r) => {
             const top = stickyTop.get(r);
+            const rowCites = cited.length ? citationsInRows(cited, cited[0]!.sheet, r) : undefined;
             return (
               <tr key={r} data-row={r} style={{ height: rowHeight(r) }}>
                 <th
@@ -1402,6 +1463,11 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                   }
                   if (r === lastFrozenRow) css.boxShadow = 'inset 0 -1px 0 #9aa0a6';
                   if (c === lastFrozenCol) css.boxShadow = `${css.boxShadow ? `${css.boxShadow}, ` : ''}inset -1px 0 0 #9aa0a6`;
+                  // A cited cell (C3): its range's edges and a tint, above the frozen pane's line.
+                  const cite = rowCites?.length
+                    ? cellCitation(rowCites, { r1: r, c1: c, r2: span?.r2 ?? r, c2: span?.c2 ?? c }, { hiddenRow: hiddenRowAt, hiddenCol: hiddenColAt, rtl: sheet.rightToLeft })
+                    : undefined;
+                  if (cite) css.boxShadow = css.boxShadow ? `${cite.boxShadow}, ${css.boxShadow}` : cite.boxShadow;
 
                   const isSelected = selection.row === r && selection.col === c;
                   let content: ReactNode = cell?.runs && !cf?.text ? <Runs runs={cell.runs} /> : text;
@@ -1482,6 +1548,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                     (cf?.dataBar || cf?.icon) && 'dp-xl__cfcell',
                     styler.filterButton(r, c) && 'dp-xl__filtercell',
                     comment && (comment.threaded ? 'dp-xl__hasthread' : 'dp-xl__hasnote'),
+                    cite?.className,
                   ];
 
                   return (
@@ -1490,6 +1557,7 @@ function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, onSelec
                       id={cellId(r, c)}
                       aria-selected={isSelected || inRange(r, c)}
                       data-cell={key}
+                      data-citation-cells={cite?.ids}
                       rowSpan={span && span.rowSpan > 1 ? span.rowSpan : undefined}
                       colSpan={span && span.colSpan > 1 ? span.colSpan : undefined}
                       className={classes.filter(Boolean).join(' ') || undefined}

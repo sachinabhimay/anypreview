@@ -6,6 +6,7 @@
  */
 import { normalize, normalizeLong, type Normalized } from './normalize';
 import type { RegionPages } from './region';
+import type { CitationCells, CitationSlides } from './hosts';
 import { MAX_CITATIONS, MAX_QUOTE, type CharsTarget, type Citation, type CitationResult, type QuoteTarget } from './types';
 
 export interface MatchText {
@@ -21,6 +22,15 @@ export interface ResolveOptions {
   sliceMs?: number;
   /** The pages region citations can be drawn on (renderers with pages). */
   regions?: RegionPages;
+  /** The sheets cell citations can be drawn on (spreadsheets, CSV). */
+  cells?: CitationCells;
+  /** The slides and shapes slide citations can be drawn on (decks). */
+  slides?: CitationSlides;
+  /**
+   * Resolves cell and slide targets (`citations/resolve` gives it). Passed in rather than imported
+   * here, so the matcher's worker does not carry chunks it never loads.
+   */
+  hosted?: (c: Citation, options: ResolveOptions) => Promise<CitationResult>;
 }
 
 export class AbortError extends Error {
@@ -384,8 +394,7 @@ export async function resolveCitations(list: Citation[], t: MatchText | undefine
         break;
       }
       default:
-        // Cells and slides (C3) come later.
-        out.push({ id: c.id, status: 'unsupported', reason: 'target' });
+        out.push(options.hosted ? await options.hosted(c, options) : { id: c.id, status: 'unsupported', reason: 'target' });
     }
     await slicer.tick();
   }

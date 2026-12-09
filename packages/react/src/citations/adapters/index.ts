@@ -9,4 +9,4 @@ export { fromClaude, type ClaudeOptions, type ClaudeCitationData } from './claud
 export { fromOpenAI, type OpenAIOptions, type OpenAICitationData } from './openai';
 export { fromGemini, type GeminiOptions, type GeminiCitationData } from './gemini';
 export { fromAzureLayout, fromTextract, type AzureLayoutOptions, type AzureCitationData, type TextractOptions, type TextractCitationData } from './regions';
-export { toW3C, fromW3C, PDF_FRAGMENT, MEDIA_FRAGMENT, type W3CSelector, type TextQuoteSelector, type TextPositionSelector, type FragmentSelector, type RangeSelector } from './w3c';
+export { toW3C, fromW3C, PDF_FRAGMENT, MEDIA_FRAGMENT, CSV_FRAGMENT, type W3CSelector, type TextQuoteSelector, type TextPositionSelector, type FragmentSelector, type RangeSelector } from './w3c';
