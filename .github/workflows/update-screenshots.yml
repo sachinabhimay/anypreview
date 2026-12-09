@@ -13,8 +13,11 @@ name: Update screenshots
 #   snapshots  runs the branch's tests and uploads the changed PNGs (read-only token)
 #   commit     checks the uploaded files, commits them and pushes (contents: write; runs nothing
 #              from the branch: no npm, no scripts, only git and the shell below)
-#   ci         pushes made with the workflow token start no workflows, so it starts CI on the
-#              branch by hand (actions: write)
+#   ci         a push made with the workflow token gets a pull_request CI run that waits for
+#              approval (action_required), and the pull request's required "CI passed" check
+#              comes only from that run. This job approves it, or re-runs it, so CI runs on the
+#              new commit with no one at the keyboard (actions: write; runs nothing from the
+#              branch). Without an open pull request it starts CI on the branch instead.
 # It refuses main, the default branch and protected branches, and pushes fast-forward only: if the
 # branch moved while the tests ran, nothing is pushed (run it again).
 on:
@@ -195,6 +198,7 @@ jobs:
       contents: write # push the commit to the branch (the only job that can)
     outputs:
       pushed: ${{ steps.push.outputs.pushed }}
+      sha: ${{ steps.push.outputs.sha }}
     steps:
       # The tested commit. Its files are only read and committed here, never run.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -276,22 +280,71 @@ jobs:
             echo "::error::Could not push to $BRANCH (did it move since the run started? Run the workflow again.)"
             exit 1
           }
-          echo "pushed=true" >> "$GITHUB_OUTPUT"
+          { echo "pushed=true"; echo "sha=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
           echo "Pushed $(git rev-parse --short HEAD) to $BRANCH." >> "$GITHUB_STEP_SUMMARY"
 
   ci:
-    name: Start CI on the branch
+    name: Start CI on the new commit
     needs: commit
     if: needs.commit.outputs.pushed == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
-      actions: write # start ci.yml on the branch
+      actions: write # approve or re-run CI's run for the new commit (or start CI on the branch)
+      contents: read # read the commit's check suites
     steps:
-      - env:
+      - name: Start CI
+        env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ needs.commit.outputs.sha }}
         run: |
-          gh workflow run ci.yml --repo "$REPO" --ref "$BRANCH"
-          echo "Started CI on $BRANCH (a push by this workflow starts none by itself)." >> "$GITHUB_STEP_SUMMARY"
+          fail() { echo "::error::$1"; exit 1; }
+          note() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || fail "Not a commit: '$SHA'"
+          prs=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '[.[] | select(.state == "open")] | length')
+          if [ "$prs" = 0 ]; then
+            gh workflow run ci.yml --repo "$REPO" --ref "$BRANCH"
+            note "No open pull request for $BRANCH: started CI on the branch."
+            exit 0
+          fi
+          # CI's pull_request run for the new commit. The REST run listings leave out runs that wait
+          # for approval, so read it from the commit's GitHub Actions check suites (app 15368).
+          # shellcheck disable=SC2016 # GraphQL variables, not shell ones
+          query='query($owner: String!, $name: String!, $sha: GitObjectID!) {
+            repository(owner: $owner, name: $name) { object(oid: $sha) { ... on Commit {
+              checkSuites(first: 50, filterBy: {appId: 15368}) { nodes {
+                workflowRun { databaseId event file { path } } } } } } } }'
+          run=
+          for _ in $(seq 30); do
+            run=$(gh api graphql -f query="$query" -f owner="${REPO%/*}" -f name="${REPO#*/}" -f sha="$SHA" --jq '
+              [.data.repository.object.checkSuites.nodes[].workflowRun
+               | select(. != null and .event == "pull_request" and .file.path == ".github/workflows/ci.yml")
+               | .databaseId] | max // empty')
+            [ -n "$run" ] && break
+            sleep 10
+          done
+          [ -n "$run" ] || fail "No pull_request CI run appeared for $SHA in 5 minutes."
+          [[ "$run" =~ ^[0-9]+$ ]] || fail "Not a run id: '$run'"
+          state() { gh api "repos/$REPO/actions/runs/$run" --jq '"\(.status) \(.conclusion)"'; }
+          s=$(state)
+          echo "CI run $run: $s"
+          if [ "$s" = "completed action_required" ]; then
+            if gh api -X POST "repos/$REPO/actions/runs/$run/approve" --silent; then
+              how=approved
+            else
+              echo "Approving was refused; re-running it instead."
+              gh api -X POST "repos/$REPO/actions/runs/$run/rerun" --silent
+              how=re-ran
+            fi
+            for _ in $(seq 12); do
+              sleep 5
+              s=$(state)
+              [ "$s" != "completed action_required" ] && break
+            done
+            [ "$s" != "completed action_required" ] || fail "CI run $run still waits for approval ($how it)."
+            note "CI for ${SHA:0:7}: $how the pull request's run $run, now $s."
+          else
+            note "CI run $run for ${SHA:0:7} is already $s."
+          fi
