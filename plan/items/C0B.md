@@ -1,14 +1,15 @@
 ---
 id: C0B
 title: Search and extract text inside HTML email bodies
-status: in-progress
+status: done
 priority: P1
 rank: 11
 size: S
 area: citations
 spec: docs/specs/citations.spec.md
 owner: citations-small
-branch: claude/citations-small
+branch: claude/citations-small-816336
+pr: 54
 created: 2026-12-07
 updated: 2026-12-09
 ---
@@ -18,3 +19,5 @@ The HTML body of an email is drawn in a sandboxed iframe, which search (collectT
 ## Log
 
 - 2026-12-09: claimed by citations-small
+- 2026-12-09: in review (#54)
+- 2026-12-09: done (#54)

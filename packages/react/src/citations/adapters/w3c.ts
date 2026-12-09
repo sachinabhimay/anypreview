@@ -13,14 +13,17 @@ export { CSV_FRAGMENT };
  * | `chars` | `TextPositionSelector` |
  * | `pages` | `FragmentSelector` `page=2` (RFC 3778), or a `RangeSelector` from one page to another |
  * | `region` | `FragmentSelector` `page=2` refined by a media fragment `xywh=percent:…` (fractions) or `xywh=pixel:…` (px); `page=2&viewrect=…` (pt and in) |
+ * | `region` polygon | `FragmentSelector` `page=2` refined by an `SvgSelector` with a `<polygon>` (fractions: `viewBox="0 0 1 1"`; px: the picture's pixels); in pt and in, its bounding `viewrect` |
  * | `cells` on sheet 1 | `FragmentSelector` for CSV (RFC 7111): `cell=2,2-9,4`, `row=3-5`, `col=2` |
  *
  * A `chars` target's `quote` is left out (one selector says one thing); `fromW3C` reads a list
  * holding a `TextPositionSelector` and a `TextQuoteSelector` back as offsets with their quote.
  *
- * Other `cells` targets (other sheets, defined names, mixed kinds of area) and `slide` targets have
- * no standard selector; regions measured from the bottom left need the page's height, which a
- * selector can't carry. `toW3C` returns undefined for those.
+ * `cells` targets on other sheets, by defined name or with mixed kinds of area, and `slide`
+ * targets have no selector. Selectors measure from the top left: a region measured from the
+ * bottom left converts when it is in fractions, or when `pageHeight` gives the page's height in
+ * the region's units (for PDF user space, the top of the CropBox). Otherwise `toW3C` returns
+ * undefined.
  */
 
 export const PDF_FRAGMENT = 'http://tools.ietf.org/rfc/rfc3778';
@@ -30,7 +33,18 @@ export interface TextQuoteSelector { type: 'TextQuoteSelector'; exact: string; p
 export interface TextPositionSelector { type: 'TextPositionSelector'; start: number; end: number; refinedBy?: W3CSelector }
 export interface FragmentSelector { type: 'FragmentSelector'; value: string; conformsTo?: string; refinedBy?: W3CSelector }
 export interface RangeSelector { type: 'RangeSelector'; startSelector: W3CSelector; endSelector: W3CSelector; refinedBy?: W3CSelector }
-export type W3CSelector = TextQuoteSelector | TextPositionSelector | FragmentSelector | RangeSelector;
+export interface SvgSelector { type: 'SvgSelector'; value: string; refinedBy?: W3CSelector }
+export type W3CSelector = TextQuoteSelector | TextPositionSelector | FragmentSelector | RangeSelector | SvgSelector;
+
+export interface ToW3COptions {
+  /**
+   * The page's height in the region's units, for a region measured from the bottom left in pt, in
+   * or px (y is turned into a distance from the top). For PDF user space, the top of the CropBox.
+   */
+  pageHeight?: number;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const pageFragment = (page: number, refinedBy?: W3CSelector): FragmentSelector =>
   refinedBy ? { type: 'FragmentSelector', conformsTo: PDF_FRAGMENT, value: `page=${page}`, refinedBy } : { type: 'FragmentSelector', conformsTo: PDF_FRAGMENT, value: `page=${page}` };
@@ -39,7 +53,7 @@ const pageFragment = (page: number, refinedBy?: W3CSelector): FragmentSelector =
 const num = (n: number) => String(Math.round(n * 1e4) / 1e4);
 
 /** The selector for a target, or undefined when no selector can say it. */
-export function toW3C(target: CitationTarget): W3CSelector | undefined {
+export function toW3C(target: CitationTarget, options: ToW3COptions = {}): W3CSelector | undefined {
   switch (target.type) {
     case 'quote': {
       const q: TextQuoteSelector = { type: 'TextQuoteSelector', exact: target.quote };
@@ -55,7 +69,7 @@ export function toW3C(target: CitationTarget): W3CSelector | undefined {
       if (target.to !== undefined && target.to > target.from) return { type: 'RangeSelector', startSelector: pageFragment(target.from), endSelector: pageFragment(target.to) };
       return pageFragment(target.from);
     case 'region':
-      return regionSelector(target);
+      return regionSelector(target, options);
     case 'cells': {
       const value = cellsToFragment(target);
       return value ? { type: 'FragmentSelector', conformsTo: CSV_FRAGMENT, value } : undefined;
@@ -65,11 +79,35 @@ export function toW3C(target: CitationTarget): W3CSelector | undefined {
   }
 }
 
-function regionSelector(t: RegionTarget): W3CSelector | undefined {
-  if (t.origin === 'bottom-left') return undefined;
-  const box = t.box ?? (t.polygon && t.polygon.length >= 6 ? polygonBox(t.polygon) : undefined);
-  if (!box || !box.every(isFiniteNumber) || !isIndex(t.page) || t.page < 1) return undefined;
-  const [x, y, w, h] = box;
+/** The region's corners (a box's four, or the polygon's), measured from the top left. */
+function topLeftPoints(t: RegionTarget, pageHeight: number | undefined): number[] | undefined {
+  let pts: number[] | undefined;
+  if (t.box !== undefined) {
+    if (!Array.isArray(t.box) || t.box.length !== 4) return undefined;
+    const [x, y, w, h] = t.box;
+    pts = [x, y, x + w, y, x + w, y + h, x, y + h];
+  } else if (Array.isArray(t.polygon) && t.polygon.length >= 6 && t.polygon.length % 2 === 0) pts = [...t.polygon];
+  if (!pts || !pts.every(isFiniteNumber)) return undefined;
+  if (t.origin !== 'bottom-left') return pts;
+  const top = t.units === 'fraction' ? 1 : pageHeight;
+  if (!isFiniteNumber(top) || !(top > 0)) return undefined;
+  return pts.map((v, i) => (i % 2 ? top - v : v));
+}
+
+function svgPolygon(points: number[], fractions: boolean): SvgSelector {
+  const list: string[] = [];
+  for (let i = 0; i + 1 < points.length; i += 2) list.push(`${num(points[i]!)},${num(points[i + 1]!)}`);
+  const view = fractions ? ' viewBox="0 0 1 1" preserveAspectRatio="none"' : '';
+  return { type: 'SvgSelector', value: `<svg xmlns="${SVG_NS}"${view}><polygon points="${list.join(' ')}"/></svg>` };
+}
+
+function regionSelector(t: RegionTarget, { pageHeight }: ToW3COptions): W3CSelector | undefined {
+  if (!isIndex(t.page) || t.page < 1) return undefined;
+  const pts = topLeftPoints(t, pageHeight);
+  if (!pts) return undefined;
+  // A polygon keeps its shape where SVG can say its units: fractions and pixels.
+  if (t.box === undefined && (t.units === 'fraction' || t.units === 'px')) return pageFragment(t.page, svgPolygon(pts, t.units === 'fraction'));
+  const [x, y, w, h] = polygonBox(pts);
   switch (t.units) {
     case 'fraction':
       return pageFragment(t.page, { type: 'FragmentSelector', conformsTo: MEDIA_FRAGMENT, value: `xywh=percent:${[x, y, w, h].map((n) => num(n * 100)).join(',')}` });
@@ -83,6 +121,41 @@ function regionSelector(t: RegionTarget): W3CSelector | undefined {
     default:
       return undefined;
   }
+}
+
+/** An attribute's value in a start tag (`name="…"` or `name='…'`), read without a regex. */
+function attr(tag: string, name: string): string | undefined {
+  const lower = tag.toLowerCase();
+  for (let at = lower.indexOf(name); at >= 0; at = lower.indexOf(name, at + 1)) {
+    const before = lower[at - 1];
+    if (before !== undefined && !/\s/.test(before)) continue;
+    let i = at + name.length;
+    while (/\s/.test(lower[i] ?? '')) i++;
+    if (lower[i] !== '=') continue;
+    i++;
+    while (/\s/.test(lower[i] ?? '')) i++;
+    const quote = tag[i];
+    if (quote !== '"' && quote !== "'") continue;
+    const end = tag.indexOf(quote, i + 1);
+    return end < 0 ? undefined : tag.slice(i + 1, end);
+  }
+  return undefined;
+}
+
+/** The first `<polygon>` of an SVG selector, in fractions (`viewBox="0 0 1 1"`) or pixels. */
+function svgRegion(value: string): { polygon: number[]; units: 'fraction' | 'px' } | undefined {
+  if (value.length > 100_000) return undefined;
+  const svgAt = value.toLowerCase().indexOf('<svg');
+  const polyAt = value.toLowerCase().indexOf('<polygon');
+  if (svgAt < 0 || polyAt < 0) return undefined;
+  const svgTag = value.slice(svgAt, value.indexOf('>', svgAt) + 1 || undefined);
+  const polyTag = value.slice(polyAt, value.indexOf('>', polyAt) + 1 || undefined);
+  const raw = attr(polyTag, 'points')?.trim();
+  if (!raw) return undefined;
+  const polygon = raw.split(/[\s,]+/).map(Number);
+  if (polygon.length < 6 || polygon.length % 2 || !polygon.every(Number.isFinite)) return undefined;
+  const view = attr(svgTag, 'viewbox')?.trim().split(/[\s,]+/).map(Number);
+  return { polygon, units: view && view.join(' ') === '0 0 1 1' ? 'fraction' : 'px' };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -167,6 +240,11 @@ export function fromW3C(selector: unknown): CitationTarget | undefined {
         if (inner) return inner;
       }
       return pdf.page !== undefined ? { type: 'pages', from: page } : undefined;
+    }
+    case 'SvgSelector': {
+      const value = str(selector.value);
+      const svg = value ? svgRegion(value) : undefined;
+      return svg ? { type: 'region', page: 1, ...svg, origin: 'top-left' } : undefined;
     }
     case 'RangeSelector': {
       const a = selector.startSelector, b = selector.endSelector;

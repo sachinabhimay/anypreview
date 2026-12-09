@@ -7,6 +7,7 @@ import { decodeHeic } from './heic';
 import { useI18n } from '../messages';
 import type { PrintJob } from '../print';
 import { toError } from '../util';
+import { pictureDpi } from './picture-dpi';
 
 /** Formats only some browsers decode natively. */
 const PARTIAL_SUPPORT: Record<string, string> = {
@@ -60,7 +61,8 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
   const rotated = natural ? (sideways ? { w: natural.h, h: natural.w } : natural) : undefined;
   const scale = useFitScale(containerRef, zoom, rotated, onInfo, { x: 32, y: 32 }, 'page');
 
-  // Region citations: the picture is page 1, in its own pixels.
+  // Region citations: the picture is page 1, in its own pixels; inches at its own resolution (C2B).
+  const dpi = useMemo(() => (converted ? undefined : pictureDpi(data)), [data, converted]);
   useEffect(() => {
     const root = containerRef.current;
     if (!root || !natural) return;
@@ -68,13 +70,13 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
     onInfo?.({
       regionPages: {
         count: 1,
-        geometry: () => ({ width: natural.w, height: natural.h, unit: 'px' }),
+        geometry: () => ({ width: natural.w, height: natural.h, unit: 'px', ...(dpi ? { dpi } : {}) }),
         element,
         reveal: () => element()?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
       },
     });
     return () => onInfo?.({ regionPages: undefined });
-  }, [natural, onInfo]);
+  }, [natural, dpi, onInfo]);
 
   // Prints as one picture fitted to the paper (landscape for wide pictures), never larger than life.
   useEffect(() => {

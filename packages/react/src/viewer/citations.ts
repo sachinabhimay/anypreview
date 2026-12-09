@@ -4,7 +4,7 @@
  * demand (`citations/resolve`), so viewers without citations never load it.
  */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type RefObject } from 'react';
-import { revealRange } from '../search';
+import { rangeRect, revealRange } from '../search';
 import { domText, indexText } from '../citations/text';
 import { clearCitations, isOverlayNode, paintCitations, rangesHit, supportsHighlights } from '../citations/paint';
 import type { Citation, CitationResult, CitationText } from '../citations/types';
@@ -38,6 +38,8 @@ export interface CitationOptions {
   onCitationClick?: (citation: Citation, result: CitationResult) => void;
   /** `false`: match large texts on the main thread too (the viewer's `workers` option). */
   workers?: boolean;
+  /** The app's own matching worker (the viewer's `createMatchWorker` option, C1E). */
+  createMatchWorker?: () => Worker;
 }
 
 interface Inputs {
@@ -179,7 +181,9 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     if (resolved.current?.list !== list) setResults({ list, map: new Map() });
     // Texts over 1 MB are matched in a worker.
     void import('../citations/resolve')
-      .then(({ resolveInView }) => resolveInView(list, src, { pageCount, regions, cells, slides, signal: ac.signal, workers: callbacks.current.workers, rotation: rotationRef.current, locate }))
+      .then(({ resolveInView }) =>
+        resolveInView(list, src, { pageCount, regions, cells, slides, signal: ac.signal, workers: callbacks.current.workers, createMatchWorker: callbacks.current.createMatchWorker, rotation: rotationRef.current, locate }),
+      )
       .then(
         (res) => {
           if (ac.signal.aborted || inflight.current !== run) return;
@@ -281,7 +285,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     const byId = new Map(list.map((c) => [c.id, c]));
     const rectOf = (cid: string): DOMRect | undefined => {
       const range = painted.current.get(cid)?.[0];
-      if (range) return range.getBoundingClientRect();
+      if (range) return rangeRect(range);
       const shape = overlay?.regionShapes(id, cid)[0];
       return shape ? overlay!.shapeRect(shape) : cellsRef.current?.rect(cid);
     };

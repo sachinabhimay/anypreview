@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseChartXml, parsePptx, parseXlsx, parseXml, type ChartElement, type ChartModel } from '../src';
+import { chartText, parseChartXml, parsePptx, parseXlsx, parseXml, type ChartElement, type ChartModel } from '../src';
+import { slideText } from '../src/extract/slides';
 // @ts-expect-error -- plain JS modules without types
 import { chartXml } from '../../../apps/demo/scripts/chart-sample.mjs';
 // @ts-expect-error -- plain JS modules without types
@@ -124,5 +125,46 @@ describe.skipIf(!existsSync(corpus('poi/bar-chart.pptx')))('charts from real Off
     expect(sc.plots[0]!.type).toBe('scatter');
     expect(sc.plots[0]!.series[0]!.xValues!.length).toBeGreaterThan(1);
     expect(sc.xValueAxis).toBeDefined();
+  });
+});
+
+describe('chartText (C0C)', () => {
+  it('reads the title, then data labels plot by plot, series by series, point by point', () => {
+    const model = parse(
+      chartXml({
+        title: 'Combo',
+        categories: ['Q1', 'Q2', 'Q3'],
+        plots: [
+          { type: 'bar', series: [{ name: 'Sales', values: [10, 20, 15], labels: '0.0' }, { name: 'Costs', values: [8, null, 9], labels: '0' }] },
+          { type: 'line', secondary: true, series: [{ name: 'Margin', values: [0.2, 0.35, 0.4], fmt: '0%' }] },
+        ],
+      }),
+    );
+    // Missing points have no label; series without labels add nothing.
+    expect(chartText(model)).toEqual(['Combo', '10.0', '20.0', '15.0', '8', '9']);
+  });
+
+  it('labels the first pie by slice, leaving out empty slices', () => {
+    const model = parse(chartXml({ title: 'Share', categories: ['A', 'B', 'C'], plots: [{ type: 'pie', series: [{ name: 'S', values: [3, 0, 1], labels: '0' }] }] }));
+    expect(chartText(model)).toEqual(['Share', '3', '1']);
+  });
+
+  it('adds axis titles between the title and the labels, category first', () => {
+    const model = parse(chartXml({ categories: ['Q1'], plots: [{ type: 'bar', series: [{ name: 'S', values: [5], labels: '0' }] }] }));
+    model.categoryAxis!.title = { ...model.text, text: 'Quarter' };
+    model.valueAxis!.title = { ...model.text, text: 'Revenue' };
+    expect(chartText(model)).toEqual(['Quarter', 'Revenue', '5']);
+  });
+});
+
+describe('extractText with charts (C0C)', () => {
+  it('a slide with a chart has its title and data labels as lines', () => {
+    const pres = parsePptx(buildSamplePptx());
+    const withChart = pres.slides.findIndex((s) => s.elements.some((e) => e.type === 'chart'));
+    expect(withChart).toBeGreaterThanOrEqual(0);
+    const chart = pres.slides[withChart]!.elements.find((e): e is ChartElement => e.type === 'chart')!.chart;
+    const text = slideText(pres.slides[withChart]!);
+    expect(text.split('\n')).toEqual(expect.arrayContaining(chartText(chart)));
+    expect(text).toContain(chartText(chart).join('\n'));
   });
 });

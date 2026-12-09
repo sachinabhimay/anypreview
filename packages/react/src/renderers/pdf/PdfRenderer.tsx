@@ -362,6 +362,12 @@ function PdfDocumentView({
           return { width: sideways ? y1 - y0 : x1 - x0, height: sideways ? x1 - x0 : y1 - y0, unit: 'pt', pdf: { view: [x0, y0, x1, y1], rotate: page.rotate, userUnit: page.userUnit || 1 } };
         },
         element,
+        // The bitmap's size: a page smaller than the page box's minimum size leaves blank box around it.
+        area: (_u, el) => {
+          const width = Number.parseFloat(el.style.width);
+          const height = Number.parseFloat(el.style.height);
+          return width > 0 && height > 0 ? { width, height } : undefined;
+        },
         reveal: (u) => element(u)?.scrollIntoView({ block: 'start' }),
       },
     });

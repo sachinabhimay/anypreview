@@ -1850,7 +1850,8 @@ img.dp-xl__drawing {
   color: inherit;
 }
 
-/* Citations (CIT-14, CIT-15): blue, under search's yellow, the active one stronger. */
+/* Citations (CIT-14, CIT-15): blue, under search's yellow, the active one stronger. Text keeps
+   WCAG AA contrast (4.5:1) on both, on white pages and on the dark theme's background (C1C). */
 ::highlight(dp-citation) {
   background-color: rgba(56, 132, 255, 0.24);
   color: inherit;
@@ -1859,6 +1860,15 @@ img.dp-xl__drawing {
 ::highlight(dp-citation-active) {
   background-color: rgba(56, 132, 255, 0.5);
   color: inherit;
+}
+
+/* Dark theme: a lighter blue, so the highlights show on the dark background (and still on white pages). */
+.dp-root[data-theme='dark'] ::highlight(dp-citation) {
+  background-color: rgba(110, 160, 255, 0.3);
+}
+
+.dp-root[data-theme='dark'] ::highlight(dp-citation-active) {
+  background-color: rgba(110, 160, 255, 0.55);
 }
 
 /* Without the Highlight API: boxes in a layer over the text. */
@@ -1883,22 +1893,30 @@ img.dp-xl__drawing {
 }
 
 .dp-root[data-theme='dark'] .dp-citation-box {
+  background-color: rgba(110, 160, 255, 0.3);
   mix-blend-mode: normal;
 }
 
+.dp-root[data-theme='dark'] .dp-citation-box--active {
+  background-color: rgba(110, 160, 255, 0.55);
+}
+
 @media (forced-colors: active) {
-  ::highlight(dp-citation) {
+  ::highlight(dp-citation),
+  .dp-root[data-theme] ::highlight(dp-citation) {
     background-color: Mark;
     color: MarkText;
   }
 
-  ::highlight(dp-citation-active) {
+  ::highlight(dp-citation-active),
+  .dp-root[data-theme] ::highlight(dp-citation-active) {
     background-color: Highlight;
     color: HighlightText;
   }
 
   /* Cited cells (C3) are drawn with box shadows, which forced colors drop: outlined instead. */
   .dp-citation-box,
+  .dp-root[data-theme] .dp-citation-box,
   .dp-citation-cell {
     background-color: transparent;
     outline: 2px solid Mark;
@@ -1906,6 +1924,8 @@ img.dp-xl__drawing {
   }
 
   .dp-citation-box--active,
+  .dp-citation-box--active,
+  .dp-root[data-theme] .dp-citation-box--active,
   .dp-citation-cell--active {
     outline: 3px solid Highlight;
   }

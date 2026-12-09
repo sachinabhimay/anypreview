@@ -114,6 +114,12 @@ export interface ViewerOptions {
   createParseWorker?: () => Worker;
   /** Supply your own highlight worker (strict CSPs, custom bundlers); it must run `highlight.worker`. */
   createHighlightWorker?: () => Worker;
+  /**
+   * Supply your own citation matching worker (strict CSPs, custom bundlers); it must run
+   * `citations/matcher.worker`. Used for texts over 1 MB; without a worker they are matched on the
+   * main thread in slices.
+   */
+  createMatchWorker?: () => Worker;
   /** Password for protected PDFs and Office files, tried before asking the user. */
   password?: string;
 }

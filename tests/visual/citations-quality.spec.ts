@@ -68,6 +68,47 @@ test.describe('matching in a worker (C1B)', () => {
   });
 });
 
+test.describe('an app-supplied matching worker under a strict CSP (C1E)', () => {
+  /** Serve the harness with a CSP that allows only blob: workers: the bundled worker URLs are blocked. */
+  async function strictCsp(page: Page) {
+    await page.route('**/harness.html*', async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': 'worker-src blob:' } });
+    });
+    // Worker URLs the policy blocked.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __blocked: string[] };
+      w.__blocked = [];
+      document.addEventListener('securitypolicyviolation', (e) => w.__blocked.push(e.blockedURI));
+    });
+  }
+  const blocked = (page: Page) => page.evaluate(() => (window as unknown as { __blocked: string[] }).__blocked.filter((u) => /matcher\.worker/.test(u)).length);
+  const list: Citation[] = [
+    { id: 'far', target: { type: 'quote', quote: 'request 90000 served in' } },
+    { id: 'typo', target: { type: 'quote', quote: 'request 45000 servd in' } },
+  ];
+
+  test('without it, the bundled worker is blocked and matching falls back to the main thread', async ({ page }) => {
+    await strictCsp(page);
+    await open(page, 'large.log');
+    const results = await cite(page, list);
+    expect(results.map((r) => r.status)).toEqual(['found', 'approximate']);
+    await expect.poll(() => blocked(page)).toBeGreaterThan(0);
+  });
+
+  test('createMatchWorker starts the app\'s worker, which matches the large text', async ({ page }) => {
+    await strictCsp(page);
+    const workers: string[] = [];
+    page.on('worker', (w) => workers.push(w.url()));
+    await open(page, 'large.log', '&matchworker=blob');
+    const results = await cite(page, list);
+    expect(results.map((r) => r.status)).toEqual(['found', 'approximate']);
+    expect(await page.evaluate(() => window.__matchWorkers)).toBe(1);
+    expect(workers.some((u) => u.startsWith('blob:'))).toBe(true);
+    expect(await blocked(page)).toBe(0);
+  });
+});
+
 test.describe('order on the page and repeated announcements (C5B)', () => {
   test.beforeEach(async ({ page }) => {
     await open(page, 'report.pdf', '&toolbar=1&cite=panel');

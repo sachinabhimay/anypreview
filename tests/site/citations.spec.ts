@@ -16,7 +16,7 @@ const summary = (page: Page) => controls(page).locator('[data-citations-summary]
 const marks = (page: Page) =>
   page.evaluate(() => {
     const ranges = typeof CSS !== 'undefined' && 'highlights' in CSS ? (CSS.highlights.get('dp-citation')?.size ?? 0) + (CSS.highlights.get('dp-citation-active')?.size ?? 0) : 0;
-    return ranges + document.querySelectorAll('.dp-citation-region, .dp-citation-page, .dp-citation-box').length;
+    return ranges + document.querySelectorAll('.dp-citation-region, .dp-citation-page, .dp-citation-box, .dp-citation-cell').length;
   });
 
 test.beforeEach(async ({ page }) => {

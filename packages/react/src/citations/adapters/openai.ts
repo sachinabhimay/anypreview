@@ -1,4 +1,4 @@
-import { arr, clampQuote, Collector, hasText, isObject, str, type AdapterOptions, type AdapterResult } from './common';
+import { arr, clampQuote, Collector, hasText, isObject, shownSource, str, type AdapterOptions, type AdapterResult, type SourceOptions } from './common';
 
 /**
  * OpenAI file search citations (CIT-26).
@@ -12,8 +12,12 @@ import { arr, clampQuote, Collector, hasText, isObject, str, type AdapterOptions
  *
  * The older Assistants API put the quote on the annotation (`file_citation: { file_id, quote }`);
  * that quote is used when present.
+ *
+ * Web search's `url_citation` annotations (`{ url, title, start_index, end_index }`, the indexes
+ * into the answer) carry no text from the page: when `sources` lists the page with a `target`,
+ * they cite that target (C4C).
  */
-export interface OpenAIOptions extends AdapterOptions {
+export interface OpenAIOptions extends AdapterOptions, SourceOptions {
   /**
    * The retrieved chunks (`file_search_call.results`). Found in the response automatically when
    * `fromOpenAI` gets the whole response; pass them when you pass annotations alone.
@@ -38,6 +42,14 @@ export interface OpenAICitationData {
   /** The chunk was longer than a quote may be; the quote is its start. */
   truncated?: boolean;
   /** The annotations that cite this passage. */
+  annotations: Record<string, unknown>[];
+}
+
+/** What `fromOpenAI` puts in the `data` of a `url_citation`'s citation. */
+export interface OpenAIUrlCitationData {
+  provider: 'openai';
+  url: string;
+  title?: string;
   annotations: Record<string, unknown>[];
 }
 
@@ -87,6 +99,24 @@ export function fromOpenAI(input: unknown, options?: OpenAIOptions): AdapterResu
   for (const a of found.annotations) {
     if (!isObject(a)) {
       out.skip(a, 'bad-value', 'not an object');
+      continue;
+    }
+    if (a.type === 'url_citation') {
+      const url = str(a.url);
+      const source = url ? shownSource(options?.sources, { url }) : undefined;
+      if (!url || !source) {
+        if (url && options?.sources?.length) out.skip(a, 'other-document', `url ${url}`);
+        else out.skip(a, url ? 'unsupported-type' : 'bad-value', url ? 'a web page: pass it in sources when the viewer shows it' : 'no url');
+        continue;
+      }
+      if (!source.target) {
+        out.skip(a, 'no-text', 'url_citation has no text from the page: give the source a target');
+        continue;
+      }
+      const data: OpenAIUrlCitationData = { provider: 'openai', url, annotations: [a] };
+      const title = str(a.title);
+      if (title) data.title = title;
+      out.add(source.target, data);
       continue;
     }
     if (a.type !== 'file_citation') {

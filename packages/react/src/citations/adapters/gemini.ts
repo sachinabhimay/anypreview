@@ -1,5 +1,5 @@
 import type { QuoteTarget } from '../types';
-import { arr, clampQuote, Collector, hasText, isIndex, isObject, sliceUtf8, str, type AdapterOptions, type AdapterResult } from './common';
+import { arr, clampQuote, Collector, hasText, isIndex, isObject, shownSource, sliceUtf8, str, type AdapterOptions, type AdapterResult, type SourceOptions } from './common';
 
 /**
  * Gemini grounding (CIT-26): `groundingMetadata` from a Gemini or Vertex AI response grounded on
@@ -12,8 +12,11 @@ import { arr, clampQuote, Collector, hasText, isIndex, isObject, sliceUtf8, str,
  *   into the answer, not character offsets, and never offsets into the document.
  *
  * Each cited chunk becomes one quote citation; the answer segments that cite it become its claims.
+ *
+ * Grounding with Google Search gives `web` chunks (`{ uri, title }`) with no text from the page:
+ * when `sources` lists the page with a `target`, they cite that target (C4C).
  */
-export interface GeminiOptions extends AdapterOptions {
+export interface GeminiOptions extends AdapterOptions, SourceOptions {
   /** The document the viewer shows, by `retrievedContext.uri`. Other chunks are skipped as `other-document`. */
   uri?: string | ((uri: string) => boolean);
   /**
@@ -95,8 +98,24 @@ export function fromGemini(groundingMetadata: unknown, options?: GeminiOptions):
       continue;
     }
     const ctx = isObject(chunk.retrievedContext) ? chunk.retrievedContext : undefined;
+    if (!ctx && isObject(chunk.web)) {
+      const uri = str(chunk.web.uri);
+      const source = uri ? shownSource(options?.sources, { url: uri }) : undefined;
+      if (!source) {
+        if (uri && options?.sources?.length) out.skip(chunk, 'other-document', `web ${uri}`);
+        else out.skip(chunk, 'unsupported-type', 'a web result: pass it in sources when the viewer shows it');
+      } else if (!source.target) out.skip(chunk, 'no-text', 'a web chunk has no text from the page: give the source a target');
+      else {
+        const data: GeminiCitationData = { provider: 'gemini', chunkIndex: i, claims, confidence };
+        if (uri) data.uri = uri;
+        const title = str(chunk.web.title);
+        if (title) data.title = title;
+        out.add(source.target, data);
+      }
+      continue;
+    }
     if (!ctx) {
-      out.skip(chunk, 'unsupported-type', isObject(chunk.web) ? 'a web result' : 'not a retrieved document');
+      out.skip(chunk, 'unsupported-type', 'not a retrieved document');
       continue;
     }
     const uri = str(ctx.uri);

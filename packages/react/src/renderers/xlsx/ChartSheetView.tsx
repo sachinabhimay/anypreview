@@ -22,7 +22,7 @@ export function ChartSheetView({ sheet, zoom }: { sheet: Sheet; zoom: number }) 
     <div ref={ref} className="dp-xl__chartsheet">
       {chart ? (
         <div style={{ zoom }}>
-          <ChartView chart={chart} width={size.w / zoom} height={size.h / zoom} label={sheet.name} />
+          <ChartView chart={chart} width={size.w / zoom} height={size.h / zoom} label={sheet.name} searchable={false} />
         </div>
       ) : (
         <div className="dp-message">{m.noChart}</div>

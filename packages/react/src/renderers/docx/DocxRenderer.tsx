@@ -212,6 +212,11 @@ function DocxView({ doc: source, decisions, zoom, onInfo, registerNavigation, ed
           return { width: width * 0.75, height: height * 0.75, unit: 'pt' };
         },
         element: (u) => row(u)?.querySelector<HTMLElement>(':scope > .dp-docx__page') ?? null,
+        // The set page size: a page that grew past it (content that could not break) keeps its own coordinates.
+        area: (u) => {
+          const page = pages[u];
+          return page ? pageSize(layout.doc, page) : undefined;
+        },
         reveal: (u) => row(u)?.scrollIntoView({ block: 'start' }),
       },
     });

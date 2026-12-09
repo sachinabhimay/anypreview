@@ -30,11 +30,12 @@ let sent: string | undefined;
 let nextId = 1;
 const jobs = new Map<number, { resolve: (r: CitationResult[]) => void; reject: (e: Error) => void; fallback: () => void }>();
 
-function getWorker(): Worker | undefined {
+function getWorker(create?: () => Worker): Worker | undefined {
   if (broken || typeof Worker === 'undefined') return undefined;
   if (worker) return worker;
   try {
-    worker = new Worker(new URL('./matcher.worker.ts', import.meta.url), { type: 'module' });
+    // The app's own worker (createMatchWorker: strict CSPs, custom bundlers), else the bundled one (C1E).
+    worker = create ? create() : new Worker(new URL('./matcher.worker.ts', import.meta.url), { type: 'module' });
   } catch {
     broken = true;
     return undefined;
@@ -73,10 +74,10 @@ async function hosted(c: Citation, o: ResolveOptions): Promise<CitationResult> {
 }
 
 /** Like the matcher's `resolveCitations`, with quote and character targets of large texts matched in a worker. */
-export async function resolveCitations(list: Citation[], t: MatchText | undefined, opts: ResolveOptions & { workers?: boolean }): Promise<CitationResult[]> {
+export async function resolveCitations(list: Citation[], t: MatchText | undefined, opts: ResolveOptions & { workers?: boolean; createMatchWorker?: () => Worker }): Promise<CitationResult[]> {
   const options = { ...opts, hosted };
   const textual = (c: Citation) => c.target?.type === 'quote' || c.target?.type === 'chars';
-  const w = usesWorker(t, options.workers) && list.some(textual) ? getWorker() : undefined;
+  const w = usesWorker(t, options.workers) && list.some(textual) ? getWorker(options.createMatchWorker) : undefined;
   if (!w || !t) return resolveHere(list, t, options);
   // The worker takes the textual targets; the list's order is kept. Over the limit is reported here.
   const within = list.slice(0, MAX_CITATIONS);
@@ -133,7 +134,7 @@ export function measureTops(results: CitationResult[], ranges: (start: number, e
 export async function resolveInView(
   list: Citation[],
   src: CitationText | null,
-  options: ResolveOptions & { workers?: boolean; rotation: number; locate?: (start: number, end: number, text: string) => CitationLocation | undefined },
+  options: ResolveOptions & { workers?: boolean; createMatchWorker?: () => Worker; rotation: number; locate?: (start: number, end: number, text: string) => CitationLocation | undefined },
 ): Promise<CitationResult[]> {
   const res = await resolveCitations(list, src ? { text: src.text, spans: src.spans } : undefined, options);
   const measured = src && options.regions && !options.rotation ? measureTops(res, src.ranges, options.regions.element) : res;

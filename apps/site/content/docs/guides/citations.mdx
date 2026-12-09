@@ -137,13 +137,13 @@ Layout and OCR tools (Textract, Azure Document Intelligence, PDF libraries) repo
 | `units` | Meaning |
 | --- | --- |
 | `fraction` | 0 to 1 of the page's width and height, as the page is shown |
-| `pt` | Points (1/72 in). On a PDF, PDF user-space units, as PDF tools report them (a page's `UserUnit` scales them, as in the PDF) |
-| `in` | Inches |
+| `pt` | Points (1/72 in; on a picture, at its own resolution as for `in`). On a PDF, PDF user-space units, as PDF tools report them (a page's `UserUnit` scales them, as in the PDF) |
+| `in` | Inches. On a picture, at the resolution the file records (JPEG JFIF or EXIF, PNG `pHYs`, TIFF), else 96 px an inch |
 | `px` | A picture's own pixels; on pages, CSS pixels (1/96 in) |
 
 `origin` is `top-left` (y measured down from the top of the page as shown) for every unit, except `pt` on a PDF, which defaults to `bottom-left`: PDF coordinates, with y up from the bottom of the unrotated page. Those are taken as the PDF has them: the page's `/Rotate`, a CropBox that does not start at 0,0 and `UserUnit` are all allowed for, so a box from a PDF library lines up without converting it. Any other unit with `origin: 'bottom-left'` measures y up from the bottom edge.
 
-The box is drawn in a layer on its page, so it follows zoom, scrolling and the viewer's rotation. `goTo` scrolls it into view and draws it more strongly; clicking it calls `onCitationClick`.
+The box is drawn in a layer on its page, so it follows zoom, scrolling and the viewer's rotation. On a Word page that grew past its paper height (content that could not break), units and fractions are of the paper, from its top-left corner. `goTo` scrolls it into view and draws it more strongly; clicking it calls `onCitationClick`.
 
 | Case | Result |
 | --- | --- |
@@ -185,7 +185,7 @@ Spreadsheet answers cite cells; deck answers cite slides and the shapes on them.
 - The result's `cells` lists the cells shown, widened and clipped, as `{ r1, c1, r2, c2 }` (0-based, inclusive). `page` is the sheet's place among the tabs.
 - A CSV or TSV file is one sheet: any `sheet` name, or `1`. Rows count the file's lines, as a spreadsheet app numbers them: with the header row on, row 1 is the header.
 
-**Slides.** `slide` is 1-based. Without `shape` the whole slide is outlined. A string `shape` is the shape's name (`"Title 1"`, case-insensitive) or its id in the file (`"4"`); a number is its 0-based place among the slide's own shapes, in drawing order. Shapes from the slide's master and layout (logos, footers) are not counted, and a group counts as one, though its members can be cited by name or id. The shape's box is drawn in the slide's region layer, turned with the shape. While the slideshow is on, `goTo` shows the cited slide in it, with the shape outlined.
+**Slides.** `slide` is 1-based. Without `shape` the whole slide is outlined. A string `shape` is the shape's name (`"Title 1"`, case-insensitive) or its id in the file (`"4"`); a number is its 0-based place among the slide's own shapes, in drawing order. Shapes from the slide's master and layout (logos, footers) are not counted, and a group counts as one, though its members can be cited by name or id. The shape's box is drawn in the slide's region layer, turned with the shape; a member of a turned or flipped group is turned with its group too. While the slideshow is on, `goTo` shows the cited slide in it, with the shape outlined, even a hidden slide (the counter then says Hidden, and the arrow keys go on to the shown slides around it). A defined name whose ranges are on several sheets can't be cited yet: cite each sheet's range.
 
 In document order, cell citations on a sheet come by their top-left cell (row, then column), and shape citations on a slide by their top edge.
 
@@ -205,6 +205,12 @@ In the Citations panel these targets read as `Summary!B2:D4` and `Slide 3, Title
 Quotes are matched against the same text search reads, after normalising both sides: Unicode NFKC, case, any run of whitespace as one space, soft hyphens and words hyphenated over a line end joined, curly quotes and dashes as plain ones. So a quote with different line breaks still matches.
 
 If there is no exact match, a match with up to 10% of the quote's characters different is accepted and reported as `approximate`. Matching runs in short slices so the page stays responsive on long documents.
+
+Approximate matching on long text runs in a worker. If your bundler or Content Security Policy cannot load the bundled worker, pass `createMatchWorker` to start it yourself (for example from a `blob:` URL). Without a worker, matching falls back to the main thread and still returns the same results.
+
+```tsx
+<DocViewer source={file} citations={citations} createMatchWorker={() => new Worker('/workers/matcher.worker.js', { type: 'module' })} />
+```
 
 ## Statuses
 
@@ -228,7 +234,13 @@ Highlights use the CSS Custom Highlight API, so the document's text is never cha
 ```css
 ::highlight(dp-citation) { background-color: rgb(56 132 255 / 0.24); }
 ::highlight(dp-citation-active) { background-color: rgb(56 132 255 / 0.5); }
+
+/* The dark theme's colours: a lighter blue that shows on the dark background. */
+.dp-root[data-theme='dark'] ::highlight(dp-citation) { background-color: rgb(110 160 255 / 0.3); }
+.dp-root[data-theme='dark'] ::highlight(dp-citation-active) { background-color: rgb(110 160 255 / 0.55); }
 ```
+
+The defaults keep text on both highlights at WCAG 2.2 AA contrast (4.5:1 or more) in the light and dark themes, and outlines at 3:1 or more against the page. In forced-colors (high contrast) mode, highlights use the system's `Mark` and `Highlight` colours and outlines use `Mark` and `Highlight` strokes. If you change the colours, keep text contrast at 4.5:1 over the blended fill.
 
 In long PDF and Word documents, where only pages near the view are drawn, citations are resolved from the whole text and highlighted as their pages are drawn. A citation that runs over a page break is highlighted on both pages.
 
@@ -237,7 +249,7 @@ Regions and cited pages are SVG shapes in a layer on each page. Style them with:
 ```css
 .dp-citation-region { fill: rgb(56 132 255 / 0.16); stroke: rgb(36 104 230); }
 .dp-citation-region--active { fill: rgb(56 132 255 / 0.3); stroke-width: 3px; }
-.dp-citation-page { stroke: rgb(36 104 230 / 0.55); }
+.dp-citation-page { stroke: rgb(36 104 230 / 0.85); }
 .dp-citation-page--active { stroke-width: 4px; }
 ```
 

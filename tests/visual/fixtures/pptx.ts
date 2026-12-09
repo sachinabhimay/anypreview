@@ -24,6 +24,8 @@ export interface ShapeSpec {
 export interface GroupSpec {
   id: number;
   name: string;
+  /** Clockwise degrees: the group and its members turn together about the group's centre. */
+  rot?: number;
   group: ShapeSpec[];
 }
 
@@ -53,7 +55,7 @@ function group(g: GroupSpec): string {
   const box = { x, y, w: Math.max(...g.group.map((s) => s.x + s.w)) - x, h: Math.max(...g.group.map((s) => s.y + s.h)) - y };
   // Child space = the group's own box, so members keep their slide coordinates.
   const child = `<a:chOff x="${emu(box.x)}" y="${emu(box.y)}"/><a:chExt cx="${emu(box.w)}" cy="${emu(box.h)}"/>`;
-  return `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="${g.id}" name="${esc(g.name)}"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr>${xfrm(box, 'a:xfrm', child)}</p:grpSpPr>${g.group.map(shape).join('')}</p:grpSp>`;
+  return `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="${g.id}" name="${esc(g.name)}"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr>${xfrm({ ...box, rot: g.rot }, 'a:xfrm', child)}</p:grpSpPr>${g.group.map(shape).join('')}</p:grpSp>`;
 }
 
 const tree = (items: string) =>
@@ -61,9 +63,12 @@ const tree = (items: string) =>
 
 export class DeckBuilder {
   #slides: Array<Array<ShapeSpec | GroupSpec>> = [];
+  #hidden = new Set<number>();
 
-  slide(shapes: Array<ShapeSpec | GroupSpec>): this {
+  /** Add a slide; `hidden` leaves it out of the slideshow. */
+  slide(shapes: Array<ShapeSpec | GroupSpec>, options: { hidden?: boolean } = {}): this {
     this.#slides.push(shapes);
+    if (options.hidden) this.#hidden.add(this.#slides.length - 1);
     return this;
   }
 
@@ -97,7 +102,7 @@ export class DeckBuilder {
     put('ppt/slideLayouts/_rels/slideLayout1.xml.rels', `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>`);
     slides.forEach((shapes, i) => {
       const items = shapes.map((s) => ('group' in s ? group(s) : shape(s))).join('');
-      put(`ppt/slides/slide${i + 1}.xml`, `${XML}<p:sld ${NS}>${tree(items)}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`);
+      put(`ppt/slides/slide${i + 1}.xml`, `${XML}<p:sld ${NS}${this.#hidden.has(i) ? ' show="0"' : ''}>${tree(items)}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`);
       put(`ppt/slides/_rels/slide${i + 1}.xml.rels`, `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/slideLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>`);
     });
     return zipSync(files);
