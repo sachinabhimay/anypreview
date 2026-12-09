@@ -1,5 +1,5 @@
 import type { CitationTarget } from '../types';
-import { arr, clampQuote, Collector, hasText, isIndex, isObject, str, type AdapterOptions, type AdapterResult } from './common';
+import { arr, clampQuote, Collector, hasText, isIndex, isObject, shownSource, str, type AdapterOptions, type AdapterResult, type SourceOptions } from './common';
 
 /**
  * Claude citations (CIT-25): the `citations` arrays on the text blocks of a Messages API response,
@@ -12,8 +12,11 @@ import { arr, clampQuote, Collector, hasText, isIndex, isObject, str, type Adapt
  * - `content_block_location`: `start_block_index` and `end_block_index`, 0-based, end exclusive,
  *   into the custom content document's blocks.
  * Each one also has `cited_text`, `document_index` and `document_title`.
+ *
+ * Search results and web search results (`search_result_location`, `web_search_result_location`)
+ * become quotes of `cited_text` when `sources` says the viewer shows that result or page (C4C).
  */
-export interface ClaudeOptions extends AdapterOptions {
+export interface ClaudeOptions extends AdapterOptions, SourceOptions {
   /**
    * Which of the request's documents the viewer shows (0-based `document_index`). Citations of
    * other documents are skipped as `other-document`. Leave out to keep every citation.
@@ -44,6 +47,10 @@ export interface ClaudeCitationData {
   claim?: string;
   documentIndex?: number;
   documentTitle?: string;
+  /** Web search results: the page's URL; search results: the result's `source`. */
+  url?: string;
+  /** Search results: `search_result_index`. */
+  searchResultIndex?: number;
   /** The citation as Claude sent it. */
   citation: Record<string, unknown>;
 }
@@ -75,7 +82,21 @@ export function fromClaude(content: unknown, options?: ClaudeOptions): AdapterRe
       if (title) data.documentTitle = title;
 
       if (c.type === 'search_result_location' || c.type === 'web_search_result_location') {
-        out.skip(c, 'unsupported-type', `${c.type} points at a search result, not a document`);
+        const web = c.type === 'web_search_result_location';
+        const url = str(web ? c.url : c.source);
+        const index = !web && isIndex(c.search_result_index) ? c.search_result_index : undefined;
+        if (url) data.url = url;
+        if (index !== undefined) data.searchResultIndex = index;
+        const source = shownSource(options?.sources, { url, index });
+        if (!source) {
+          if (options?.sources?.length) out.skip(c, 'other-document', `${c.type} ${url ?? String(index)}`);
+          else out.skip(c, 'unsupported-type', `${c.type} points at a search result, not a document: pass it in sources when the viewer shows it`);
+          continue;
+        }
+        const cited = str(c.cited_text);
+        if (hasText(cited)) out.add({ type: 'quote', quote: clampQuote(cited).quote }, data);
+        else if (source.target) out.add(source.target, data);
+        else out.skip(c, 'no-text', 'no cited_text');
         continue;
       }
       if (wanted && (documentIndex === undefined || !wanted.has(documentIndex))) {

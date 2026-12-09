@@ -335,3 +335,59 @@ describe('W3C selectors', () => {
     expect(fromW3C('page=2')).toBeUndefined();
   });
 });
+
+describe('web and search results the viewer shows (C4C)', () => {
+  it('fromClaude quotes a search result named in sources, by source or index', () => {
+    const message = fixture('claude');
+    for (const sources of [[{ url: 'https://intranet.example/minutes/april#top' }], [{ searchResultIndex: 0 }]]) {
+      const { citations, skipped } = fromClaude(message, { sources });
+      const c = citations.find((x) => (x.data as { searchResultIndex?: number }).searchResultIndex === 0);
+      expect(c?.target).toEqual({ type: 'quote', quote: 'Confirmed at the April meeting.' });
+      expect(c?.data).toMatchObject({ provider: 'claude', url: 'https://intranet.example/minutes/april', searchResultIndex: 0 });
+      expect(skipped.map((s) => s.reason)).toEqual(['bad-value']);
+    }
+    // Another result: other-document, since the table names what is shown.
+    expect(fromClaude(message, { sources: [{ searchResultIndex: 3 }] }).skipped.map((s) => s.reason)).toEqual(['other-document', 'bad-value']);
+  });
+
+  it('fromClaude quotes a web search result, ignoring utm parameters and a trailing slash', () => {
+    const block = {
+      type: 'text',
+      text: 'Shipping is free.',
+      citations: [
+        { type: 'web_search_result_location', url: 'https://shop.example/help/shipping/?utm_source=x', title: 'Shipping', encrypted_index: 'abc', cited_text: 'Shipping is free on orders over 50 euros.' },
+        { type: 'web_search_result_location', url: 'https://other.example/', title: 'Other', encrypted_index: 'def', cited_text: 'Elsewhere.' },
+        { type: 'web_search_result_location', url: 'https://shop.example/help/shipping', encrypted_index: 'ghi', cited_text: '' },
+      ],
+    };
+    const { citations, skipped } = fromClaude([block], { sources: [{ url: 'https://shop.example/help/shipping' }] });
+    expect(citations.map((c) => c.target)).toEqual([{ type: 'quote', quote: 'Shipping is free on orders over 50 euros.' }]);
+    expect(skipped.map((s) => s.reason)).toEqual(['other-document', 'no-text']);
+    // A target stands in for missing text.
+    const withTarget = fromClaude([block], { sources: [{ url: 'https://shop.example/help/shipping', target: { type: 'pages', from: 1 } }] });
+    expect(withTarget.citations.map((c) => c.target)).toEqual([{ type: 'quote', quote: 'Shipping is free on orders over 50 euros.' }, { type: 'pages', from: 1 }]);
+  });
+
+  it('fromOpenAI cites a shown page through its target; url_citation has no text of its own', () => {
+    const response = fixture('openai');
+    const none = fromOpenAI(response, { sources: [{ url: 'https://example.com/press' }] });
+    expect(none.skipped.find((s) => (s.source as { type?: string }).type === 'url_citation')?.reason).toBe('no-text');
+    const { citations, skipped } = fromOpenAI(response, { sources: [{ url: 'https://example.com/press?utm_source=openai', target: { type: 'quote', quote: 'Press release' } }] });
+    const web = citations.find((c) => (c.data as { url?: string }).url);
+    expect(web?.target).toEqual({ type: 'quote', quote: 'Press release' });
+    expect(web?.data).toMatchObject({ provider: 'openai', url: 'https://example.com/press', title: 'Press' });
+    expect(skipped.map((s) => s.reason)).toEqual(['unknown-source']);
+    expect(fromOpenAI(response, { sources: [{ url: 'https://example.com/other', target: { type: 'pages', from: 1 } }] }).skipped.map((s) => s.reason)).toEqual(['unknown-source', 'other-document']);
+  });
+
+  it('fromGemini cites a shown web chunk through its target', () => {
+    const response = fixture('gemini');
+    const answer = 'Le chiffre d’affaires a progressé de 12 % 📈. Hiring starts in March.';
+    const { citations, skipped } = fromGemini(response, { responseText: answer, sources: [{ url: 'https://example.com/press', target: { type: 'pages', from: 1 } }] });
+    const web = citations.find((c) => (c.data as { uri?: string }).uri === 'https://example.com/press');
+    expect(web?.target).toEqual({ type: 'pages', from: 1 });
+    expect(web?.data).toMatchObject({ provider: 'gemini', title: 'example.com' });
+    expect(skipped.map((s) => s.reason).sort()).toEqual(['no-text', 'unknown-source']);
+    expect(fromGemini(response, { responseText: answer, sources: [{ url: 'https://example.com/press' }] }).skipped.map((s) => s.reason).sort()).toEqual(['no-text', 'no-text', 'unknown-source']);
+  });
+});

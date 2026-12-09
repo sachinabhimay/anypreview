@@ -113,3 +113,53 @@ export function polygonBox(polygon: number[]): [number, number, number, number] 
   const r = (n: number) => Math.round(n * 1e9) / 1e9;
   return [x0, y0, r(x1 - x0), r(y1 - y0)];
 }
+
+/**
+ * A web page or search result the viewer is showing, for citations that point at one (C4C): Claude
+ * `web_search_result_location` and `search_result_location`, OpenAI `url_citation`, Gemini `web`
+ * chunks. Without a matching entry they are skipped (`unsupported-type`, or `other-document` when
+ * the table names other sources).
+ */
+export interface ShownSource {
+  /**
+   * The page's URL (Claude `url`, OpenAI `url`, Gemini `web.uri`), or a Claude search result's
+   * `source`. Compared without the fragment, `utm_*` parameters or a trailing slash.
+   */
+  url?: string;
+  /** Claude search results: the result's `search_result_index`. */
+  searchResultIndex?: number;
+  /**
+   * Where a citation that quotes nothing points: OpenAI `url_citation` and Gemini web chunks carry
+   * no text from the page. For example `{ type: 'pages', from: 1 }`. Without it they are skipped as
+   * `no-text`.
+   */
+  target?: CitationTarget;
+}
+
+export interface SourceOptions {
+  /** The web pages or search results the viewer shows (C4C). */
+  sources?: ReadonlyArray<ShownSource>;
+}
+
+/** A URL in a form two spellings of the same page share; the string itself when it isn't a URL. */
+export function urlKey(url: string): string {
+  const raw = url.trim();
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return raw;
+  }
+  u.hash = '';
+  for (const k of [...u.searchParams.keys()]) if (k.toLowerCase().startsWith('utm_')) u.searchParams.delete(k);
+  let s = u.toString();
+  if (!u.search && s.endsWith('/') && u.pathname !== '/') s = s.slice(0, -1);
+  return s;
+}
+
+/** The shown source a cited page or search result is, if any. */
+export function shownSource(sources: ReadonlyArray<ShownSource> | undefined, cited: { url?: string; index?: number }): ShownSource | undefined {
+  if (!sources) return undefined;
+  const key = cited.url !== undefined ? urlKey(cited.url) : undefined;
+  return sources.find((s) => (key !== undefined && s.url !== undefined && urlKey(s.url) === key) || (cited.index !== undefined && s.searchResultIndex === cited.index));
+}
