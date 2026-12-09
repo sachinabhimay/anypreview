@@ -88,7 +88,8 @@ function HtmlBody({ html, allowRemote }: { html: string; allowRemote: boolean })
       ro?.disconnect();
     };
   }, [fit]);
-  return <iframe ref={ref} className="dp-email__frame" title={m.messageBody} sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcDoc={srcDoc} style={{ height }} referrerPolicy="no-referrer" />;
+  // data-search-frame: search and citations read and highlight the body's text (C0B).
+  return <iframe ref={ref} className="dp-email__frame" title={m.messageBody} sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcDoc={srcDoc} style={{ height }} referrerPolicy="no-referrer" data-search-frame="" />;
 }
 
 function when(iso: string | undefined, locale: string | undefined) {

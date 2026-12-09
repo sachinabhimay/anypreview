@@ -4,40 +4,27 @@
  * such API, boxes in an overlay layer inside the scrolling viewer body.
  */
 
-interface HighlightLike {
-  priority?: number;
-}
-interface HighlightRegistry {
-  set(name: string, h: HighlightLike): void;
-  delete(name: string): void;
-}
-type HighlightCtor = new (...ranges: Range[]) => HighlightLike;
+import { rangeRects, setHighlight } from '../search';
 
-const registry = (): HighlightRegistry | undefined => (globalThis.CSS as unknown as { highlights?: HighlightRegistry } | undefined)?.highlights;
-const HighlightClass = (): HighlightCtor | undefined => (globalThis as unknown as { Highlight?: HighlightCtor }).Highlight;
+type HighlightWindow = { CSS?: { highlights?: unknown }; Highlight?: unknown };
 
-export const supportsHighlights = () => !!registry() && !!HighlightClass();
+export const supportsHighlights = () => !!(globalThis as HighlightWindow).CSS?.highlights && !!(globalThis as HighlightWindow).Highlight;
 
 /** Every viewer's citation ranges (CSS can only style fixed highlight names). */
 const all = new Map<string, { others: Range[]; active: Range[] }>();
 
 function repaint() {
-  const reg = registry();
-  const H = HighlightClass();
-  if (!reg || !H) return;
+  if (!supportsHighlights()) return;
   const others: Range[] = [];
   const active: Range[] = [];
   for (const v of all.values()) {
     others.push(...v.others);
     active.push(...v.active);
   }
-  // Below search highlights, so both show where they overlap (CIT-19).
-  const a = new H(...others);
-  const b = new H(...active);
-  a.priority = -2;
-  b.priority = -1;
-  reg.set('dp-citation', a);
-  reg.set('dp-citation-active', b);
+  // Below search highlights, so both show where they overlap (CIT-19). Ranges in an email body
+  // frame are drawn in the frame's own registry (C0B).
+  setHighlight('dp-citation', others, -2);
+  setHighlight('dp-citation-active', active, -1);
 }
 
 const OVERLAY = 'dp-citations-overlay';
@@ -64,7 +51,7 @@ function drawOverlay(body: HTMLElement, others: Range[], active: Range[]) {
   const frag = document.createDocumentFragment();
   const add = (ranges: Range[], cls: string) => {
     for (const r of ranges)
-      for (const rect of r.getClientRects()) {
+      for (const rect of rangeRects(r)) {
         if (!rect.width || !rect.height) continue;
         const d = document.createElement('div');
         d.className = cls;
@@ -94,6 +81,6 @@ export function clearCitations(id: string, body: HTMLElement | null) {
 
 /** Is the point (client coordinates) on one of the ranges? */
 export function rangesHit(ranges: Range[], x: number, y: number): boolean {
-  for (const r of ranges) for (const rect of r.getClientRects()) if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return true;
+  for (const r of ranges) for (const rect of rangeRects(r)) if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return true;
   return false;
 }

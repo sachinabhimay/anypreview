@@ -4,7 +4,7 @@
  * demand (`citations/resolve`), so viewers without citations never load it.
  */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type RefObject } from 'react';
-import { revealRange } from '../search';
+import { rangeRect, revealRange } from '../search';
 import { domText, indexText } from '../citations/text';
 import { clearCitations, isOverlayNode, paintCitations, rangesHit, supportsHighlights } from '../citations/paint';
 import type { Citation, CitationResult, CitationText } from '../citations/types';
@@ -267,7 +267,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     const byId = new Map(list.map((c) => [c.id, c]));
     const rectOf = (cid: string): DOMRect | undefined => {
       const range = painted.current.get(cid)?.[0];
-      if (range) return range.getBoundingClientRect();
+      if (range) return rangeRect(range);
       const shape = overlay?.regionShapes(id, cid)[0];
       return shape ? overlay!.shapeRect(shape) : undefined;
     };
