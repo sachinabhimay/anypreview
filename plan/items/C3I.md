@@ -1,7 +1,7 @@
 ---
 id: C3I
 title: "Citations: goTo cells that are not drawn yet (windowed grid) sometimes never scrolls them into view (flaky on main)"
-status: in-progress
+status: done
 priority: P1
 rank: 5
 size: S
@@ -10,6 +10,7 @@ depends: [C3]
 spec: docs/specs/citations.spec.md
 owner: flaky-c3i
 branch: claude/flaky-c3i-492f0d
+pr: 71
 created: 2026-12-09
 updated: 2026-12-10
 ---
@@ -20,3 +21,5 @@ tests/visual/citations-cells.spec.ts:132 ('scrolls to rows and columns that are 
 
 - 2026-12-10: Cause: not a wrong scroll. goTo scrolled right, but the grid reached the range in re-renders, one per step (scroll event: column window, block 0 re-rendered with the new columns; then IntersectionObserver: row blocks 28–29), each a full render of every mounted row (~18k cells in dev-mode React). CI trace: no DOM change for the whole 5 s wait, 3 screencast frames in 5 s; the cell was there ~0.8 s after the timeout. Reproduced on macOS: unthrottled, mount took 2–3 s of the 5 s budget; with CDP Emulation.setCPUThrottlingRate 4 it took 10–11 s and failed every time. A MutationObserver on the grid shows the first commit after goTo lacks the range (fails 3/3 in Chromium before the fix). Fix: goTo mounts the row blocks in view (blocksIn) and the column window for the new position in the same update as the scroll, then shows the real cells once mounted; block 0 is pinned only when there are frozen rows.
 - 2026-12-10: Verified: tests/visual/citations-cells.spec.ts:132 --repeat-each=50 passes 50/50 in chromium, firefox and webkit locally (workers 4, load average ~45 from parallel sessions). The commit assertion fails 3/3 in Chromium on the old code. Unit test: packages/react/test/xlsx-windowing.test.ts (blocksIn).
+- 2026-12-10: in review (#71)
+- 2026-12-10: done (#71)
