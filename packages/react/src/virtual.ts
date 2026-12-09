@@ -10,6 +10,20 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
  * viewer's scroll area. Starts with the first `initial` blocks.
  */
 export function useNearBlocks(containerRef: RefObject<HTMLElement | null>, count: number, margin = '100%', initial = 2): Set<number> {
+  return useNearBlockState(containerRef, count, margin, initial)[0];
+}
+
+/**
+ * `useNearBlocks`, with its setter for a caller that has just scrolled far (a Go To): it mounts what
+ * the new position shows in the same update as the scroll, instead of a render later when the
+ * observer reports. The observer still corrects the set as blocks are laid out.
+ */
+export function useNearBlockState(
+  containerRef: RefObject<HTMLElement | null>,
+  count: number,
+  margin = '100%',
+  initial = 2,
+): [Set<number>, (near: Set<number>) => void] {
   const [near, setNear] = useState<Set<number>>(() => new Set(Array.from({ length: Math.min(initial, count) }, (_, i) => i)));
   useEffect(() => {
     const root = containerRef.current;
@@ -44,7 +58,7 @@ export function useNearBlocks(containerRef: RefObject<HTMLElement | null>, count
       mo.disconnect();
     };
   }, [containerRef, count, margin]);
-  return near;
+  return [near, setNear];
 }
 
 /**

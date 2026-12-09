@@ -1,6 +1,6 @@
 ---
 id: C1F
-title: Citations unit test 'a 4,000-character quote … under 50 ms' (C1B) fails on a loaded machine
+title: "Flaky under load: unit test 'finds a 4,000-character quote with typos without holding the thread over 50 ms'"
 status: todo
 priority: P1
 size: S
@@ -9,4 +9,4 @@ created: 2026-12-10
 updated: 2026-12-10
 ---
 
-`packages/react/test/citations.test.ts:237` ("resolving stays responsive › finds a 4,000-character quote with typos without holding the thread over 50 ms") measures wall-clock time between timer ticks. On a Mac with load average ~28 (several sessions running Playwright) the longest gap was 280 ms, on main as well as with the C5E change, so it fails for reasons outside the code. Found while working on C5E. Make it measure something that doesn't depend on load (for example, how often the matcher yields per unit of work, or a counted budget), or skip the wall-clock bound when the machine is visibly loaded. Don't just raise the number.
+Found while checking C3I: packages/react/test/citations.test.ts:237 (C1B) measured a 59 ms task with the machine at load average ~30 (parallel sessions); it passes on a quiet machine. A wall-clock budget in a unit test fails when the runner is busy. Measure what the budget is about (the size of a slice, e.g. work units or a count of yields) or retry the timing on a quiet thread, so the test is not load-dependent.
