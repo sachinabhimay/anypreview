@@ -151,7 +151,7 @@ export function urlKey(url: string): string {
     return raw;
   }
   u.hash = '';
-  for (const k of [...u.searchParams.keys()]) if (k.toLowerCase().startsWith('utm_')) u.searchParams.delete(k);
+  for (const k of Array.from(u.searchParams.keys())) if (k.toLowerCase().startsWith('utm_')) u.searchParams.delete(k);
   let s = u.toString();
   if (!u.search && s.endsWith('/') && u.pathname !== '/') s = s.slice(0, -1);
   return s;

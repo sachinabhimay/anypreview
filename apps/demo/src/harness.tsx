@@ -14,7 +14,6 @@ import { CustomViewer } from './CustomViewer';
 import { extractText, type ExtractedText } from '@anypreview/react';
 // Search's own text reader, so tests compare extractText with exactly what search sees.
 import { collectText } from '../../../packages/react/src/search';
-import matcherWorkerUrl from '../../../packages/react/src/citations/matcher.worker.ts?worker&url';
 
 /** A worker that fails to load, to check the viewer's fallbacks. */
 const brokenWorker = () => new Worker(URL.createObjectURL(new Blob(['throw new Error("worker failed to load")'], { type: 'text/javascript' })));
@@ -25,7 +24,7 @@ const brokenWorker = () => new Worker(URL.createObjectURL(new Blob(['throw new E
  */
 const blobMatchWorker = () => {
   window.__matchWorkers = (window.__matchWorkers ?? 0) + 1;
-  const src = `import ${JSON.stringify(new URL(matcherWorkerUrl, location.href).href)};`;
+  const src = `import ${JSON.stringify(new URL('../../../packages/react/src/citations/matcher.worker.ts', import.meta.url).href)};`;
   return new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })), { type: 'module' });
 };
 

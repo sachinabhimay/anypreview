@@ -135,7 +135,7 @@ function frameBody(frame: HTMLIFrameElement): HTMLElement | undefined {
 }
 
 /** Where a node's document sits in the top document's client coordinates (0, 0 outside frames). */
-function frameOffset(node: Node): [number, number] {
+export function frameOffset(node: Node): [number, number] {
   let x = 0;
   let y = 0;
   for (let doc = node.ownerDocument; doc && doc !== document; ) {
@@ -154,13 +154,6 @@ export function rangeRect(range: Range): DOMRect {
   const r = range.getBoundingClientRect();
   const [x, y] = frameOffset(range.startContainer);
   return x || y ? new DOMRect(r.left + x, r.top + y, r.width, r.height) : r;
-}
-
-/** A range's line boxes in the top document's client coordinates. */
-export function rangeRects(range: Range): DOMRect[] {
-  const [x, y] = frameOffset(range.startContainer);
-  const list = [...range.getClientRects()];
-  return x || y ? list.map((r) => new DOMRect(r.left + x, r.top + y, r.width, r.height)) : list;
 }
 
 /** Find every match of `query` under `root`, in document order. */
@@ -207,18 +200,12 @@ const HighlightClass = (w: HighlightWindow = globalThis as HighlightWindow): Hig
 
 const supportsHighlights = () => !!registry() && !!HighlightClass();
 
-/** The viewer's highlight colours, for frames that don't have its stylesheet (email bodies). */
-const FRAME_STYLE =
-  '::highlight(dp-search){background-color:rgba(255,200,0,.45);color:inherit}::highlight(dp-search-current){background-color:rgba(255,128,0,.75);color:inherit}' +
-  '::highlight(dp-citation){background-color:rgba(56,132,255,.24);color:inherit}::highlight(dp-citation-active){background-color:rgba(56,132,255,.5);color:inherit}' +
-  '@media (forced-colors:active){::highlight(dp-citation){background-color:Mark;color:MarkText}::highlight(dp-citation-active){background-color:Highlight;color:HighlightText}}';
-
 /** Frame documents each highlight name was last set in, to clear them when their ranges go. */
 const framesOf = new Map<string, Set<Document>>();
 
 /**
  * Set a named highlight to these ranges, each in its own document's registry: the page's, or a
- * same-origin frame's (C0B), with the viewer's highlight colours added to the frame.
+ * same-origin frame's (C0B). The frame styles the highlight names itself (the email body's stylesheet).
  */
 export function setHighlight(name: string, ranges: Range[], priority = 0) {
   const byDoc = new Map<Document, Range[]>();
@@ -242,12 +229,6 @@ export function setHighlight(name: string, ranges: Range[], priority = 0) {
         continue;
       }
       now.add(doc);
-      if (doc.head && !doc.head.querySelector('style[data-dp-highlights]')) {
-        const style = doc.createElement('style');
-        style.dataset.dpHighlights = '';
-        style.textContent = FRAME_STYLE;
-        doc.head.appendChild(style);
-      }
     }
     const h = new H(...list);
     h.priority = priority;

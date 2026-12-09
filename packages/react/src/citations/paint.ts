@@ -4,7 +4,14 @@
  * such API, boxes in an overlay layer inside the scrolling viewer body.
  */
 
-import { rangeRects, setHighlight } from '../search';
+import { frameOffset, setHighlight } from '../search';
+
+/** A range's line boxes in the top document's client coordinates (moved by its frame's place). */
+function rangeRects(range: Range): DOMRect[] {
+  const [x, y] = frameOffset(range.startContainer);
+  const list = [...range.getClientRects()];
+  return x || y ? list.map((r) => new DOMRect(r.left + x, r.top + y, r.width, r.height)) : list;
+}
 
 type HighlightWindow = { CSS?: { highlights?: unknown }; Highlight?: unknown };
 

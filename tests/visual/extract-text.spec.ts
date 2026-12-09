@@ -283,7 +283,7 @@ test.describe('Email HTML body: search and citations inside the body frame (C0B)
     if (supported) {
       await expect.poll(() => frameHighlight(page, 'dp-search-current')).toEqual(['Q2 numbers']);
       // The frame gets the highlight colours.
-      expect(await frame.evaluate((f: HTMLIFrameElement) => !!f.contentDocument!.querySelector('style[data-dp-highlights]'))).toBe(true);
+      expect(await frame.evaluate((f: HTMLIFrameElement) => [...f.contentDocument!.querySelectorAll('style')].some((s) => s.textContent!.includes('::highlight(dp-search)')))).toBe(true);
     }
     await page.locator('.dp-search__input').fill('see the attached CSV');
     await expect(page.locator('.dp-search__status')).toHaveText('1 of 1');
