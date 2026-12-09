@@ -3,7 +3,7 @@
  * drawn: `RendererInfo.citationCells` and `RendererInfo.citationSlides`. Types only.
  */
 import type { DefinedName } from '@anypreview/core';
-import type { CitationCellRange, CitationResult } from './types';
+import type { Citation, CitationCellRange, CitationResult } from './types';
 
 /** A sheet's grid, once the sheet has been read. */
 export interface CitationSheetGrid {
@@ -62,4 +62,17 @@ export interface CitationSlides {
   height: number;
   /** The slide's own shapes (0-based slide), depth first: master and layout decorations are left out. */
   shapes: (slide: number) => readonly CitationSlideShape[] | undefined;
+}
+
+/**
+ * An email's attachments (C6), for `attachment` targets. The email resolves a target inside an
+ * attachment from the attachment's text, without drawing it, and shows it in its nested viewer.
+ */
+export interface CitationAttachments {
+  /** The attachments listed, in order. */
+  names: readonly string[];
+  /** Resolve a citation of attachment `index` (its target is the target inside the attachment). */
+  resolve: (index: number, citation: Citation) => Promise<CitationResult>;
+  /** Open attachment `index` in the nested viewer and go to the citation there. */
+  show: (index: number, citation: Citation) => void;
 }

@@ -150,3 +150,148 @@ test.describe('notebooks', () => {
     await expect(entry(page, 'q')).toContainText('Cell 1');
   });
 });
+
+/** A highlight's ranges in a frame's own registry (email bodies, HTML pages). */
+const frameHighlight = (page: Page, frame: string, name: string) =>
+  page.locator(frame).evaluate((f: HTMLIFrameElement, n) => {
+    const reg = (f.contentWindow as unknown as { CSS: { highlights?: Map<string, Set<Range>> } }).CSS.highlights;
+    return [...(reg?.get(n) ?? [])].map((r) => r.toString());
+  }, name);
+
+/** Is the frame's active highlight within the visible part of the viewer body? */
+const frameActiveInView = (page: Page, frame: string) =>
+  page.locator(frame).evaluate((f: HTMLIFrameElement) => {
+    const reg = (f.contentWindow as unknown as { CSS: { highlights: Map<string, Set<Range>> } }).CSS.highlights;
+    const r = [...(reg.get('dp-citation-active') ?? [])][0];
+    if (!r) return false;
+    const box = r.getBoundingClientRect();
+    const fr = f.getBoundingClientRect();
+    const body = document.querySelector('.dp-body')!.getBoundingClientRect();
+    const top = fr.top + box.top;
+    return box.height > 0 && top >= body.top - 1 && top + box.height <= body.bottom + 1;
+  });
+
+const frameLoaded = (page: Page, frame: string, text: string) =>
+  expect.poll(() => page.locator(frame).evaluate((f: HTMLIFrameElement, t) => !!f.contentDocument?.body?.textContent?.includes(t), text), { timeout: 20_000 }).toBe(true);
+
+test.describe('email', () => {
+  const FRAME = 'iframe.dp-email__frame';
+
+  test('the subject and the HTML body: found, highlighted, and the panel names the part', async ({ page }) => {
+    await open(page, 'message.eml', '&toolbar=1&cite=panel');
+    await frameLoaded(page, FRAME, 'Q2 numbers');
+    const [q, c] = await quoteAndChars(page, 'revenue is up 12%');
+    const results = await cite(page, [q!, c!, { id: 's', label: '[3]', target: { type: 'quote', quote: 'Q2 results ✓ ready for review' } }]);
+    expect(results.map((r) => r.status)).toEqual(['found', 'found', 'found']);
+    // The offsets from extractText (subject, then body) land on the same text.
+    expect(results[1]!.start).toBe(results[0]!.start);
+    expect(results[0]!.location).toEqual({ kind: 'email', part: 'body' });
+    expect(results[2]!.location).toEqual({ kind: 'email', part: 'subject' });
+
+    await goTo(page, 'c');
+    if (await page.evaluate(() => 'highlights' in CSS)) {
+      await expect.poll(() => frameHighlight(page, FRAME, 'dp-citation-active')).toEqual(['revenue is up 12%']);
+      await expect.poll(() => frameActiveInView(page, FRAME)).toBe(true);
+    }
+    await goTo(page, 's');
+    expect(await activeText(page)).toBe('Q2 results ✓ ready for review');
+    await expect(entry(page, 'q')).toContainText('Message body');
+    await expect(entry(page, 's')).toContainText('Subject');
+  });
+
+  test('a citation inside an attachment opens it in the nested viewer, highlighted', async ({ page }) => {
+    await open(page, 'message.eml', '&toolbar=1&cite=panel');
+    await frameLoaded(page, FRAME, 'Q2 numbers');
+    const quote = 'Plain-text attachment without transfer encoding.';
+    const results = await cite(page, [
+      { id: 'a', label: '[1]', target: { type: 'attachment', attachment: 'NOTES.TXT', target: { type: 'quote', quote } } },
+      // CSV text is one cell per line.
+      { id: 'csv', label: '[2]', target: { type: 'attachment', attachment: 0, target: { type: 'quote', quote: '15000' } } },
+      { id: 'missing', label: '[3]', target: { type: 'attachment', attachment: 'other.pdf', target: { type: 'quote', quote } } },
+      { id: 'cells', label: '[4]', target: { type: 'attachment', attachment: 0, target: { type: 'cells', sheet: 1, range: 'A1' } } },
+    ]);
+    expect(results.map((r) => r.status)).toEqual(['found', 'found', 'not-found', 'unsupported']);
+    expect(results[0]!.location).toEqual({ kind: 'attachment', name: 'notes.txt' });
+    expect(results[0]).not.toHaveProperty('start');
+
+    await goTo(page, 'a');
+    const preview = page.getByRole('region', { name: 'Attachment notes.txt' });
+    await expect(preview).toBeVisible();
+    expect(await activeText(page)).toBe(quote);
+    await expect(entry(page, 'a')).toContainText('notes.txt');
+    await expect(entry(page, 'missing')).toContainText('Not found');
+  });
+
+  test('a click on a highlight inside the HTML body reports the citation (C0F)', async ({ page, browserName }) => {
+    await open(page, 'message.eml');
+    await frameLoaded(page, FRAME, 'Q2 numbers');
+    test.skip(!(await page.evaluate(() => 'highlights' in CSS)), 'needs the Highlight API to draw in the frame');
+    // WebKit runs no event listener on the document of a frame sandboxed without allow-scripts,
+    // not even the viewer's (plan item C0H).
+    test.skip(browserName === 'webkit', 'WebKit: no listeners in a script-less sandboxed frame (C0H)');
+    await cite(page, [{ id: 'b', target: { type: 'quote', quote: 'revenue is up 12%' } }]);
+    await goTo(page, 'b');
+    await expect.poll(() => frameHighlight(page, FRAME, 'dp-citation-active')).toEqual(['revenue is up 12%']);
+    const point = await page.locator(FRAME).evaluate((f: HTMLIFrameElement) => {
+      const r = [...(f.contentWindow as unknown as { CSS: { highlights: Map<string, Set<Range>> } }).CSS.highlights.get('dp-citation-active')!][0]!.getBoundingClientRect();
+      const fr = f.getBoundingClientRect();
+      return { x: fr.left + f.clientLeft + r.left + r.width / 2, y: fr.top + f.clientTop + r.top + r.height / 2 };
+    });
+    const click = (x: number, y: number) => page.mouse.click(x, y);
+    await click(point.x, point.y);
+    await expect.poll(() => page.evaluate(() => window.__cite.clicks)).toEqual(['b']);
+    // A click elsewhere in the body reports nothing.
+    await click(point.x, point.y + 200);
+    expect(await page.evaluate(() => window.__cite.clicks)).toEqual(['b']);
+  });
+});
+
+test.describe('HTML pages', () => {
+  const FRAME = 'iframe.dp-html__frame';
+
+  test('without scripts: a same-origin frame, searched and cited, with highlights in it', async ({ page }) => {
+    await open(page, 'page.html', '&toolbar=1&cite=panel');
+    await frameLoaded(page, FRAME, 'Links');
+    const sandbox = (await page.locator(FRAME).getAttribute('sandbox'))!.split(' ');
+    expect(sandbox).toContain('allow-same-origin');
+    expect(sandbox).not.toContain('allow-scripts');
+    // Scripts did not run.
+    await expect.poll(() => page.locator(FRAME).evaluate((f: HTMLIFrameElement) => f.contentDocument!.getElementById('status')!.textContent)).toContain('Scripts are blocked');
+
+    const [q, c] = await quoteAndChars(page, 'Links open in a new tab.');
+    const results = await cite(page, [q!, c!]);
+    expect(results.map((r) => r.status)).toEqual(['found', 'found']);
+    expect(results[1]!.start).toBe(results[0]!.start);
+    await goTo(page, 'q');
+    if (await page.evaluate(() => 'highlights' in CSS)) {
+      await expect.poll(() => frameHighlight(page, FRAME, 'dp-citation-active')).toEqual(['Links open in a new tab.']);
+      await expect.poll(() => frameActiveInView(page, FRAME)).toBe(true);
+    }
+    await expect(entry(page, 'q')).toContainText('Found');
+    // Search reads the page too.
+    expect(await page.evaluate(() => window.__cite.handle()!.search('new tab'))).toBe(1);
+  });
+
+  test('with scripts: an opaque-origin frame; text citations are unsupported and search is off', async ({ page }) => {
+    await open(page, 'page.html', '&toolbar=1&cite=panel&scripts=1');
+    const sandbox = (await page.locator(FRAME).getAttribute('sandbox'))!.split(' ');
+    expect(sandbox).toContain('allow-scripts');
+    expect(sandbox).not.toContain('allow-same-origin');
+    await expect(page.locator(FRAME)).not.toHaveAttribute('data-search-frame');
+    const results = await cite(page, [{ id: 'q', target: { type: 'quote', quote: 'Links open in a new tab.' } }]);
+    expect(results[0]).toMatchObject({ status: 'unsupported', reason: 'no-text' });
+    expect(await page.evaluate(() => window.__cite.handle()!.search('new tab'))).toBe(0);
+    await expect(page.getByRole('button', { name: 'Find in document' })).toHaveCount(0);
+  });
+
+  test('a page that navigates itself away is no longer read', async ({ page }) => {
+    // Sandboxed frames never follow <meta http-equiv="refresh">; a link aimed at the frame itself does navigate it.
+    await page.route('**/samples/away.html', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><p><a id="go" href="/samples/notes.txt" target="_self">Leave</a> this page.</p>' }));
+    await open(page, 'away.html');
+    await frameLoaded(page, FRAME, 'Leave');
+    await expect(page.locator(FRAME)).toHaveAttribute('data-search-frame', '');
+    // Followed as a reader's click would be (Playwright's clicks into frames are unreliable in WebKit).
+    await page.locator(FRAME).evaluate((f: HTMLIFrameElement) => f.contentDocument!.getElementById('go')!.click());
+    await expect(page.locator(FRAME)).not.toHaveAttribute('data-search-frame', { timeout: 10_000 });
+  });
+});

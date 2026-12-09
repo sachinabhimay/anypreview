@@ -6,7 +6,7 @@
  */
 import { normalize, normalizeLong, type Normalized } from './normalize';
 import type { RegionPages } from './region';
-import type { CitationCells, CitationSlides } from './hosts';
+import type { CitationAttachments, CitationCells, CitationSlides } from './hosts';
 import { MAX_CITATIONS, MAX_QUOTE, type CharsTarget, type Citation, type CitationResult, type QuoteTarget } from './types';
 
 export interface MatchText {
@@ -26,6 +26,8 @@ export interface ResolveOptions {
   cells?: CitationCells;
   /** The slides and shapes slide citations can be drawn on (decks). */
   slides?: CitationSlides;
+  /** An email's attachments (C6). */
+  attachments?: CitationAttachments;
   /**
    * Resolves cell and slide targets (`citations/resolve` gives it). Passed in rather than imported
    * here, so the matcher's worker does not carry chunks it never loads.

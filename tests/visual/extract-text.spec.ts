@@ -243,6 +243,39 @@ test('Notebook: cells and saved outputs, without prompts', async ({ page }) => {
   expect(result.text).toBe(dom);
 });
 
+test.describe('HTML pages: the page body, as the script-less frame shows it (C0E)', () => {
+  /** The frame's body text, read with search's collectText once the frame has loaded. */
+  const frameText = (page: Page) =>
+    page.locator('iframe.dp-html__frame').evaluate(async (f: HTMLIFrameElement) => {
+      if (f.contentDocument?.URL !== 'about:srcdoc' || f.contentDocument.readyState !== 'complete') await new Promise((r) => f.addEventListener('load', r, { once: true }));
+      return window.__text.collect(f.contentDocument!.body);
+    });
+
+  test('page.html', async ({ page }) => {
+    await open(page, 'page.html');
+    const result = await extract(page);
+    expect(result.units).toEqual([{ kind: 'document', index: 0, start: 0, end: result.text.length }]);
+    const dom = await frameText(page);
+    expect(dom).toContain('Sandboxed HTML');
+    expect(result.text).toBe(dom);
+  });
+
+  test('scripts, styles and templates left out; noscript, shown with scripts off, kept', async ({ page }) => {
+    const html =
+      '<!doctype html><html><head><title>Not text</title><style>p{color:red}</style></head><body>' +
+      '<h1>Heading</h1><p>First <b>bold</b> paragraph.</p><script>document.write("never")</script>' +
+      '<template><p>Template text</p></template><noscript><p>Shown without scripts.</p></noscript>' +
+      '<ul><li>One</li><li>Two</li></ul><table><tr><td>Cell A</td><td>Cell B</td></tr></table></body></html>';
+    await page.route('**/samples/parity.html', (route) => route.fulfill({ contentType: 'text/html', body: html }));
+    await open(page, 'parity.html');
+    const result = await extract(page);
+    const dom = await frameText(page);
+    expect(dom).toContain('Shown without scripts.');
+    expect(dom).not.toContain('Template text');
+    expect(result.text).toBe(dom);
+  });
+});
+
 test('Email: subject, then the body', async ({ page }) => {
   await open(page, 'message.eml');
   const result = await extract(page);

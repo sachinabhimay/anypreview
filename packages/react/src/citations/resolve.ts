@@ -70,6 +70,7 @@ async function hosted(c: Citation, o: ResolveOptions): Promise<CitationResult> {
   const t = c.target;
   if (t?.type === 'cells') return (await import('./cells')).resolveCells(c.id, t, o.cells);
   if (t?.type === 'slide') return (await import('./slides')).resolveSlide(c.id, t, o.slides);
+  if (t?.type === 'attachment') return (await import('./attachments')).resolveAttachment(c, t, o.attachments);
   return { id: c.id, status: 'unsupported', reason: 'target' };
 }
 
