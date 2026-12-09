@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { docxTextMap, revisionAuthors, revisionView, type Block, type DocxComment, type DocxDocument, type DocxRevision, type MarkupMode } from '@anypreview/core';
+import { docxTextMap, revisionAuthors, revisionView, type Block, type DocxComment, type DocxDocument, type DocxRevision, type DocxTextMap, type MarkupMode } from '@anypreview/core';
 import type { RendererProps, ThumbnailProvider } from '../../types';
 import { BlockBox, Blocks, DocxContext, TableView, type DocxRenderContext } from './blocks';
 import { useBlobUrls } from '../../useObjectUrl';
@@ -16,7 +16,7 @@ import type { DocxOp, DocxPart, DocxRun } from '@anypreview/core/edit';
 import { applyEdits, caretLength, editableEntries, editKey, offsetAt, originalsOf, ParagraphEditor, useDocxDecisions, useDocxEditing, useDocxEdits, type CommitAction, type DocxEditing, type EditKey, type EditableEntry, type Originals } from './editing';
 import { columnLayout, contentWidth, type PageItem, type PageModel } from './paginate';
 import { MeasureCopy, useDocxLayout } from './measure';
-import { docxCitationText, domEdges, pageFlows } from './flow';
+import { docxCitationText, domEdges, pageFlows, type EdgeOffset } from './flow';
 
 /** Width of the comment margin beside each page, and its gap. */
 const COMMENTS_WIDTH = 248;
@@ -161,6 +161,12 @@ function DocxView({ doc: source, decisions, zoom, onInfo, registerNavigation, ed
   useEffect(() => {
     const root = pagesRef.current;
     if (!root || !pages) return;
+    // Where text sits on pages not drawn, from the layout (C5C), loaded when citations ask.
+    const citationText = (map: DocxTextMap, edge: EdgeOffset) => {
+      const l = layout && { doc: layout.doc, pages, m: layout.m, map, edge };
+      const top = l ? (page: number, offset: number) => import('./tops').then((t) => t.pageTop(l, page, offset)) : undefined;
+      return docxCitationText(map, pageFlows(map, pages, edge), root, top);
+    };
     if (long && layout) {
       // Off-screen pages (thumbnails, printing) use the current context when they are drawn.
       const ctx = () => ({ ...ctxRef.current!, pageCount: pages.length });
@@ -176,7 +182,7 @@ function DocxView({ doc: source, decisions, zoom, onInfo, registerNavigation, ed
           element: (u) => (u < pages.length ? root.querySelector(`[data-block="${u}"] > .dp-docx__page[data-drawn]`) : notes()),
           reveal: (u) => (u < pages.length ? root.querySelector(`[data-block="${u}"]`) : notes())?.scrollIntoView({ block: 'start' }),
         },
-        citationText: flowMap && docxCitationText(flowMap, pageFlows(flowMap, pages, (key, y) => long.offsets.get(`${key}@${y}`)), root),
+        citationText: flowMap && citationText(flowMap, (key, y) => long.offsets.get(`${key}@${y}`)),
       });
       return () => onInfo?.({ searchIndex: undefined, citationText: undefined });
     }
@@ -192,7 +198,7 @@ function DocxView({ doc: source, decisions, zoom, onInfo, registerNavigation, ed
       outline: domOutline(heads, (el) => Number(el.getAttribute('aria-level')) || 1, (el) => pageIndexOf(el, root, '.dp-docx__page')),
       thumbnails: domThumbnails(root, '.dp-docx__page', pages.length),
       print: () => docxPrintJob(root),
-      citationText: flowMap && docxCitationText(flowMap, pageFlows(flowMap, pages, domEdges(root)), root),
+      citationText: flowMap && citationText(flowMap, domEdges(root)),
     });
     return () => onInfo?.({ citationText: undefined });
   }, [pages, onInfo, long, layout, i18n, flowMap]);
