@@ -1,6 +1,6 @@
 # @anypreview/react
 
-A React document viewer and editor. Open Word, Excel, PowerPoint, PDF, OpenDocument, CSV, Markdown, code, images, email and ZIP files inside your React app, and fill PDF forms, annotate PDFs and edit Word, Excel and CSV files, saving them back in their own format. Everything runs in the browser: files never leave the reader's device and there is no server to run.
+A React document viewer and editor. Open Word, Excel, PowerPoint, PDF, OpenDocument, CSV, Markdown, code, images, email and ZIP files inside your React app, fill PDF forms, annotate PDFs and edit Word, Excel and CSV files, saving them back in their own format, and highlight the passages an AI answer cites. Everything runs in the browser: files never leave the reader's device and there is no server to run.
 
 **[Docs](https://anypreview.pages.dev/docs) · [Playground](https://anypreview.pages.dev/playground) · [GitHub](https://github.com/sachinabhimay/anypreview)**
 
@@ -55,6 +55,23 @@ Turn editing on and the same viewer can change documents, saving them back in th
 | Word (DOCX) | Paragraph text in place, keeping each run's formatting; split and join paragraphs; bold, italic, underline. Only the edited paragraphs change |
 
 Undo and redo, a save status, autosave, a leave guard and optional drafts (unsaved changes kept in IndexedDB with `@anypreview/react/drafts-indexeddb`) come with it. Nothing is stored or sent unless you handle `onSave`. See [Editing](https://anypreview.pages.dev/docs/guides/editing).
+
+## Citations
+
+Show where an AI answer came from. Pass the citations a model returned (quotes, character ranges, pages or boxes on a page) and the viewer finds each one, highlights it and scrolls to it. `showCitations` adds a side panel that lists them with their status:
+
+```tsx
+import { DocViewer, type Citation } from '@anypreview/react';
+
+const citations: Citation[] = [
+  { id: '1', label: '[1]', target: { type: 'quote', quote: 'Revenue grew by 12 percent', page: 2 } },
+  { id: '2', label: '[2]', target: { type: 'region', page: 1, box: [0.12, 0.31, 0.42, 0.05], units: 'fraction' } },
+];
+
+<DocViewer source={file} citations={citations} showCitations />;
+```
+
+Adapters in `@anypreview/react/citations` turn Claude, OpenAI, Gemini, Azure Document Intelligence and AWS Textract output into citations: `const { citations } = fromClaude(message, { documentIndex: 0 })`. See [Citations](https://anypreview.pages.dev/docs/guides/citations), [Citation adapters](https://anypreview.pages.dev/docs/guides/citation-adapters), or [try them in the playground](https://anypreview.pages.dev/playground?sample=report.pdf&citations=examples).
 
 Also built in: search, thumbnails and outline, zoom and rotation, printing, keyboard shortcuts, translations and right-to-left UI, screen-reader support, password-protected files, and headless hooks for building your own UI.
 

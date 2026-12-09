@@ -32,6 +32,8 @@ viewer.current?.citations.next(); // and prev(), in document order
 
 With the headless API the same calls are on `viewer.citations` (`list`, `results`, `active`, `set`, `goTo`, `next`, `prev`).
 
+To try them on the sample files, or paste your own, open the [playground in citations mode](/playground?sample=report.pdf&citations=examples). To turn a provider's output into citations, see [Citation adapters](/docs/guides/citation-adapters).
+
 ## Citations panel
 
 Add `showCitations` and the side panel gets a **Citations** tab. It lists every citation with its label, the quoted text (or what it points at: "Area on page 2", "Pages 3–4"), the page it was found on and its status. Clicking an entry goes to it. The active citation is marked in the list and kept in view, whether it changed from the panel, a click in the document, the keyboard or your app's `goTo`.

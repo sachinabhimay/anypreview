@@ -21,6 +21,8 @@ Quotes are built from the text the provider retrieved, never from bare offsets, 
 
 The adapters are a separate entry point, so viewers that don't import them don't download them.
 
+The [playground](/playground?citations=claude) runs each adapter on an example response, or on output you paste, and shows the citations it made and what it skipped.
+
 ## Claude
 
 Turn on citations for the document blocks in your request (`citations: { enabled: true }`). Then pass the response message, or its `content`:
@@ -126,7 +128,7 @@ const { citations } = fromTextract(result, { ids: answerLineIds });
 
 Without `ids` or `types`, every block except `PAGE` becomes a citation. Synchronous calls leave out `Page`; it is then page 1.
 
-Region citations are drawn by the per-page overlay layer; until a format draws them, they resolve as `unsupported`.
+Region citations are drawn on PDF, Word and PowerPoint pages, pictures and TIFF pages (see [Regions](/docs/guides/citations#regions)); other formats resolve them as `unsupported`.
 
 ## W3C Web Annotation selectors
 
