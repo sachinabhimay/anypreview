@@ -25,6 +25,10 @@
       "gzip": 66300,
       "brotli": 59800
     },
+    "docx+tops": {
+      "gzip": 1400,
+      "brotli": 1300
+    },
     "email": {
       "gzip": 60800,
       "brotli": 53900
@@ -77,13 +81,17 @@
       "gzip": 19100,
       "brotli": 16300
     },
+    "pdf+tops": {
+      "gzip": 1100,
+      "brotli": 1100
+    },
     "pptx": {
       "gzip": 27600,
       "brotli": 25000
     },
     "resolve": {
-      "gzip": 9500,
-      "brotli": 8800
+      "gzip": 10200,
+      "brotli": 9400
     },
     "resolve+cells": {
       "gzip": 2300,

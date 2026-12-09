@@ -1,0 +1,13 @@
+---
+id: C3H
+title: "Citations: goTo a shape while presenting stays on slide 1 (citations-cells tests fail on main)"
+status: todo
+priority: P2
+size: S
+area: citations
+spec: docs/specs/citations.spec.md
+created: 2026-12-09
+updated: 2026-12-09
+---
+
+Found by citations-order (C5C), 2026-12-09: on main (b7babdf), tests/visual/citations-cells.spec.ts 'goTo shows the slide in the slideshow, with the shape outlined on the stage' and 'goTo a hidden slide while presenting…' (C3B) fail in Chromium on macOS, alone and in parallel: after goTo('title') the presenter count stays '1 / 2'. Not caused by C5C (same failure with C5C's changes stashed). Check whether PR #57 (citations-sheets-slides) already fixes it; otherwise look at PptxRenderer's regionPages.reveal / presentingRef while presenting.

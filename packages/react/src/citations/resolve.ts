@@ -7,6 +7,7 @@
  */
 import { resolveCitations as resolveHere, type MatchText, type ResolveOptions } from './matcher';
 import { MAX_CITATIONS, type Citation, type CitationResult, type CitationText } from './types';
+import type { SearchIndex } from '../types';
 
 /** Texts at least this long (UTF-16 code units, about 1 MB) are matched in the worker. */
 export const WORKER_MIN_CHARS = 1 << 20;
@@ -109,29 +110,122 @@ export async function resolveCitations(list: Citation[], t: MatchText | undefine
   return list.map((c, i): CitationResult => (i >= MAX_CITATIONS ? { id: c.id, status: 'not-found', reason: 'limit' } : textual(c) ? there[r++]! : here[h++]!));
 }
 
+/** Tops are kept to this many places (fractions of the page). */
+const round = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 1e4) / 1e4;
+
+/** A drawn measure differing from the top already known by less than this keeps the known one. */
+export const REMEASURE_TOLERANCE = 0.01;
+
+const isText = (r: CitationResult) => r.top !== undefined && r.start !== undefined && r.end !== undefined && r.end > r.start && !!r.page;
+
 /**
- * Where text citations start on their page, measured on the drawn page (C5B): replaces the
- * matcher's estimate for text on pages that are drawn, so a region is ordered against where the
- * text really is. Pages not drawn keep the estimate. Only for pages as laid out (no rotation).
+ * How far down its page (0 to 1, the page as laid out, before the viewer's rotation) a range is
+ * drawn: the top of its first box, turned back by `rotation` when the viewer turns pages.
  */
-export function measureTops(results: CitationResult[], ranges: (start: number, end: number) => Range[], pageElement: (page: number) => HTMLElement | null): CitationResult[] {
-  return results.map((r) => {
-    if (r.top === undefined || r.start === undefined || r.end === undefined || r.end <= r.start || !r.page) return r;
-    const page = pageElement(r.page - 1);
-    const range = page && ranges(r.start, r.end)[0];
-    if (!page || !range) return r;
-    const box = page.getBoundingClientRect();
-    const rect = range.getBoundingClientRect();
-    if (!box.height || !rect.height) return r;
-    return { ...r, top: Math.round(Math.min(1, Math.max(0, (rect.top - box.top) / box.height)) * 1e4) / 1e4 };
-  });
+function rangeTop(range: Range, page: HTMLElement, rotation: number): number | undefined {
+  const box = page.getBoundingClientRect();
+  const rect = range.getBoundingClientRect();
+  if (!box.height || !box.width || !rect.height) return undefined;
+  const x0 = (rect.left - box.left) / box.width;
+  const x1 = (rect.right - box.left) / box.width;
+  const y0 = (rect.top - box.top) / box.height;
+  const y1 = (rect.bottom - box.top) / box.height;
+  // Back to the page as laid out: the shown page is the page turned clockwise by `rotation`.
+  const q = (((Math.round(rotation / 90) % 4) + 4) % 4) as 0 | 1 | 2 | 3;
+  return [y0, 1 - x1, 1 - y1, x0][q];
 }
 
 /**
- * Resolve the viewer's citations against its text (`null`: a document without text), then measure
- * where text on drawn pages starts, to order regions against it.
+ * Where text citations start on their page, measured on the drawn page (C5B): replaces the layout's
+ * top or the matcher's estimate for text on pages that are drawn, so a region is ordered against
+ * where the text really is. Pages not drawn, and pages in `skip`, keep what they had. With `tolerance`, a top is replaced only when the drawn
+ * one differs by more than it (C5C: a re-measure on draw does not shuffle close calls).
  */
-export async function resolveInView(list: Citation[], src: CitationText | null, options: ResolveOptions & { workers?: boolean; createMatchWorker?: () => Worker; rotation: number }): Promise<CitationResult[]> {
-  const res = await resolveCitations(list, src ? { text: src.text, spans: src.spans } : undefined, options);
-  return src && options.regions && !options.rotation ? measureTops(res, src.ranges, options.regions.element) : res;
+export function measureTops(
+  results: CitationResult[],
+  ranges: (start: number, end: number) => Range[],
+  pageElement: (page: number) => HTMLElement | null,
+  rotation = 0,
+  skip?: Set<number>,
+  tolerance = 0,
+): CitationResult[] {
+  return results.map((r) => {
+    if (!isText(r) || skip?.has(r.page!)) return r;
+    const page = pageElement(r.page! - 1);
+    const range = page && ranges(r.start!, r.end!)[0];
+    const top = page && range ? rangeTop(range, page, rotation) : undefined;
+    if (top === undefined) return r;
+    return Math.abs(top - r.top!) > tolerance ? { ...r, top: round(top) } : r;
+  });
+}
+
+/** Pages of `results` whose text citations are all drawn now. */
+function drawnPages(results: CitationResult[], ranges: (start: number, end: number) => Range[], pageElement: (page: number) => HTMLElement | null): Set<number> {
+  const pages = new Map<number, boolean>();
+  for (const r of results) {
+    if (!isText(r) || pages.get(r.page!) === false) continue;
+    pages.set(r.page!, !!pageElement(r.page! - 1) && ranges(r.start!, r.end!).length > 0);
+  }
+  return new Set([...pages].filter(([, drawn]) => drawn).map(([p]) => p));
+}
+
+/**
+ * Measure text citations on pages drawn since the last measure (C5C), once per page: called when
+ * the drawn document changes. Returns the new results when a top moved (by more than
+ * `REMEASURE_TOLERANCE`), else undefined. Pages whose text is not all drawn yet wait for the next
+ * call; `measured` collects the pages done.
+ */
+export function remeasure(results: CitationResult[], ranges: (start: number, end: number) => Range[], pageElement: (page: number) => HTMLElement | null, rotation: number, measured: Set<number>): CitationResult[] | undefined {
+  const fresh = [...drawnPages(results, ranges, pageElement)].filter((p) => !measured.has(p));
+  if (!fresh.length) return undefined;
+  const skip = new Set(results.filter((r) => r.page && !fresh.includes(r.page)).map((r) => r.page!));
+  const next = measureTops(results, ranges, pageElement, rotation, skip, REMEASURE_TOLERANCE);
+  for (const p of fresh) measured.add(p);
+  return next.some((r, i) => r !== results[i]) ? next : undefined;
+}
+
+/**
+ * The layout's top for text at document `offset` on 0-based `page`, without drawing it (C5C): the
+ * renderer's own (Word), or the search index's per page (PDF), whose offsets are in the page's text.
+ */
+function layoutTop(src: CitationText, index: SearchIndex | undefined): CitationText['top'] {
+  if (src.top) return src.top;
+  const top = index?.top;
+  if (!top) return undefined;
+  return (page, offset) => {
+    const span = src.spans.find((s) => s.page === page && offset >= s.start && offset <= s.end);
+    return span ? top(page, offset - span.start) : undefined;
+  };
+}
+
+/** Text citations' tops from the layout, where it knows them (the matcher's estimate stays otherwise). */
+async function layoutTops(results: CitationResult[], top: NonNullable<CitationText['top']>): Promise<CitationResult[]> {
+  return Promise.all(
+    results.map(async (r) => {
+      if (!isText(r)) return r;
+      const t = await top(r.page! - 1, r.start!);
+      return t === undefined || !Number.isFinite(t) ? r : { ...r, top: round(t) };
+    }),
+  );
+}
+
+/**
+ * Resolve the viewer's citations against its text (`null`: a document without text), then place
+ * text on its page: from the layout (C5C), then measured where the page is drawn (C5B), to order
+ * regions against it. `measured` collects the pages measured drawn (see `remeasure`).
+ */
+export async function resolveInView(
+  list: Citation[],
+  src: CitationText | null,
+  options: ResolveOptions & { workers?: boolean; createMatchWorker?: () => Worker; rotation: number; index?: SearchIndex; measured?: Set<number> },
+): Promise<CitationResult[]> {
+  let res = await resolveCitations(list, src ? { text: src.text, spans: src.spans } : undefined, options);
+  if (!src) return res;
+  const top = layoutTop(src, options.index);
+  if (top) res = await layoutTops(res, top);
+  if (!options.regions) return res;
+  const drawn = drawnPages(res, src.ranges, options.regions.element);
+  for (const p of drawn) options.measured?.add(p);
+  const skip = new Set(res.filter((r) => r.page && !drawn.has(r.page)).map((r) => r.page!));
+  return measureTops(res, src.ranges, options.regions.element, options.rotation, skip);
 }
