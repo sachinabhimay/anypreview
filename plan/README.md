@@ -1,6 +1,6 @@
 # Plan
 
-The work still to do, one file per item in [`items/`](items). This folder is the source of truth for:
+The work still to do, one file per item in [`items/`](items). Done items move to monthly summaries in `archive/` (see [Archive](#archive)). This folder is the source of truth for:
 - what is planned;
 - each item's priority and status;
 - who is working on it;
@@ -56,6 +56,19 @@ What it is, what done looks like, notes.
 4. **Defer:** anything left for later becomes an item in the same change. This covers follow-ups, known limits, bugs found in another area, and workarounds to remove: `npm run plan -- add X1B --title "…" --area excel --priority P2 --size S`. A mention in a reply, a PR body or a session note is not enough on its own.
 5. **Review:** once the PR is open, run `npm run plan -- review X1 --pr 31`.
 6. **Done:** the PR that finishes an item runs `npm run plan -- done X1 --pr 31` in its last commit. Merging the PR is what makes it true on `main`.
+
+## Archive
+
+Open items keep one file each, so parallel PRs rarely touch the same file. Done items don't need that: at the start of each month, move the items done before it into `archive/YYYY-MM.md` (by the month each was done) in a PR of its own:
+
+```bash
+npm run plan -- archive --dry-run   # what would move
+npm run plan -- archive             # done before the 1st of this month; or --before YYYY-MM-DD
+```
+
+Each item becomes one section of its month's file: id, title, area, priority, size, PRs, done date, owner, a link to its last commit and the first paragraph of its body. The item's file is deleted (git history keeps it). Running it again adds to the month's file and keeps the sections sorted by id.
+
+Archived ids stay part of the plan: `show <ID>` prints the section, `list --all` lists them as done, a dependency on one counts as done, `check` validates against them, and `add` refuses an archived id. They can't be claimed or changed. Scripts read every item, archived included, with `loadAllItems('plan')` from `scripts/plan/lib.mjs`.
 
 Only edit your own items in a branch, so parallel branches don't conflict. Every other file in this folder changes only through the CLI or by hand in a plan PR.
 
