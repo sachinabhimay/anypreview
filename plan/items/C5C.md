@@ -1,12 +1,14 @@
 ---
 id: C5C
 title: "Citations: order text on pages that are not drawn by its real position"
-status: todo
+status: in-progress
 priority: P3
 size: S
 area: citations
 depends: [C5B]
 spec: docs/specs/citations.spec.md
+owner: citations-order
+branch: claude/citations-order
 created: 2026-12-09
 updated: 2026-12-09
 ---
@@ -17,3 +19,4 @@ C5B orders region citations against text by how far down the page the text start
 
 - 2026-12-09: claimed by citations-small
 - 2026-12-09: Left out of the citations-small PR: bigger than S. The PDF text index keeps only strings, so pdf.js item positions need plumbing through the search index (base chunk, no size headroom), plus Word line positions, a stable re-measure on draw and rotation.
+- 2026-12-09: claimed by citations-order
