@@ -37,7 +37,10 @@ function layerOf(el: HTMLElement, viewer: string): SVGSVGElement {
   return svg;
 }
 
-/** Fill, stroke and stroke width of each kind of shape: inactive, then active. */
+/**
+ * Fill, stroke and stroke width of each kind of shape: inactive, then active. Every stroke is 3:1
+ * or more against a white page (WCAG 1.4.11; pages stay white in the dark theme), C1C.
+ */
 type Look = [fill: string, stroke: string, width: string];
 const LOOK: Record<RegionShape['kind'], [Look, Look]> = {
   region: [
@@ -45,7 +48,7 @@ const LOOK: Record<RegionShape['kind'], [Look, Look]> = {
     ['rgba(56,132,255,0.3)', 'rgb(20,84,210)', '3'],
   ],
   page: [
-    ['none', 'rgba(36,104,230,0.55)', '2'],
+    ['none', 'rgba(36,104,230,0.85)', '2'],
     ['none', 'rgb(20,84,210)', '4'],
   ],
 };

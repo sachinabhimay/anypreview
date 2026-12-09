@@ -182,7 +182,13 @@ Highlights use the CSS Custom Highlight API, so the document's text is never cha
 ```css
 ::highlight(dp-citation) { background-color: rgb(56 132 255 / 0.24); }
 ::highlight(dp-citation-active) { background-color: rgb(56 132 255 / 0.5); }
+
+/* The dark theme's colours: a lighter blue that shows on the dark background. */
+.dp-root[data-theme='dark'] ::highlight(dp-citation) { background-color: rgb(110 160 255 / 0.3); }
+.dp-root[data-theme='dark'] ::highlight(dp-citation-active) { background-color: rgb(110 160 255 / 0.55); }
 ```
+
+The defaults keep text on both highlights at WCAG 2.2 AA contrast (4.5:1 or more) in the light and dark themes, and outlines at 3:1 or more against the page. In forced-colors (high contrast) mode, highlights use the system's `Mark` and `Highlight` colours and outlines use `Mark` and `Highlight` strokes. If you change the colours, keep text contrast at 4.5:1 over the blended fill.
 
 In long PDF and Word documents, where only pages near the view are drawn, citations are resolved from the whole text and highlighted as their pages are drawn. A citation that runs over a page break is highlighted on both pages.
 
@@ -191,7 +197,7 @@ Regions and cited pages are SVG shapes in a layer on each page. Style them with:
 ```css
 .dp-citation-region { fill: rgb(56 132 255 / 0.16); stroke: rgb(36 104 230); }
 .dp-citation-region--active { fill: rgb(56 132 255 / 0.3); stroke-width: 3px; }
-.dp-citation-page { stroke: rgb(36 104 230 / 0.55); }
+.dp-citation-page { stroke: rgb(36 104 230 / 0.85); }
 .dp-citation-page--active { stroke-width: 4px; }
 ```
 
