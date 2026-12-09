@@ -27,7 +27,7 @@ export interface PageFlow {
 export type EdgeOffset = (key: string, y: number) => number | undefined;
 
 /** The part of the flow one placed piece of a block shows. */
-function itemSpan(map: DocxTextMap, item: PageItem, edge: EdgeOffset): FlowSpan | undefined {
+export function itemSpan(map: DocxTextMap, item: PageItem, edge: EdgeOffset): FlowSpan | undefined {
   const block = map.blocks[item.section]?.[item.block];
   if (!block || block.end <= block.start) return undefined;
   if (item.rows && block.rows) {
@@ -116,7 +116,7 @@ function rangesIn(out: Range[], t: ReturnType<typeof collectText>, from: number,
  * Citations over a laid-out Word document: the flow's text, each page's spans, and ranges over the
  * drawn pages. `root` holds the pages (`.dp-docx__page`, in order) and the endnotes.
  */
-export function docxCitationText(map: DocxTextMap, flows: PageFlow[], root: HTMLElement): CitationText {
+export function docxCitationText(map: DocxTextMap, flows: PageFlow[], root: HTMLElement, top?: CitationText['top']): CitationText {
   const spans: CitationText['spans'] = [];
   flows.forEach((f, page) => {
     if (f.end > f.start) spans.push({ page, start: f.start, end: f.end });
@@ -174,5 +174,5 @@ export function docxCitationText(map: DocxTextMap, flows: PageFlow[], root: HTML
     if (span) root.querySelectorAll('.dp-docx__page')[span.page]?.scrollIntoView({ block: 'start' });
   };
 
-  return { text: map.text, spans, ranges, reveal };
+  return { text: map.text, spans, ranges, reveal, top };
 }

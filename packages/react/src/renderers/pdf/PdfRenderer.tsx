@@ -302,6 +302,25 @@ function PdfDocumentView({
     };
   }, [doc, wantText]);
 
+  // Where each page's text lines start (C5C), read on demand for pages that citations land on:
+  // citations order text on pages that are not drawn by it. Nothing is read without citations.
+  const lineTopsCache = useRef({ doc, map: new Map<number, Promise<{ tops: Uint32Array; topAt: typeof import('./tops').topAt } | undefined>>() });
+  if (lineTopsCache.current.doc !== doc) lineTopsCache.current = { doc, map: new Map() };
+  const lineTopsOf = (u: number) => {
+    const cache = lineTopsCache.current.map;
+    let p = cache.get(u);
+    if (!p) {
+      p = Promise.all([import('./tops'), doc.getPage(u + 1)])
+        .then(async ([m, page]) => ({ tops: m.lineTops(await page.getTextContent(), page.view, page.rotate), topAt: m.topAt }))
+        .catch((err: unknown) => {
+          warn('could not read PDF text positions', err);
+          return undefined;
+        });
+      cache.set(u, p);
+    }
+    return p;
+  };
+
   // Only pages near the view are drawn; the rest keep their size but release canvas and text.
   const [active, setActive] = useState<Set<number>>(() => new Set([1, 2]));
   useEffect(() => {
@@ -343,6 +362,7 @@ function PdfDocumentView({
           const scroller = root.closest<HTMLElement>('.dp-body');
           if (el && scroller) scroller.scrollTop += el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8;
         },
+        top: (u, offset) => lineTopsOf(u).then((t) => t && t.topAt(t.tops, offset)),
       },
     });
   }, [doc, pages.version, onInfo]); // eslint-disable-line react-hooks/exhaustive-deps

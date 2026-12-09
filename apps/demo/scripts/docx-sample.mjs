@@ -354,18 +354,19 @@ export function buildLongDocx(chapters = 120, { floatPng, floatAt = 0 } = {}) {
 /**
  * A document with one long three-column table (a repeated header row, then `rows` body rows of
  * `rowHeight` twips each) whose middle column is merged down from body row `mergeFrom` for
- * `mergeRows` rows. With the defaults the merge spans the break onto page 2.
+ * `mergeRows` rows. With the defaults the merge spans the break onto page 2. `rule` is the rows'
+ * height rule (`exact` or `atLeast`) and `mergedText` the merged cell's text.
  */
-export function buildMergedTableDocx({ rows = 30, rowHeight = 600, mergeFrom = 1, mergeRows = rows - mergeFrom + 1 } = {}) {
+export function buildMergedTableDocx({ rows = 30, rowHeight = 600, rule = 'exact', mergeFrom = 1, mergeRows = rows - mergeFrom + 1, mergedText = 'Merged' } = {}) {
   const OFFICE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const widths = [3120, 3120, 3120];
   const borders = `<w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((s) => `<w:${s} w:val="single" w:sz="8" w:space="0" w:color="000000"/>`).join('')}</w:tblBorders>`;
   const tc = (text, extra = '') => `<w:tc><w:tcPr><w:tcW w:w="3120" w:type="dxa"/>${extra}</w:tcPr>${p(text ? run(text) : '', '<w:spacing w:after="0"/>')}</w:tc>`;
-  const trs = [`<w:tr><w:trPr><w:tblHeader/><w:trHeight w:val="${rowHeight}" w:hRule="exact"/></w:trPr>${tc('Left head')}${tc('Middle head')}${tc('Right head')}</w:tr>`];
+  const trs = [`<w:tr><w:trPr><w:tblHeader/><w:trHeight w:val="${rowHeight}" w:hRule="${rule}"/></w:trPr>${tc('Left head')}${tc('Middle head')}${tc('Right head')}</w:tr>`];
   for (let r = 1; r <= rows; r++) {
     const inMerge = r >= mergeFrom && r < mergeFrom + mergeRows;
-    const middle = !inMerge ? tc(`Middle ${r}`) : r === mergeFrom ? tc('Merged', '<w:vMerge w:val="restart"/><w:shd w:val="clear" w:color="auto" w:fill="FFF2CC"/>') : tc('', '<w:vMerge/><w:shd w:val="clear" w:color="auto" w:fill="FFF2CC"/>');
-    trs.push(`<w:tr><w:trPr><w:trHeight w:val="${rowHeight}" w:hRule="exact"/></w:trPr>${tc(`Left ${r}`)}${middle}${tc(`Right ${r}`)}</w:tr>`);
+    const middle = !inMerge ? tc(`Middle ${r}`) : r === mergeFrom ? tc(mergedText, '<w:vMerge w:val="restart"/><w:shd w:val="clear" w:color="auto" w:fill="FFF2CC"/>') : tc('', '<w:vMerge/><w:shd w:val="clear" w:color="auto" w:fill="FFF2CC"/>');
+    trs.push(`<w:tr><w:trPr><w:trHeight w:val="${rowHeight}" w:hRule="${rule}"/></w:trPr>${tc(`Left ${r}`)}${middle}${tc(`Right ${r}`)}</w:tr>`);
   }
   const table = `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>${borders}<w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${trs.join('')}</w:tbl>`;
   const body = [p(run('A table with a merged cell across a page break.')), table, p(run('After the table.'))];

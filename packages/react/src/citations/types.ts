@@ -173,4 +173,9 @@ export interface CitationText {
   ranges: (start: number, end: number) => Range[];
   /** Bring the text at `offset` into view so it gets drawn. */
   reveal: (offset: number) => void;
+  /**
+   * How far down page `page` (0-based) the text at `offset` starts, from 0 (top) to 1 (bottom) of
+   * the page as laid out, from the layout without drawing the page (C5C). Undefined when not known.
+   */
+  top?: (page: number, offset: number) => Promise<number | undefined> | number | undefined;
 }

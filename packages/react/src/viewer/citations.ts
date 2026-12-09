@@ -86,7 +86,9 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   // Bumped when the drawn document changes (pages drawn, re-layout): resolve or paint again.
   const [version, bump] = useReducer((n: number) => n + 1, 0);
   const pendingReveal = useRef<string>(undefined);
-  type Run = { list: Citation[]; text: string | undefined; regions?: RegionPages; cells?: CitationCells; slides?: CitationSlides };
+  // `measured`: pages whose text citations were measured drawn (C5C).
+  type Run = { list: Citation[]; text: string | undefined; regions?: RegionPages; cells?: CitationCells; slides?: CitationSlides; measured?: Set<number> };
+  const resolver = useRef<typeof import('../citations/resolve')>(undefined);
   const resolved = useRef<Run>(undefined);
   const inflight = useRef<Run & { ac: AbortController }>(undefined);
   const regions = info.regionPages;
@@ -178,13 +180,17 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     inflight.current = run;
     if (resolved.current?.list !== list) setResults({ list, map: new Map() });
     // Texts over 1 MB are matched in a worker.
+    const measured = new Set<number>();
     void import('../citations/resolve')
-      .then(({ resolveInView }) => resolveInView(list, src, { pageCount, regions, cells, slides, signal: ac.signal, workers: callbacks.current.workers, createMatchWorker: callbacks.current.createMatchWorker, rotation: rotationRef.current }))
+      .then((mod) => {
+        resolver.current = mod;
+        return mod.resolveInView(list, src, { pageCount, regions, cells, slides, signal: ac.signal, workers: callbacks.current.workers, createMatchWorker: callbacks.current.createMatchWorker, rotation: rotationRef.current, index: info.searchIndex, measured });
+      })
       .then(
         (res) => {
           if (ac.signal.aborted || inflight.current !== run) return;
           inflight.current = undefined;
-          resolved.current = { list, text, regions, cells, slides };
+          resolved.current = { list, text, regions, cells, slides, measured };
           setResults({ list, map: new Map(res.map((r) => [r.id, r])) });
           // The active citation stays if it is still in the list (CIT-2).
           setActive((a) => (a && res.some((r) => r.id === a) ? a : undefined));
@@ -194,7 +200,17 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
           if ((e as Error)?.name !== 'AbortError') console.error(e);
         },
       );
-  }, [list, version, source, pageCount, regions, cells, slides, callbacks]);
+  }, [list, version, source, pageCount, regions, cells, slides, callbacks]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Text on pages drawn since resolving is measured there, once per page (C5C): its order may
+  // change then, quietly (nothing is announced), and never again for that page.
+  useEffect(() => {
+    const run = resolved.current;
+    const src = source();
+    if (!run?.measured || !regions || !src || src.text !== run.text || results.list !== list) return;
+    const next = resolver.current?.remeasure([...results.map.values()], src.ranges, regions.element, rotation, run.measured);
+    if (next) setResults({ list, map: new Map(next.map((r) => [r.id, r])) });
+  }, [version, results, list, regions, rotation, source]);
 
   useEffect(
     () => () => {
