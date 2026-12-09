@@ -54,6 +54,7 @@ const CITATIONS: { name: string; detail: string }[] = [
   { name: 'Quotes', detail: 'Found even with different line breaks, hyphenation, curly quotes or a few typos, and highlighted in place.' },
   { name: 'Character ranges', detail: 'Offsets into the text extractText returns, so text you sent the model maps back exactly.' },
   { name: 'Pages and boxes', detail: 'Whole pages, or boxes from Textract, Azure Document Intelligence or a PDF library, drawn on the page.' },
+  { name: 'Cells and slides', detail: 'Cell ranges in A1 notation or by defined name on a sheet, and whole slides or one shape on a slide, outlined in place.' },
   { name: 'From any provider', detail: 'Adapters for Claude, OpenAI, Gemini, Azure and Textract turn their output into citations, and say what they skipped.' },
 ];
 
@@ -67,7 +68,7 @@ const jsonLd = {
     'View Word, Excel, PowerPoint, PDF, OpenDocument, CSV, Markdown, code, images, email and archives',
     ...EDITING.map((e) => `Edit ${e.name}: ${e.detail}`),
     'Undo and redo, save status, autosave and draft recovery',
-    'Citations: highlight the quotes, pages and boxes an AI answer came from, with adapters for Claude, OpenAI, Gemini, Azure Document Intelligence and AWS Textract',
+    'Citations: highlight the quotes, pages, boxes, cells and slides an AI answer came from, with adapters for Claude, OpenAI, Gemini, Azure Document Intelligence and AWS Textract',
   ],
   softwareVersion: version,
   codeRepository: repoUrl,
