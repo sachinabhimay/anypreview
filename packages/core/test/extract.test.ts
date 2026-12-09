@@ -159,8 +159,26 @@ describe('Excel and ODS', () => {
     expect(unitTexts(r)[0]!.startsWith('Quarterly budget\nAll figures in USD · generated for the AnyPreview demo\nMonth\nRevenue\nCosts\nProfit\nMargin\nNotes\nJan 2026\n$48,200.00 \n')).toBe(true);
   });
 
-  it('gives a chart sheet an empty unit', () => {
-    expect(unitTexts(r)[4]).toBe('');
+  it('adds a sheet’s floating charts after its cells, and gives a chart sheet its chart’s text (C0G)', () => {
+    // Summary: the line chart's title after the cells (it has no axis titles or data labels).
+    expect(unitTexts(r)[0]!.endsWith('\nRevenue and costs')).toBe(true);
+    // The chart sheet: the doughnut's title and data labels.
+    expect(unitTexts(r)[4]).toBe('Cost mix (H1)\n$118k\n$54k\n$21k\n$10k\n$14k');
+    // Sheets without charts are unchanged.
+    expect(unitTexts(r)[1]!.includes('Revenue and costs')).toBe(false);
+  });
+
+  it('reads floating charts in file order: title, axis titles, then data labels (C0G)', async () => {
+    const { WorkbookBuilder } = await import('../../../tests/visual/fixtures/xlsx');
+    const wb = new WorkbookBuilder();
+    wb.sheet('Plain').set('A1', 'No charts');
+    wb.sheet('Sales')
+      .row('A1', ['Region', 'Units'])
+      .row('A2', ['North', 12])
+      .chart('D2:H12', { title: 'Units by region', categories: ['North', 'South'], series: { name: 'Units', values: [12, 30] }, labels: true, axisTitles: ['Region', 'Units sold'] })
+      .chart('D14:H24', { title: 'Second chart', categories: ['A'], series: { name: 'S', values: [1] } });
+    const out = extractText(wb.build(), { type: 'xlsx' });
+    expect(unitTexts(out)).toEqual(['No charts', 'Region\nUnits\nNorth\n12\nUnits by region\nRegion\nUnits sold\n12\n30\nSecond chart']);
   });
 
   it('reads ODS sheets', () => {

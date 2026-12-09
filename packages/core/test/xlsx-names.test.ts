@@ -89,6 +89,8 @@ describe('definedNames', () => {
       '<definedName name="_xlnm.Print_Area" localSheetId="0">Data!$A$1:$D$20</definedName>',
       '<definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">Data!$A$1:$D$5</definedName>',
       '<definedName name="Split">(Data!$A$1,\'Q1 data\'!$A$1)</definedName>',
+      '<definedName name="Spread">(\'Q1 data\'!$B$2,Secret!$A$1,Data!$C$3,\'Q1 data\'!$D$4)</definedName>',
+      '<definedName name="HalfHidden">(Secret!$A$1,Data!$E$5)</definedName>',
       '<definedName name="Broken">#REF!</definedName>',
       '<definedName name="InSecret">Secret!$A$1</definedName>',
     ].join(''),
@@ -132,6 +134,29 @@ describe('definedNames', () => {
     expect(go('Secret!A1')).toEqual({ ok: false, error: 'unknownSheet' });
     expect(go('InSecret')).toEqual({ ok: false, error: 'unknownSheet' });
     for (const bad of ['', '   ', 'A1:', '1st', 'A1+B2', "'open!A1"]) expect(go(bad), bad).toEqual({ ok: false, error: 'invalid' });
+  });
+
+  it('resolves a name over several sheets for citations (C3D), in workbook order, without hidden sheets', () => {
+    const go = (s: string) => resolveGoTo(s, wb.sheets, wb.definedNames, 0, { manySheets: true });
+    expect(go('Spread')).toEqual({
+      ok: true,
+      sheet: 0,
+      ranges: [{ r1: 2, c1: 2, r2: 2, c2: 2 }],
+      name: expect.objectContaining({ name: 'Spread' }),
+      areas: [
+        { sheet: 0, range: { r1: 2, c1: 2, r2: 2, c2: 2 } },
+        { sheet: 1, range: { r1: 1, c1: 1, r2: 1, c2: 1 } },
+        { sheet: 1, range: { r1: 3, c1: 3, r2: 3, c2: 3 } },
+      ],
+    });
+    // Only one visible sheet left: an ordinary one-sheet result.
+    const half = go('HalfHidden');
+    expect(half).toMatchObject({ ok: true, sheet: 0, ranges: [{ r1: 4, c1: 4 }] });
+    expect(half).not.toHaveProperty('areas');
+    // References across sheets stay refused; one-sheet names are unchanged.
+    expect(go("Data!A1,'Q1 data'!B2")).toEqual({ ok: false, error: 'manySheets' });
+    expect(go('Totals')).not.toHaveProperty('areas');
+    expect(resolveGoTo('Spread', wb.sheets, wb.definedNames, 0)).toEqual({ ok: false, error: 'manySheets' });
   });
 
   it('is empty for workbooks without names', () => {

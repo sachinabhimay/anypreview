@@ -11,7 +11,13 @@ export function findShape(shapes: readonly CitationSlideShape[], key: string | n
   if (typeof key === 'number') return Number.isInteger(key) && key >= 0 ? shapes.filter((s) => s.depth === 0)[key] : undefined;
   const want = key.trim().toLowerCase();
   if (!want) return undefined;
-  return shapes.find((s) => s.name?.trim().toLowerCase() === want) ?? shapes.find((s) => s.id !== undefined && s.id === want.replace(/^#/, ''));
+  // Ids: `4`, `#4`; a SmartArt shape's GUID with or without braces, in any case (C3E).
+  const bare = (s: string) => {
+    const t = s.toLowerCase();
+    return t.startsWith('{') && t.endsWith('}') ? t.slice(1, -1) : t;
+  };
+  const id = bare(want.startsWith('#') ? want.slice(1) : want);
+  return shapes.find((s) => s.name?.trim().toLowerCase() === want) ?? shapes.find((s) => s.id !== undefined && bare(s.id) === id);
 }
 
 /** The shape's corners (turned by its rotation) in fractions of the slide. */

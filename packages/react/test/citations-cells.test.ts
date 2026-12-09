@@ -36,6 +36,18 @@ function workbook(opts: { anySheetName?: boolean } = {}) {
         { sheet: 2, range: range(9, 1) },
       ]),
       name('Rate', []),
+      // On every sheet (C3D): the hidden one is left out, Blank has no cells, Q1 data's two ranges stay together.
+      name('Across', [
+        { sheet: 2, range: range(0, 0) },
+        { sheet: 1, range: range(0, 0) },
+        { sheet: 0, range: range(4, 4) },
+        { sheet: 3, range: range(0, 0) },
+        { sheet: 2, range: range(9, 1) },
+      ]),
+      name('Nowhere', [
+        { sheet: 3, range: range(0, 0) },
+        { sheet: 0, range: range(99, 0) },
+      ]),
     ],
     ...opts,
     sheet: (i) => {
@@ -112,6 +124,25 @@ describe('cell citations: defined names', () => {
   });
   it('reads names with several areas', async () => {
     expect((await resolve(cells(1, 'Spread'))).cells).toEqual([range(0, 0), range(9, 0, 9, 3)]);
+  });
+  it('reads a name over several sheets: one part a sheet, in workbook order (C3D)', async () => {
+    const r = await resolve(cells('Q1 data', 'Across'));
+    expect(r).toEqual({
+      id: 'c',
+      status: 'found',
+      page: 1,
+      pageEnd: 2,
+      cells: [range(4, 4)],
+      top: expect.any(Number),
+      sheets: [
+        { page: 1, name: 'Data', cells: [range(4, 4)] },
+        { page: 2, name: 'Q1 data', cells: [range(0, 0), range(9, 0, 9, 3)] },
+      ],
+    });
+    // Its parts are all outside their sheets' used ranges.
+    expect(await resolve(cells(1, 'Nowhere'))).toMatchObject({ status: 'not-found', reason: 'out-of-range' });
+    // One sheet's names have no parts.
+    expect(await resolve(cells(1, 'Totals'))).not.toHaveProperty('sheets');
   });
 });
 
@@ -246,6 +277,13 @@ describe('cell shapes from results', () => {
     // The same drawing: the same array, so the grid does not draw again.
     expect(cellShapes(shapes, sheets, results, 'x')).toBe(shapes);
     expect(cellShapes(shapes, sheets, results, undefined)).not.toBe(shapes);
+  });
+  it('draws each sheet’s part of a name over several sheets (C3D)', () => {
+    const r = { id: 'n', status: 'found' as const, page: 1, pageEnd: 2, cells: [range(0, 0)], sheets: [{ page: 1, name: 'A', cells: [range(0, 0)] }, { page: 2, name: 'C', cells: [range(1, 1), range(2, 2)] }] };
+    expect(cellShapes([], sheets, [r], undefined)).toEqual([
+      { id: 'n', sheet: 0, ranges: [range(0, 0)], active: false },
+      { id: 'n', sheet: 2, ranges: [range(1, 1), range(2, 2)], active: false },
+    ]);
   });
 });
 

@@ -18,8 +18,12 @@ export function sheetOfPage(sheets: CitationCells['sheets'], page: number | unde
 export function cellShapes(prev: readonly CellShape[], sheets: CitationCells['sheets'], results: readonly CitationResult[], active: string | undefined): readonly CellShape[] {
   const next: CellShape[] = [];
   for (const r of results) {
-    const sheet = sheetOfPage(sheets, r.page);
-    if (SHOWN.has(r.status) && r.cells?.length && sheet !== undefined) next.push({ id: r.id, sheet, ranges: r.cells, active: r.id === active });
+    if (!SHOWN.has(r.status)) continue;
+    // A name over several sheets (C3D) draws its part on each.
+    for (const part of r.sheets ?? [{ page: r.page, cells: r.cells }]) {
+      const sheet = sheetOfPage(sheets, part.page);
+      if (part.cells?.length && sheet !== undefined) next.push({ id: r.id, sheet, ranges: part.cells, active: r.id === active });
+    }
   }
   return JSON.stringify(next) === JSON.stringify(prev) ? prev : next;
 }

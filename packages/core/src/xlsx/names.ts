@@ -197,14 +197,21 @@ export function findDefinedName(names: readonly DefinedName[], name: string, she
 /** Why the name box could not go somewhere. */
 export type GoToError = 'invalid' | 'unknownSheet' | 'unknownName' | 'notAReference' | 'manySheets';
 
-export type GoToResult = { ok: true; sheet: number; ranges: MergeRange[]; name?: DefinedName } | { ok: false; error: GoToError };
+/**
+ * Where a reference or name goes: `sheet` and its `ranges`. `areas` is there only for a name whose
+ * ranges are on several sheets, when `manySheets` allows it: every visible sheet's ranges, in
+ * workbook order (`sheet` is the first of them).
+ */
+export type GoToResult = { ok: true; sheet: number; ranges: MergeRange[]; name?: DefinedName; areas?: SheetArea[] } | { ok: false; error: GoToError };
 
 /**
  * Resolve what a reader typed into the name box: a reference (`B3`, `A1:C4`, `C:E`, `2:5`,
  * `A1,C3`), a sheet-qualified reference (`Sheet2!A1`, `'Q1 data'!B2:B9`) or a defined name
  * (`Totals`, `Sheet2!LocalName`). `current` is the sheet on screen. Hidden sheets can't be gone to.
+ * A name with ranges on several sheets is `manySheets` unless `opts.manySheets` (citations, C3D):
+ * then its ranges on hidden sheets are left out and the rest come back in `areas`.
  */
-export function resolveGoTo(input: string, sheets: Pick<Sheet, 'name' | 'state'>[], names: readonly DefinedName[], current: number): GoToResult {
+export function resolveGoTo(input: string, sheets: Pick<Sheet, 'name' | 'state'>[], names: readonly DefinedName[], current: number, opts: { manySheets?: boolean } = {}): GoToResult {
   const text = input.trim();
   if (!text) return { ok: false, error: 'invalid' };
   const visible = (i: number) => sheets[i]?.state === 'visible';
@@ -236,7 +243,15 @@ export function resolveGoTo(input: string, sheets: Pick<Sheet, 'name' | 'state'>
   if (!found) return { ok: false, error: 'unknownName' };
   if (!found.areas.length) return { ok: false, error: 'notAReference' };
   const sheet = found.areas[0]!.sheet;
-  if (found.areas.some((a) => a.sheet !== sheet)) return { ok: false, error: 'manySheets' };
+  if (found.areas.some((a) => a.sheet !== sheet)) {
+    if (!opts.manySheets) return { ok: false, error: 'manySheets' };
+    // Stable: a sheet's ranges keep the name's order.
+    const areas = found.areas.filter((a) => visible(a.sheet)).sort((a, b) => a.sheet - b.sheet);
+    if (!areas.length) return { ok: false, error: 'unknownSheet' };
+    const first = areas[0]!.sheet;
+    const ranges = areas.filter((a) => a.sheet === first).map((a) => a.range);
+    return areas.some((a) => a.sheet !== first) ? { ok: true, sheet: first, ranges, name: found, areas } : { ok: true, sheet: first, ranges, name: found };
+  }
   if (!visible(sheet)) return { ok: false, error: 'unknownSheet' };
   return { ok: true, sheet, ranges: found.areas.map((a) => a.range), name: found };
 }
