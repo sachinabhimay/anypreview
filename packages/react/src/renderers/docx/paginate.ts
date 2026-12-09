@@ -17,6 +17,35 @@ export interface PageItem {
    * around, drawn as empty floats so its lines break where they were measured.
    */
   wraps?: Wrap[];
+  /**
+   * Tables with vertically merged cells: the height of each drawn row (repeated header rows
+   * first, as `TableView` draws them), so the browser lays the rows out as paginated.
+   */
+  heights?: number[];
+  /** Merged cells whose content this piece shows only part of. */
+  cells?: CellClip[];
+}
+
+/** A vertically merged cell measured on its own (DOCX `w:vMerge`, RTF `\clvmrg`). */
+export interface MergedCell {
+  /** Row and grid column where the merge starts, and the rows it spans. */
+  row: number;
+  col: number;
+  span: number;
+  /** Height of its content, and of its top plus bottom padding (and borders). */
+  height: number;
+  pad: number;
+  /** Where its content may be cut (between lines and blocks, not through floats), from the content's top. */
+  cuts: number[];
+}
+
+/** The part of a merged cell's content shown in one table piece: [from, to) in px from the content's top. */
+export interface CellClip {
+  row: number;
+  col: number;
+  from: number;
+  /** Where the content is cut at the bottom of this piece; unset when the rest of it is shown. */
+  to?: number;
 }
 
 /** A floating picture's margin box beside a block, in px from the block's top-left. */
@@ -62,6 +91,62 @@ export interface Measurements {
   floats?: Map<string, Array<[number, number]>>;
   /** Floating pictures of earlier blocks that a block wraps around, by "section:block". */
   wraps?: Map<string, Wrap[]>;
+  /** Vertically merged cells of a table, by "section:block". `rows` then holds the heights from `mergedRowHeights`. */
+  merges?: Map<string, MergedCell[]>;
+}
+
+/**
+ * Row heights of a table with vertically merged cells, as Word lays them out: each row as tall as
+ * its own cells need (`own`), and a merged cell's content that needs more than the rows it spans
+ * makes the last of those rows taller.
+ */
+export function mergedRowHeights(own: number[], merges: MergedCell[]): number[] {
+  const rows = [...own];
+  // Shorter merges first: a long one ending on the same row then counts their growth.
+  for (const c of [...merges].sort((a, b) => a.span - b.span)) {
+    const last = Math.min(rows.length, c.row + c.span) - 1;
+    if (last < c.row) continue;
+    let sum = 0;
+    for (let r = c.row; r <= last; r++) sum += rows[r]!;
+    const need = c.height + c.pad - sum;
+    if (need > 0) rows[last]! += need;
+  }
+  return rows;
+}
+
+/**
+ * Lay out the body rows `[start, end)` of a table piece: how much of each merged cell's content
+ * they show, and how tall each row is drawn. A merge that continues below `end` is cut at its last
+ * line that fits; one that ends inside the piece shows the rest of its content and, if that needs
+ * more room than its rows on this page, makes its last row taller (as Word does).
+ * `shown` holds how much of each merge earlier pieces showed, and is updated.
+ */
+export function mergedPiece(rows: number[], merges: MergedCell[], start: number, end: number, shown: Map<MergedCell, number>): { heights: number[]; cells: CellClip[] } {
+  const heights = rows.slice(start, end);
+  const cells: CellClip[] = [];
+  // By the row they end on, as the rows are laid out top to bottom.
+  for (const c of [...merges].sort((x, y) => x.row + x.span - (y.row + y.span))) {
+    const a = Math.max(start, c.row);
+    const b = Math.min(end, c.row + c.span);
+    if (a >= b) continue;
+    const from = shown.get(c) ?? 0;
+    let room = -c.pad;
+    for (let r = a; r < b; r++) room += heights[r - start]!;
+    if (c.row + c.span <= end) {
+      // Ends here: the rest of the content, the last row grown to hold it.
+      if (c.height - from > room) heights[b - 1 - start]! += c.height - from - room;
+      // A continuation with content left to show (one without draws empty).
+      if (c.row < start && from < c.height) cells.push({ row: c.row, col: c.col, from });
+      shown.set(c, c.height);
+      continue;
+    }
+    let to = from;
+    if (c.height - from <= room + 0.5) to = c.height;
+    else for (const cut of c.cuts) if (cut > from && cut - from <= room + 0.5) to = cut;
+    if (from < c.height) cells.push({ row: c.row, col: c.col, from, to: to < c.height ? to : undefined });
+    shown.set(c, to);
+  }
+  return { heights, cells };
 }
 
 /** Height of the separator line above a page's footnotes. */
@@ -183,7 +268,8 @@ export function paginate(doc: DocxDocument, m: Measurements): PageModel[] {
 
       if (block.type === 'table') {
         if (h > room(si, notes)) return placeTable(si, bi, notes);
-        place({ section: si, block: bi }, h);
+        const merged = m.merges?.get(`${si}:${bi}`)?.length;
+        place({ section: si, block: bi, heights: merged ? m.rows.get(`${si}:${bi}`) : undefined }, h);
         page.footnotes.push(...notes);
         return;
       }
@@ -251,6 +337,15 @@ export function paginate(doc: DocxDocument, m: Measurements): PageModel[] {
       else lo = mid;
     }
     const cols = fill(hi);
+    // Tables with merged cells: how much of each merge was shown before each original piece.
+    const shownBy = new Map<PageItem, Map<MergedCell, number>>();
+    const mergesOf = (it: PageItem) => m.merges?.get(`${it.section}:${it.block}`) ?? [];
+    for (const it of r.columns.flat())
+      if (it.heights && mergesOf(it).length)
+        shownBy.set(it, new Map(mergesOf(it).flatMap((c) => {
+          const clip = it.cells?.find((k) => k.row === c.row && k.col === c.col);
+          return clip ? [[c, clip.from] as const] : [];
+        })));
     // Merge consecutive atoms of the same item back into one piece.
     r.columns = cols.map((atomsIn) => {
       const items: PageItem[] = [];
@@ -267,6 +362,17 @@ export function paginate(doc: DocxDocument, m: Measurements): PageModel[] {
         else piece = { section: a.item.section, block: a.item.block, clip: [a.from, a.to] };
         items.push(piece);
         last = { item: a.item, piece };
+      }
+      for (const it of items) {
+        const orig = atomsIn.find((a) => a.item.block === it.block && a.item.section === it.section)?.item;
+        const shown = orig && shownBy.get(orig);
+        if (!shown || !it.rows) continue;
+        const rows = m.rows.get(`${it.section}:${it.block}`) ?? [];
+        const piece = mergedPiece(rows, mergesOf(it), it.rows[0], it.rows[1], shown);
+        const block = doc.sections[it.section]!.blocks[it.block] as Extract<Block, { type: 'table' }>;
+        const headers = it.repeatHeader ? block.rows.flatMap((row, i) => (row.header && i < it.rows![0] ? [rows[i] ?? 0] : [])) : [];
+        it.heights = [...headers, ...piece.heights];
+        if (piece.cells.length) it.cells = piece.cells;
       }
       // Whole paragraphs don't need a clip.
       for (const it of items) {
@@ -347,15 +453,44 @@ export function paginate(doc: DocxDocument, m: Measurements): PageModel[] {
 
   function placeTable(si: number, bi: number, notes: string[]) {
     const table = doc.sections[si]!.blocks[bi] as Extract<Block, { type: 'table' }>;
-    const rows = m.rows.get(`${si}:${bi}`) ?? [];
-    const headerHeight = table.rows.reduce((a, r, i) => a + (r.header ? (rows[i] ?? 0) : 0), 0);
+    const key = `${si}:${bi}`;
+    const rows = m.rows.get(key) ?? [];
+    const merges = m.merges?.get(key) ?? [];
+    const headers = table.rows.flatMap((r, i) => (r.header ? [i] : []));
+    const headerHeight = headers.reduce((a, i) => a + (rows[i] ?? 0), 0);
+    // How much of each merged cell's content the pieces so far showed.
+    const shown = new Map<MergedCell, number>();
+    const endsAt = new Map<number, MergedCell[]>();
+    for (const c of merges) {
+      const last = c.row + c.span - 1;
+      endsAt.set(last, [...(endsAt.get(last) ?? []), c]);
+    }
     let start = 0;
     let first = true;
     while (start < table.rows.length) {
       const avail = room(si, first ? notes : []);
+      // Rows of this piece as drawn: a merge cut on an earlier page that ends on a row here makes
+      // that row taller when the rest of its content needs more room (see `mergedPiece`).
+      const drawn: number[] = [];
+      const rowHeight = (r: number) => {
+        let h = rows[r] ?? 0;
+        for (const c of endsAt.get(r) ?? []) {
+          let space = h - c.pad;
+          for (let k = Math.max(start, c.row); k < r; k++) space += drawn[k - start]!;
+          const rest = c.height - (shown.get(c) ?? 0);
+          if (rest > space) h += rest - space;
+        }
+        return h;
+      };
       let end = start;
       let h = first ? 0 : headerHeight;
-      while (end < table.rows.length && h + (rows[end] ?? 0) <= avail) h += rows[end++] ?? 0;
+      while (end < table.rows.length) {
+        const rh = rowHeight(end);
+        if (h + rh > avail) break;
+        drawn.push(rh);
+        h += rh;
+        end++;
+      }
       // Don't strand header rows (or nothing at all) at the bottom of a page.
       const leadingHeaders = table.rows.findIndex((r) => !r.header);
       const onlyHeaders = first && end <= (leadingHeaders < 0 ? table.rows.length : leadingHeaders) && end < table.rows.length;
@@ -364,9 +499,15 @@ export function paginate(doc: DocxDocument, m: Measurements): PageModel[] {
           advance(si);
           continue;
         }
-        h += rows[end++] ?? 0; // a single row taller than a page
+        h += rowHeight(end++); // a single row taller than a page
       }
-      place({ section: si, block: bi, rows: [start, end], repeatHeader: !first }, h);
+      const item: PageItem = { section: si, block: bi, rows: [start, end], repeatHeader: !first };
+      if (merges.length) {
+        const piece = mergedPiece(rows, merges, start, end, shown);
+        item.heights = [...(first ? [] : headers.filter((i) => i < start).map((i) => rows[i] ?? 0)), ...piece.heights];
+        if (piece.cells.length) item.cells = piece.cells;
+      }
+      place(item, h);
       if (first) page.footnotes.push(...notes);
       start = end;
       first = false;

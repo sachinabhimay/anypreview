@@ -6,6 +6,7 @@ import { ElementView, SlideContext } from '../pptx/slide';
 import { CopyTab } from '../../CopyTab';
 import { useI18n } from '../../messages';
 import { tablePiece } from './tableGrid';
+import type { CellClip } from './paginate';
 
 export interface DocxRenderContext {
   /** Package path → blob: URL. */
@@ -353,11 +354,46 @@ function ParagraphView({ p }: { p: Paragraph }) {
   );
 }
 
-export function TableView({ table, rowStart = 0, rowEnd = table.rows.length, repeatHeader = false }: { table: Table; rowStart?: number; rowEnd?: number; repeatHeader?: boolean }) {
+interface TableViewProps {
+  table: Table;
+  rowStart?: number;
+  rowEnd?: number;
+  repeatHeader?: boolean;
+  /** Height of each drawn row, from the paginator (tables with vertically merged cells). */
+  heights?: number[];
+  /** Merged cells whose content this piece shows only part of. */
+  cells?: CellClip[];
+  /**
+   * Drawn to be measured: vertically merged cells hold their content out of the flow, so the rows
+   * take only their own cells' height and the content is measured on its own (see `measure.tsx`).
+   */
+  measure?: boolean;
+}
+
+export function TableView({ table, rowStart = 0, rowEnd = table.rows.length, repeatHeader = false, heights, cells, measure }: TableViewProps) {
   const width = table.columns.reduce((a, b) => a + b, 0);
   const headerRows = repeatHeader ? table.rows.map((r, i) => ({ r, i })).filter(({ r }) => r.header) : [];
   const indexes = [...headerRows.map((h) => h.i), ...Array.from({ length: rowEnd - rowStart }, (_, k) => rowStart + k).filter((i) => !headerRows.some((h) => h.i === i))];
   const pieces = tablePiece(table, indexes);
+  const content = (cell: Table['rows'][number]['cells'][number], row: number, col: number, continued: boolean) => {
+    if (measure && cell.rowSpan > 1)
+      return (
+        <div className="dp-docx__merge-measure" data-merge={`${row}:${col}`} style={{ top: cell.padding.top, left: cell.padding.left, right: cell.padding.right }}>
+          <Blocks blocks={cell.blocks} />
+        </div>
+      );
+    const clip = cells?.find((k) => k.row === row && k.col === col);
+    // A merge cut by a page break: each piece shows its part of the content.
+    if (clip)
+      return (
+        <div className="dp-docx__slice" style={{ height: clip.to === undefined ? undefined : clip.to - clip.from }}>
+          <div style={{ marginTop: -clip.from }}>
+            <Blocks blocks={cell.blocks} />
+          </div>
+        </div>
+      );
+    return continued ? null : <Blocks blocks={cell.blocks} />;
+  };
   return (
     <table
       className="dp-docx__table"
@@ -375,17 +411,19 @@ export function TableView({ table, rowStart = 0, rowEnd = table.rows.length, rep
       <tbody>
         {indexes.map((ri, p) => {
           const row = table.rows[ri]!;
+          const height = heights?.[p] ?? row.height?.px;
           return (
-            <tr key={ri} data-row={ri} data-rev={row.rev} className={row.rev !== undefined ? 'dp-docx__rev-row' : undefined} style={row.height ? { height: row.height.px } : undefined}>
-              {pieces[p]!.map(({ cell, col, rowSpan, continued }) => (
+            <tr key={ri} data-row={ri} data-rev={row.rev} className={row.rev !== undefined ? 'dp-docx__rev-row' : undefined} style={height ? { height } : undefined}>
+              {pieces[p]!.map(({ cell, row: from, col, rowSpan, continued }) => (
                 <td
                   key={col}
                   colSpan={cell.colSpan > 1 ? cell.colSpan : undefined}
-                  // A merge cut by a page break: drawn on each page, its content where it starts.
+                  // A merge cut by a page break: drawn on each page.
                   rowSpan={rowSpan > 1 ? rowSpan : undefined}
                   data-col={col}
                   data-continued={continued || undefined}
                   style={{
+                    position: measure && cell.rowSpan > 1 ? 'relative' : undefined,
                     backgroundColor: cell.shading,
                     borderTop: borderCss(cell.borders.top),
                     borderRight: borderCss(cell.borders.right),
@@ -396,7 +434,7 @@ export function TableView({ table, rowStart = 0, rowEnd = table.rows.length, rep
                     height: row.height?.rule === 'exact' ? row.height.px : undefined,
                   }}
                 >
-                  {!continued && <Blocks blocks={cell.blocks} />}
+                  {content(cell, from, col, continued)}
                 </td>
               ))}
             </tr>

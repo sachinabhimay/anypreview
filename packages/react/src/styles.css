@@ -1538,6 +1538,12 @@
   overflow-wrap: anywhere;
 }
 
+/* Measuring: a merged cell's content, out of the flow so the rows it spans keep their own height. */
+.dp-docx__merge-measure {
+  position: absolute;
+  display: flow-root;
+}
+
 .dp-docx__link {
   color: inherit;
   cursor: pointer;

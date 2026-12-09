@@ -5,8 +5,8 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { DocxDocument } from '@anypreview/core';
-import { BlockBox, Blocks, DocxContext, type DocxRenderContext } from './blocks';
-import { columnLayout, paginate, type Measurements, type PageModel } from './paginate';
+import { BlockBox, Blocks, DocxContext, TableView, type DocxRenderContext } from './blocks';
+import { columnLayout, mergedRowHeights, paginate, type Measurements, type MergedCell, type PageModel } from './paginate';
 import { assembleLongIndex, clipEdges, LONG_DOC, offsetAtY, readBlock, type BlockRead, type LongIndex } from './long';
 import { collectText } from '../../search';
 
@@ -88,13 +88,57 @@ function lineCuts(block: HTMLElement): number[] {
   return cuts;
 }
 
+/**
+ * A vertically merged cell, drawn for measuring with its content out of the flow (`TableView`'s
+ * `measure`): the content's height, the cell's padding and borders, and where the content may be
+ * cut across pages (between lines and blocks, not through floating pictures).
+ */
+function mergedCell(box: HTMLElement): MergedCell {
+  const td = box.parentElement as HTMLTableCellElement;
+  const [row, col] = box.dataset.merge!.split(':').map(Number) as [number, number];
+  const cs = getComputedStyle(td);
+  const pad = td.getBoundingClientRect().height - td.clientHeight + (Number.parseFloat(cs.paddingTop) || 0) + (Number.parseFloat(cs.paddingBottom) || 0);
+  const top = box.getBoundingClientRect().top;
+  const cuts: number[] = [];
+  for (const block of box.querySelectorAll<HTMLElement>(':scope > .dp-docx__block')) {
+    const y = block.getBoundingClientRect().top - top;
+    if (y > 0.5) cuts.push(y);
+    const rows = block.querySelectorAll(':scope > table > tbody > tr');
+    if (rows.length) rows.forEach((tr, i) => i > 0 && cuts.push(tr.getBoundingClientRect().top - top));
+    else cuts.push(...lineCuts(block).map((c) => c + y));
+  }
+  const floats: Array<[number, number]> = [];
+  for (const f of box.querySelectorAll<HTMLElement>('[style*="float"]')) {
+    const fs = getComputedStyle(f);
+    if (fs.float !== 'left' && fs.float !== 'right') continue;
+    const r = f.getBoundingClientRect();
+    floats.push([r.top - (Number.parseFloat(fs.marginTop) || 0) - top, r.bottom + (Number.parseFloat(fs.marginBottom) || 0) - top]);
+  }
+  return {
+    row,
+    col,
+    span: td.rowSpan,
+    height: box.getBoundingClientRect().height,
+    pad,
+    cuts: cuts.filter((c) => !floats.some(([t, b]) => c > t + 0.5 && c < b - 0.5)).sort((a, b) => a - b),
+  };
+}
+
 /** Heights, table rows, line cuts and footnote positions of one measured block. */
 function measureBlock(m: Measurements, key: string, el: HTMLElement) {
   const [si, bi] = key.split(':').map(Number) as [number, number];
   (m.blocks[si] ??= [])[bi] = el.getBoundingClientRect().height;
   const table = el.querySelector(':scope > table');
-  if (table) m.rows.set(key, [...table.querySelectorAll(':scope > tbody > tr')].map((tr) => tr.getBoundingClientRect().height));
-  else {
+  if (table) {
+    const own = [...table.querySelectorAll(':scope > tbody > tr')].map((tr) => tr.getBoundingClientRect().height);
+    const merges = [...table.querySelectorAll<HTMLElement>(':scope > tbody > tr > td > [data-merge]')].map(mergedCell);
+    if (!merges.length) return void m.rows.set(key, own);
+    // The rows as Word lays them out, the merged content's extra height on each merge's last row.
+    const rows = mergedRowHeights(own, merges);
+    m.rows.set(key, rows);
+    (m.merges ??= new Map()).set(key, merges);
+    m.blocks[si]![bi]! += rows.reduce((a, b) => a + b, 0) - own.reduce((a, b) => a + b, 0);
+  } else {
     m.cuts.set(key, lineCuts(el));
     const top = el.getBoundingClientRect().top;
     const refs = [...el.querySelectorAll<HTMLElement>('[data-footnote]')].map((r) => ({ label: r.dataset.footnote!, y: r.getBoundingClientRect().top - top }));
@@ -279,7 +323,12 @@ export function MeasureCopy({ slice, ctx, measureRef, noteWidth }: { slice: Slic
                 <div key={items[0]} className="dp-docx__flow" style={{ width: columnLayout(doc.sections[si]!).widths[0] }}>
                   {items.map((i) => {
                     const bi = flat[i]![1];
-                    return <BlockBox key={i} block={doc.sections[si]!.blocks[bi]!} data-measure-block={`${si}:${bi}`} data-measure-flat={i} />;
+                    const block = doc.sections[si]!.blocks[bi]!;
+                    return (
+                      <BlockBox key={i} block={block} data-measure-block={`${si}:${bi}`} data-measure-flat={i}>
+                        {block.type === 'table' ? <TableView table={block} measure /> : undefined}
+                      </BlockBox>
+                    );
                   })}
                 </div>
               ))}
