@@ -3,7 +3,7 @@
   "units": {
     "base": {
       "gzip": 128400,
-      "brotli": 111600
+      "brotli": 111800
     },
     "citationspanel": {
       "gzip": 1900,
@@ -53,22 +53,6 @@
       "gzip": 1500,
       "brotli": 1400
     },
-    "matcher": {
-      "gzip": 3600,
-      "brotli": 3300
-    },
-    "matcher+cells": {
-      "gzip": 2100,
-      "brotli": 1900
-    },
-    "matcher+region": {
-      "gzip": 1700,
-      "brotli": 1600
-    },
-    "matcher+slides": {
-      "gzip": 2000,
-      "brotli": 1800
-    },
     "media": {
       "gzip": 1300,
       "brotli": 1200
@@ -98,12 +82,20 @@
       "brotli": 24000
     },
     "resolve": {
-      "gzip": 9300,
-      "brotli": 8500
+      "gzip": 9500,
+      "brotli": 8800
+    },
+    "resolve+cells": {
+      "gzip": 2100,
+      "brotli": 1900
     },
     "resolve+region": {
       "gzip": 1700,
       "brotli": 1600
+    },
+    "resolve+slides": {
+      "gzip": 2000,
+      "brotli": 1800
     },
     "tiff": {
       "gzip": 8800,

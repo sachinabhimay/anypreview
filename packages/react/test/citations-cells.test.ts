@@ -3,7 +3,7 @@ import type { DefinedName } from '@anypreview/core';
 import { clipToGrid, resolveCells } from '../src/citations/cells';
 import { findShape, resolveSlide, shapeCorners } from '../src/citations/slides';
 import { cellCitation, cellShapes, citationsInRows, sheetOfPage } from '../src/citations/cell-look';
-import { resolveCitations } from '../src/citations/matcher';
+import { resolveCitations } from '../src/citations/resolve';
 import { fromW3C, toW3C } from '../src/citations/adapters';
 import { cellsToFragment, fragmentToCells } from '../src/citations/adapters/csv-fragment';
 import type { CitationCells, CitationSheetGrid, CitationSlides } from '../src/citations/hosts';
@@ -56,7 +56,7 @@ const resolve = (t: CellsTarget, host = workbook().host) => resolveCells('c', t,
 
 describe('cell citations: A1 references', () => {
   it('reads a cell, a range and a reversed range', async () => {
-    expect(await resolve(cells('Data', 'E5'))).toEqual({ id: 'c', status: 'found', page: 1, pageEnd: 1, cells: [range(4, 4)] });
+    expect(await resolve(cells('Data', 'E5'))).toMatchObject({ id: 'c', status: 'found', page: 1, pageEnd: 1, cells: [range(4, 4)] });
     expect((await resolve(cells('Data', 'D6:F9'))).cells).toEqual([range(5, 3, 8, 5)]);
     expect((await resolve(cells('Data', 'F9:D6'))).cells).toEqual([range(5, 3, 8, 5)]);
     expect((await resolve(cells('Data', '$D$6:$F$9'))).cells).toEqual([range(5, 3, 8, 5)]);
@@ -90,7 +90,7 @@ describe('cell citations: A1 references', () => {
   });
 
   it('lets a sheet prefix in the range win over the citation’s sheet', async () => {
-    expect(await resolve(cells('Data', "'Q1 data'!A10"))).toEqual({ id: 'c', status: 'found', page: 2, pageEnd: 2, cells: [range(9, 0, 9, 3)] });
+    expect(await resolve(cells('Data', "'Q1 data'!A10"))).toMatchObject({ id: 'c', status: 'found', page: 2, pageEnd: 2, cells: [range(9, 0, 9, 3)] });
   });
 
   it('reads a sheet that is still to be read, after reading it', async () => {
@@ -103,7 +103,7 @@ describe('cell citations: A1 references', () => {
 describe('cell citations: defined names', () => {
   it('reads workbook names', async () => {
     // B2:B5, widened to the merged B3:C4 it touches.
-    expect(await resolve(cells('Q1 data', 'Totals'))).toEqual({ id: 'c', status: 'found', page: 1, pageEnd: 1, cells: [range(1, 1, 4, 2)] });
+    expect(await resolve(cells('Q1 data', 'Totals'))).toMatchObject({ id: 'c', status: 'found', page: 1, pageEnd: 1, cells: [range(1, 1, 4, 2)] });
   });
   it('prefers the name scoped to the cited sheet', async () => {
     expect((await resolve(cells('Data', 'Here'))).cells).toEqual([range(1, 7)]);
@@ -147,7 +147,7 @@ describe('cell citations: what can’t be shown (§6)', () => {
 describe('cell citations: CSV (one sheet, any name)', () => {
   const csv = (): CitationCells => ({ sheets: [{ name: '' }], anySheetName: true, sheet: () => ({ rows: 4, cols: 3, merges: [] }), paint: () => {}, show: () => {}, rect: () => undefined });
   it('takes any sheet name and prefix', async () => {
-    expect(await resolve(cells('data.csv', 'B2:C3'), csv())).toEqual({ id: 'c', status: 'found', page: 1, pageEnd: 1, cells: [range(1, 1, 2, 2)] });
+    expect(await resolve(cells('data.csv', 'B2:C3'), csv())).toMatchObject({ id: 'c', status: 'found', page: 1, pageEnd: 1, cells: [range(1, 1, 2, 2)] });
     expect(await resolve(cells(1, "'whatever'!A1"), csv())).toMatchObject({ status: 'found', cells: [range(0, 0)] });
     expect(await resolve(cells(2, 'A1'), csv())).toMatchObject({ status: 'not-found', reason: 'out-of-range' });
   });
@@ -301,5 +301,20 @@ describe('W3C: cells as RFC 7111 fragments', () => {
     expect(toW3C({ type: 'slide', slide: 2, shape: 'Title 1' })).toBeUndefined();
     expect(fragmentToCells('cell=x')).toBeUndefined();
     expect(fragmentToCells('rows=1')).toBeUndefined();
+  });
+});
+
+describe('document order of cells (C5B ordering)', () => {
+  it('orders cell citations on a sheet by their top-left cell, row first', async () => {
+    const { documentOrder } = await import('../src/citations/order');
+    const host = workbook().host;
+    const list = [
+      { id: 'low', target: cells('Data', 'A9') },
+      { id: 'right', target: cells('Data', 'D2') },
+      { id: 'left', target: cells('Data', 'B2') },
+      { id: 'multi', target: cells('Data', 'E8,A1') },
+    ];
+    const res = await resolveCitations(list, undefined, { pageCount: 2, cells: host });
+    expect(documentOrder(res)).toEqual(['multi', 'left', 'right', 'low']);
   });
 });

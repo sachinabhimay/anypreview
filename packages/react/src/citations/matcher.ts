@@ -26,6 +26,11 @@ export interface ResolveOptions {
   cells?: CitationCells;
   /** The slides and shapes slide citations can be drawn on (decks). */
   slides?: CitationSlides;
+  /**
+   * Resolves cell and slide targets (`citations/resolve` gives it). Passed in rather than imported
+   * here, so the matcher's worker does not carry chunks it never loads.
+   */
+  hosted?: (c: Citation, options: ResolveOptions) => Promise<CitationResult>;
 }
 
 export class AbortError extends Error {
@@ -388,19 +393,8 @@ export async function resolveCitations(list: Citation[], t: MatchText | undefine
         out.push(await resolveRegion(c.id, target, options.regions));
         break;
       }
-      case 'cells': {
-        // Their own chunks: documents without cell or slide citations never load them.
-        const { resolveCells } = await import('./cells');
-        out.push(await resolveCells(c.id, target, options.cells));
-        break;
-      }
-      case 'slide': {
-        const { resolveSlide } = await import('./slides');
-        out.push(resolveSlide(c.id, target, options.slides));
-        break;
-      }
       default:
-        out.push({ id: c.id, status: 'unsupported', reason: 'target' });
+        out.push(options.hosted ? await options.hosted(c, options) : { id: c.id, status: 'unsupported', reason: 'target' });
     }
     await slicer.tick();
   }

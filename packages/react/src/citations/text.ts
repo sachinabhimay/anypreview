@@ -41,12 +41,39 @@ export function rangeFromText(t: Collected, start: number, end: number): Range |
   return range;
 }
 
+/**
+ * Each text node's 0-based page, for documents drawn whole in pages: the nearest `[data-slide]`
+ * (1-based, as slides are drawn) holding it. Text outside any is left to the page after it.
+ */
+function pageSpans(t: Collected, root: Element): CitationText['spans'] {
+  const spans: CitationText['spans'] = [];
+  const pageOf = new Map<Element, number | undefined>();
+  for (const { node, start } of t.nodes) {
+    const el = node.parentElement;
+    let page: number | undefined;
+    if (el) {
+      if (!pageOf.has(el)) {
+        const n = Number(el.closest('[data-slide]')?.getAttribute('data-slide'));
+        pageOf.set(el, Number.isInteger(n) && n > 0 && root.contains(el) ? n - 1 : undefined);
+      }
+      page = pageOf.get(el);
+    }
+    if (page === undefined) continue;
+    const end = start + node.length;
+    const last = spans[spans.length - 1];
+    if (last?.page === page) last.end = end;
+    else spans.push({ page, start, end });
+  }
+  return spans;
+}
+
 /** Documents drawn whole: the text search reads from the viewer body. */
 export function domText(root: Element): CitationText {
   const t = collectText(root);
+  const paged = pageSpans(t, root);
   return {
     text: t.text,
-    spans: [{ page: 0, start: 0, end: t.text.length }],
+    spans: paged.length ? paged : [{ page: 0, start: 0, end: t.text.length }],
     ranges: (start, end) => {
       const r = rangeFromText(t, start, end);
       return r ? [r] : [];

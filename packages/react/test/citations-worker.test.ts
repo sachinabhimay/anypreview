@@ -75,6 +75,26 @@ describe('matching in a worker (C1B)', () => {
     expect(FakeWorker.texts).toEqual(['text', undefined]);
   });
 
+  it('resolves cell and slide targets on the main thread with their hosts, next to the worker’s (C3)', async () => {
+    vi.stubGlobal('Worker', FakeWorker);
+    const { resolveCitations } = await import('../src/citations/resolve');
+    const cells = { sheets: [{ name: 'Data' }], sheet: () => ({ rows: 10, cols: 5, merges: [] }), paint() {}, show() {}, rect: () => undefined };
+    const slides = { count: 2, width: 960, height: 540, shapes: () => [{ id: '2', name: 'Title 1', x: 0, y: 0, w: 480, h: 54, rotation: 0, depth: 0 }] };
+    const list: Citation[] = [
+      { id: 'cells', target: { type: 'cells', sheet: 'Data', range: 'B2' } },
+      { id: 'q', target: { type: 'quote', quote: 'Page 250 says the figure is 9250.' } },
+      { id: 's', target: { type: 'slide', slide: 2, shape: 'Title 1' } },
+    ];
+    const results = await resolveCitations(list, big, { pageCount: 300, cells, slides });
+    expect(results.map((r) => [r.id, r.status, r.page])).toEqual([
+      ['cells', 'found', 1],
+      ['q', 'found', 251],
+      ['s', 'found', 2],
+    ]);
+    expect(results[0]!.cells).toEqual([{ r1: 1, c1: 1, r2: 1, c2: 1 }]);
+    expect(results[2]!.region).toHaveLength(8);
+  });
+
   it('stays on the main thread for small texts, with workers off, or without Worker', async () => {
     FakeWorker.made = 0;
     vi.stubGlobal('Worker', FakeWorker);

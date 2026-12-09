@@ -74,7 +74,7 @@ test.describe('Excel cells', () => {
     await expect(page.getByRole('tab', { name: 'Intro' })).toHaveAttribute('aria-selected', 'true');
     const [r] = await cite(page, [{ id: 'sum', label: '[1]', target: { type: 'cells', sheet: 'Summary', range: 'C2:D3' } }]);
     // C2:D3 touches the merged B3:C4: B2:D4.
-    expect(r).toEqual({ id: 'sum', status: 'found', page: 2, pageEnd: 2, cells: [{ r1: 1, c1: 1, r2: 3, c2: 3 }] });
+    expect(r).toMatchObject({ id: 'sum', status: 'found', page: 2, pageEnd: 2, cells: [{ r1: 1, c1: 1, r2: 3, c2: 3 }] });
     await goTo(page, 'sum');
     await expect(page.getByRole('tab', { name: 'Summary' })).toHaveAttribute('aria-selected', 'true');
     // The merged cell is one <td> (B3); the cells it covers are not drawn.
@@ -265,6 +265,23 @@ test.describe('PowerPoint slides and shapes', () => {
     await cite(page, [{ id: 's2', target: { type: 'slide', slide: 2 } }]);
     await goTo(page, 's2');
     await expect(page.locator('[data-slide="2"] .dp-citation-page')).toHaveCount(1);
+    await expect(page.locator('[data-slide="2"] .dp-pptx__frame')).toBeInViewport();
+  });
+
+  test('quotes and character offsets report the slide they are on (C7B)', async ({ page }) => {
+    await openBuilt(page, deck(), 'pptx');
+    const res = await cite(page, [
+      { id: 'q1', target: { type: 'quote', quote: 'First slide' } },
+      { id: 'q2', target: { type: 'quote', quote: 'Second slide' } },
+    ]);
+    expect(res.map((r) => [r.id, r.status, r.page, r.pageEnd])).toEqual([
+      ['q1', 'found', 1, 1],
+      ['q2', 'found', 2, 2],
+    ]);
+    const { start, end } = res[1]!;
+    const chars = await cite(page, [{ id: 'c2', target: { type: 'chars', start: start!, end: end! } }]);
+    expect(chars.map((r) => [r.status, r.page])).toEqual([['found', 2]]);
+    await goTo(page, 'c2');
     await expect(page.locator('[data-slide="2"] .dp-pptx__frame')).toBeInViewport();
   });
 

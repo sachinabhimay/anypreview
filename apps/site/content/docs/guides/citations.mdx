@@ -187,6 +187,8 @@ Spreadsheet answers cite cells; deck answers cite slides and the shapes on them.
 
 **Slides.** `slide` is 1-based. Without `shape` the whole slide is outlined. A string `shape` is the shape's name (`"Title 1"`, case-insensitive) or its id in the file (`"4"`); a number is its 0-based place among the slide's own shapes, in drawing order. Shapes from the slide's master and layout (logos, footers) are not counted, and a group counts as one, though its members can be cited by name or id. The shape's box is drawn in the slide's region layer, turned with the shape. While the slideshow is on, `goTo` shows the cited slide in it, with the shape outlined.
 
+In document order, cell citations on a sheet come by their top-left cell (row, then column), and shape citations on a slide by their top edge.
+
 | Case | Result |
 | --- | --- |
 | A sheet or defined name that does not exist, or a hidden sheet | `not-found`, `reason: 'no-match'` |

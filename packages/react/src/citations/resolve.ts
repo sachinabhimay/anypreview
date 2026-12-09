@@ -64,8 +64,17 @@ function getWorker(): Worker | undefined {
 /** Whether a text is matched in the worker. */
 export const usesWorker = (t: MatchText | undefined, workers = true) => !!t && workers && t.text.length >= WORKER_MIN_CHARS && !broken && typeof Worker !== 'undefined';
 
+/** Cell and slide targets (C3), each kind in its own chunk, loaded by documents that cite one. */
+async function hosted(c: Citation, o: ResolveOptions): Promise<CitationResult> {
+  const t = c.target;
+  if (t?.type === 'cells') return (await import('./cells')).resolveCells(c.id, t, o.cells);
+  if (t?.type === 'slide') return (await import('./slides')).resolveSlide(c.id, t, o.slides);
+  return { id: c.id, status: 'unsupported', reason: 'target' };
+}
+
 /** Like the matcher's `resolveCitations`, with quote and character targets of large texts matched in a worker. */
-export async function resolveCitations(list: Citation[], t: MatchText | undefined, options: ResolveOptions & { workers?: boolean }): Promise<CitationResult[]> {
+export async function resolveCitations(list: Citation[], t: MatchText | undefined, opts: ResolveOptions & { workers?: boolean }): Promise<CitationResult[]> {
+  const options = { ...opts, hosted };
   const textual = (c: Citation) => c.target?.type === 'quote' || c.target?.type === 'chars';
   const w = usesWorker(t, options.workers) && list.some(textual) ? getWorker() : undefined;
   if (!w || !t) return resolveHere(list, t, options);
