@@ -58,7 +58,7 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
   const shownUrl = heic && typeof heic === 'object' && 'url' in heic ? heic.url : url;
 
   const sideways = rotation % 180 !== 0;
-  const rotated = natural ? (sideways ? { w: natural.h, h: natural.w } : natural) : undefined;
+  const rotated = useMemo(() => (natural && sideways ? { w: natural.h, h: natural.w } : natural), [natural, sideways]);
   const scale = useFitScale(containerRef, zoom, rotated, onInfo, { x: 32, y: 32 }, 'page');
 
   // Region citations: the picture is page 1, in its own pixels; inches at its own resolution (C2B).

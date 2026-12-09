@@ -1,13 +1,14 @@
 ---
 id: PL1
 title: "Plan tool: archive done items into a monthly summary"
-status: in-progress
+status: done
 priority: P1
 rank: 0
 size: S
 area: tooling
 owner: plan-archive
 branch: claude/plan-archive
+pr: 69
 created: 2026-12-10
 updated: 2026-12-10
 ---
@@ -17,3 +18,5 @@ Add 'npm run plan -- archive [--before YYYY-MM-DD]' that moves done items into p
 ## Log
 
 - 2026-12-10: claimed by plan-archive
+- 2026-12-10: in review (#69)
+- 2026-12-10: done (#69)
