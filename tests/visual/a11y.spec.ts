@@ -2,6 +2,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import axe, { type AxeResults, type RunOptions } from 'axe-core';
 import { expect, test, type Page } from '@playwright/test';
+import { waitForStable } from './fixtures/settle';
 
 /**
  * Accessibility: axe finds no violations in the viewer's own UI for any demo sample, in both themes,
@@ -18,9 +19,7 @@ const DOCUMENT_CONTENT = ['.dp-docx__page', '.dp-pdf__page', '.dp-pptx__frame', 
 
 async function open(page: Page, file: string, theme = 'light') {
   await page.goto(`/harness.html?file=${encodeURIComponent(`/samples/${file}`)}&theme=${theme}&toolbar=1`);
-  await page.waitForFunction(() => window.__dp?.status !== 'loading', null, { timeout: 25_000 });
-  await page.waitForFunction(() => !document.querySelector('.dp-spinner'), null, { timeout: 25_000 });
-  await page.waitForTimeout(1200);
+  await waitForStable(page);
 }
 
 /**

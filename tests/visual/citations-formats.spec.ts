@@ -33,10 +33,12 @@ function active(page: Page) {
 }
 
 /** The active highlight's text, once painted (a block of code drawn again when its highlighting arrives is painted again). */
-async function activeText(page: Page) {
-  const text = async () => flat((await active(page)).map((r) => r.text).join(' '));
-  await expect.poll(text, { timeout: 10_000 }).not.toBe('');
-  return text();
+/**
+ * The active highlight's text becomes `want`. Polled as a whole: windowed views (code, JSON) mount
+ * rows again while a scroll settles, so a highlight seen once can be gone for a moment.
+ */
+async function expectActiveText(page: Page, want: string) {
+  await expect.poll(async () => flat((await active(page)).map((r) => r.text).join(' ')), { timeout: 10_000 }).toBe(want);
 }
 
 /** Is the active highlight within the visible part of the viewer body? */
@@ -74,7 +76,7 @@ test.describe('JSON', () => {
     expect(results[1]!.start).toBe(results[0]!.start);
 
     await goTo(page, 'q');
-    expect(await activeText(page)).toBe(value);
+    await expectActiveText(page, value);
     await expect.poll(() => activeInView(page)).toBe(true);
     // The node around it is open now: the value's row is drawn.
     await expect(page.getByRole('treeitem').filter({ hasText: 'Render only visible pages' })).toBeVisible();
@@ -92,7 +94,7 @@ test.describe('JSON', () => {
     await expect(page.getByRole('tab', { name: 'Raw' })).toHaveAttribute('aria-selected', 'true');
     await cite(page, await quoteAndChars(page, value));
     await goTo(page, 'c');
-    expect(await activeText(page)).toBe(value);
+    await expectActiveText(page, value);
     await expect.poll(() => activeInView(page)).toBe(true);
   });
 });
@@ -106,7 +108,7 @@ test.describe('code and XML', () => {
     expect(results.map((r) => r.status)).toEqual(['found', 'found']);
     expect(results[0]!.location).toEqual({ kind: 'lines', from: 16, to: 16 });
     await goTo(page, 'c');
-    expect(await activeText(page)).toBe(quote);
+    await expectActiveText(page, quote);
     await expect.poll(() => activeInView(page)).toBe(true);
     await expect(entry(page, 'q')).toContainText('Line 16');
   });
@@ -117,7 +119,7 @@ test.describe('code and XML', () => {
     const [r] = await cite(page, [{ id: 'far', target: { type: 'quote', quote: 'export function item800(value: number): string {' } }]);
     expect(r).toMatchObject({ status: 'found', location: { kind: 'lines', from: 4003, to: 4003 } });
     await goTo(page, 'far');
-    expect(await activeText(page)).toBe('export function item800(value: number): string {');
+    await expectActiveText(page, 'export function item800(value: number): string {');
     await expect.poll(() => activeInView(page)).toBe(true);
   });
 
@@ -127,7 +129,7 @@ test.describe('code and XML', () => {
     const [r] = await cite(page, [{ id: 'd', target: { type: 'quote', quote: 'PDF, images, CSV, Markdown, HTML, JSON and code.' } }]);
     expect(r).toMatchObject({ status: 'found', location: { kind: 'lines', from: 8, to: 8, path: '/rss/channel/item/description' } });
     await goTo(page, 'd');
-    expect(await activeText(page)).toBe('PDF, images, CSV, Markdown, HTML, JSON and code.');
+    await expectActiveText(page, 'PDF, images, CSV, Markdown, HTML, JSON and code.');
     await expect(entry(page, 'd')).toContainText('/rss/channel/item/description (line 8)');
   });
 });
@@ -144,7 +146,7 @@ test.describe('notebooks', () => {
     expect(results[3]!.location).toMatchObject({ kind: 'cell' });
 
     await goTo(page, 'raw');
-    expect(await activeText(page)).toBe('Raw cells are shown as plain text.');
+    await expectActiveText(page, 'Raw cells are shown as plain text.');
     await expect.poll(() => activeInView(page)).toBe(true);
     await expect(entry(page, 'out')).toContainText('Cell 2, output');
     await expect(entry(page, 'q')).toContainText('Cell 1');
@@ -194,7 +196,7 @@ test.describe('email', () => {
       await expect.poll(() => frameActiveInView(page, FRAME)).toBe(true);
     }
     await goTo(page, 's');
-    expect(await activeText(page)).toBe('Q2 results ✓ ready for review');
+    await expectActiveText(page, 'Q2 results ✓ ready for review');
     await expect(entry(page, 'q')).toContainText('Message body');
     await expect(entry(page, 's')).toContainText('Subject');
   });
@@ -217,7 +219,7 @@ test.describe('email', () => {
     await goTo(page, 'a');
     const preview = page.getByRole('region', { name: 'Attachment notes.txt' });
     await expect(preview).toBeVisible();
-    expect(await activeText(page)).toBe(quote);
+    await expectActiveText(page, quote);
     await expect(entry(page, 'a')).toContainText('notes.txt');
     await expect(entry(page, 'missing')).toContainText('Not found');
   });

@@ -26,6 +26,12 @@ export async function openWorkbook(page: Page, bytes: Uint8Array, opts: OpenOpti
   await page.goto(`/harness.html?file=${encodeURIComponent(url)}&theme=light${toolbar}${opts.query ?? ''}`);
   await page.waitForFunction(() => window.__dp?.status === 'loaded', null, { timeout: 25_000 });
   await expect(page.locator('.dp-xl table')).toBeVisible();
+  // The grid measures text again when web fonts finish loading (useFontsVersion), which can move
+  // column edges. On a busy machine that lands after the grid shows, under a test's first click.
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  });
   if (opts.zoom !== undefined && opts.zoom !== 1) {
     await page.locator('.dp-toolbar__zoom').selectOption(String(opts.zoom));
     await expect
