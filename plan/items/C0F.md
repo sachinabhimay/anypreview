@@ -1,7 +1,7 @@
 ---
 id: C0F
 title: "Citations in HTML email bodies: mouse clicks on highlights inside the body frame"
-status: in-progress
+status: done
 priority: P3
 size: S
 area: citations
@@ -9,6 +9,7 @@ depends: [C0B]
 spec: docs/specs/citations.spec.md
 owner: citations-c6
 branch: claude/citations-c6-ff93c5
+pr: 58
 created: 2026-12-09
 updated: 2026-12-09
 ---
@@ -18,3 +19,4 @@ C0B lets search and citations read and highlight the HTML email body through its
 ## Log
 
 - 2026-12-09: claimed by citations-c6
+- 2026-12-09: done (#58)
