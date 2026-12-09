@@ -115,6 +115,38 @@ Not yet supported at all:
 - **XL-24** The patched save shall rewrite only the parts that changed (sheet XML, `workbook.xml` names, tables, comments, drawings). After any sequence of edits, the saved file shall open in Excel without a repair prompt.
 - **XL-25** Every row and column edit shall be one undo step.
 
+#### Verifying XL-24 (XE1H)
+
+`tests/xlsx-verify/run.ts` applies every cell, row and column operation (insert, delete, hide, unhide at the start, middle and end, and at the edges and insides of merges, tables and frozen panes, plus a long mixed sequence with an undo) to the XLSX corpus and to built workbooks, and saves one file per scenario. Each saved file must:
+
+- pass the package checks for what Excel repairs but LibreOffice tolerates (`tests/xlsx-verify/ooxml-check.ts`): content types and relationships, element order, rows and cells in order, shared string counts, merges that do not overlap, defined names, table refs, column counts, header text that matches the column names, unique table names and ids, a calculation chain that is not stale;
+- validate against the ECMA-376 / ISO 29500 schemas with the Open XML SDK (MIT), without errors the original file did not have;
+- open in LibreOffice headless with no messages, and keep every cell value through a round trip back to XLSX.
+
+The CI job "Edited workbooks in LibreOffice and the OOXML schemas" runs it for changes to the XLSX parser, editor and renderer; the unit tests run the package checks on the built workbooks. The job's `xlsx-verify` artifact holds every saved file.
+
+**Before a release, in real Excel** (no Excel runs in CI). Download the `xlsx-verify` artifact from the release commit's CI run and open each file below in Excel for Windows and Excel for Mac (current Microsoft 365). Pass: no "We found a problem with some content" prompt, no "Repaired Records" message, the values and formatting look as in AnyPreview, and the table, merges, frozen panes, chart and comments are where AnyPreview shows them.
+
+| File (under `files/`) | What it covers |
+| --- | --- |
+| `built-report/s0-sequence.xlsx` | mixed inserts, deletes, hides, cell edits and an undo, on a sheet with a table, merges, a frozen pane, names, a chart and a second sheet's formulas |
+| `built-report/s0-insert-row-4x1.xlsx`, `s0-delete-row-4x1.xlsx` | a row inserted and deleted inside a table body, with a totals formula and a print area |
+| `built-report/s0-insert-col-3x1.xlsx`, `s0-delete-col-3x1.xlsx` | a column inserted (a new table column) and deleted inside the table |
+| `built-report/s0-table-header-text.xlsx`, `s0-table-header-number.xlsx` | a table header cell edited (the column is renamed) |
+| `built-report/s0-delete-row-0x1.xlsx` | a deleted row under a frozen pane and a merged title (references become `#REF!`) |
+| `built-tables/s0-insert-col-1x1.xlsx`, `s0-delete-row-1x1.xlsx` | two tables side by side, one below, a merge between them |
+| `built-frozen/s0-insert-row-1x1.xlsx`, `s0-delete-col-0x1.xlsx` | rows and columns inside a frozen area and through merges |
+| `demo-tables/s0-insert-row-9x1.xlsx` | a row inserted at a table's totals row |
+| `corpus-poi-WithChart/s0-insert-row-2x1.xlsx` | chart series references moved |
+| `corpus-poi-commentTest/s0-delete-row-1x1.xlsx` | comments and their VML shapes moved |
+| `corpus-poi-WithConditionalFormatting/s0-delete-col-1x1.xlsx` | conditional formatting ranges shrunk |
+| `corpus-poi-WithDrawing/s0-insert-col-0x1.xlsx` | pictures and shapes anchored to moved cells |
+| `corpus-poi-62629_toMerge/s0-sequence.xlsx` | many merges |
+| `corpus-poi-sample.strict/s0-sequence.xlsx` | a Strict Open XML workbook |
+| any `*/s0-cells.xlsx` | values, text with special characters, formulas across sheets |
+
+Record the Excel versions and the result in the release's plan item. A file that needs repair is a P1 bug.
+
 ### XE2. Cell formatting
 
 - **XL-26** In editing mode, a formatting bar shall offer:

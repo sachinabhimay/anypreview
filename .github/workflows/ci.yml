@@ -192,7 +192,8 @@ jobs:
       - run: npm run build -w @anypreview/core
       - name: Build the schema validator
         run: |
-          dotnet restore tests/xlsx-verify/validator --locked-mode
+          dotnet restore tests/xlsx-verify/validator
+          cat tests/xlsx-verify/validator/packages.lock.json
           dotnet build tests/xlsx-verify/validator --no-restore -c Release -o "$RUNNER_TEMP/validator"
       - name: Edit, save and check
         run: node tests/xlsx-verify/run.ts --require-tools --validator "$RUNNER_TEMP/validator/OoxmlValidate.dll" --out test-results/xlsx-verify
