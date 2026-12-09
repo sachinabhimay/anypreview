@@ -148,5 +148,6 @@ fromW3C(annotation.target.selector); // a selector, or a list of alternatives: t
 | `chars` | `TextPositionSelector` (and a `RangeSelector` of two reads back as one range) |
 | `pages` | `FragmentSelector` `page=2`, or a `RangeSelector` from one page to another |
 | `region` | `page=2` refined by a media fragment, `xywh=percent:…` (fractions) or `xywh=pixel:…`; `page=2&viewrect=…` for points and inches |
+| `cells` on sheet 1 | `FragmentSelector` for CSV, RFC 7111 (`conformsTo: CSV_FRAGMENT`): `cell=2,2-4,4`, `row=3-5`, `col=2`. Rows and columns count from 1, the header line included |
 
-Cell ranges, slides, and regions measured from the bottom-left corner have no selector: `toW3C` returns `undefined`, as `fromW3C` does for selectors it can't show (SVG, time fragments).
+Cells on other sheets or by defined name, slides, and regions measured from the bottom-left corner have no selector: `toW3C` returns `undefined`, as `fromW3C` does for selectors it can't show (SVG, time fragments).

@@ -384,12 +384,16 @@ export function parseOdp(bytes: Uint8Array): Presentation {
     const elementsOut: SlideElement[] = [];
     if (master && showMasterObjects) for (const c of elements(master)) {
       const e = elementOf(c, true);
-      if (e) elementsOut.push(e);
+      if (e) elementsOut.push({ ...e, inherited: true });
     }
     for (const c of elements(page)) {
       if (localName(c.name) === 'notes' || localName(c.name) === 'forms') continue;
       const e = elementOf(c, false);
-      if (e) elementsOut.push(e);
+      if (!e) continue;
+      // Ids and names for citations of a shape.
+      const id = attr(c, 'id') ?? attr(c, 'xml:id');
+      const name = attr(c, 'name');
+      elementsOut.push(id !== undefined || name !== undefined ? { ...e, shapeId: id, shapeName: name } : e);
     }
     const notesFrame = elements(element(page, 'notes'), 'frame').find((f) => attr(f, 'class') === 'notes');
     const notes = notesFrame ? elements(element(notesFrame, 'text-box')).map(odfText).join('\n').trim() || undefined : undefined;

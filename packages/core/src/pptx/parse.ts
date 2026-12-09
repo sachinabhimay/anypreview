@@ -93,6 +93,22 @@ function placeholderOf(el: XmlElement): { type: string; idx?: string } | undefin
   return { type: attr(ph, 'type') ?? 'obj', idx: attr(ph, 'idx') };
 }
 
+/** The shape's id and name from its `cNvPr` (for citations of a shape), unless already set. */
+function withShapeIds(produced: SlideElement, el: XmlElement): SlideElement {
+  let src = el;
+  // mc:AlternateContent: the branch that was read.
+  if (localName(el.name) === 'AlternateContent') {
+    const branch = elements(el, 'Choice').find((c) => /\b(p14|a14|p15)\b/.test(attr(c, 'Requires') ?? '')) ?? element(el, 'Fallback');
+    src = elements(branch)[0] ?? el;
+  }
+  const nv = elements(src).find((c) => /^nv(Sp|Pic|GraphicFrame|CxnSp|GrpSp)Pr$/.test(localName(c.name)));
+  const cNvPr = element(nv, 'cNvPr');
+  const id = attr(cNvPr, 'id');
+  const name = attr(cNvPr, 'name');
+  if ((id === undefined || produced.shapeId !== undefined) && (name === undefined || produced.shapeName !== undefined)) return produced;
+  return { ...produced, shapeId: produced.shapeId ?? id, shapeName: produced.shapeName ?? name };
+}
+
 function collectPlaceholders(doc: XmlElement | undefined): Placeholder[] {
   const tree = element(element(doc, 'cSld'), 'spTree');
   const out: Placeholder[] = [];
@@ -276,8 +292,9 @@ class PptxParser {
     const ctx = (part: string, skipPlaceholders: boolean): WalkContext => ({ part, slideNumber: number, layout, master, color, skipPlaceholders, slidePaths });
     const elementsOut: SlideElement[] = [];
     const showMaster = (d: XmlElement) => attr(d, 'showMasterSp') !== '0';
-    if (showMaster(doc) && showMaster(layout.doc)) elementsOut.push(...this.tree(element(element(master.doc, 'cSld'), 'spTree'), ctx(master.path, true)));
-    if (showMaster(doc)) elementsOut.push(...this.tree(element(element(layout.doc, 'cSld'), 'spTree'), ctx(layout.path, true)));
+    const inherited = (list: SlideElement[]) => list.map((e) => ({ ...e, inherited: true }));
+    if (showMaster(doc) && showMaster(layout.doc)) elementsOut.push(...inherited(this.tree(element(element(master.doc, 'cSld'), 'spTree'), ctx(master.path, true))));
+    if (showMaster(doc)) elementsOut.push(...inherited(this.tree(element(element(layout.doc, 'cSld'), 'spTree'), ctx(layout.path, true))));
     elementsOut.push(...this.tree(element(element(doc, 'cSld'), 'spTree'), ctx(path, false)));
 
     const background = this.background(doc, path, color) ?? this.background(layout.doc, layout.path, color) ?? this.background(master.doc, master.path, color);
@@ -366,7 +383,7 @@ class PptxParser {
     const out: SlideElement[] = [];
     for (const el of elements(spTree)) {
       const produced = this.element(el, ctx);
-      if (produced) out.push(produced);
+      if (produced) out.push(withShapeIds(produced, el));
     }
     return out;
   }

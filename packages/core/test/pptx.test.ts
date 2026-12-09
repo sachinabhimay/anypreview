@@ -200,3 +200,30 @@ describe('media and transitions', () => {
     expect(deck.unsupported).toEqual([]);
   });
 });
+
+describe('shape ids and names (for citations of a shape)', () => {
+  const pres = parsePptx(buildSamplePptx());
+  const own = (n: number) => pres.slides[n - 1]!.elements.filter((e) => !e.inherited);
+  it('carries each shape’s cNvPr id and name', () => {
+    expect(own(1).map((e) => [e.shapeId, e.shapeName])).toEqual([
+      ['2', 'Title 1'],
+      ['3', 'Subtitle 2'],
+    ]);
+    // Tables and groups too.
+    expect(own(4).map((e) => [e.type, e.shapeName])).toEqual([
+      ['shape', 'Title 1'],
+      ['table', 'Table'],
+      ['shape', 'Slide Number'],
+    ]);
+    const group = own(5).find((e) => e.type === 'group');
+    expect(group?.shapeName).toBe('Group');
+    expect(group?.type === 'group' && group.children.every((c) => c.shapeId !== undefined)).toBe(true);
+  });
+  it('marks what the master and layout draw as inherited', () => {
+    const slide = pres.slides[1]!;
+    const inherited = slide.elements.filter((e) => e.inherited);
+    expect(inherited.length).toBeGreaterThan(0);
+    // Inherited elements come first, in drawing order.
+    expect(slide.elements.findIndex((e) => !e.inherited)).toBe(inherited.length);
+  });
+});

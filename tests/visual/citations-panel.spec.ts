@@ -51,7 +51,7 @@ test.describe('Citations panel', () => {
     await expect(entries(page).nth(1)).toContainText('Page 1');
     await expect(entries(page).nth(0)).toContainText('Area on page 1');
     await expect(entries(page).nth(3)).toContainText('Page 2');
-    await expect(entries(page).nth(6)).toContainText('B2:D4 on sheet Summary');
+    await expect(entries(page).nth(6)).toContainText('Summary!B2:D4');
   });
 
   test('clicking an entry goes to its citation; the active one stays in sync both ways', async ({ page }) => {

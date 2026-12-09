@@ -105,7 +105,7 @@ export function paintCitationShapes(viewer: string, pages: RegionPages, list: Ci
     if (!r || !SHOWN.has(r.status) || !r.page) return;
     const isActive = r.id === active;
     if (r.region) shapes.push({ id: r.id, page: r.page - 1, points: r.region, kind: 'region', active: isActive });
-    else if (c.target.type === 'pages')
+    else if (c.target.type === 'pages' || c.target.type === 'slide')
       for (let p = r.page; p <= (r.pageEnd ?? r.page) && p <= pages.count; p++) shapes.push({ id: r.id, page: p - 1, points: WHOLE_PAGE, kind: 'page', active: isActive });
   });
   paintRegions(viewer, pages, shapes, rotation);

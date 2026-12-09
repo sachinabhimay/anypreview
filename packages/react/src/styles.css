@@ -1897,13 +1897,16 @@ img.dp-xl__drawing {
     color: HighlightText;
   }
 
-  .dp-citation-box {
+  /* Cited cells (C3) are drawn with box shadows, which forced colors drop: outlined instead. */
+  .dp-citation-box,
+  .dp-citation-cell {
     background-color: transparent;
     outline: 2px solid Mark;
     forced-color-adjust: none;
   }
 
-  .dp-citation-box--active {
+  .dp-citation-box--active,
+  .dp-citation-cell--active {
     outline: 3px solid Highlight;
   }
 }

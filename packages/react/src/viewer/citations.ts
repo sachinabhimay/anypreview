@@ -10,6 +10,7 @@ import { clearCitations, isOverlayNode, paintCitations, rangesHit, supportsHighl
 import type { Citation, CitationResult, CitationText } from '../citations/types';
 import type { RendererInfo } from '../types';
 import type { RegionPages } from '../citations/region';
+import type { CitationCells, CitationSlides } from '../citations/hosts';
 import { citationName, citationSpeech, documentOrder, SHOWN } from '../citations/order';
 import type { Messages, PageKind } from '../messages';
 
@@ -81,9 +82,13 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   // Bumped when the drawn document changes (pages drawn, re-layout): resolve or paint again.
   const [version, bump] = useReducer((n: number) => n + 1, 0);
   const pendingReveal = useRef<string>(undefined);
-  const resolved = useRef<{ list: Citation[]; text: string | undefined; regions?: RegionPages }>(undefined);
-  const inflight = useRef<{ list: Citation[]; text: string | undefined; regions?: RegionPages; ac: AbortController }>(undefined);
+  type Run = { list: Citation[]; text: string | undefined; regions?: RegionPages; cells?: CitationCells; slides?: CitationSlides };
+  const resolved = useRef<Run>(undefined);
+  const inflight = useRef<Run & { ac: AbortController }>(undefined);
   const regions = info.regionPages;
+  // Sheets and slides that cell and slide citations (C3) point at.
+  const cells = info.citationCells;
+  const slides = info.citationSlides;
   // The region layer is loaded the first time there is a region or a cited page to draw.
   type Overlay = typeof import('../citations/overlay');
   const [overlay, setOverlay] = useState<Overlay>();
@@ -107,8 +112,9 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     const body = bodyRef.current;
     if (!body) return undefined;
     const t = domText(body);
-    return t.text ? t : undefined;
-  }, [ready, hasText, ownText, info.citationText, info.searchIndex, pageCount, bodyRef]);
+    // A sheet or deck with no text at all (an empty file) is drawn: its cells and slides can still resolve.
+    return t.text ? t : info.citationCells || info.citationSlides ? null : undefined;
+  }, [ready, hasText, ownText, info.citationText, info.searchIndex, info.citationCells, info.citationSlides, pageCount, bodyRef]);
 
   // A new document: nothing resolved yet.
   useEffect(() => {
@@ -157,20 +163,20 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     const src = source();
     if (src === undefined) return; // not ready: pending
     const text = src?.text;
-    const same = (r?: { list: Citation[]; text: string | undefined; regions?: RegionPages }) => r && r.list === list && r.text === text && r.regions === regions;
+    const same = (r?: Run) => r && r.list === list && r.text === text && r.regions === regions && r.cells === cells && r.slides === slides;
     if (same(resolved.current) || same(inflight.current)) return;
     inflight.current?.ac.abort();
     const ac = new AbortController();
-    const run = { list, text, regions, ac };
+    const run = { list, text, regions, cells, slides, ac };
     inflight.current = run;
     if (resolved.current?.list !== list) setResults({ list, map: new Map() });
     void import('../citations/matcher')
-      .then(({ resolveCitations }) => resolveCitations(list, src ? { text: src.text, spans: src.spans } : undefined, { pageCount, regions, signal: ac.signal }))
+      .then(({ resolveCitations }) => resolveCitations(list, src ? { text: src.text, spans: src.spans } : undefined, { pageCount, regions, cells, slides, signal: ac.signal }))
       .then(
         (res) => {
           if (ac.signal.aborted || inflight.current !== run) return;
           inflight.current = undefined;
-          resolved.current = { list, text, regions };
+          resolved.current = { list, text, regions, cells, slides };
           setResults({ list, map: new Map(res.map((r) => [r.id, r])) });
           // The active citation stays if it is still in the list (CIT-2).
           setActive((a) => (a && res.some((r) => r.id === a) ? a : undefined));
@@ -180,7 +186,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
           if ((e as Error)?.name !== 'AbortError') console.error(e);
         },
       );
-  }, [list, version, source, pageCount, regions, callbacks]);
+  }, [list, version, source, pageCount, regions, cells, slides, callbacks]);
 
   useEffect(
     () => () => {
@@ -222,7 +228,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       return;
     }
     if (!overlay) {
-      if (resultList.some((r) => r.region) || list.some((c) => c.target.type === 'pages'))
+      if (resultList.some((r) => r.region) || list.some((c) => c.target.type === 'pages' || c.target.type === 'slide'))
         import('../citations/overlay').then(setOverlay, (e: unknown) => console.error(e));
       return;
     }
@@ -230,6 +236,12 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     const body = bodyRef.current;
     if (pendingReveal.current && pendingReveal.current === active && body && overlay.revealRegion(id, active, body)) pendingReveal.current = undefined;
   }, [id, bodyRef, regions, resultList, results, list, active, version, rotation, overlay]);
+
+  // Cited cells (C3): the renderer draws them, including cells that mount later (windowing).
+  useEffect(() => cells?.paint(results.list === list ? resultList : [], active), [cells, resultList, results, list, active]);
+  useEffect(() => () => cells?.paint([], undefined), [cells]);
+  const cellsRef = useRef(cells);
+  cellsRef.current = cells;
 
   const listRef = useRef(list);
   listRef.current = list;
@@ -263,7 +275,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       const range = painted.current.get(cid)?.[0];
       if (range) return range.getBoundingClientRect();
       const shape = overlay?.regionShapes(id, cid)[0];
-      return shape ? overlay!.shapeRect(shape) : undefined;
+      return shape ? overlay!.shapeRect(shape) : cellsRef.current?.rect(cid);
     };
     marks.drawMarks(
       body,
@@ -299,6 +311,12 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       if (!SHOWN.has(r.status)) return;
       const body = bodyRef.current;
       const src = source();
+      if (r.cells && cellsRef.current) {
+        // Cells: the renderer shows the sheet and scrolls them into view.
+        pendingReveal.current = undefined;
+        cellsRef.current.show(r);
+        return;
+      }
       if (r.region && r.page) {
         // A region: scroll it into view, or bring its page into view and reveal it once drawn.
         if (body && overlayRef.current?.revealRegion(id, cid, body)) {
@@ -383,10 +401,14 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     (x: number, y: number) => {
       const handler = callbacks.current.onCitationClick;
       if (!handler) return false;
-      const ids = [activeRef.current, ...painted.current.keys(), ...resultsRef.current.filter((r) => r.region).map((r) => r.id)].filter((k): k is string => !!k);
+      const ids = [activeRef.current, ...painted.current.keys(), ...resultsRef.current.filter((r) => r.region || r.cells).map((r) => r.id)].filter((k): k is string => !!k);
+      const inCells = (cid: string) => {
+        const box = cellsRef.current?.rect(cid);
+        return !!box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+      };
       for (const cid of ids) {
         const ranges = painted.current.get(cid);
-        if (!(ranges && rangesHit(ranges, x, y)) && !overlayRef.current?.regionHit(id, cid, x, y)) continue;
+        if (!(ranges && rangesHit(ranges, x, y)) && !overlayRef.current?.regionHit(id, cid, x, y) && !inCells(cid)) continue;
         const citation = list.find((c) => c.id === cid);
         const result = resultsRef.current.find((r) => r.id === cid);
         if (citation && result) {

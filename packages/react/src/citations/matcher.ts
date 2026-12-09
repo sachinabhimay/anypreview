@@ -6,6 +6,7 @@
  */
 import { normalize, normalizeLong, type Normalized } from './normalize';
 import type { RegionPages } from './region';
+import type { CitationCells, CitationSlides } from './hosts';
 import { MAX_CITATIONS, MAX_QUOTE, type Citation, type CitationResult, type QuoteTarget } from './types';
 
 export interface MatchText {
@@ -21,6 +22,10 @@ export interface ResolveOptions {
   sliceMs?: number;
   /** The pages region citations can be drawn on (renderers with pages). */
   regions?: RegionPages;
+  /** The sheets cell citations can be drawn on (spreadsheets, CSV). */
+  cells?: CitationCells;
+  /** The slides and shapes slide citations can be drawn on (decks). */
+  slides?: CitationSlides;
 }
 
 export class AbortError extends Error {
@@ -325,8 +330,18 @@ export async function resolveCitations(list: Citation[], t: MatchText | undefine
         out.push(await resolveRegion(c.id, target, options.regions));
         break;
       }
+      case 'cells': {
+        // Their own chunks: documents without cell or slide citations never load them.
+        const { resolveCells } = await import('./cells');
+        out.push(await resolveCells(c.id, target, options.cells));
+        break;
+      }
+      case 'slide': {
+        const { resolveSlide } = await import('./slides');
+        out.push(resolveSlide(c.id, target, options.slides));
+        break;
+      }
       default:
-        // Cells and slides (C3) come later.
         out.push({ id: c.id, status: 'unsupported', reason: 'target' });
     }
     await slicer.tick();

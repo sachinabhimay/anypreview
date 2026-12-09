@@ -114,7 +114,8 @@ Every string is plain text from the citation or the viewer's messages: render it
 | `{ type: 'pages', from, to? }` | Whole pages, slides or sheets (1-based). Each cited page of a PDF, Word document, slide deck or TIFF is outlined; `goTo` shows the first. |
 | `{ type: 'region', page, box?, polygon?, units, origin? }` | A box `[x, y, width, height]` or a polygon `[x1, y1, x2, y2, …]` on a page, slide or picture. See [Regions](#regions). |
 
-Cell-range and slide targets are planned; until then they resolve as `unsupported`.
+| `{ type: 'cells', sheet, range }` | Cells on a sheet of an Excel, ODS, CSV or TSV file. See [Cells and slides](#cells-and-slides). |
+| `{ type: 'slide', slide, shape? }` | A slide, or one shape on it. See [Cells and slides](#cells-and-slides). |
 
 ## Regions
 
@@ -151,6 +152,49 @@ The box is drawn in a layer on its page, so it follows zoom, scrolling and the v
 | A format without pages (text, Markdown, spreadsheets) | `unsupported` |
 
 The result's `region` is the shape as drawn, clipped to the page, in fractions of the page as shown.
+
+## Cells and slides
+
+Spreadsheet answers cite cells; deck answers cite slides and the shapes on them.
+
+```ts
+// A range on a named sheet: the Summary tab opens and B2:D4 is marked.
+{ type: 'cells', sheet: 'Summary', range: 'B2:D4' }
+// Whole columns and rows, several areas, a sheet in the reference itself.
+{ type: 'cells', sheet: 1, range: 'C:C' }
+{ type: 'cells', sheet: 1, range: '3:5' }
+{ type: 'cells', sheet: 'Data', range: "A1,C3:D4" }
+{ type: 'cells', sheet: 1, range: "'Q1 data'!B2:B9" }
+// A defined name: workbook-wide, or scoped to the cited sheet (which wins).
+{ type: 'cells', sheet: 'Summary', range: 'Totals' }
+// A slide, and a shape on it by name, by id, or by place.
+{ type: 'slide', slide: 3 }
+{ type: 'slide', slide: 3, shape: 'Title 1' }
+{ type: 'slide', slide: 3, shape: '4' }
+{ type: 'slide', slide: 3, shape: 0 }
+```
+
+**Cells.** `sheet` is the sheet's name (case-insensitive, as Excel compares them) or its 1-based place among the sheet tabs shown; hidden sheets are not counted and can't be cited. A sheet named in the range (`'Q1 data'!B2`) wins over `sheet`. `range` is what Excel's name box takes: `B2`, `A1:C5`, `C:E`, `3:5`, `$A$1`, several areas separated by commas, or a defined name.
+
+- A range is clipped to the sheet's used range, so `C:C` marks the column's cells that hold data, not a million rows.
+- A range that touches a merged cell takes in the whole merged area, as Excel's selection does.
+- `goTo` opens the sheet and scrolls the range into view, also in large sheets where rows and columns far from the view are not drawn yet. Marked cells that are not drawn get their highlight when they scroll in.
+- The cells are tinted and the range is outlined on its outer edges; clicking a marked cell calls `onCitationClick`. In forced-colors mode each cell is outlined instead.
+- The result's `cells` lists the cells shown, widened and clipped, as `{ r1, c1, r2, c2 }` (0-based, inclusive). `page` is the sheet's place among the tabs.
+- A CSV or TSV file is one sheet: any `sheet` name, or `1`. Rows count the file's lines, as a spreadsheet app numbers them: with the header row on, row 1 is the header.
+
+**Slides.** `slide` is 1-based. Without `shape` the whole slide is outlined. A string `shape` is the shape's name (`"Title 1"`, case-insensitive) or its id in the file (`"4"`); a number is its 0-based place among the slide's own shapes, in drawing order. Shapes from the slide's master and layout (logos, footers) are not counted, and a group counts as one, though its members can be cited by name or id. The shape's box is drawn in the slide's region layer, turned with the shape. While the slideshow is on, `goTo` shows the cited slide in it, with the shape outlined.
+
+| Case | Result |
+| --- | --- |
+| A sheet or defined name that does not exist, or a hidden sheet | `not-found`, `reason: 'no-match'` |
+| A sheet number or slide number out of range | `not-found`, `reason: 'out-of-range'` |
+| Cells entirely outside the sheet's used range, an empty sheet, an empty file | `not-found`, `reason: 'out-of-range'` |
+| A range that is not a reference (`A1:`, `XFE1`), a name that is not a range (a constant) | `not-found`, `reason: 'invalid'` |
+| A shape that does not exist | `not-found`: `no-match` by name or id, `out-of-range` by place |
+| A format without sheets or slides | `unsupported` |
+
+In the Citations panel these targets read as `Summary!B2:D4` and `Slide 3, Title 1`. For W3C annotations, cells of the first sheet map to the CSV fragment standard, RFC 7111 (`cell=2,2-4,4`); see [Provider adapters](/docs/guides/citation-adapters). Other cell targets and slides have no standard selector.
 
 ## Matching quotes
 
@@ -195,4 +239,4 @@ Regions and cited pages are SVG shapes in a layer on each page. Style them with:
 
 ## Formats
 
-Quotes and character offsets work in PDF, Word, ODT, RTF, Markdown, text and code today; regions in PDF, Word and PowerPoint pages, pictures and TIFF. Other formats with text resolve quotes too; their checks and the cell and slide targets are on the [roadmap](https://github.com/sachinabhimay/anypreview/blob/main/docs/specs/citations.spec.md).
+Quotes and character offsets work in PDF, Word, ODT, RTF, Markdown, text and code today; regions in PDF, Word and PowerPoint pages, pictures and TIFF; cells in Excel, ODS, CSV and TSV; slides and shapes in PowerPoint and ODP. Other formats with text resolve quotes too; their checks are on the [roadmap](https://github.com/sachinabhimay/anypreview/blob/main/docs/specs/citations.spec.md).

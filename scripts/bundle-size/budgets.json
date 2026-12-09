@@ -2,8 +2,8 @@
   "$comment": "Bundle-size budgets in bytes, per format (see scripts/bundle-size/check.mjs). Regenerate with: npm run size:update",
   "units": {
     "base": {
-      "gzip": 128000,
-      "brotli": 111100
+      "gzip": 128400,
+      "brotli": 111600
     },
     "citationspanel": {
       "gzip": 1900,
@@ -14,8 +14,8 @@
       "brotli": 110600
     },
     "csv": {
-      "gzip": 5700,
-      "brotli": 5200
+      "gzip": 6700,
+      "brotli": 6100
     },
     "csv+CsvEditor": {
       "gzip": 3800,
@@ -57,9 +57,17 @@
       "gzip": 3600,
       "brotli": 3300
     },
+    "matcher+cells": {
+      "gzip": 2100,
+      "brotli": 1900
+    },
     "matcher+region": {
       "gzip": 1700,
       "brotli": 1600
+    },
+    "matcher+slides": {
+      "gzip": 2000,
+      "brotli": 1800
     },
     "media": {
       "gzip": 1300,
@@ -75,7 +83,7 @@
     },
     "parse.worker": {
       "gzip": 100800,
-      "brotli": 85800
+      "brotli": 86000
     },
     "pdf": {
       "gzip": 531100,
@@ -98,8 +106,8 @@
       "brotli": 900
     },
     "xlsx": {
-      "gzip": 40300,
-      "brotli": 36300
+      "gzip": 40500,
+      "brotli": 36500
     },
     "xlsx-structure.js": {
       "gzip": 8400,
