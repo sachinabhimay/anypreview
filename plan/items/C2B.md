@@ -1,7 +1,7 @@
 ---
 id: C2B
 title: "Region citations: picture DPI for in/pt, and pages under the PDF page minimum size"
-status: in-progress
+status: done
 priority: P1
 rank: 8
 size: S
@@ -9,7 +9,8 @@ area: citations
 depends: [C2]
 spec: docs/specs/citations.spec.md
 owner: citations-small
-branch: claude/citations-small
+branch: claude/citations-small-816336
+pr: 54
 created: 2026-12-08
 updated: 2026-12-09
 ---
@@ -19,3 +20,5 @@ Known limits of C2. (1) On pictures, 'in' and 'pt' units use 96 px per inch; a p
 ## Log
 
 - 2026-12-09: claimed by citations-small
+- 2026-12-09: in review (#54)
+- 2026-12-09: done (#54)

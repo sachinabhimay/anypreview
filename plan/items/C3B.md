@@ -1,13 +1,14 @@
 ---
 id: C3B
 title: "Cell and slide citations: group rotation for member shapes, goTo a hidden slide while presenting"
-status: in-progress
+status: done
 priority: P2
 size: S
 area: citations
 depends: [C3]
 owner: citations-small
 branch: claude/citations-small-816336
+pr: 54
 created: 2026-12-09
 updated: 2026-12-09
 ---
@@ -18,3 +19,5 @@ Known limits left by C3. (1) A defined name whose ranges span several sheets res
 
 - 2026-12-09: claimed by citations-small
 - 2026-12-09: Narrowed to group rotation and flips for member shapes, and goTo a hidden slide while presenting. Names over several sheets split to C3D (needs per-sheet cell results, M); graphic-frame children split to C3E (needs a SmartArt fixture and stable ids).
+- 2026-12-09: in review (#54)
+- 2026-12-09: done (#54)

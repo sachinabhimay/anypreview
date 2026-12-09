@@ -1,14 +1,15 @@
 ---
 id: C0C
 title: Searchable chart text (titles, axis labels, data labels)
-status: in-progress
+status: done
 priority: P1
 rank: 13
 size: S
 area: citations
 spec: docs/specs/citations.spec.md
 owner: citations-small
-branch: claude/citations-small
+branch: claude/citations-small-816336
+pr: 54
 created: 2026-12-07
 updated: 2026-12-09
 ---
@@ -18,3 +19,5 @@ C0 marks chart SVGs (ChartView) data-search-skip: their labels are separate <tex
 ## Log
 
 - 2026-12-09: claimed by citations-small
+- 2026-12-09: in review (#54)
+- 2026-12-09: done (#54)
