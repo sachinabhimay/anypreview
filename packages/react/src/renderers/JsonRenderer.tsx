@@ -6,6 +6,8 @@ import { useI18n } from '../messages';
 import { useParsed } from '../parse';
 import { useBlockHeights, useNearBlocks } from '../virtual';
 import { ARRAY, keyText, OBJECT, openTo, rowText, summarizer, visibleRows } from './jsonRows';
+import { jsonCitationText, jsonLines, nodesToOpen, type LineElement } from './jsonCitations';
+import { domText } from '../citations/text';
 
 /** Rows per block; trees with more rows than VIRTUAL_MIN_ROWS mount only the blocks near the view. */
 const BLOCK_ROWS = 200;
@@ -33,17 +35,31 @@ export default function JsonRenderer({ data, detection, options, onInfo }: Rende
     );
   }
   if (result.status === 'error') {
-    return (
-      <div className="dp-json">
-        <div className="dp-message dp-message--error dp-message--inline" role="alert">
-          <strong>{m.invalidJson}</strong>
-          <span>{result.error.message}</span>
-        </div>
-        <pre className="dp-markdown-source">{decodeText(data, detection.encoding).text}</pre>
-      </div>
-    );
+    return <InvalidJson message={result.error.message} text={decodeText(data, detection.encoding).text} onInfo={onInfo} />;
   }
   return <JsonView tree={result.model} view={view} setView={setView} onInfo={onInfo} />;
+}
+
+/** Not JSON: the text as it is. Citations match it as drawn (the viewer waits for JSON's own citation text). */
+function InvalidJson({ message, text, onInfo }: { message: string; text: string; onInfo: RendererProps['onInfo'] }) {
+  const { m } = useI18n();
+  const ref = useRef<HTMLPreElement>(null);
+  useEffect(() => {
+    if (!ref.current) return;
+    onInfo?.({ citationText: domText(ref.current) });
+    return () => onInfo?.({ citationText: undefined });
+  }, [text, onInfo]);
+  return (
+    <div className="dp-json">
+      <div className="dp-message dp-message--error dp-message--inline" role="alert">
+        <strong>{m.invalidJson}</strong>
+        <span>{message}</span>
+      </div>
+      <pre ref={ref} className="dp-markdown-source">
+        {text}
+      </pre>
+    </div>
+  );
 }
 
 function JsonView({ tree, view, setView, onInfo }: { tree: JsonTree; view: 'tree' | 'raw'; setView: (v: 'tree' | 'raw') => void; onInfo: RendererProps['onInfo'] }) {
@@ -92,6 +108,64 @@ function JsonView({ tree, view, setView, onInfo }: { tree: JsonTree; view: 'tree
     return () => onInfo?.({ searchIndex: undefined });
   }, [view, virtual, blockCount, rows, tree, open, summary, onInfo]);
 
+  // Citations (C6): the tree fully expanded, whatever is open; going to one opens the nodes around it.
+  const lines = useMemo(() => jsonLines(tree), [tree]);
+  const raw = useMemo(() => (view === 'raw' ? rawLines(tree) : undefined), [view, tree]);
+  const rawBox = useRef<HTMLDivElement>(null);
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  const openRef = useRef(open);
+  openRef.current = open;
+  /** The expanded line to scroll to once the nodes around it are open. */
+  const showing = useRef<number>(undefined);
+  const scrollToLine = useCallback(
+    (l: number) => {
+      const body = bodyRef.current;
+      const k = rowsRef.current.indexOf(lines.rows[l]!);
+      if (!body || k < 0) return false;
+      const target = virtual ? body.querySelector(`[data-block="${Math.floor(k / BLOCK_ROWS)}"]`) : body.querySelector(`[data-row="${lines.rows[l]}"]`);
+      target?.scrollIntoView({ block: virtual ? 'start' : 'center' });
+      return !!target;
+    },
+    [lines, virtual],
+  );
+  useEffect(() => {
+    if (showing.current !== undefined && scrollToLine(showing.current)) showing.current = undefined;
+  }, [rows, scrollToLine]);
+  useEffect(() => {
+    const treeLine: LineElement = (l) => {
+      const el = bodyRef.current?.querySelector(`[data-row="${lines.rows[l]}"]`);
+      return el ? { el, before: 0 } : undefined;
+    };
+    const rawLine: LineElement = (l) => {
+      const pre = rawBox.current?.querySelector('pre');
+      if (!pre || !raw) return undefined;
+      const blocks = pre.querySelector('[data-block]');
+      const first = blocks ? Math.floor(l / RAW_BLOCK) * RAW_BLOCK : 0;
+      const el = blocks ? pre.querySelector(`[data-block="${first / RAW_BLOCK}"]:not([aria-hidden])`) : pre;
+      return el ? { el, before: raw.starts[l]! - raw.starts[first]! + raw.indent[l]! } : undefined;
+    };
+    const show = (l: number) => {
+      if (view === 'raw') {
+        rawBox.current?.querySelector(`[data-block="${Math.floor(l / RAW_BLOCK)}"]`)?.scrollIntoView({ block: 'start' });
+        return;
+      }
+      const closed = nodesToOpen(tree, lines, l).filter((i) => !openRef.current[i]);
+      if (!closed.length) {
+        scrollToLine(l);
+        return;
+      }
+      showing.current = l;
+      setOpen((cur) => {
+        const next = cur.slice();
+        for (const i of closed) next[i] = 1;
+        return next;
+      });
+    };
+    onInfo?.({ citationText: jsonCitationText(tree, lines, view === 'raw' ? rawLine : treeLine, show) });
+    return () => onInfo?.({ citationText: undefined });
+  }, [view, tree, lines, raw, scrollToLine, onInfo]);
+
   const row = (r: number) => <JsonRow key={r} tree={tree} row={r} open={open} onToggle={toggle} />;
 
   return (
@@ -130,7 +204,9 @@ function JsonView({ tree, view, setView, onInfo }: { tree: JsonTree; view: 'tree
             : Array.from(rows, row)}
         </div>
       ) : (
-        <RawView tree={tree} onInfo={onInfo} />
+        <div ref={rawBox} role="none">
+          <RawView text={raw!.text} onInfo={onInfo} />
+        </div>
       )}
     </div>
   );
@@ -146,7 +222,7 @@ function JsonRow({ tree, row, open, onToggle }: { tree: JsonTree; row: number; o
   const [o, c] = kind === ARRAY ? ['[', ']'] : ['{', '}'];
   if (row < 0) {
     return (
-      <div className="dp-json__line" style={style} role="none">
+      <div className="dp-json__line" style={style} role="none" data-row={row}>
         {c}
         {comma}
       </div>
@@ -155,7 +231,7 @@ function JsonRow({ tree, row, open, onToggle }: { tree: JsonTree; row: number; o
   const label = jsonKey(tree, i) !== undefined && <span className="dp-json__key">{keyText(tree, i)}</span>;
   if (kind !== ARRAY && kind !== OBJECT) {
     return (
-      <div className="dp-json__line" style={style} role="treeitem" aria-level={depth + 1}>
+      <div className="dp-json__line" style={style} role="treeitem" aria-level={depth + 1} data-row={row}>
         {label}
         <span className={CLASS[kind]}>{jsonText(tree, i)}</span>
         {comma}
@@ -164,7 +240,7 @@ function JsonRow({ tree, row, open, onToggle }: { tree: JsonTree; row: number; o
   }
   if (!tree.size[i]) {
     return (
-      <div className="dp-json__line" style={style} role="treeitem" aria-level={depth + 1}>
+      <div className="dp-json__line" style={style} role="treeitem" aria-level={depth + 1} data-row={row}>
         {label}
         {o}
         {c}
@@ -174,7 +250,7 @@ function JsonRow({ tree, row, open, onToggle }: { tree: JsonTree; row: number; o
   }
   const isOpen = !!open[i];
   return (
-    <div className="dp-json__line" style={style} role="treeitem" aria-level={depth + 1} aria-expanded={isOpen}>
+    <div className="dp-json__line" style={style} role="treeitem" aria-level={depth + 1} aria-expanded={isOpen} data-row={row}>
       <button type="button" className="dp-json__toggle" data-search-skip onClick={() => onToggle(i)} aria-label={isOpen ? m.collapse : m.expand}>
         {isOpen ? '▾' : '▸'}
       </button>
@@ -193,9 +269,26 @@ function JsonRow({ tree, row, open, onToggle }: { tree: JsonTree; row: number; o
   );
 }
 
+/** The raw view's text (indented by 2), where each line starts, and each line's indentation. */
+function rawLines(tree: JsonTree) {
+  const text = jsonTreeToText(tree);
+  const starts: number[] = [];
+  const indent: number[] = [];
+  let at = 0;
+  while (at <= text.length) {
+    starts.push(at);
+    let n = at;
+    while (text[n] === ' ') n++;
+    indent.push(n - at);
+    const nl = text.indexOf('\n', at);
+    if (nl < 0) break;
+    at = nl + 1;
+  }
+  return { text, starts: Uint32Array.from(starts), indent: Uint32Array.from(indent) };
+}
+
 /** The document pretty-printed; long ones are windowed by blocks of lines. */
-function RawView({ tree, onInfo }: { tree: JsonTree; onInfo: RendererProps['onInfo'] }) {
-  const text = useMemo(() => jsonTreeToText(tree), [tree]);
+function RawView({ text, onInfo }: { text: string; onInfo: RendererProps['onInfo'] }) {
   const lines = useMemo(() => text.split('\n'), [text]);
   const virtual = lines.length > RAW_VIRTUAL_MIN;
   const blockCount = virtual ? Math.ceil(lines.length / RAW_BLOCK) : 0;

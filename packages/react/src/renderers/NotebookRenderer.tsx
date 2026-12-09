@@ -60,11 +60,18 @@ function Output({ output }: { output: NotebookOutput }) {
   }
 }
 
-function Cell({ cell, highlight }: { cell: NotebookCell; highlight: Highlight }) {
+function Cell({ cell, n, highlight }: { cell: NotebookCell; n: number; highlight: Highlight }) {
+  // Citations say which cell they are in, and whether in its output (C6).
+  const part = `cell:${n}`;
   if (cell.type === 'markdown') {
-    return <div className="dp-nb__cell dp-nb__cell--md dp-markdown" dangerouslySetInnerHTML={{ __html: purifier.sanitize(md.render(withAttachments(cell.source, cell.attachments))) }} />;
+    return <div className="dp-nb__cell dp-nb__cell--md dp-markdown" data-citation-part={part} dangerouslySetInnerHTML={{ __html: purifier.sanitize(md.render(withAttachments(cell.source, cell.attachments))) }} />;
   }
-  if (cell.type === 'raw') return <pre className="dp-nb__cell dp-nb__raw">{cell.source}</pre>;
+  if (cell.type === 'raw')
+    return (
+      <pre className="dp-nb__cell dp-nb__raw" data-citation-part={part}>
+        {cell.source}
+      </pre>
+    );
   const html = cell.source ? highlight(cell.source) : undefined;
   const prompt = (label: string) => (
     <div className="dp-nb__prompt" aria-hidden data-search-skip>
@@ -72,13 +79,13 @@ function Cell({ cell, highlight }: { cell: NotebookCell; highlight: Highlight })
     </div>
   );
   return (
-    <div className="dp-nb__cell dp-nb__cell--code">
+    <div className="dp-nb__cell dp-nb__cell--code" data-citation-part={part}>
       <div className="dp-nb__row">
         {prompt('In ')}
         {html ? <div className="dp-nb__input" dangerouslySetInnerHTML={{ __html: html }} /> : <pre className="dp-nb__input">{cell.source}</pre>}
       </div>
       {cell.outputs.map((o, i) => (
-        <div key={i} className="dp-nb__row dp-nb__row--out">
+        <div key={i} className="dp-nb__row dp-nb__row--out" data-citation-part={`output:${n}`}>
           {o.type === 'data' && o.executionCount !== undefined ? prompt('Out') : <div className="dp-nb__prompt" aria-hidden />}
           <div className="dp-nb__output">
             <Output output={o} />
@@ -132,7 +139,7 @@ export default function NotebookRenderer({ data, detection, onInfo }: RendererPr
     );
   }
   const { nb } = parsed;
-  const cells: ReactNode[] = nb.cells.map((c, i) => <Cell key={i} cell={c} highlight={highlight.fn} />);
+  const cells: ReactNode[] = nb.cells.map((c, i) => <Cell key={i} cell={c} n={i + 1} highlight={highlight.fn} />);
   return (
     <div ref={rootRef} className="dp-nb">
       <div className="dp-subbar">

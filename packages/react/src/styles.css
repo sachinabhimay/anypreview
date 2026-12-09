@@ -2386,6 +2386,14 @@ img.dp-xl__drawing {
   font-variant-numeric: tabular-nums;
 }
 
+.dp-cite__where {
+  /* A JSON path or file name can be long: kept to one line. */
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .dp-cite__text {
   display: -webkit-box;
   overflow: hidden;

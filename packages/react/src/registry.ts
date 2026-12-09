@@ -17,7 +17,9 @@ export const defaultRenderers: RendererDefinition[] = [
   { id: 'image', kinds: ['image', 'svg'], load: () => import('./renderers/ImageRenderer'), zoom: 'native', rotate: true, fit: true, search: false },
   { id: 'code', kinds: ['code', 'text', 'xml'], load: () => import('./renderers/CodeRenderer'), zoom: 'css' },
   { id: 'markdown', kinds: ['markdown'], load: () => import('./renderers/MarkdownRenderer'), zoom: 'css' },
-  { id: 'html', kinds: ['html'], load: () => import('./renderers/HtmlRenderer'), zoom: 'native', search: false },
+  // Pages without scripts are drawn in a same-origin frame that search reads; with scripts the
+  // frame's origin is opaque and search and text citations are off (C6).
+  { id: 'html', kinds: ['html'], load: () => import('./renderers/HtmlRenderer'), zoom: 'native', search: (o) => !o.html?.allowScripts },
   { id: 'csv', kinds: ['csv', 'tsv'], load: withParsers(() => import('./renderers/CsvRenderer'), ['csv']), zoom: 'css' },
   { id: 'json', kinds: ['json'], load: withParsers(() => import('./renderers/JsonRenderer'), ['json']), zoom: 'css' },
   {

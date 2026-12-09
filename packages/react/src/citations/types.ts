@@ -97,7 +97,19 @@ export interface CitationSheetCells {
   cells: CitationCellRange[];
 }
 
-export type CitationTarget = QuoteTarget | CharsTarget | PagesTarget | RegionTarget | CellsTarget | SlideTarget;
+/**
+ * Somewhere in an email's attachment (C6): the email opens it in its nested viewer, which resolves
+ * and shows `target` as it would in a document of its own.
+ */
+export interface AttachmentTarget {
+  type: 'attachment';
+  /** The attachment's file name (case-insensitive), or its 0-based place among the attachments listed. */
+  attachment: string | number;
+  /** Where in the attachment: any target its format supports. */
+  target: Exclude<CitationTarget, AttachmentTarget>;
+}
+
+export type CitationTarget = QuoteTarget | CharsTarget | PagesTarget | RegionTarget | CellsTarget | SlideTarget | AttachmentTarget;
 
 export interface Citation {
   id: string;
@@ -151,9 +163,30 @@ export interface CitationResult {
   top?: number;
   /** `chars` with a quote: whether the offsets (`'chars'`) or a match of the quote (`'quote'`) placed it. */
   via?: 'chars' | 'quote';
+  /**
+   * Where it is, in the terms of a format without pages (C6): lines of code, text and XML; a JSON
+   * path; a notebook cell; the subject or body of an email, or one of its attachments.
+   */
+  location?: CitationLocation;
   /** Why it is `not-found` or `unsupported`. */
   reason?: 'limit' | 'out-of-range' | 'no-match' | 'no-text' | 'target' | 'invalid';
 }
+
+/**
+ * Where a citation is, for formats whose places are not pages (C6). The Citations panel shows it in
+ * words ("Lines 12–14", "Cell 3, output", "$.orders[0].note").
+ */
+export type CitationLocation =
+  /** Lines of code, text or XML (1-based, inclusive); in XML, the element path where it starts (`/rss/channel/item[2]/title`). */
+  | { kind: 'lines'; from: number; to: number; path?: string }
+  /** A JSON value, as a path from the root (`$.orders[0].note`). */
+  | { kind: 'path'; path: string }
+  /** A notebook cell (1-based): its source, or its output. */
+  | { kind: 'cell'; cell: number; output?: boolean }
+  /** The subject or body of an email. */
+  | { kind: 'email'; part: 'subject' | 'body' }
+  /** An email attachment, and where the citation is inside it. */
+  | { kind: 'attachment'; name: string; page?: number; location?: CitationLocation };
 
 /** At most this many citations a document; later ones resolve as `not-found` with reason `limit`. */
 export const MAX_CITATIONS = 1000;
@@ -173,6 +206,10 @@ export interface CitationText {
   ranges: (start: number, end: number) => Range[];
   /** Bring the text at `offset` into view so it gets drawn. */
   reveal: (offset: number) => void;
+  /** Where [start, end) is, for formats without pages (C6). */
+  locate?: (start: number, end: number) => CitationLocation | undefined;
+  /** The `data-citation-part` the text at `offset` is drawn in (notebook cells), read into a location by `locate`'s absence. */
+  partAt?: (offset: number) => string | undefined;
   /**
    * How far down page `page` (0-based) the text at `offset` starts, from 0 (top) to 1 (bottom) of
    * the page as laid out, from the layout without drawing the page (C5C). Undefined when not known.

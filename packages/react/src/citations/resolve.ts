@@ -5,8 +5,9 @@
  * worker cannot start (a Content-Security-Policy, server rendering) or with `workers: false`.
  * The viewer's one entry into citation matching: loaded only by viewers with citations.
  */
+import { partLocation } from './part';
 import { resolveCitations as resolveHere, type MatchText, type ResolveOptions } from './matcher';
-import { MAX_CITATIONS, type Citation, type CitationResult, type CitationText } from './types';
+import { MAX_CITATIONS, type Citation, type CitationLocation, type CitationResult, type CitationText } from './types';
 import type { SearchIndex } from '../types';
 
 /** Texts at least this long (UTF-16 code units, about 1 MB) are matched in the worker. */
@@ -71,6 +72,7 @@ async function hosted(c: Citation, o: ResolveOptions): Promise<CitationResult> {
   const t = c.target;
   if (t?.type === 'cells') return (await import('./cells')).resolveCells(c.id, t, o.cells);
   if (t?.type === 'slide') return (await import('./slides')).resolveSlide(c.id, t, o.slides);
+  if (t?.type === 'attachment') return (await import('./attachments')).resolveAttachment(c, t, o.attachments);
   return { id: c.id, status: 'unsupported', reason: 'target' };
 }
 
@@ -217,10 +219,18 @@ async function layoutTops(results: CitationResult[], top: NonNullable<CitationTe
 export async function resolveInView(
   list: Citation[],
   src: CitationText | null,
-  options: ResolveOptions & { workers?: boolean; createMatchWorker?: () => Worker; rotation: number; index?: SearchIndex; measured?: Set<number> },
+  options: ResolveOptions & {
+    workers?: boolean;
+    createMatchWorker?: () => Worker;
+    rotation: number;
+    index?: SearchIndex;
+    measured?: Set<number>;
+    locate?: (start: number, end: number, text: string) => CitationLocation | undefined;
+  },
 ): Promise<CitationResult[]> {
   let res = await resolveCitations(list, src ? { text: src.text, spans: src.spans } : undefined, options);
   if (!src) return res;
+  res = withLocations(res, src, options.locate);
   const top = layoutTop(src, options.index);
   if (top) res = await layoutTops(res, top);
   if (!options.regions) return res;
@@ -229,3 +239,17 @@ export async function resolveInView(
   const skip = new Set(res.filter((r) => r.page && !drawn.has(r.page)).map((r) => r.page!));
   return measureTops(res, src.ranges, options.regions.element, options.rotation, skip);
 }
+
+/** Where each text citation is, for formats without pages (C6): the renderer's own terms, or the DOM's marked parts. */
+export function withLocations(results: CitationResult[], src: CitationText, locate?: (start: number, end: number, text: string) => CitationLocation | undefined): CitationResult[] {
+  const { partAt } = src;
+  const at = locate ? (s: number, e: number) => locate(s, e, src.text) : (src.locate ?? (partAt && ((s: number) => partLocation(partAt(s)))));
+  if (!at) return results;
+  return results.map((r) => {
+    if (r.location || r.start === undefined || r.end === undefined || !SHOWN_STATUS.has(r.status)) return r;
+    const location = at(r.start, r.end);
+    return location ? { ...r, location } : r;
+  });
+}
+
+const SHOWN_STATUS = new Set(['found', 'approximate', 'ambiguous']);

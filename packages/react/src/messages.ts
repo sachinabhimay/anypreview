@@ -9,7 +9,7 @@
  */
 import { createContext, useContext } from 'react';
 import { formatBytes } from './util';
-import type { CitationResult, CitationStatus, CitationTarget } from './citations/types';
+import type { CitationLocation, CitationResult, CitationStatus, CitationTarget } from './citations/types';
 
 export type PageKind = 'page' | 'slide' | 'sheet';
 
@@ -174,6 +174,8 @@ export interface Messages {
   citationAlsoOn: (kind: PageKind, pages: number[]) => string;
   /** What a citation points at, for targets that are not quotes (quotes show their text). */
   citationTarget: (kind: PageKind, target: Exclude<CitationTarget, { type: 'quote' }>) => string;
+  /** Where a citation is in a format without pages: "Lines 12–14", "Cell 3, output", a JSON path (C6). */
+  citationLocation: (location: CitationLocation) => string;
   nextCitation: string;
   previousCitation: string;
 
@@ -489,6 +491,28 @@ export const en: Messages = {
         return t.range.includes('!') ? t.range : typeof t.sheet === 'number' ? `Sheet ${t.sheet}, ${t.range}` : `${sheetPrefix(t.sheet)}!${t.range}`;
       case 'slide':
         return t.shape === undefined || t.shape === null ? `Slide ${t.slide}` : `Slide ${t.slide}, ${typeof t.shape === 'number' ? `shape ${t.shape + 1}` : t.shape}`;
+      case 'attachment': {
+        const name = typeof t.attachment === 'number' ? `attachment ${t.attachment + 1}` : t.attachment;
+        return t.target.type === 'quote' ? `${name}: ${t.target.quote}` : `${name}: ${en.citationTarget('page', t.target)}`;
+      }
+    }
+  },
+  citationLocation: (l) => {
+    switch (l.kind) {
+      case 'lines': {
+        const lines = l.to > l.from ? `Lines ${l.from}–${l.to}` : `Line ${l.from}`;
+        return l.path ? `${l.path} (${lines.toLowerCase()})` : lines;
+      }
+      case 'path':
+        return l.path;
+      case 'cell':
+        return l.output ? `Cell ${l.cell}, output` : `Cell ${l.cell}`;
+      case 'email':
+        return l.part === 'subject' ? 'Subject' : 'Message body';
+      case 'attachment': {
+        const inner = l.location ? en.citationLocation(l.location) : l.page !== undefined ? `page ${l.page}` : '';
+        return inner ? `${l.name}, ${inner.charAt(0).toLowerCase()}${inner.slice(1)}` : l.name;
+      }
     }
   },
   nextCitation: 'Next citation',
