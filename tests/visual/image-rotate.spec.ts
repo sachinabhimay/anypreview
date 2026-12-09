@@ -1,5 +1,4 @@
-import { test, expect } from './fixtures/react-errors';
-import type { Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 /**
  * Rotating a picture (IMG-ROT): every quarter turn, several times round, at each zoom mode and a
@@ -66,14 +65,25 @@ async function expectGeometry(page: Page, zoom: string | number, rotation: numbe
 const ZOOMS: Array<string | number> = ['auto', 'fit-page', 'fit-width', 'actual', 0.5, 2];
 
 test.describe('rotating a picture (IMG-ROT)', () => {
-  test('every quarter turn at every zoom: no console errors or warnings, the turned size at the reported scale', async ({ page }) => {
-    const logged: string[] = [];
+  // Every console error or warning and uncaught error fails the test: React logs an update loop
+  // ("Maximum update depth exceeded") rather than throwing it.
+  let logged: string[] = [];
+  test.beforeEach(({ page }) => {
+    logged = [];
     page.on('console', (msg) => {
-      // Firefox's own privacy notice about localhost, not the page's.
-      if (/bounce tracker/.test(msg.text())) return;
+      // Firefox's own engine notices (bounce tracking, microtask reordering…), not the page's console calls.
+      if (msg.text().startsWith('[JavaScript Warning:')) return;
       if (msg.type() === 'error' || msg.type() === 'warning') logged.push(`${msg.type()}: ${msg.text().split('\n')[0]}`);
     });
     page.on('pageerror', (e) => logged.push(`pageerror: ${e.message}`));
+  });
+  test.afterEach(async ({ page }) => {
+    // Let any late effects run before the last look at the console.
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))).catch(() => {});
+    expect(logged, 'console errors and warnings').toEqual([]);
+  });
+
+  test('every quarter turn at every zoom: no console errors or warnings, the turned size at the reported scale', async ({ page }) => {
     await open(page, 'landscape.png');
     let rotation = 0;
     for (const zoom of ZOOMS) {
@@ -95,11 +105,9 @@ test.describe('rotating a picture (IMG-ROT)', () => {
     rotation = (rotation + 450) % 360;
     await expectGeometry(page, 'fit-width', rotation);
     // Let any late effects run before the last look at the console.
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    expect(logged).toEqual([]);
   });
 
-  test('the toolbar button turns the picture without React errors', async ({ page }) => {
+  test('the toolbar button turns the picture without console errors', async ({ page }) => {
     await open(page, 'landscape.png', '&toolbar=1');
     const button = page.getByRole('button', { name: 'Rotate' });
     for (let i = 1; i <= 4; i++) {
@@ -110,7 +118,7 @@ test.describe('rotating a picture (IMG-ROT)', () => {
 
   // useFitScale is shared: the same turns and zooms on the other renderers that use it.
   for (const file of ['report.pdf', 'slides.pptx', 'report.docx']) {
-    test(`${file}: every zoom and quarter turn settles without React errors`, async ({ page }) => {
+    test(`${file}: every zoom and quarter turn settles without console errors`, async ({ page }) => {
       test.slow();
       await page.goto(`/harness.html?file=${encodeURIComponent(`/samples/${file}`)}&theme=light`);
       await page.waitForFunction(() => window.__dp?.status !== 'loading', null, { timeout: 30_000 });
