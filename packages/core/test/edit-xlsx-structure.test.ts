@@ -585,8 +585,11 @@ describe('table edge cases (XE1C)', () => {
       ).replace('ref="A1:C4"', 'ref="A1:E4"').replace('count="3"', 'count="5"');
       // Cells inside the table, written as Excel writes them and as typed.
       p['xl/worksheets/sheet1.xml'] = p['xl/worksheets/sheet1.xml']!
-        .replace('</row><row r="3">', '<c r="D2"><f>Sales[[#This Row],[Qty]]*Sales[[#This Row],[Price]]</f><v>2</v></c><c r="E2"><f>[@Price]</f><v>2</v></c></row><row r="3">')
-        .replace('<row r="1">', '<row r="1">');
+        .replace('</row><row r="3">', '<c r="D2"><f>Sales[[#This Row],[Qty]]*Sales[[#This Row],[Price]]</f><v>2</v></c><c r="E2"><f>[@Price]</f><v>2</v></c></row><row r="3">');
+      // The fixture edits above must have landed.
+      expect(p['xl/worksheets/sheet1.xml']).toContain('<c r="E2"><f>[@Price]</f>');
+      expect(p['xl/tables/table1.xml']).toContain('ref="A1:E4"');
+      expect(p['xl/tables/table1.xml']).toContain('name="Each"');
     });
     const { op, save, session } = await edit(bytes);
     session.dispatch({ type: 'xlsx.setCells', sheet: 0, cells: [[2, 4, { kind: 'formula', formula: '[@Price]+1' }]] });
