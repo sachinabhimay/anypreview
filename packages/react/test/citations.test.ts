@@ -122,6 +122,41 @@ describe('resolveCitations: other targets', () => {
   });
 });
 
+describe('resolveCitations: chars with a quote (C4B)', () => {
+  const t = pagesText(['Intro. The plan was approved by the board.', 'Costs were flat. The plan was approved by the board again.']);
+  const at = t.text.indexOf('The plan was approved');
+
+  it('uses the offsets when the text there matches the quote (normalised)', async () => {
+    const r = await one({ type: 'chars', start: at, end: at + 21, quote: 'the  plan WAS approved' }, t);
+    expect(r).toMatchObject({ status: 'found', via: 'chars', start: at, end: at + 21, page: 1 });
+  });
+
+  it('falls back to the quote when the offsets point elsewhere, nearest the offsets', async () => {
+    // Offsets shifted (into text the app sent, with a header): the quote decides.
+    const r = await one({ type: 'chars', start: at + 3, end: at + 24, quote: 'The plan was approved' }, t);
+    expect(r).toMatchObject({ status: 'ambiguous', via: 'quote', page: 1, alsoOn: [2] });
+    expect(cited(t, r)).toBe('The plan was approved');
+    const late = t.text.lastIndexOf('The plan was approved');
+    const r2 = await one({ type: 'chars', start: late - 5, end: late + 16, quote: 'The plan was approved' }, t);
+    expect(r2).toMatchObject({ status: 'ambiguous', via: 'quote', page: 2, start: late, alsoOn: [1] });
+  });
+
+  it('falls back to the quote when the offsets are out of range', async () => {
+    const r = await one({ type: 'chars', start: 900, end: 950, quote: 'Costs were flat' }, t);
+    expect(r).toMatchObject({ status: 'found', via: 'quote', page: 2 });
+  });
+
+  it('is not found when neither matches, and approximate with typos', async () => {
+    expect(await one({ type: 'chars', start: 0, end: 6, quote: 'Nothing like this' }, t)).toMatchObject({ status: 'not-found', via: 'quote' });
+    expect(await one({ type: 'chars', start: 0, end: 6, quote: 'Costs were flatt. The' }, t)).toMatchObject({ status: 'approximate', via: 'quote', page: 2 });
+  });
+
+  it('without a quote, keeps trusting the offsets', async () => {
+    expect(await one({ type: 'chars', start: 0, end: 6 }, t)).toMatchObject({ status: 'found', start: 0, end: 6 });
+    expect((await one({ type: 'chars', start: 0, end: 6 }, t)).via).toBeUndefined();
+  });
+});
+
 describe('resolving stays responsive', () => {
   it('yields to the event loop while working through a long text, and can be cancelled', async () => {
     const big = pagesText(Array.from({ length: 200 }, (_, i) => `Page ${i}. ` + 'lorem ipsum dolor sit amet consectetur '.repeat(150)));

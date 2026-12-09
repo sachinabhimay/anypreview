@@ -6,7 +6,7 @@
  */
 import { normalize, normalizeLong, type Normalized } from './normalize';
 import type { RegionPages } from './region';
-import { MAX_CITATIONS, MAX_QUOTE, type Citation, type CitationResult, type QuoteTarget } from './types';
+import { MAX_CITATIONS, MAX_QUOTE, type CharsTarget, type Citation, type CitationResult, type QuoteTarget } from './types';
 
 export interface MatchText {
   text: string;
@@ -200,7 +200,11 @@ function located(t: MatchText, id: string, status: CitationResult['status'], sta
   return { id, status, start, end, page: p === undefined ? undefined : p + 1, pageEnd: pe === undefined ? undefined : pe + 1, ...extra };
 }
 
-async function resolveQuote(id: string, target: QuoteTarget, t: MatchText, doc: Normalized, pageCount: number, slicer: Slicer): Promise<CitationResult> {
+/**
+ * `near`: an offset the quote is expected around (a `chars` target's start). Among matches that are
+ * otherwise equally good, the closest to it is shown.
+ */
+async function resolveQuote(id: string, target: QuoteTarget, t: MatchText, doc: Normalized, pageCount: number, slicer: Slicer, near?: number): Promise<CitationResult> {
   if (typeof target.quote !== 'string' || target.quote.length > MAX_QUOTE) return { id, status: 'not-found', reason: 'limit' };
   const q = normalize(target.quote).text;
   if (!q) return { id, status: 'not-found', reason: 'no-match' };
@@ -230,9 +234,9 @@ async function resolveQuote(id: string, target: QuoteTarget, t: MatchText, doc: 
       const d = Math.min(...best.map((c) => c.d));
       best = best.filter((c) => c.d === d);
     }
-    const chosen = best[0]!;
+    const chosen = near === undefined ? best[0]! : best.reduce((a, c) => (Math.abs(toSource(c)[0] - near) < Math.abs(toSource(a)[0] - near) ? c : a));
     const [s, e] = toSource(chosen);
-    const others = best.slice(1).map((c) => pageAt(t.spans, toSource(c)[0]));
+    const others = best.filter((c) => c !== chosen).map((c) => pageAt(t.spans, toSource(c)[0]));
     const alsoOn = [...new Set(others.filter((p): p is number => p !== undefined).map((p) => p + 1))];
     const status = approx ? 'approximate' : best.length > 1 ? 'ambiguous' : 'found';
     return located(t, id, status, s, e, { ...(alsoOn.length ? { alsoOn } : {}), ...(approx ? { distance: chosen.d } : {}) });
@@ -282,12 +286,29 @@ async function resolveQuote(id: string, target: QuoteTarget, t: MatchText, doc: 
 }
 
 /**
+ * Character offsets (CIT-11). With a quote (C4B), the offsets are used when the text there matches
+ * the quote after normalising; otherwise the quote is matched, nearest the offsets when it is found
+ * in several places. `via` says which placed it.
+ */
+async function resolveChars(id: string, target: CharsTarget, t: MatchText, docOf: (t: MatchText) => Promise<Normalized>, pageCount: number, slicer: Slicer): Promise<CitationResult> {
+  const { start, end } = target;
+  const valid = Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end > start && end <= t.text.length;
+  const quote = typeof target.quote === 'string' && target.quote.length <= MAX_QUOTE ? normalize(target.quote).text : '';
+  if (!quote) return valid ? located(t, id, 'found', start, end) : { id, status: 'not-found', reason: 'out-of-range' };
+  if (valid && normalize(t.text.slice(start, end)).text === quote) return located(t, id, 'found', start, end, { via: 'chars' });
+  const r = await resolveQuote(id, { type: 'quote', quote: target.quote! }, t, await docOf(t), pageCount, slicer, Number.isInteger(start) ? start : undefined);
+  return { ...r, via: 'quote' };
+}
+
+/**
  * Resolve every citation against the document text. `t` is undefined for documents without text
  * (images, media): text targets then resolve as `unsupported`.
  */
 export async function resolveCitations(list: Citation[], t: MatchText | undefined, options: ResolveOptions): Promise<CitationResult[]> {
   const slicer = new Slicer(options.sliceMs ?? 12, options.signal);
-  const doc = t ? await normalizedDoc(t.text, slicer) : undefined;
+  // Normalised once, when the first target needs it.
+  let norm: Normalized | undefined;
+  const docOf = async (m: MatchText) => (norm ??= await normalizedDoc(m.text, slicer));
   const out: CitationResult[] = [];
   for (let i = 0; i < list.length; i++) {
     const c = list[i]!;
@@ -299,15 +320,11 @@ export async function resolveCitations(list: Citation[], t: MatchText | undefine
     const target = c.target;
     switch (target?.type) {
       case 'quote':
-        out.push(t && doc ? await resolveQuote(c.id, target, t, doc, options.pageCount, slicer) : { id: c.id, status: 'unsupported', reason: 'no-text' });
+        out.push(t ? await resolveQuote(c.id, target, t, await docOf(t), options.pageCount, slicer) : { id: c.id, status: 'unsupported', reason: 'no-text' });
         break;
-      case 'chars': {
-        if (!t) out.push({ id: c.id, status: 'unsupported', reason: 'no-text' });
-        else if (!Number.isInteger(target.start) || !Number.isInteger(target.end) || target.start < 0 || target.end <= target.start || target.end > t.text.length)
-          out.push({ id: c.id, status: 'not-found', reason: 'out-of-range' });
-        else out.push(located(t, c.id, 'found', target.start, target.end));
+      case 'chars':
+        out.push(t ? await resolveChars(c.id, target, t, docOf, options.pageCount, slicer) : { id: c.id, status: 'unsupported', reason: 'no-text' });
         break;
-      }
       case 'pages': {
         const to = target.to ?? target.from;
         if (!options.pageCount) out.push({ id: c.id, status: 'unsupported', reason: 'target' });

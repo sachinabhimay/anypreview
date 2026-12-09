@@ -38,7 +38,8 @@ type CitationTarget =
   // Quoted text: works in every format with text. `page` is a 1-based page, slide or sheet hint.
   | { type: 'quote'; quote: string; prefix?: string; suffix?: string; page?: number; pageEnd?: number }
   // Character offsets into the text from `extractText()` (C0), or into text the app sent the model.
-  | { type: 'chars'; start: number; end: number }
+  // With `quote`, the offsets are used only when the text there matches it; otherwise the quote is matched (C4B).
+  | { type: 'chars'; start: number; end: number; quote?: string }
   // A whole page range (Claude's page_location without a quote).
   | { type: 'pages'; from: number; to?: number }
   // A box or polygon on a page or image (layout and OCR tools).
@@ -115,7 +116,7 @@ A target the format can't show resolves as `unsupported` (see §6), never as a w
   - `toW3C(target)` and `fromW3C(selector)`
 - **CIT-25** `fromClaude` shall map the three location types:
   - `page_location`: a `quote` from `cited_text`, with a page hint from `start_page_number` (1-based) to `end_page_number`. The end is exclusive, so the hint covers `start` to `end − 1`.
-  - `char_location`: a `quote` from `cited_text` by default, since the offsets are into the text the app sent Claude; `chars` with `start_char_index` and `end_char_index` when the app asks (`charLocation: 'chars'`). A `chars` target that carries the quote as a fallback is C4B.
+  - `char_location`: by default a `chars` target with `start_char_index` and `end_char_index` that carries `cited_text` as its `quote` (C4B). The resolver uses the offsets when the text there matches the quote after normalising, and matches the quote otherwise (nearest the offsets), since the offsets are into the text the app sent Claude; the result's `via` says which. `charLocation: 'quote'` gives a quote only, `charLocation: 'chars'` the bare offsets.
   - `content_block_location`: maps through a block → unit table the app passes in.
 - **CIT-26** `fromOpenAI` and `fromGemini` shall build a `quote` from the retrieved chunk text (`file_search_call.results`; `groundingChunks[*].retrievedContext.text`). They shall never trust bare indexes alone:
   - OpenAI's `index` is documented both as a file position and as a text offset.
