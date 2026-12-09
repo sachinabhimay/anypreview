@@ -104,6 +104,12 @@ export interface CitationResult {
   distance?: number;
   /** `region`: the shape drawn, clipped to the page, as flat `[x1, y1, …]` fractions of the page as shown (top-left origin). */
   region?: number[];
+  /**
+   * Where it starts on its page, from the top (0) to the bottom (1): a region's top edge; for text,
+   * where it is on the drawn page, or an estimate from its place in the page's text when the page
+   * was not drawn. Orders citations on the same page (C5B).
+   */
+  top?: number;
   /** `chars` with a quote: whether the offsets (`'chars'`) or a match of the quote (`'quote'`) placed it. */
   via?: 'chars' | 'quote';
   /** Why it is `not-found` or `unsupported`. */

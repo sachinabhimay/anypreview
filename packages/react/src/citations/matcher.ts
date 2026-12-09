@@ -220,10 +220,23 @@ function pageAt(spans: MatchText['spans'], offset: number): number | undefined {
   return next?.page;
 }
 
+/** How far into its page's text `offset` is (0 to 1): where it starts on the page, as an estimate. */
+function topAt(spans: MatchText['spans'], page: number, offset: number): number {
+  let total = 0;
+  let before = 0;
+  for (const s of spans) {
+    if (s.page !== page) continue;
+    total += s.end - s.start;
+    if (s.end <= offset) before += s.end - s.start;
+    else if (s.start < offset) before += offset - s.start;
+  }
+  return total ? Math.round((before / total) * 1e4) / 1e4 : 0;
+}
+
 function located(t: MatchText, id: string, status: CitationResult['status'], start: number, end: number, extra: Partial<CitationResult> = {}): CitationResult {
   const p = pageAt(t.spans, start);
   const pe = pageAt(t.spans, Math.max(start, end - 1));
-  return { id, status, start, end, page: p === undefined ? undefined : p + 1, pageEnd: pe === undefined ? undefined : pe + 1, ...extra };
+  return { id, status, start, end, page: p === undefined ? undefined : p + 1, pageEnd: pe === undefined ? undefined : pe + 1, ...(p === undefined ? {} : { top: topAt(t.spans, p, start) }), ...extra };
 }
 
 /**

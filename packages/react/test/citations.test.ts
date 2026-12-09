@@ -122,6 +122,16 @@ describe('resolveCitations: other targets', () => {
   });
 });
 
+describe('resolveCitations: where on the page (C5B)', () => {
+  it('estimates how far down its page text starts from its place in the page text', async () => {
+    const t: MatchText = { text: 'aaaa bbbb cccc dddd\nfoot', spans: [{ page: 0, start: 0, end: 19 }, { page: 1, start: 20, end: 24 }, { page: 0, start: 20, end: 24 }] };
+    expect((await one({ type: 'quote', quote: 'aaaa' }, t, 2)).top).toBe(0);
+    expect((await one({ type: 'quote', quote: 'cccc' }, t, 2)).top).toBeCloseTo(10 / 23, 3);
+    // Several spans on a page (Word footnotes): counted together.
+    expect((await one({ type: 'chars', start: 22, end: 24 }, t, 2))).toMatchObject({ page: 1, top: expect.closeTo(21 / 23, 3) });
+  });
+});
+
 describe('resolveCitations: chars with a quote (C4B)', () => {
   const t = pagesText(['Intro. The plan was approved by the board.', 'Costs were flat. The plan was approved by the board again.']);
   const at = t.text.indexOf('The plan was approved');

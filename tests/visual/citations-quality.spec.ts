@@ -67,3 +67,57 @@ test.describe('matching in a worker (C1B)', () => {
     await expect.poll(() => page.locator('.dp-body').evaluate((b) => b.textContent?.includes('request 90000 served in') ?? false), { timeout: 15_000 }).toBe(true);
   });
 });
+
+test.describe('order on the page and repeated announcements (C5B)', () => {
+  test.beforeEach(async ({ page }) => {
+    await open(page, 'report.pdf', '&toolbar=1&cite=panel');
+    await expect(page.locator('.dp-pdf__page .textLayer span').first()).toBeAttached({ timeout: 20_000 });
+  });
+
+  test('regions and pages sit among the text of their page by how far down they start: panel, next and Tab', async ({ page }) => {
+    await cite(page, [
+      { id: 'low', label: 'low box', target: { type: 'region', page: 1, box: [0.1, 0.7, 0.8, 0.1], units: 'fraction' } },
+      { id: 'text', label: 'text', target: { type: 'quote', quote: 'This PDF is drawn with pdf.js running in a Web Worker.', page: 1 } },
+      { id: 'high', label: 'high box', target: { type: 'region', page: 1, box: [0.1, 0.02, 0.8, 0.05], units: 'fraction' } },
+      { id: 'page2', label: 'page 2', target: { type: 'pages', from: 2 } },
+      { id: 'p2text', label: 'page 2 text', target: { type: 'quote', quote: 'XLSX Own renderer Next', page: 2 } },
+    ]);
+    const order = ['high box', 'text', 'low box', 'page 2', 'page 2 text'];
+    // The panel.
+    const panel = page.getByRole('list', { name: 'Citations' });
+    await expect(panel.locator('.dp-cite__label')).toHaveText(order);
+    // Next.
+    const seen: string[] = [];
+    for (let i = 0; i < order.length; i++) {
+      await page.evaluate(() => window.__cite.handle()!.citations.next());
+      seen.push((await page.evaluate(() => window.__cite.handle()!.getState().citations.active))!);
+    }
+    expect(seen).toEqual(['high', 'text', 'low', 'page2', 'p2text']);
+    // Tab order of the keyboard marks.
+    const marks = page.locator('.dp-citation-mark');
+    await expect(marks).toHaveCount(5);
+    expect(await marks.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual(order.map((l, i) => `Citation ${i + 1} of 5: ${l}`));
+  });
+
+  test('going to the same citation twice in a row is announced twice', async ({ page }) => {
+    await cite(page, [{ id: 'a', label: '[1]', target: { type: 'quote', quote: 'XLSX Own renderer Next', page: 2 } }]);
+    // Every text the polite live region shows, in turn.
+    await page.evaluate(() => {
+      const el = document.querySelector('[data-citations-status]')!;
+      const said: string[] = ((window as unknown as { __said: string[] }).__said = []);
+      new MutationObserver(() => {
+        const t = el.textContent ?? '';
+        if (t) said.push(t);
+      }).observe(el, { subtree: true, childList: true, characterData: true });
+    });
+    const said = () => page.evaluate(() => (window as unknown as { __said: string[] }).__said);
+    const speech = 'Citation 1 of 1: [1]. “XLSX Own renderer Next”';
+    await page.evaluate(() => window.__cite.handle()!.citations.goTo('a'));
+    await expect.poll(said).toEqual([speech]);
+    await page.evaluate(() => window.__cite.handle()!.citations.goTo('a'));
+    await expect.poll(said).toEqual([speech, speech]);
+    // Next with one citation is the same citation again: announced again too.
+    await page.evaluate(() => window.__cite.handle()!.citations.next());
+    await expect.poll(said).toEqual([speech, speech, speech]);
+  });
+});

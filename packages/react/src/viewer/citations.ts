@@ -99,6 +99,9 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   marksRef.current = marks;
   // What the polite live region says after going to a citation (CIT-21).
   const [announcement, setAnnouncement] = useState('');
+  const saying = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const rotationRef = useRef(rotation);
+  rotationRef.current = rotation;
 
   const source = useCallback((): CitationText | null | undefined => {
     if (!ready) return undefined;
@@ -168,7 +171,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     if (resolved.current?.list !== list) setResults({ list, map: new Map() });
     // Texts over 1 MB are matched in a worker.
     void import('../citations/resolve')
-      .then(({ resolveCitations }) => resolveCitations(list, src ? { text: src.text, spans: src.spans } : undefined, { pageCount, regions, signal: ac.signal, workers: callbacks.current.workers }))
+      .then(({ resolveInView }) => resolveInView(list, src, { pageCount, regions, signal: ac.signal, workers: callbacks.current.workers, rotation: rotationRef.current }))
       .then(
         (res) => {
           if (ac.signal.aborted || inflight.current !== run) return;
@@ -298,7 +301,14 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       if (!r || !c) return;
       setActive(cid);
       activeRef.current = cid;
-      if (announce) setAnnouncement(citationSpeech(c, r, placeOf(cid), textRef.current.pageKind, textRef.current.m));
+      if (announce) {
+        // A live region does not repeat text that did not change (C5B): clear it, and say it once the
+        // cleared region is drawn (well after React's render), so a citation chosen again is announced again.
+        const speech = citationSpeech(c, r, placeOf(cid), textRef.current.pageKind, textRef.current.m);
+        setAnnouncement('');
+        clearTimeout(saying.current);
+        saying.current = setTimeout(() => setAnnouncement(speech), 100);
+      }
       if (!SHOWN.has(r.status)) return;
       const body = bodyRef.current;
       const src = source();

@@ -3,7 +3,7 @@
   "units": {
     "base": {
       "gzip": 128000,
-      "brotli": 111100
+      "brotli": 111300
     },
     "citationspanel": {
       "gzip": 1900,

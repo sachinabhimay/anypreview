@@ -98,9 +98,10 @@ A target the format can't show resolves as `unsupported` (see §6), never as a w
 - **CIT-16** Where a citation spans several pages, columns or table cells, the viewer shall highlight every part and scroll to the first.
 - **CIT-17** In windowed views (long PDF and Word documents, large sheets), a citation whose page or rows are not drawn shall resolve from the text index. It shall be drawn when its page mounts.
 - **CIT-18** Where `showCitations` is on, the sidebar shall show a Citations panel listing each citation's label, page and status, in document order. Clicking an entry calls `goTo`.
+  Document order is by page, then from the top of the page down: a region by its top edge, a page citation at the top of its page, and text where it is on the drawn page (or, on a page not drawn when it resolved, an estimate from its place in the page's text), then by place in the text (C5B). The panel, `next()` / `prev()` and Tab all use it.
 - **CIT-19** Search highlights and citation highlights shall be able to show at the same time, in different colours.
 - **CIT-20** Each highlighted citation shall be reachable by keyboard: Tab order follows document order; Enter fires `onCitationClick`.
-- **CIT-21** Each highlighted citation shall be announced to screen readers as "Citation 2 of 5", followed by its label.
+- **CIT-21** Each highlighted citation shall be announced to screen readers as "Citation 2 of 5", followed by its label. Going to the same citation again shall be announced again (the live region is cleared, then set).
 
 **Text export (C0)**
 - **CIT-22** `@anypreview/core` shall export `extractText(bytes, { type })`, returning `{ text, units: [{ kind: 'page' | 'sheet' | 'slide' | 'document', index, start, end }] }`. Its text shall match what search sees (the contract is in §3.1).

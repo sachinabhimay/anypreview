@@ -6,7 +6,7 @@
  * The viewer's one entry into citation matching: loaded only by viewers with citations.
  */
 import { resolveCitations as resolveHere, type MatchText, type ResolveOptions } from './matcher';
-import { MAX_CITATIONS, type Citation, type CitationResult } from './types';
+import { MAX_CITATIONS, type Citation, type CitationResult, type CitationText } from './types';
 
 /** Texts at least this long (UTF-16 code units, about 1 MB) are matched in the worker. */
 export const WORKER_MIN_CHARS = 1 << 20;
@@ -97,4 +97,31 @@ export async function resolveCitations(list: Citation[], t: MatchText | undefine
   let r = 0;
   let h = 0;
   return list.map((c, i): CitationResult => (i >= MAX_CITATIONS ? { id: c.id, status: 'not-found', reason: 'limit' } : textual(c) ? there[r++]! : here[h++]!));
+}
+
+/**
+ * Where text citations start on their page, measured on the drawn page (C5B): replaces the
+ * matcher's estimate for text on pages that are drawn, so a region is ordered against where the
+ * text really is. Pages not drawn keep the estimate. Only for pages as laid out (no rotation).
+ */
+export function measureTops(results: CitationResult[], ranges: (start: number, end: number) => Range[], pageElement: (page: number) => HTMLElement | null): CitationResult[] {
+  return results.map((r) => {
+    if (r.top === undefined || r.start === undefined || r.end === undefined || r.end <= r.start || !r.page) return r;
+    const page = pageElement(r.page - 1);
+    const range = page && ranges(r.start, r.end)[0];
+    if (!page || !range) return r;
+    const box = page.getBoundingClientRect();
+    const rect = range.getBoundingClientRect();
+    if (!box.height || !rect.height) return r;
+    return { ...r, top: Math.round(Math.min(1, Math.max(0, (rect.top - box.top) / box.height)) * 1e4) / 1e4 };
+  });
+}
+
+/**
+ * Resolve the viewer's citations against its text (`null`: a document without text), then measure
+ * where text on drawn pages starts, to order regions against it.
+ */
+export async function resolveInView(list: Citation[], src: CitationText | null, options: ResolveOptions & { workers?: boolean; rotation: number }): Promise<CitationResult[]> {
+  const res = await resolveCitations(list, src ? { text: src.text, spans: src.spans } : undefined, options);
+  return src && options.regions && !options.rotation ? measureTops(res, src.ranges, options.regions.element) : res;
 }
