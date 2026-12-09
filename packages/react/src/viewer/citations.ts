@@ -1,7 +1,7 @@
 /**
  * The citations slice of the controller (CIT-1 to CIT-6, CIT-14, CIT-17): the list, each
  * citation's status, the active one, highlights, and going to a citation. Matching is loaded on
- * demand (`citations/matcher`), so viewers without citations never load it.
+ * demand (`citations/resolve`), so viewers without citations never load it.
  */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type RefObject } from 'react';
 import { revealRange } from '../search';
@@ -35,6 +35,8 @@ export interface CitationOptions {
   citations?: Citation[];
   onCitationsResolved?: (results: CitationResult[]) => void;
   onCitationClick?: (citation: Citation, result: CitationResult) => void;
+  /** `false`: match large texts on the main thread too (the viewer's `workers` option). */
+  workers?: boolean;
 }
 
 interface Inputs {
@@ -97,6 +99,9 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   marksRef.current = marks;
   // What the polite live region says after going to a citation (CIT-21).
   const [announcement, setAnnouncement] = useState('');
+  const saying = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const rotationRef = useRef(rotation);
+  rotationRef.current = rotation;
 
   const source = useCallback((): CitationText | null | undefined => {
     if (!ready) return undefined;
@@ -164,8 +169,9 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     const run = { list, text, regions, ac };
     inflight.current = run;
     if (resolved.current?.list !== list) setResults({ list, map: new Map() });
-    void import('../citations/matcher')
-      .then(({ resolveCitations }) => resolveCitations(list, src ? { text: src.text, spans: src.spans } : undefined, { pageCount, regions, signal: ac.signal }))
+    // Texts over 1 MB are matched in a worker.
+    void import('../citations/resolve')
+      .then(({ resolveInView }) => resolveInView(list, src, { pageCount, regions, signal: ac.signal, workers: callbacks.current.workers, rotation: rotationRef.current }))
       .then(
         (res) => {
           if (ac.signal.aborted || inflight.current !== run) return;
@@ -295,7 +301,14 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       if (!r || !c) return;
       setActive(cid);
       activeRef.current = cid;
-      if (announce) setAnnouncement(citationSpeech(c, r, placeOf(cid), textRef.current.pageKind, textRef.current.m));
+      if (announce) {
+        // A live region does not repeat text that did not change (C5B): clear it, and say it once the
+        // cleared region is drawn (well after React's render), so a citation chosen again is announced again.
+        const speech = citationSpeech(c, r, placeOf(cid), textRef.current.pageKind, textRef.current.m);
+        setAnnouncement('');
+        clearTimeout(saying.current);
+        saying.current = setTimeout(() => setAnnouncement(speech), 100);
+      }
       if (!SHOWN.has(r.status)) return;
       const body = bodyRef.current;
       const src = source();

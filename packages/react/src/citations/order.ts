@@ -8,12 +8,29 @@ import type { Citation, CitationResult, CitationStatus } from './types';
 /** Statuses that are highlighted, and that `next()` / `prev()` step through. */
 export const SHOWN: ReadonlySet<CitationStatus> = new Set<CitationStatus>(['found', 'approximate', 'ambiguous']);
 
-/** The ids of the shown citations in document order: by page, then by place in the text, then by list order. */
+/**
+ * How far down its page a citation starts (0 to 1): a region's top edge, text's `top`, and the top
+ * of the page for a page citation (it covers all of it).
+ */
+function topOf(r: CitationResult): number {
+  if (r.region) {
+    let y = 1;
+    for (let i = 1; i < r.region.length; i += 2) y = Math.min(y, r.region[i]!);
+    return y;
+  }
+  return r.top ?? 0;
+}
+
+/**
+ * The ids of the shown citations in document order: by page, then from the top of the page down
+ * (so a box lower on the page comes after the text above it, C5B), then by place in the text, then
+ * by list order.
+ */
 export function documentOrder(results: readonly CitationResult[]): string[] {
   return results
-    .map((r, i) => ({ r, i }))
+    .map((r, i) => ({ r, i, top: topOf(r) }))
     .filter(({ r }) => SHOWN.has(r.status))
-    .sort((a, b) => (a.r.page ?? 0) - (b.r.page ?? 0) || (a.r.start ?? 0) - (b.r.start ?? 0) || a.i - b.i)
+    .sort((a, b) => (a.r.page ?? 0) - (b.r.page ?? 0) || a.top - b.top || (a.r.start ?? 0) - (b.r.start ?? 0) || a.i - b.i)
     .map(({ r }) => r.id);
 }
 

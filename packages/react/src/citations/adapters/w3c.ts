@@ -12,6 +12,9 @@ import { isFiniteNumber, isIndex, isObject, polygonBox, str } from './common';
  * | `pages` | `FragmentSelector` `page=2` (RFC 3778), or a `RangeSelector` from one page to another |
  * | `region` | `FragmentSelector` `page=2` refined by a media fragment `xywh=percent:…` (fractions) or `xywh=pixel:…` (px); `page=2&viewrect=…` (pt and in) |
  *
+ * A `chars` target's `quote` is left out (one selector says one thing); `fromW3C` reads a list
+ * holding a `TextPositionSelector` and a `TextQuoteSelector` back as offsets with their quote.
+ *
  * `cells` and `slide` targets have no selector; regions measured from the bottom left need the
  * page's height, which a selector can't carry. `toW3C` returns undefined for those.
  */
@@ -115,10 +118,16 @@ const pageOf = (s: unknown) => (isObject(s) && s.type === 'FragmentSelector' ? p
 
 /**
  * The target for a selector, or undefined when it can't be shown. A list is read as alternatives
- * (as an annotation's `selector` array is): the first one that converts wins.
+ * (as an annotation's `selector` array is): the first one that converts wins, except that a position
+ * and a quote together become offsets with that quote.
  */
 export function fromW3C(selector: unknown): CitationTarget | undefined {
   if (Array.isArray(selector)) {
+    const position = selector.find((s) => isObject(s) && s.type === 'TextPositionSelector');
+    const quote = selector.find((s) => isObject(s) && s.type === 'TextQuoteSelector');
+    const chars = position && quote ? fromW3C(position) : undefined;
+    const text = isObject(quote) ? str(quote.exact) : undefined;
+    if (chars?.type === 'chars' && text) return { ...chars, quote: text };
     for (const s of selector) {
       const t = fromW3C(s);
       if (t) return t;

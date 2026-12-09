@@ -21,11 +21,14 @@ export interface ClaudeOptions extends AdapterOptions {
   documentIndex?: number | number[];
   /**
    * How to map `char_location`:
-   * - `'quote'` (default): a quote of `cited_text`. Works whatever text the app sent Claude.
-   * - `'chars'`: the character offsets. Only right when the app sent Claude exactly the text
+   * - `'both'` (default): the character offsets with `cited_text` as their quote. The offsets are
+   *   used when the text there matches `cited_text`, and `cited_text` is matched otherwise, so it
+   *   works whatever text the app sent Claude and is exact when that was `extractText()`'s text.
+   * - `'quote'`: a quote of `cited_text` only.
+   * - `'chars'`: the character offsets only. Only right when the app sent Claude exactly the text
    *   `extractText()` returns for this document.
    */
-  charLocation?: 'quote' | 'chars';
+  charLocation?: 'both' | 'quote' | 'chars';
   /**
    * For `content_block_location`: the 1-based page each content block of the document is on
    * (index = block index). Gives the quote a page hint; with no `cited_text`, the citation becomes
@@ -102,7 +105,9 @@ function claudeTarget(c: Record<string, unknown>, options: ClaudeOptions | undef
     case 'char_location': {
       const start = c.start_char_index, end = c.end_char_index;
       const offsets = isIndex(start) && isIndex(end) && end > start;
-      if (options?.charLocation === 'chars' && offsets) return { type: 'chars', start, end };
+      const mode = options?.charLocation ?? 'both';
+      if (mode === 'chars' && offsets) return { type: 'chars', start, end };
+      if (mode === 'both' && offsets && quote) return { type: 'chars', start, end, quote };
       if (quote) return { type: 'quote', quote };
       // No text to quote: the offsets are all there is.
       return offsets ? { type: 'chars', start, end } : hasText(cited) ? 'bad-value' : 'no-text';

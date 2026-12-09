@@ -30,6 +30,20 @@ describe('documentOrder', () => {
   it('orders shown citations by page, then place in the text, and leaves out the rest', () => {
     expect(documentOrder(results)).toEqual(['c', 'f', 'a', 'd']);
   });
+
+  it('orders regions and page citations among the text of their page from the top down (C5B)', () => {
+    const page: CitationResult[] = [
+      { id: 'low-text', status: 'found', page: 1, start: 400, end: 420, top: 0.7 },
+      { id: 'box', status: 'found', page: 1, region: [0.1, 0.5, 0.9, 0.5, 0.9, 0.6, 0.1, 0.6] },
+      { id: 'high-text', status: 'found', page: 1, start: 10, end: 30, top: 0.1 },
+      { id: 'whole-page', status: 'found', page: 1, pageEnd: 1, start: 0, end: 0 },
+      { id: 'top-box', status: 'approximate', page: 1, region: [0.2, 0.05, 0.4, 0.05, 0.4, 0.08] },
+      { id: 'next-page', status: 'found', page: 2, region: [0, 0, 1, 1] },
+      // Text without `top` (resolved elsewhere) keeps its place in the text after the top of the page.
+      { id: 'no-top', status: 'found', page: 1, start: 5, end: 9 },
+    ];
+    expect(documentOrder(page)).toEqual(['whole-page', 'no-top', 'top-box', 'high-text', 'box', 'low-text', 'next-page']);
+  });
 });
 
 describe('citationEntries', () => {

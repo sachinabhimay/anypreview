@@ -1,7 +1,7 @@
 ---
 id: C1B
 title: "Citations: match in a worker for texts over 1 MB, and a performance check"
-status: in-progress
+status: done
 priority: P1
 rank: 3
 size: S
@@ -10,6 +10,7 @@ depends: [C1]
 spec: docs/specs/citations.spec.md
 owner: citations-quality
 branch: claude/citations-quality
+pr: 51
 created: 2026-12-08
 updated: 2026-12-09
 ---
@@ -19,3 +20,5 @@ C1 matches on the main thread in slices of about 12 ms (normalising, exact and a
 ## Log
 
 - 2026-12-09: claimed by citations-quality
+- 2026-12-09: in review (#51)
+- 2026-12-09: done (#51)

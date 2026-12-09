@@ -6,7 +6,7 @@
  */
 import { normalize, normalizeLong, type Normalized } from './normalize';
 import type { RegionPages } from './region';
-import { MAX_CITATIONS, MAX_QUOTE, type Citation, type CitationResult, type QuoteTarget } from './types';
+import { MAX_CITATIONS, MAX_QUOTE, type CharsTarget, type Citation, type CitationResult, type QuoteTarget } from './types';
 
 export interface MatchText {
   text: string;
@@ -34,7 +34,7 @@ export class AbortError extends Error {
 class Slicer {
   private started = performance.now();
   constructor(
-    private readonly ms: number,
+    readonly ms: number,
     private readonly signal?: AbortSignal,
   ) {}
   check() {
@@ -56,18 +56,30 @@ class Slicer {
 
 // ---------- the document's normalised text, cached for the last text seen ----------
 
-let cache: { text: string; norm: Promise<Normalized> } | undefined;
+let cache: { text: string; norm: Promise<Normalized>; ac: AbortController } | undefined;
 
-function normalizedDoc(text: string, slicer: Slicer): Promise<Normalized> {
+/**
+ * The normalised text. It is shared by the runs over the same text, so it is not cancelled with
+ * the run that started it (a run cancelled for a new list would otherwise fail the next one): only
+ * when a different text replaces it. Each run still stops waiting when it is cancelled.
+ */
+async function normalizedDoc(text: string, slicer: Slicer): Promise<Normalized> {
   if (cache?.text !== text) {
-    const norm = normalizeLong(text, () => slicer.tick());
-    cache = { text, norm };
-    // A cancelled run must not leave a broken entry behind.
+    cache?.ac.abort();
+    const ac = new AbortController();
+    const own = new Slicer(slicer.ms, ac.signal);
+    const norm = normalizeLong(text, () => own.tick());
+    const entry = { text, norm, ac };
+    cache = entry;
+    // A cancelled normalisation must not leave a broken entry behind.
     norm.catch(() => {
-      if (cache?.norm === norm) cache = undefined;
+      if (cache === entry) cache = undefined;
     });
   }
-  return cache.norm;
+  const norm = cache.norm;
+  const n = await norm;
+  slicer.check();
+  return n;
 }
 
 /** First normalised index whose source starts at or after `src`. */
@@ -131,25 +143,39 @@ async function approximate(text: string, from: number, to: number, pattern: stri
   }
 }
 
-/** Edit distance and start of the best match of `pattern` ending exactly at `end`. */
-function matchStart(text: string, end: number, pattern: string, k: number): { start: number; d: number } {
-  // A small DP over the window, anchored at `end`, pattern reversed.
+/**
+ * Edit distance and start of the best match of `pattern` ending exactly at `end`, with at most `k`
+ * edits. A DP over the pattern reversed and the text before `end`, kept to the band of cells within
+ * `k` of the diagonal (any cell further out costs more than `k`): O(m·k) rather than O(m²), and it
+ * yields every few rows, so a 4,000-character quote never holds the thread for long.
+ */
+async function matchStart(text: string, end: number, pattern: string, k: number, slicer: Slicer): Promise<{ start: number; d: number }> {
   const m = pattern.length;
-  const lo = Math.max(0, end - m - k);
-  const n = end - lo;
-  let prev = new Int32Array(m + 1);
-  let cur = new Int32Array(m + 1);
-  for (let i = 0; i <= m; i++) prev[i] = i;
+  const n = Math.min(end, m + k);
+  const OUT = k + 1;
+  let prev = new Int32Array(m + 2);
+  let cur = new Int32Array(m + 2);
   // D[i][j]: edits between the last i pattern characters and the j text characters before `end`.
-  let best = { start: end, d: m };
+  for (let i = 0; i <= m + 1; i++) prev[i] = i <= k ? i : OUT;
+  let best = { start: end, d: m <= k ? m : OUT };
   for (let j = 1; j <= n; j++) {
+    if ((j & 63) === 0) await slicer.tick();
     const tc = text.charCodeAt(end - j);
-    cur[0] = j;
-    for (let i = 1; i <= m; i++) {
+    const lo = Math.max(1, j - k);
+    const hi = Math.min(m, j + k);
+    cur[0] = j <= k ? j : OUT;
+    cur[lo - 1] = lo === 1 ? cur[0]! : OUT;
+    for (let i = lo; i <= hi; i++) {
       const cost = pattern.charCodeAt(m - i) === tc ? 0 : 1;
-      cur[i] = Math.min(prev[i - 1]! + cost, prev[i]! + 1, cur[i - 1]! + 1);
+      const v = Math.min(prev[i - 1]! + cost, prev[i]! + 1, cur[i - 1]! + 1);
+      cur[i] = v > OUT ? OUT : v;
     }
-    if (cur[m]! < best.d || (cur[m]! === best.d && Math.abs(j - m) < Math.abs(end - best.start - m))) best = { start: end - j, d: cur[m]! };
+    // The next row reads one cell further right: outside the band.
+    cur[hi + 1] = OUT;
+    if (hi === m) {
+      const d = cur[m]!;
+      if (d < best.d || (d === best.d && Math.abs(j - m) < Math.abs(end - best.start - m))) best = { start: end - j, d };
+    }
     [prev, cur] = [cur, prev];
   }
   return best;
@@ -194,13 +220,30 @@ function pageAt(spans: MatchText['spans'], offset: number): number | undefined {
   return next?.page;
 }
 
+/** How far into its page's text `offset` is (0 to 1): where it starts on the page, as an estimate. */
+function topAt(spans: MatchText['spans'], page: number, offset: number): number {
+  let total = 0;
+  let before = 0;
+  for (const s of spans) {
+    if (s.page !== page) continue;
+    total += s.end - s.start;
+    if (s.end <= offset) before += s.end - s.start;
+    else if (s.start < offset) before += offset - s.start;
+  }
+  return total ? Math.round((before / total) * 1e4) / 1e4 : 0;
+}
+
 function located(t: MatchText, id: string, status: CitationResult['status'], start: number, end: number, extra: Partial<CitationResult> = {}): CitationResult {
   const p = pageAt(t.spans, start);
   const pe = pageAt(t.spans, Math.max(start, end - 1));
-  return { id, status, start, end, page: p === undefined ? undefined : p + 1, pageEnd: pe === undefined ? undefined : pe + 1, ...extra };
+  return { id, status, start, end, page: p === undefined ? undefined : p + 1, pageEnd: pe === undefined ? undefined : pe + 1, ...(p === undefined ? {} : { top: topAt(t.spans, p, start) }), ...extra };
 }
 
-async function resolveQuote(id: string, target: QuoteTarget, t: MatchText, doc: Normalized, pageCount: number, slicer: Slicer): Promise<CitationResult> {
+/**
+ * `near`: an offset the quote is expected around (a `chars` target's start). Among matches that are
+ * otherwise equally good, the closest to it is shown.
+ */
+async function resolveQuote(id: string, target: QuoteTarget, t: MatchText, doc: Normalized, pageCount: number, slicer: Slicer, near?: number): Promise<CitationResult> {
   if (typeof target.quote !== 'string' || target.quote.length > MAX_QUOTE) return { id, status: 'not-found', reason: 'limit' };
   const q = normalize(target.quote).text;
   if (!q) return { id, status: 'not-found', reason: 'no-match' };
@@ -230,9 +273,9 @@ async function resolveQuote(id: string, target: QuoteTarget, t: MatchText, doc: 
       const d = Math.min(...best.map((c) => c.d));
       best = best.filter((c) => c.d === d);
     }
-    const chosen = best[0]!;
+    const chosen = near === undefined ? best[0]! : best.reduce((a, c) => (Math.abs(toSource(c)[0] - near) < Math.abs(toSource(a)[0] - near) ? c : a));
     const [s, e] = toSource(chosen);
-    const others = best.slice(1).map((c) => pageAt(t.spans, toSource(c)[0]));
+    const others = best.filter((c) => c !== chosen).map((c) => pageAt(t.spans, toSource(c)[0]));
     const alsoOn = [...new Set(others.filter((p): p is number => p !== undefined).map((p) => p + 1))];
     const status = approx ? 'approximate' : best.length > 1 ? 'ambiguous' : 'found';
     return located(t, id, status, s, e, { ...(alsoOn.length ? { alsoOn } : {}), ...(approx ? { distance: chosen.d } : {}) });
@@ -266,10 +309,12 @@ async function resolveQuote(id: string, target: QuoteTarget, t: MatchText, doc: 
         if (d < last.d) Object.assign(last, { end, d });
       } else if (ends.length < 1000) ends.push({ end, d });
     });
-    return ends.map(({ end }) => {
-      const { start, d } = matchStart(text, end, q, k);
-      return { start, end, d };
-    });
+    const out: Candidate[] = [];
+    for (const { end } of ends) {
+      const { start, d } = await matchStart(text, end, q, k, slicer);
+      if (d <= k) out.push({ start, end, d });
+    }
+    return out;
   };
   if (hint) {
     const found = await approx(Math.max(0, hint[0] - q.length - k), hint[1] + q.length + k);
@@ -282,12 +327,29 @@ async function resolveQuote(id: string, target: QuoteTarget, t: MatchText, doc: 
 }
 
 /**
+ * Character offsets (CIT-11). With a quote (C4B), the offsets are used when the text there matches
+ * the quote after normalising; otherwise the quote is matched, nearest the offsets when it is found
+ * in several places. `via` says which placed it.
+ */
+async function resolveChars(id: string, target: CharsTarget, t: MatchText, docOf: (t: MatchText) => Promise<Normalized>, pageCount: number, slicer: Slicer): Promise<CitationResult> {
+  const { start, end } = target;
+  const valid = Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end > start && end <= t.text.length;
+  const quote = typeof target.quote === 'string' && target.quote.length <= MAX_QUOTE ? normalize(target.quote).text : '';
+  if (!quote) return valid ? located(t, id, 'found', start, end) : { id, status: 'not-found', reason: 'out-of-range' };
+  if (valid && normalize(t.text.slice(start, end)).text === quote) return located(t, id, 'found', start, end, { via: 'chars' });
+  const r = await resolveQuote(id, { type: 'quote', quote: target.quote! }, t, await docOf(t), pageCount, slicer, Number.isInteger(start) ? start : undefined);
+  return { ...r, via: 'quote' };
+}
+
+/**
  * Resolve every citation against the document text. `t` is undefined for documents without text
  * (images, media): text targets then resolve as `unsupported`.
  */
 export async function resolveCitations(list: Citation[], t: MatchText | undefined, options: ResolveOptions): Promise<CitationResult[]> {
   const slicer = new Slicer(options.sliceMs ?? 12, options.signal);
-  const doc = t ? await normalizedDoc(t.text, slicer) : undefined;
+  // Normalised once, when the first target needs it.
+  let norm: Normalized | undefined;
+  const docOf = async (m: MatchText) => (norm ??= await normalizedDoc(m.text, slicer));
   const out: CitationResult[] = [];
   for (let i = 0; i < list.length; i++) {
     const c = list[i]!;
@@ -299,15 +361,11 @@ export async function resolveCitations(list: Citation[], t: MatchText | undefine
     const target = c.target;
     switch (target?.type) {
       case 'quote':
-        out.push(t && doc ? await resolveQuote(c.id, target, t, doc, options.pageCount, slicer) : { id: c.id, status: 'unsupported', reason: 'no-text' });
+        out.push(t ? await resolveQuote(c.id, target, t, await docOf(t), options.pageCount, slicer) : { id: c.id, status: 'unsupported', reason: 'no-text' });
         break;
-      case 'chars': {
-        if (!t) out.push({ id: c.id, status: 'unsupported', reason: 'no-text' });
-        else if (!Number.isInteger(target.start) || !Number.isInteger(target.end) || target.start < 0 || target.end <= target.start || target.end > t.text.length)
-          out.push({ id: c.id, status: 'not-found', reason: 'out-of-range' });
-        else out.push(located(t, c.id, 'found', target.start, target.end));
+      case 'chars':
+        out.push(t ? await resolveChars(c.id, target, t, docOf, options.pageCount, slicer) : { id: c.id, status: 'unsupported', reason: 'no-text' });
         break;
-      }
       case 'pages': {
         const to = target.to ?? target.from;
         if (!options.pageCount) out.push({ id: c.id, status: 'unsupported', reason: 'target' });

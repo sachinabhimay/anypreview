@@ -38,7 +38,8 @@ type CitationTarget =
   // Quoted text: works in every format with text. `page` is a 1-based page, slide or sheet hint.
   | { type: 'quote'; quote: string; prefix?: string; suffix?: string; page?: number; pageEnd?: number }
   // Character offsets into the text from `extractText()` (C0), or into text the app sent the model.
-  | { type: 'chars'; start: number; end: number }
+  // With `quote`, the offsets are used only when the text there matches it; otherwise the quote is matched (C4B).
+  | { type: 'chars'; start: number; end: number; quote?: string }
   // A whole page range (Claude's page_location without a quote).
   | { type: 'pages'; from: number; to?: number }
   // A box or polygon on a page or image (layout and OCR tools).
@@ -97,9 +98,10 @@ A target the format can't show resolves as `unsupported` (see §6), never as a w
 - **CIT-16** Where a citation spans several pages, columns or table cells, the viewer shall highlight every part and scroll to the first.
 - **CIT-17** In windowed views (long PDF and Word documents, large sheets), a citation whose page or rows are not drawn shall resolve from the text index. It shall be drawn when its page mounts.
 - **CIT-18** Where `showCitations` is on, the sidebar shall show a Citations panel listing each citation's label, page and status, in document order. Clicking an entry calls `goTo`.
+  Document order is by page, then from the top of the page down: a region by its top edge, a page citation at the top of its page, and text where it is on the drawn page (or, on a page not drawn when it resolved, an estimate from its place in the page's text), then by place in the text (C5B). The panel, `next()` / `prev()` and Tab all use it.
 - **CIT-19** Search highlights and citation highlights shall be able to show at the same time, in different colours.
 - **CIT-20** Each highlighted citation shall be reachable by keyboard: Tab order follows document order; Enter fires `onCitationClick`.
-- **CIT-21** Each highlighted citation shall be announced to screen readers as "Citation 2 of 5", followed by its label.
+- **CIT-21** Each highlighted citation shall be announced to screen readers as "Citation 2 of 5", followed by its label. Going to the same citation again shall be announced again (the live region is cleared, then set).
 
 **Text export (C0)**
 - **CIT-22** `@anypreview/core` shall export `extractText(bytes, { type })`, returning `{ text, units: [{ kind: 'page' | 'sheet' | 'slide' | 'document', index, start, end }] }`. Its text shall match what search sees (the contract is in §3.1).
@@ -115,7 +117,7 @@ A target the format can't show resolves as `unsupported` (see §6), never as a w
   - `toW3C(target)` and `fromW3C(selector)`
 - **CIT-25** `fromClaude` shall map the three location types:
   - `page_location`: a `quote` from `cited_text`, with a page hint from `start_page_number` (1-based) to `end_page_number`. The end is exclusive, so the hint covers `start` to `end − 1`.
-  - `char_location`: a `quote` from `cited_text` by default, since the offsets are into the text the app sent Claude; `chars` with `start_char_index` and `end_char_index` when the app asks (`charLocation: 'chars'`). A `chars` target that carries the quote as a fallback is C4B.
+  - `char_location`: by default a `chars` target with `start_char_index` and `end_char_index` that carries `cited_text` as its `quote` (C4B). The resolver uses the offsets when the text there matches the quote after normalising, and matches the quote otherwise (nearest the offsets), since the offsets are into the text the app sent Claude; the result's `via` says which. `charLocation: 'quote'` gives a quote only, `charLocation: 'chars'` the bare offsets.
   - `content_block_location`: maps through a block → unit table the app passes in.
 - **CIT-26** `fromOpenAI` and `fromGemini` shall build a `quote` from the retrieved chunk text (`file_search_call.results`; `groundingChunks[*].retrievedContext.text`). They shall never trust bare indexes alone:
   - OpenAI's `index` is documented both as a file position and as a text offset.
@@ -167,7 +169,8 @@ sample, unit by unit, in Chromium, Firefox and WebKit.
 - **Performance:**
   - Resolving 100 quote citations in a 500-page PDF or 181-page Word document shall finish within 2 s, in slices with no task over 50 ms.
   - Going to a resolved citation shall paint its highlight within 300 ms of its page being drawn.
-  - Matching runs in a worker when the text is over 1 MB.
+  - Matching runs in a worker when the text is over 1 MB (quote and `chars` targets; with `workers: false`, or where a worker cannot start, on the main thread in slices). The edit-distance step for a long quote is kept to a band of `k` around the diagonal and yields every 64 rows.
+  - `npm run bench:citations` checks these budgets (see `docs/benchmarks.md`).
 - **Limits:** at most 1,000 citations a document and 4,000 characters a quote. Anything over the limit is reported as `not-found` with the reason `limit`, never dropped silently.
 - **Security:**
   - Citation text and labels are treated as plain text and never parsed as HTML.

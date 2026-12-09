@@ -122,6 +122,51 @@ describe('resolveCitations: other targets', () => {
   });
 });
 
+describe('resolveCitations: where on the page (C5B)', () => {
+  it('estimates how far down its page text starts from its place in the page text', async () => {
+    const t: MatchText = { text: 'aaaa bbbb cccc dddd\nfoot', spans: [{ page: 0, start: 0, end: 19 }, { page: 1, start: 20, end: 24 }, { page: 0, start: 20, end: 24 }] };
+    expect((await one({ type: 'quote', quote: 'aaaa' }, t, 2)).top).toBe(0);
+    expect((await one({ type: 'quote', quote: 'cccc' }, t, 2)).top).toBeCloseTo(10 / 23, 3);
+    // Several spans on a page (Word footnotes): counted together.
+    expect((await one({ type: 'chars', start: 22, end: 24 }, t, 2))).toMatchObject({ page: 1, top: expect.closeTo(21 / 23, 3) });
+  });
+});
+
+describe('resolveCitations: chars with a quote (C4B)', () => {
+  const t = pagesText(['Intro. The plan was approved by the board.', 'Costs were flat. The plan was approved by the board again.']);
+  const at = t.text.indexOf('The plan was approved');
+
+  it('uses the offsets when the text there matches the quote (normalised)', async () => {
+    const r = await one({ type: 'chars', start: at, end: at + 21, quote: 'the  plan WAS approved' }, t);
+    expect(r).toMatchObject({ status: 'found', via: 'chars', start: at, end: at + 21, page: 1 });
+  });
+
+  it('falls back to the quote when the offsets point elsewhere, nearest the offsets', async () => {
+    // Offsets shifted (into text the app sent, with a header): the quote decides.
+    const r = await one({ type: 'chars', start: at + 3, end: at + 24, quote: 'The plan was approved' }, t);
+    expect(r).toMatchObject({ status: 'ambiguous', via: 'quote', page: 1, alsoOn: [2] });
+    expect(cited(t, r)).toBe('The plan was approved');
+    const late = t.text.lastIndexOf('The plan was approved');
+    const r2 = await one({ type: 'chars', start: late - 5, end: late + 16, quote: 'The plan was approved' }, t);
+    expect(r2).toMatchObject({ status: 'ambiguous', via: 'quote', page: 2, start: late, alsoOn: [1] });
+  });
+
+  it('falls back to the quote when the offsets are out of range', async () => {
+    const r = await one({ type: 'chars', start: 900, end: 950, quote: 'Costs were flat' }, t);
+    expect(r).toMatchObject({ status: 'found', via: 'quote', page: 2 });
+  });
+
+  it('is not found when neither matches, and approximate with typos', async () => {
+    expect(await one({ type: 'chars', start: 0, end: 6, quote: 'Nothing like this' }, t)).toMatchObject({ status: 'not-found', via: 'quote' });
+    expect(await one({ type: 'chars', start: 0, end: 6, quote: 'Costs were flatt. The' }, t)).toMatchObject({ status: 'approximate', via: 'quote', page: 2 });
+  });
+
+  it('without a quote, keeps trusting the offsets', async () => {
+    expect(await one({ type: 'chars', start: 0, end: 6 }, t)).toMatchObject({ status: 'found', start: 0, end: 6 });
+    expect((await one({ type: 'chars', start: 0, end: 6 }, t)).via).toBeUndefined();
+  });
+});
+
 describe('resolving stays responsive', () => {
   it('yields to the event loop while working through a long text, and can be cancelled', async () => {
     const big = pagesText(Array.from({ length: 200 }, (_, i) => `Page ${i}. ` + 'lorem ipsum dolor sit amet consectetur '.repeat(150)));
@@ -134,6 +179,34 @@ describe('resolving stays responsive', () => {
     expect(ticks).toBeGreaterThan(0);
     expect(performance.now() - started).toBeLessThan(5000);
 
+  });
+
+  it('finds a 4,000-character quote with typos without holding the thread over 50 ms (C1B)', async () => {
+    const words = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon'.split(' ');
+    const page = (p: number) => Array.from({ length: 400 }, (_, i) => `${words[(p * 7 + i * 3) % words.length]} ${p}-${i}`).join(' ');
+    const big = pagesText(Array.from({ length: 40 }, (_, p) => page(p)));
+    const at = big.text.indexOf('-100 ', big.spans[25]!.start) - 2;
+    const exact = big.text.slice(at, at + 4000).trimEnd();
+    // One changed character in every 100: 40 edits, within the 10% allowed.
+    const quote = [...exact].map((c, i) => (i % 100 === 50 ? (c === 'x' ? 'y' : 'x') : c)).join('');
+    let last = performance.now();
+    let longest = 0;
+    let running = true;
+    const watch = () => {
+      const now = performance.now();
+      longest = Math.max(longest, now - last);
+      last = now;
+      if (running) setTimeout(watch, 0);
+    };
+    setTimeout(watch, 0);
+    const r = await one({ type: 'quote', quote }, big);
+    running = false;
+    expect(r).toMatchObject({ status: 'approximate', page: 26, start: at, end: at + exact.length });
+    expect(r.distance).toBeLessThanOrEqual(40);
+    expect(longest).toBeLessThan(50);
+  });
+
+  it('can be cancelled', async () => {
     const ac = new AbortController();
     const p = resolveCitations([{ id: 'a', target: { type: 'quote', quote: 'zzz not there at all zzz' } }], pagesText(['other ' + 'text '.repeat(200000)]), { pageCount: 1, signal: ac.signal });
     ac.abort();
