@@ -24,8 +24,8 @@ import { createEditSession, openXlsxForEditing, XlsxEditError } from '@anyprevie
 import { frozenWorkbook, planFor, reportWorkbook, runScenario, tablesWorkbook, type CaseResult, type Library, type Source } from './cases.ts';
 import { KNOWN_ISSUES, knownIssue } from './known-issues.ts';
 import { checkXlsx, type Problem } from './ooxml-check.ts';
+import { pivotSheets } from './pivots.ts';
 import { titlesWorkbook } from '../visual/fixtures/xlsx.ts';
-import { strFromU8, unzipSync } from 'fflate';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -115,26 +115,6 @@ function libreOffice(files: string[], outDir: string, profile: string): LoResult
 // ---- comparing cells ----
 
 const sameNumber = (a: number, b: number) => a === b || Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
-
-/**
- * Sheets that hold a pivot table. LibreOffice rebuilds pivot tables from their cache when it saves,
- * so the cells it writes there say nothing about our file; they are not compared.
- */
-function pivotSheets(bytes: Uint8Array): Set<string> {
-  const files = unzipSync(bytes);
-  const text = (path: string) => (files[path] ? strFromU8(files[path]) : '');
-  const wbRels = new Map([...text('xl/_rels/workbook.xml.rels').matchAll(/<Relationship\b[^>]*>/g)].map((m) => [/\bId="([^"]*)"/.exec(m[0])?.[1], /\bTarget="([^"]*)"/.exec(m[0])?.[1]]));
-  const out = new Set<string>();
-  for (const m of text('xl/workbook.xml').matchAll(/<(?:\w+:)?sheet\b[^>]*>/g)) {
-    const name = /\bname="([^"]*)"/.exec(m[0])?.[1];
-    const target = wbRels.get(/\b[\w]+:id="([^"]*)"/.exec(m[0])?.[1]);
-    if (!name || !target) continue;
-    const path = target.startsWith('/') ? target.slice(1) : `xl/${target}`;
-    const rels = text(path.replace(/([^/]+)$/, '_rels/$1.rels'));
-    if (/relationships\/pivotTable"/.test(rels)) out.add(name.replace(/&amp;/g, '&').replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
-  }
-  return out;
-}
 
 /** Differences in cell values between our saved file and LibreOffice's copy of it (at most `max`). */
 function compareCells(ours: Workbook, theirs: Workbook, max = 10, skip: Set<string> = new Set()): string[] {

@@ -5,6 +5,7 @@ import { createEditSession, openXlsxForEditing, XlsxEditError } from '../src/edi
 import { frozenWorkbook, planFor, reportWorkbook, runScenario, tablesWorkbook, type Library } from '../../../tests/xlsx-verify/cases.ts';
 import { checkXlsx } from '../../../tests/xlsx-verify/ooxml-check.ts';
 import { knownIssue } from '../../../tests/xlsx-verify/known-issues.ts';
+import { pivotSheets } from '../../../tests/xlsx-verify/pivots.ts';
 import { WorkbookBuilder } from '../../../tests/visual/fixtures/xlsx';
 
 /**
@@ -110,5 +111,22 @@ describe('the package checks catch what Excel repairs', () => {
     const m = messages(wb.build());
     expect(m).toContainEqual(expect.stringContaining('A1048577 is outside the sheet'));
     expect(m).toContain('defined name x appears twice in the same scope');
+  });
+});
+
+describe('pivotSheets', () => {
+  it('finds the sheets with a pivot table, decoding their names once', () => {
+    const wb = new WorkbookBuilder();
+    // In the XML: name="A&amp;lt;B" and name="Plain &amp; simple".
+    wb.sheet('A&lt;B').set('A1', 1);
+    wb.sheet('Plain & simple').set('A1', 2);
+    wb.sheet('No pivot').set('A1', 3);
+    const files = unzipSync(wb.build());
+    expect(strFromU8(files['xl/workbook.xml']!)).toContain('name="A&amp;lt;B"');
+    const pivotRel = (n: number) =>
+      strToU8(`<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotTable" Target="../pivotTables/pivotTable${n}.xml"/></Relationships>`);
+    files['xl/worksheets/_rels/sheet1.xml.rels'] = pivotRel(1);
+    files['xl/worksheets/_rels/sheet2.xml.rels'] = pivotRel(2);
+    expect([...pivotSheets(zipSync(files))].sort()).toEqual(['A&lt;B', 'Plain & simple']);
   });
 });
