@@ -82,7 +82,15 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   // A new prop list replaces one set through the controller.
   const list = own && own.prop === prop ? own.list : (prop ?? EMPTY);
   const [results, setResults] = useState<{ list: Citation[]; map: Map<string, CitationResult> }>({ list: EMPTY, map: new Map() });
-  const [active, setActive] = useState<string>();
+  const [active, setActiveState] = useState<string>();
+  // The active citation as of the last goTo()/next(), ahead of React's render (C5E): read by
+  // step() and by `state.active`, so a caller reading the state right after next() sees the move.
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const setActive = useCallback((cid: string | undefined) => {
+    activeRef.current = cid;
+    setActiveState(cid);
+  }, []);
   // Bumped when the drawn document changes (pages drawn, re-layout): resolve or paint again.
   const [version, bump] = useReducer((n: number) => n + 1, 0);
   const pendingReveal = useRef<string>(undefined);
@@ -139,7 +147,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     setResults({ list: EMPTY, map: new Map() });
     setActive(undefined);
     setAnnouncement('');
-  }, [resetKey]);
+  }, [resetKey, setActive]);
 
   // Watch the drawn document while there are citations.
   const watching = list.length > 0;
@@ -232,7 +240,8 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
           resolved.current = { list, text, regions, cells, slides, attachments, locate, measured };
           setResults({ list, map: new Map(res.map((r) => [r.id, r])) });
           // The active citation stays if it is still in the list (CIT-2).
-          setActive((a) => (a && res.some((r) => r.id === a) ? a : undefined));
+          const a = activeRef.current;
+          setActive(a && res.some((r) => r.id === a) ? a : undefined);
           callbacks.current.onCitationsResolved?.(res);
         },
         (e: unknown) => {
@@ -362,9 +371,6 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
 
   const resultsRef = useRef(resultList);
   resultsRef.current = resultList;
-  const activeRef = useRef(active);
-  activeRef.current = active;
-
   // The sheet shown of the active cell citation over several sheets (C3D).
   const partRef = useRef(0);
   const goTo = useCallback(
@@ -374,7 +380,6 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       const c = listRef.current.find((x) => x.id === cid);
       if (!r || !c) return;
       setActive(cid);
-      activeRef.current = cid;
       if (announce) {
         // A live region does not repeat text that did not change (C5B): clear it, and say it once the
         // cleared region is drawn (well after React's render), so a citation chosen again is announced again.
@@ -431,7 +436,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
         goToPage(r.page);
       }
     },
-    [id, bodyRef, source, goToPage, placeOf],
+    [id, bodyRef, source, goToPage, placeOf, setActive],
   );
 
   /** Go to the next or previous shown citation; returns its id. */
@@ -478,7 +483,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       setActive(cid);
       callbacks.current.onCitationClick?.(citation, result);
     },
-    [callbacks],
+    [callbacks, setActive],
   );
   // Focusing a mark goes to its citation; the screen reader already reads the mark's name.
   markHandlers.current = { focus: (cid) => goTo(cid, false), activate };
@@ -510,7 +515,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       }
       return false;
     },
-    [id, callbacks, list],
+    [id, callbacks, list, setActive],
   );
 
   clickRef.current = onClick;
@@ -518,7 +523,11 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   const state: CitationsState = {
     list,
     results: resultList,
-    active,
+    // Live, not this render's (C5E): the handle's getState() reads it right after next() or goTo(),
+    // before React has rendered the move.
+    get active() {
+      return activeRef.current;
+    },
     set,
     goTo: (cid: string) => goTo(cid),
     next: () => void step(1),
