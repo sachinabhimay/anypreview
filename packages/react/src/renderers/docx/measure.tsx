@@ -16,6 +16,8 @@ export interface Layout {
   pages: PageModel[];
   /** Set for long documents, which draw only the pages near the view. */
   long?: LongIndex;
+  /** The heights, rows and line cuts the pages were laid out from (where text sits on pages not drawn, C5C). */
+  m: Measurements;
 }
 
 /** Aim for slices that keep the main thread busy for about this long (ms). */
@@ -184,7 +186,7 @@ export function useDocxLayout(doc: DocxDocument, epoch: number) {
     const pages = job.pages;
     const long = pages.length > LONG_DOC ? assembleLongIndex(job.doc, pages, job.reads, job.notes, job.offsets) : undefined;
     setSlice(undefined);
-    setLayout({ epoch: job.epoch, doc: job.doc, pages, long });
+    setLayout({ epoch: job.epoch, doc: job.doc, pages, long, m: job.m });
   };
 
   // Start measuring when the document changes (an edit) or fonts load.
