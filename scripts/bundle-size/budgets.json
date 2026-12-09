@@ -126,8 +126,8 @@
       "brotli": 38300
     },
     "xlsx-structure.js": {
-      "gzip": 8400,
-      "brotli": 7700
+      "gzip": 12000,
+      "brotli": 11000
     },
     "zip": {
       "gzip": 2400,

@@ -13,10 +13,7 @@ export interface KnownIssue {
   part?: RegExp;
 }
 
-export const KNOWN_ISSUES: KnownIssue[] = [
-  // A row inserted at a table's totals row grows the table but not its AutoFilter.
-  { item: 'XE1H-1', message: /^table autoFilter ref="[^"]+" should be /, part: /^xl\/tables\// },
-];
+export const KNOWN_ISSUES: KnownIssue[] = [];
 
 export function knownIssue(p: Problem): KnownIssue | undefined {
   return KNOWN_ISSUES.find((k) => k.message.test(p.message) && (!k.part || k.part.test(p.part)));

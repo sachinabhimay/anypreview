@@ -444,3 +444,207 @@ export function shiftSqref(text: string, s: AxisShift): string {
     .filter((r): r is string => !!r)
     .join(' ');
 }
+
+// ---- structured references (tables) ----
+
+/** What a row or column change does to a table, for the structured references that name it. */
+export interface TableChange {
+  /** The whole table is gone: every reference to it becomes `#REF!`. */
+  removed: boolean;
+  /** Its column names, in order, before the change. */
+  columns: readonly string[];
+  /** Indexes (into `columns`) of the columns deleted. */
+  deleted: ReadonlySet<number>;
+}
+
+/** A column named in a structured reference: where its text is in the reference, and its name. */
+interface StructColumn {
+  start: number;
+  end: number;
+  /** Written in brackets (`[Qty]`), so it can be rewritten as `[name]`. */
+  bracketed: boolean;
+  name: string;
+}
+
+/** A structured reference or a bare name found in a formula. */
+type TableToken =
+  | { kind: 'struct'; start: number; end: number; table: string | undefined; body: string; bodyStart: number }
+  | { kind: 'name'; start: number; end: number; name: string };
+
+const isIdentStart = (ch: string | undefined) => ch !== undefined && IDENT_START.test(ch);
+const isDigit = (ch: string | undefined) => ch !== undefined && ch >= '0' && ch <= '9';
+
+/** The end of a bracketed run starting at `src[at] === '['` (nested brackets, `'` escapes the next character). */
+function bracketEnd(src: string, at: number): number {
+  let depth = 0;
+  let i = at;
+  do {
+    if (src[i] === "'") i++;
+    else if (src[i] === '[') depth++;
+    else if (src[i] === ']') depth--;
+    i++;
+  } while (i < src.length && depth > 0);
+  return i;
+}
+
+/**
+ * Structured references (`Table1[Qty]`, `Table1[[#Headers],[Qty]]`, `[@Qty]`) and bare names
+ * (`Table1` on its own) in a formula. Strings, quoted sheet names, array constants and references into
+ * other workbooks (`[1]!Table1[Qty]`) are skipped. Scanned by hand, one character at a time.
+ */
+function scanTableTokens(src: string): TableToken[] {
+  const out: TableToken[] = [];
+  let i = 0;
+  while (i < src.length) {
+    const ch = src[i]!;
+    if (ch === '"' || ch === "'") {
+      // A string, or a quoted sheet name; a doubled quote is a quote.
+      i++;
+      while (i < src.length) {
+        if (src[i] === ch) {
+          if (src[i + 1] === ch) i += 2;
+          else break;
+        } else i++;
+      }
+      i++;
+      continue;
+    }
+    if (ch === '{') {
+      i++;
+      while (i < src.length && src[i] !== '}') {
+        if (src[i] === '"') {
+          i++;
+          while (i < src.length && !(src[i] === '"' && src[i + 1] !== '"')) i += src[i] === '"' ? 2 : 1;
+        }
+        i++;
+      }
+      i++;
+      continue;
+    }
+    if (isDigit(ch) || (ch === '.' && isDigit(src[i + 1]))) {
+      // A number (1.5E3 is not a name).
+      while (i < src.length && (isNameChar(src[i]) || ((src[i] === '+' || src[i] === '-') && /[eE]/.test(src[i - 1] ?? '')))) i++;
+      continue;
+    }
+    if (ch === '[') {
+      const end = bracketEnd(src, i);
+      // "[1]" before a sheet name or "!" is another workbook; otherwise a reference to the formula's own table.
+      let j = i + 1;
+      while (isDigit(src[j])) j++;
+      const external = j > i + 1 && src[j] === ']' && src[j + 1] !== undefined && (src[j + 1] === '!' || isIdentStart(src[j + 1]));
+      if (!external) out.push({ kind: 'struct', start: i, end, table: undefined, body: src.slice(i + 1, end - 1), bodyStart: i + 1 });
+      i = external ? j + 1 : end;
+      continue;
+    }
+    if (isIdentStart(ch)) {
+      const start = i;
+      i++;
+      while (isNameChar(src[i]) || src[i] === '\\' || src[i] === '?') i++;
+      // A name after "!" is on a sheet or in another workbook: not a table.
+      const qualified = src[start - 1] === '!';
+      if (src[i] === '[') {
+        const end = bracketEnd(src, i);
+        if (!qualified) out.push({ kind: 'struct', start, end, table: src.slice(start, i), body: src.slice(i + 1, end - 1), bodyStart: i + 1 });
+        i = end;
+      } else if (!qualified && src[i] !== '(' && src[i] !== '!' && src[i] !== ':') out.push({ kind: 'name', start, end: i, name: src.slice(start, i) });
+      continue;
+    }
+    i++;
+  }
+  return out;
+}
+
+const unescapeColumn = (s: string) => {
+  let out = '';
+  for (let i = 0; i < s.length; i++) out += s[i] === "'" && i + 1 < s.length ? s[++i] : s[i];
+  return out;
+};
+const escapeColumn = (s: string) => {
+  let out = '';
+  for (const ch of s) out += ch === '[' || ch === ']' || ch === '#' || ch === "'" ? `'${ch}` : ch;
+  return out;
+};
+
+/**
+ * The columns a structured reference's body names, as single columns or `[A]:[B]` ranges. Special
+ * items (`[#Headers]`, `[#This Row]`) are not columns. Offsets are into the body.
+ */
+function structColumns(body: string): Array<[StructColumn] | [StructColumn, StructColumn]> {
+  let at = 0;
+  if (body[0] === '@') at = 1;
+  if (at >= body.length) return [];
+  if (body[at] !== '[') {
+    if (body[at] === '#') return [];
+    return [[{ start: at, end: body.length, bracketed: false, name: unescapeColumn(body.slice(at).trim()) }]];
+  }
+  const out: Array<[StructColumn] | [StructColumn, StructColumn]> = [];
+  let range = false;
+  while (at < body.length) {
+    while (body[at] === ' ') at++;
+    if (body[at] !== '[') break;
+    let j = at + 1;
+    while (j < body.length && body[j] !== ']') j += body[j] === "'" ? 2 : 1;
+    const text = body.slice(at + 1, j);
+    const item: StructColumn | undefined = text.startsWith('#') ? undefined : { start: at, end: j + 1, bracketed: true, name: unescapeColumn(text) };
+    if (item) {
+      const prev = out[out.length - 1];
+      if (range && prev?.length === 1) out[out.length - 1] = [prev[0], item];
+      else out.push([item]);
+    }
+    at = j + 1;
+    while (body[at] === ' ') at++;
+    range = body[at] === ':';
+    if (body[at] === ',' || body[at] === ':') at++;
+  }
+  return out;
+}
+
+/**
+ * A formula with its structured references to changed tables rewritten, as Excel does: a reference
+ * to a deleted column, or to a deleted table, becomes `#REF!`; a column range (`[[A]:[C]]`) shrinks
+ * to the columns left. `tables` is keyed by lower-case table name; `hostTable` is the table holding
+ * the formula, for references without a table name (`[@Qty]`).
+ */
+export function shiftTableRefs(formula: string, tables: ReadonlyMap<string, TableChange>, hostTable?: string): string {
+  if (!tables.size) return formula;
+  let out = '';
+  let at = 0;
+  for (const t of scanTableTokens(formula)) {
+    const name = t.kind === 'name' ? t.name : (t.table ?? hostTable);
+    const change = name === undefined ? undefined : tables.get(name.toLowerCase());
+    if (!change) continue;
+    let replacement: string | undefined;
+    if (change.removed) replacement = '#REF!';
+    else if (t.kind === 'struct' && change.deleted.size) {
+      const index = (c: StructColumn) => change.columns.findIndex((n) => n.toLowerCase() === c.name.toLowerCase());
+      let body = t.body;
+      let lost = false;
+      // Right to left, so earlier offsets stay valid.
+      for (const spec of structColumns(t.body).reverse()) {
+        if (spec.length === 1) {
+          if (change.deleted.has(index(spec[0]))) lost = true;
+          continue;
+        }
+        const [a, b] = spec;
+        const ia = index(a);
+        const ib = index(b);
+        if (ia < 0 || ib < 0) continue;
+        const kept: number[] = [];
+        for (let k = Math.min(ia, ib); k <= Math.max(ia, ib); k++) if (!change.deleted.has(k)) kept.push(k);
+        if (!kept.length) {
+          lost = true;
+          continue;
+        }
+        const [lo, hi] = ia <= ib ? [kept[0]!, kept[kept.length - 1]!] : [kept[kept.length - 1]!, kept[0]!];
+        body = body.slice(0, b.start) + `[${escapeColumn(change.columns[hi]!)}]` + body.slice(b.end);
+        body = body.slice(0, a.start) + `[${escapeColumn(change.columns[lo]!)}]` + body.slice(a.end);
+      }
+      if (lost) replacement = '#REF!';
+      else if (body !== t.body) replacement = formula.slice(t.start, t.bodyStart) + body + ']';
+    }
+    if (replacement === undefined) continue;
+    out += formula.slice(at, t.start) + replacement;
+    at = t.end;
+  }
+  return at ? out + formula.slice(at) : formula;
+}

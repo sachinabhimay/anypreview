@@ -191,3 +191,60 @@ test('tables grow with inserted rows and columns, and their header row cannot be
   expect(t.columns.map((c) => c.name)).toEqual(['Name', 'Column1', 'Qty']);
   expect(saved.part('xl/tables/table1.xml')).toContain('<autoFilter ref="B2:D5"');
 });
+
+test('rows inserted inside frozen rows are frozen too, and survive the save (XE1G)', async ({ page }) => {
+  const wb = new WorkbookBuilder();
+  const s = wb.sheet('Sheet1').freeze(2, 0);
+  for (let r = 1; r <= 30; r++) s.set(`A${r}`, `row ${r}`);
+  await open(page, wb.build());
+  // Frozen rows carry their sticky offset.
+  await expect(rowHead(page, 2)).toHaveAttribute('style', /top:/);
+  await expect(rowHead(page, 3)).not.toHaveAttribute('style', /top:/);
+
+  await menu(page, rowHead(page, 2), 'Insert 1 row above');
+  await expect(cell(page, 'A3')).toHaveText('row 2');
+  await expect(rowHead(page, 3)).toHaveAttribute('style', /top:/);
+  await expect(rowHead(page, 4)).not.toHaveAttribute('style', /top:/);
+
+  const saved = await save(page);
+  expect(saved.wb.sheets[0]!.frozenRows).toBe(3);
+  expect(saved.part('xl/worksheets/sheet1.xml')).toMatch(/<pane ySplit="3" topLeftCell="A4"/);
+});
+
+/** Sheet1!A1:C4: a table "Sales" (Name, Qty, Price) with a total row; Sheet2 sums its Qty column. */
+function salesTable() {
+  const wb = new WorkbookBuilder();
+  wb.sheet('Sheet1').row('A1', ['Name', 'Qty', 'Price']).row('A2', ['pens', 4, 2]).row('A3', ['ink', 2, 9]).row('A4', ['Total', { formula: 'SUBTOTAL(109,Sales[Qty])', result: 6 }]).set('A6', 'after').table('A1:C4', { name: 'Sales', totals: true });
+  wb.sheet('Sheet2').set('A1', { formula: 'SUM(Sales[Qty])', result: 6 });
+  return wb.build();
+}
+
+test('deleting all the rows of a table removes it, and formulas that used it show #REF! (XE1C)', async ({ page }) => {
+  await open(page, salesTable());
+  await rowHead(page, 1).click();
+  await rowHead(page, 4).click({ modifiers: ['Shift'] });
+  await menu(page, rowHead(page, 4), 'Delete 4 rows');
+  await expect(cell(page, 'A2')).toHaveText('after');
+  await page.getByRole('tab', { name: 'Sheet2' }).click();
+  await expect(cell(page, 'A1')).toHaveText('#REF!');
+
+  const saved = await save(page);
+  expect(saved.wb.sheets[0]!.tables).toEqual([]);
+  expect(cellAt(saved.wb.sheets[1]!.cells, 0, 0)?.formula).toBe('SUM(#REF!)');
+  expect(saved.part('xl/worksheets/sheet1.xml')).not.toContain('tablePart');
+});
+
+test('deleting the total row of a table turns its totals off (XE1C)', async ({ page }) => {
+  await open(page, salesTable());
+  await menu(page, rowHead(page, 4), 'Delete row');
+  await expect(cell(page, 'A4')).toHaveText('');
+  await expect(cell(page, 'A5')).toHaveText('after');
+  await page.getByRole('tab', { name: 'Sheet2' }).click();
+  await expect(cell(page, 'A1')).toHaveText('6');
+
+  const saved = await save(page);
+  const t = saved.wb.sheets[0]!.tables[0]!;
+  expect(t.ref).toEqual({ r1: 0, c1: 0, r2: 2, c2: 2 });
+  expect(t.totalsRowCount).toBe(0);
+  expect(cellAt(saved.wb.sheets[1]!.cells, 0, 0)?.formula).toBe('SUM(Sales[Qty])');
+});

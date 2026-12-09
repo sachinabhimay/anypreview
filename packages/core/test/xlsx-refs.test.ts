@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scanFormulaRefs, shiftFormula, shiftIndex, shiftRange, shiftSpan, shiftSqref, translateFormula, type SheetShift } from '../src/xlsx/refs';
+import { scanFormulaRefs, shiftFormula, shiftIndex, shiftRange, shiftSpan, shiftSqref, shiftTableRefs, translateFormula, type SheetShift, type TableChange } from '../src/xlsx/refs';
 
 const rows = (at: number, delta: number, sheet = 'Sheet1'): SheetShift => ({ sheet, axis: 'row', at, delta });
 const cols = (at: number, delta: number, sheet = 'Sheet1'): SheetShift => ({ sheet, axis: 'col', at, delta });
@@ -127,5 +127,55 @@ describe('long adversarial input', () => {
     expect(scanFormulaRefs('A1+'.repeat(20_000)).length).toBe(20_000);
     expect(shiftFormula(`${'Sheet1'.repeat(30_000)}!A1+'${"x'".repeat(30_000)}`, rows(0, 1), 'Sheet1')).toContain('A1');
     expect(performance.now() - t).toBeLessThan(1500);
+  });
+});
+
+describe('structured references (XE1C)', () => {
+  const sales = (deleted: number[], removed = false): Map<string, TableChange> =>
+    new Map([['sales', { removed, columns: ['Name', 'Qty', 'Unit [£]', 'Price'], deleted: new Set(deleted) }]]);
+
+  it('turns references to a deleted column into #REF!, in every form', () => {
+    const t = sales([1]);
+    expect(shiftTableRefs('SUM(Sales[Qty])', t)).toBe('SUM(#REF!)');
+    expect(shiftTableRefs('Sales[[#Headers],[Qty]]', t)).toBe('#REF!');
+    expect(shiftTableRefs('Sales[[#This Row],[Qty]]*2', t)).toBe('#REF!*2');
+    expect(shiftTableRefs('sales[@Qty]+sales[@[Qty]]', t)).toBe('#REF!+#REF!');
+    // Unqualified: the table holding the formula.
+    expect(shiftTableRefs('[@Qty]*[@Price]', t, 'Sales')).toBe('#REF!*[@Price]');
+    expect(shiftTableRefs('[@Qty]', t, 'Other')).toBe('[@Qty]');
+  });
+
+  it('keeps references to the columns left, and to other tables, byte for byte', () => {
+    const t = sales([1]);
+    for (const f of ['Sales[Price]', 'Sales[[#This Row],[Name]]', 'Sales[#All]', 'Sales[]', 'ROWS(Sales)', 'Other[Qty]', '"Sales[Qty]"', "'Sales[Qty]'!A1", '[1]!Sales[Qty]', "Sales[[#Headers],[Unit '[£']]]"])
+      expect(shiftTableRefs(f, t)).toBe(f);
+  });
+
+  it('matches escaped column names', () => {
+    expect(shiftTableRefs("SUM(Sales[Unit '[£']])", sales([2]))).toBe('SUM(#REF!)');
+    expect(shiftTableRefs("Sales[[#Totals],[Unit '[£']]]", sales([2]))).toBe('#REF!');
+  });
+
+  it('shrinks column ranges to the columns left, and loses them when none is', () => {
+    expect(shiftTableRefs('SUM(Sales[[Qty]:[Price]])', sales([1]))).toBe("SUM(Sales[[Unit '[£']]:[Price]])");
+    expect(shiftTableRefs("SUM(Sales[[#Data],[Name]:[Unit '[£']]])", sales([2]))).toBe('SUM(Sales[[#Data],[Name]:[Qty]])');
+    expect(shiftTableRefs("SUM(Sales[[Qty]:[Unit '[£']]])", sales([1, 2]))).toBe('SUM(#REF!)');
+  });
+
+  it('turns every reference to a removed table into #REF!', () => {
+    const t = sales([], true);
+    expect(shiftTableRefs('SUM(Sales[Qty])+ROWS(Sales)+COUNTA(Sales[#All])', t)).toBe('SUM(#REF!)+ROWS(#REF!)+COUNTA(#REF!)');
+    // Not a function, a sheet or a reference on a sheet named like it.
+    expect(shiftTableRefs('SALES(1)+Sales!A1+Data!Sales', t)).toBe('SALES(1)+Sales!A1+Data!Sales');
+  });
+
+  it('scans long runs in linear time', () => {
+    const t0 = performance.now();
+    const t = sales([1]);
+    shiftTableRefs('Sales['.repeat(20_000), t);
+    shiftTableRefs(`Sales[${"'".repeat(50_000)}]`, t);
+    shiftTableRefs('[[Qty]:'.repeat(20_000), t, 'Sales');
+    expect(shiftTableRefs('Sales[Qty]+'.repeat(20_000) + '1', t)).toBe('#REF!+'.repeat(20_000) + '1');
+    expect(performance.now() - t0).toBeLessThan(1500);
   });
 });
