@@ -1,7 +1,7 @@
 ---
 id: XE1H
 title: "Excel: open XE1-edited workbooks in Excel and LibreOffice without a repair prompt, plus a CI check"
-status: review
+status: done
 priority: P1
 rank: 3
 size: S
@@ -22,3 +22,4 @@ XE1 is checked by re-parsing saved files with @anypreview/core and by XML assert
 - 2026-12-09: stability first (9 Dec 2026): P1, rank 3
 - 2026-12-09: claimed by excel-verify
 - 2026-12-09: in review (#62)
+- 2026-12-09: done (#62)
