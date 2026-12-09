@@ -57,5 +57,8 @@ export async function resolveCells(id: string, t: CellsTarget, host: CitationCel
     if (clipped) cells.push(expandToMerges(clipped, merges));
   }
   if (!cells.length) return { id, status: 'not-found', reason: 'out-of-range', page };
-  return { id, status: 'found', page, pageEnd: page, cells };
+  // Ordered on the sheet by its top-left cell: row first, then column (C5B's `top`).
+  const first = cells.reduce((a, c) => (c.r1 < a.r1 || (c.r1 === a.r1 && c.c1 < a.c1) ? c : a));
+  const top = (first.r1 + first.c1 / Math.max(1, grid.cols)) / Math.max(1, grid.rows);
+  return { id, status: 'found', page, pageEnd: page, cells, top };
 }

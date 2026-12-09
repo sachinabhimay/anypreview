@@ -18,8 +18,11 @@ const LIST: Citation[] = [
   { id: 'page2', label: '[7]', target: { type: 'pages', from: 2 } },
 ];
 
-/** The shown citations in document order: page 1 (region, then text in reading order), then page 2. */
-const ORDER = ['box', 'worker', 'typo', 'page2', 'xlsx'];
+/**
+ * The shown citations in document order: page 1 from the top down (the "worker" sentence, the box
+ * starting just below it, the text under that), then page 2 (the whole page, then text on it).
+ */
+const ORDER = ['worker', 'box', 'typo', 'page2', 'xlsx'];
 
 async function open(page: Page, theme = 'light') {
   await page.goto(`/harness.html?file=${encodeURIComponent('/samples/report.pdf')}&theme=${theme}&toolbar=1&cite=panel`);
@@ -43,13 +46,13 @@ test.describe('Citations panel', () => {
     await expect(entries(page)).toHaveCount(LIST.length);
     // Shown ones in document order, then the others in list order.
     const labels = await entries(page).locator('.dp-cite__label').allTextContents();
-    expect(labels).toEqual(['[5]', '[3]', '[4]', '[7]', '[2]', '[1]', '[6]']);
+    expect(labels).toEqual(['[3]', '[5]', '[4]', '[7]', '[2]', '[1]', '[6]']);
     const statuses = await entries(page).locator('.dp-cite__status').allTextContents();
     expect(statuses).toEqual(['Found', 'Found', 'Approximate match', 'Found', 'Found', 'Not found', 'Not supported in this format']);
     // The quote, or what the citation points at; the page it was found on.
-    await expect(entries(page).nth(1)).toContainText('This PDF is drawn with pdf.js running in a Web Worker.');
-    await expect(entries(page).nth(1)).toContainText('Page 1');
-    await expect(entries(page).nth(0)).toContainText('Area on page 1');
+    await expect(entries(page).nth(0)).toContainText('This PDF is drawn with pdf.js running in a Web Worker.');
+    await expect(entries(page).nth(0)).toContainText('Page 1');
+    await expect(entries(page).nth(1)).toContainText('Area on page 1');
     await expect(entries(page).nth(3)).toContainText('Page 2');
     await expect(entries(page).nth(6)).toContainText('Summary!B2:D4');
   });
@@ -87,10 +90,12 @@ test.describe('Citations panel', () => {
     for (let i = 0; i < ORDER.length; i++) {
       await page.keyboard.press(']');
       await expect.poll(() => active(page)).toBe(ORDER[i]);
+      // Cleared, then said on the next frame (C5B).
+      await expect(live(page)).not.toHaveText('');
       seen.push((await live(page).textContent()) ?? '');
     }
-    expect(seen[0]).toBe('Citation 1 of 5: [5]. Area on page 1');
-    expect(seen[1]).toBe('Citation 2 of 5: [3]. “This PDF is drawn with pdf.js running in a Web Worker.”');
+    expect(seen[0]).toBe('Citation 1 of 5: [3]. “This PDF is drawn with pdf.js running in a Web Worker.”');
+    expect(seen[1]).toBe('Citation 2 of 5: [5]. Area on page 1');
     // Focus moved to the citation's mark, so Tab and Enter carry on from there.
     await expect(page.locator(':focus')).toHaveAttribute('aria-label', 'Citation 5 of 5: [2]');
     // Wraps around, and back.
@@ -110,8 +115,8 @@ test.describe('Citations panel', () => {
     const marks = page.locator('.dp-citation-mark');
     await expect(marks).toHaveCount(5);
     expect(await marks.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual([
-      'Citation 1 of 5: [5]',
-      'Citation 2 of 5: [3]',
+      'Citation 1 of 5: [3]',
+      'Citation 2 of 5: [5]',
       'Citation 3 of 5: [4]',
       'Citation 4 of 5: [7]',
       'Citation 5 of 5: [2]',

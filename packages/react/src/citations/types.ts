@@ -18,11 +18,17 @@ export interface QuoteTarget {
   pageEnd?: number;
 }
 
-/** Character offsets into the text `extractText()` returns: [start, end). */
+/**
+ * Character offsets into the text `extractText()` returns: [start, end). With `quote`, the offsets
+ * are trusted only when the text there matches the quote (after normalising); otherwise the quote
+ * is matched instead (offsets into text the app sent a model are often not into this text).
+ */
 export interface CharsTarget {
   type: 'chars';
   start: number;
   end: number;
+  /** The text expected at the offsets, matched instead when they point elsewhere. */
+  quote?: string;
 }
 
 /** A whole page range (1-based, inclusive). */
@@ -122,6 +128,14 @@ export interface CitationResult {
    * sheet's used range.
    */
   cells?: CitationCellRange[];
+  /**
+   * Where it starts on its page, from the top (0) to the bottom (1): a region's top edge; for text,
+   * where it is on the drawn page, or an estimate from its place in the page's text when the page
+   * was not drawn. Orders citations on the same page (C5B).
+   */
+  top?: number;
+  /** `chars` with a quote: whether the offsets (`'chars'`) or a match of the quote (`'quote'`) placed it. */
+  via?: 'chars' | 'quote';
   /** Why it is `not-found` or `unsupported`. */
   reason?: 'limit' | 'out-of-range' | 'no-match' | 'no-text' | 'target' | 'invalid';
 }

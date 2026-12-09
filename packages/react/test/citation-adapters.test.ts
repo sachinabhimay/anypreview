@@ -39,8 +39,8 @@ describe('fromClaude (CIT-25)', () => {
       ['claude-1', '[1]', { type: 'quote', quote: 'Revenue grew by 12 percent in the third quarter, driven by strong subscription sales.', page: 2 }],
       // No cited_text: the page range, 7..10 exclusive.
       ['claude-2', '[2]', { type: 'pages', from: 7, to: 9 }],
-      // char_location: a quote by default, since the offsets are into whatever text the app sent.
-      ['claude-3', '[3]', { type: 'quote', quote: 'The board approved a new hiring plan for the engineering team next year.' }],
+      // char_location: the offsets with cited_text as their quote (C4B), since the offsets are into whatever text the app sent.
+      ['claude-3', '[3]', { type: 'chars', start: 17, end: 89, quote: 'The board approved a new hiring plan for the engineering team next year.' }],
       // content_block_location: blocks 3..5 exclusive are on page 3.
       ['claude-4', '[4]', { type: 'quote', quote: 'Hiring starts in March.', page: 3 }],
     ]);
@@ -82,6 +82,14 @@ describe('fromClaude (CIT-25)', () => {
       ['found', 2],
       ['found', 3],
     ]);
+    // The memo's offsets are not into this text: the quote placed it.
+    expect(results[2]!.via).toBe('quote');
+  });
+
+  it('maps char_location to a quote or to bare offsets when asked', () => {
+    const only = (charLocation: 'quote' | 'chars') => fromClaude(message, { documentIndex: 1, charLocation }).citations[0]!.target;
+    expect(only('quote')).toEqual({ type: 'quote', quote: 'The board approved a new hiring plan for the engineering team next year.' });
+    expect(only('chars')).toEqual({ type: 'chars', start: 17, end: 89 });
   });
 });
 
@@ -282,6 +290,8 @@ describe('W3C selectors', () => {
 
   it('reads alternatives, bare media fragments, position ranges, and rejects what it cannot show', () => {
     expect(fromW3C([{ type: 'SvgSelector', value: '<svg/>' }, { type: 'TextQuoteSelector', exact: 'x' }])).toEqual({ type: 'quote', quote: 'x' });
+    expect(fromW3C([{ type: 'TextPositionSelector', start: 4, end: 9 }, { type: 'TextQuoteSelector', exact: 'hello' }])).toEqual({ type: 'chars', start: 4, end: 9, quote: 'hello' });
+    expect(toW3C({ type: 'chars', start: 4, end: 9, quote: 'hello' })).toEqual({ type: 'TextPositionSelector', start: 4, end: 9 });
     expect(fromW3C({ type: 'FragmentSelector', conformsTo: MEDIA_FRAGMENT, value: 'xywh=160,120,320,240' })).toEqual({ type: 'region', page: 1, box: [160, 120, 320, 240], units: 'px', origin: 'top-left' });
     expect(fromW3C({ type: 'FragmentSelector', value: '#page=7' })).toEqual({ type: 'pages', from: 7 });
     expect(fromW3C({ type: 'RangeSelector', startSelector: { type: 'TextPositionSelector', start: 5, end: 9 }, endSelector: { type: 'TextPositionSelector', start: 20, end: 31 } })).toEqual({ type: 'chars', start: 5, end: 31 });

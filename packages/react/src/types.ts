@@ -105,8 +105,8 @@ export interface ViewerOptions {
   pdf?: PdfOptions;
   html?: HtmlOptions;
   /**
-   * Parse large Office, OpenDocument and CSV files, and highlight large code files, in Web Workers
-   * (default true). Turn off where workers are not allowed; the viewer also falls back by itself if
+   * Parse large Office, OpenDocument and CSV files, highlight large code files, and match citations
+   * in texts over 1 MB, in Web Workers (default true). Turn off where workers are not allowed; the viewer also falls back by itself if
    * a worker cannot start (code is then highlighted on the main thread, in short slices).
    */
   workers?: boolean;

@@ -209,6 +209,9 @@ function png([w, h]) {
 
 const BUILDERS = { pdf, docx, pptx: (n) => buildLongPptx(n), xlsx, csv, log, png };
 
+/** A PDF of `pages` letter pages of text (the citations benchmark makes its own size). */
+export const buildPdf = pdf;
+
 /** Makes every benchmark file that is missing (or all of them with force). Returns the files made. */
 export function makeFiles({ force = false, only } = {}) {
   mkdirSync(FILES_DIR, { recursive: true });

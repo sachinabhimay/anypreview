@@ -48,7 +48,7 @@ const { citations } = fromClaude(message, { documentIndex: 0 });
 | Claude location | Citation |
 | --- | --- |
 | `page_location` (PDF) | A quote of `cited_text`, with a page hint from `start_page_number` to `end_page_number − 1` (the end is exclusive). Without `cited_text`, that page range. |
-| `char_location` (plain text) | A quote of `cited_text`. With `charLocation: 'chars'`, the offsets instead: only right when you sent Claude exactly the text [`extractText`](/docs/guides/text-extraction) returns. |
+| `char_location` (plain text) | The offsets, with `cited_text` as their quote: `{ type: 'chars', start, end, quote }`. The viewer uses the offsets when the text there matches `cited_text`, and finds `cited_text` otherwise, so it works whatever text you sent Claude, and is exact when you sent the text [`extractText`](/docs/guides/text-extraction) returns. The result's `via` says which one placed it (`'chars'` or `'quote'`). `charLocation: 'quote'` gives a quote only; `charLocation: 'chars'` the bare offsets. |
 | `content_block_location` (custom content) | A quote of `cited_text`. Pass `blockPages` (the 1-based page of each content block) to add a page hint. |
 | `search_result_location`, `web_search_result_location` | Skipped (`unsupported-type`): they point at search results, not the document shown. |
 
@@ -145,7 +145,7 @@ fromW3C(annotation.target.selector); // a selector, or a list of alternatives: t
 | Target | Selector |
 | --- | --- |
 | `quote` | `TextQuoteSelector`; with a page hint, inside a PDF `FragmentSelector` (`page=2`), or a `RangeSelector` of two pages |
-| `chars` | `TextPositionSelector` (and a `RangeSelector` of two reads back as one range) |
+| `chars` | `TextPositionSelector` (and a `RangeSelector` of two reads back as one range). Its `quote` is left out; a list of a `TextPositionSelector` and a `TextQuoteSelector` reads back as offsets with that quote |
 | `pages` | `FragmentSelector` `page=2`, or a `RangeSelector` from one page to another |
 | `region` | `page=2` refined by a media fragment, `xywh=percent:…` (fractions) or `xywh=pixel:…`; `page=2&viewrect=…` for points and inches |
 | `cells` on sheet 1 | `FragmentSelector` for CSV, RFC 7111 (`conformsTo: CSV_FRAGMENT`): `cell=2,2-4,4`, `row=3-5`, `col=2`. Rows and columns count from 1, the header line included |

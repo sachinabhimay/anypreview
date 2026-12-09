@@ -25,6 +25,7 @@
     "bench:files": "node benchmarks/make-files.mjs",
     "bench:compare": "node benchmarks/compare.mjs",
     "bench:report": "node benchmarks/report.mjs",
+    "bench:citations": "node benchmarks/citations.mjs",
     "build:site": "npm run build -w @anypreview/site",
     "dev:site": "npm run dev -w @anypreview/site",
     "changeset": "changeset",
