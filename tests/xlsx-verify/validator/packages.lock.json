@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "DocumentFormat.OpenXml": {
+        "type": "Direct",
+        "requested": "[3.5.1, 3.5.1]",
+        "resolved": "3.5.1",
+        "contentHash": "KujkUMySBytPfAHwwXnU0z8LvCLWUjG3kGqeO8xMb2fSmVaOcF7IAnUNXMrjvxiAO5DvCEpxAUUEVzJxBiYG9g==",
+        "dependencies": {
+          "DocumentFormat.OpenXml.Framework": "3.5.1"
+        }
+      },
+      "DocumentFormat.OpenXml.Framework": {
+        "type": "Transitive",
+        "resolved": "3.5.1",
+        "contentHash": "E81n0A49xjgEtdTlQyBJ9VWEe2oqYyUwV+GCuEMNZYVi1vBMkxwyO+HdH2YM/obXQtwQa6L5bmllYe3Fpvlz+A==",
+        "dependencies": {
+          "System.IO.Packaging": "10.0.2"
+        }
+      },
+      "System.IO.Packaging": {
+        "type": "Transitive",
+        "resolved": "10.0.2",
+        "contentHash": "2Rd1WjAFqM4MUGixbZVu3HO3dIRNcb2EyPpMSTAWVh7oQ0iq+2Qh+ESZel+FmeEYvzQrayKovVtc0s2YNIhXbQ=="
+      }
+    }
+  }
+}

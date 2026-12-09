@@ -14,7 +14,7 @@
  * structure change moves them, and the save writes them over the restructured parts.
  */
 import { OpcPackage } from '../ooxml/package';
-import { attr, elements, element, relId } from '../xml/parse';
+import { attr, decodeEntities, elements, element, relId } from '../xml/parse';
 import { escapeXmlText } from '../xml/escape';
 import { readZip } from '../zip/archive';
 import { patchZip } from '../zip/patch';
@@ -251,6 +251,82 @@ export function patchSheetXml(xml: string, edits: ReadonlyMap<string, XlsxCellIn
   return head + out.join('') + tail;
 }
 
+// ---- table headers ----
+
+interface HeaderTable {
+  path: string;
+  xml: string;
+  name: string;
+  /** The header row and its columns (0-based). */
+  row: number;
+  c1: number;
+  c2: number;
+}
+
+const TABLE_COLUMN = /<((?:[\w.-]+:)?)tableColumn(?=[\s/>])([^>]*?)(\/?)>/g;
+const NAME_ATTR = /(\sname=)"([^"]*)"/;
+
+/** The tables with a header row on a sheet, as `text` (the current parts) holds them. */
+function headerTables(pkg: OpcPackage, sheetPath: string, text: (path: string) => string | undefined): HeaderTable[] {
+  const out: HeaderTable[] = [];
+  for (const rel of pkg.rels(sheetPath).values()) {
+    if (!rel.type.endsWith('/table')) continue;
+    const xml = text(rel.target);
+    const open = xml && /<(?:[\w.-]+:)?table(?=[\s/>])([^>]*)>/.exec(xml);
+    if (!xml || !open) continue;
+    const get = (name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(open[1]!)?.[1];
+    const range = parseRange(get('ref') ?? '');
+    if (!range || get('headerRowCount') === '0') continue;
+    out.push({ path: rel.target, xml, name: decodeEntities(get('displayName') ?? get('name') ?? ''), row: range.r1, c1: range.c1, c2: range.c2 });
+  }
+  return out;
+}
+
+/** The header cell of a table that (row, col) is, if any. */
+const headerAt = (tables: HeaderTable[], r: number, c: number) => tables.find((t) => t.row === r && c >= t.c1 && c <= t.c2);
+
+/**
+ * Edits of table header cells, as Excel makes them: the header becomes text, and the table column
+ * takes it as its name (a blank header becomes "ColumnN", and a name another column has gets a
+ * number, as in Excel). Returns the edits to write, and sets the changed table parts.
+ */
+function renameHeaderColumns(tables: HeaderTable[], edits: ReadonlyMap<string, XlsxCellInput>, setPart: (path: string, text: string) => void): ReadonlyMap<string, XlsxCellInput> {
+  let out: Map<string, XlsxCellInput> | undefined;
+  for (const t of tables) {
+    const cols = [...t.xml.matchAll(TABLE_COLUMN)];
+    if (cols.length !== t.c2 - t.c1 + 1) continue;
+    const names = cols.map((m) => decodeEntities(NAME_ATTR.exec(m[2]!)?.[2] ?? ''));
+    let changed = false;
+    for (let c = t.c1; c <= t.c2; c++) {
+      const input = edits.get(key(t.row, c));
+      if (!input) continue;
+      const i = c - t.c1;
+      let text = input.kind === 'string' ? input.value : input.kind === 'number' ? String(input.value) : input.kind === 'boolean' ? (input.value ? 'TRUE' : 'FALSE') : input.kind === 'formula' ? `=${input.formula}` : '';
+      if (!text) text = `Column${i + 1}`;
+      const taken = (name: string) => names.some((n, j) => j !== i && n.toLowerCase() === name.toLowerCase());
+      if (taken(text)) {
+        let n = 2;
+        while (taken(`${text}${n}`)) n++;
+        text = `${text}${n}`;
+      }
+      names[i] = text;
+      changed = true;
+      out ??= new Map(edits);
+      out.set(key(t.row, c), { kind: 'string', value: text });
+    }
+    if (!changed) continue;
+    let i = 0;
+    // Line breaks in a column name are written as _x000a_, as Excel does.
+    const xml = t.xml.replace(TABLE_COLUMN, (_whole: string, prefix: string, attrs: string, close: string) => {
+      const name = escapeXmlText(names[i++]!.replace(/\r?\n/g, '_x000a_')).replace(/"/g, '&quot;');
+      const next = NAME_ATTR.test(attrs) ? attrs.replace(NAME_ATTR, `$1"${name}"`) : `${attrs} name="${name}"`;
+      return `<${prefix}tableColumn${next}${close}>`;
+    });
+    setPart(t.path, xml);
+  }
+  return out ?? edits;
+}
+
 // ---- the package ----
 
 /** Mark the workbook to recalculate when it opens. */
@@ -342,6 +418,14 @@ export function openXlsxForEditing(bytes: Uint8Array): XlsxFile {
         }
         return { model: { edits, structure }, inverse: { type: 'xlsx.restore', model } };
       }
+      if (op.cells.some(([, , input]) => input?.kind === 'formula')) {
+        const parts = overlayFor(model.structure);
+        const tables = headerTables(pkg, sheetPaths[op.sheet]!, (path) => parts.text(path));
+        for (const [r, c, input] of op.cells) {
+          const t = input?.kind === 'formula' ? headerAt(tables, r, c) : undefined;
+          if (t) throw new XlsxEditError(`${columnLetters(c)}${r + 1} is a header of table ${t.name}. A header holds text, not a formula.`);
+        }
+      }
       const edits = new Map(model.edits);
       const sheet = new Map(edits.get(op.sheet));
       const inverse: XlsxSetCellsOp['cells'] = [];
@@ -362,7 +446,9 @@ export function openXlsxForEditing(bytes: Uint8Array): XlsxFile {
       const parts = overlayFor(model.structure).clone();
       for (const [index, edits] of model.edits) {
         const path = sheetPaths[index]!;
-        parts.set(path, patchSheetXml(parts.text(path) ?? '', edits));
+        const tables = headerTables(pkg, path, (p) => parts.text(p));
+        const written = renameHeaderColumns(tables, edits, (p, text) => parts.set(p, text));
+        parts.set(path, patchSheetXml(parts.text(path) ?? '', written));
       }
       // Recalculate on open; the calculation chain is rebuilt by Excel.
       const wbText = parts.text(workbookPath);
