@@ -101,7 +101,8 @@ const line = (i) => {
 /** A git command's trimmed output, or undefined when git is missing or fails. */
 function git(args) {
   try {
-    return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || undefined;
+    // A developer tool run from the developer's own shell: git from their PATH is the one they trust.
+    return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || undefined; // NOSONAR javascript:S4036
   } catch {
     return undefined;
   }

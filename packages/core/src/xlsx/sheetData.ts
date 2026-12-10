@@ -16,11 +16,13 @@ export interface RawCell {
 
 /** Split a worksheet into its <sheetData> text and the rest (with an empty <sheetData/> left in place). */
 export function splitSheetData(xml: string): { rest: string; sheetData?: string } {
-  const open = /<((?:[\w.-]+:)?)sheetData(?=[\s/>])[^>]*?(\/?)>/.exec(xml);
-  if (!open) return { rest: xml };
+  // The tag's end is found with indexOf: a lazy `[^>]*?>` rescans to the end from every
+  // <sheetData that has no '>', which is quadratic on a crafted worksheet.
+  const open = /<((?:[\w.-]+:)?)sheetData(?=[\s/>])/.exec(xml);
+  const end = open ? xml.indexOf('>', open.index + open[0].length) : -1;
+  if (!open || end < 0 || xml[end - 1] === '/') return { rest: xml };
   const prefix = open[1]!;
-  if (open[2] === '/') return { rest: xml };
-  const start = open.index + open[0].length;
+  const start = end + 1;
   const close = xml.indexOf(`</${prefix}sheetData>`, start);
   if (close < 0) return { rest: xml };
   return {
@@ -67,7 +69,7 @@ const childRes = new Map<string, { open: RegExp; close: RegExp }>();
 function childText(inner: string, tag: string): string | undefined {
   let res = childRes.get(tag);
   if (!res) {
-    res = { open: new RegExp(`<(?:[\\w.-]+:)?${tag}(?=[\\s/>])[^>]*?(/?)>`, 'g'), close: new RegExp(`</(?:[\\w.-]+:)?${tag}>`, 'g') };
+    res = { open: new RegExp(`<(?:[\\w.-]+:)?${tag}(?=[\\s/>])[^<>]*?(/?)>`, 'g'), close: new RegExp(`</(?:[\\w.-]+:)?${tag}>`, 'g') };
     childRes.set(tag, res);
   }
   res.open.lastIndex = 0;
@@ -88,8 +90,8 @@ function childText(inner: string, tag: string): string | undefined {
  * Return false from `onRow` to stop early (row limits).
  */
 export function scanSheetData(text: string, onRow: (attrs: Record<string, string>, cells: RawCell[]) => boolean | void) {
-  const rowRe = /<((?:[\w.-]+:)?)row(?=[\s/>])([^>]*?)(\/?)>/g;
-  const cellRe = /<((?:[\w.-]+:)?)c(?=[\s/>])([^>]*?)(\/?)>/g;
+  const rowRe = /<((?:[\w.-]+:)?)row(?=[\s/>])([^<>]*?)(\/?)>/g;
+  const cellRe = /<((?:[\w.-]+:)?)c(?=[\s/>])([^<>]*?)(\/?)>/g;
   for (let row = rowRe.exec(text); row; row = rowRe.exec(text)) {
     const attrs = readAttrs(row[2]!);
     let inner = '';

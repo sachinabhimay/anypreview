@@ -26,8 +26,9 @@ export { CSV_FRAGMENT };
  * undefined.
  */
 
-export const PDF_FRAGMENT = 'http://tools.ietf.org/rfc/rfc3778';
-export const MEDIA_FRAGMENT = 'http://www.w3.org/TR/media-frags/';
+// Identifiers (W3C Web Annotation `conformsTo`), compared as strings and never fetched: they must stay http.
+export const PDF_FRAGMENT = 'http://tools.ietf.org/rfc/rfc3778'; // NOSONAR typescript:S5332
+export const MEDIA_FRAGMENT = 'http://www.w3.org/TR/media-frags/'; // NOSONAR typescript:S5332
 
 export interface TextQuoteSelector { type: 'TextQuoteSelector'; exact: string; prefix?: string; suffix?: string; refinedBy?: W3CSelector }
 export interface TextPositionSelector { type: 'TextPositionSelector'; start: number; end: number; refinedBy?: W3CSelector }

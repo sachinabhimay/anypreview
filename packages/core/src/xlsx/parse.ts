@@ -149,7 +149,7 @@ export function openXlsx(bytes: Uint8Array, options: ParseXlsxOptions = {}): Xls
     if (rel?.type.endsWith('/worksheet')) {
       const head = pkg.head(rel.target, 8192) ?? '';
       const pr = /<(?:[\w.-]+:)?sheetPr[\s>][\s\S]*?(?:<\/(?:[\w.-]+:)?sheetPr>|(?=<(?:[\w.-]+:)?(?:dimension|sheetViews|sheetFormatPr|cols|sheetData)[\s/>]))/.exec(head);
-      const tab = pr && /<(?:[\w.-]+:)?tabColor\b[^>]*\/?>/.exec(pr[0]);
+      const tab = pr && /<(?:[\w.-]+:)?tabColor\b[^<>]*\/?>/.exec(pr[0]);
       if (tab) placeholder.tabColor = resolveTab(parseXml(tab[0].replace(/<[\w.-]+:/, '<')), ctx) ?? undefined;
     }
     workbook.sheets.push(placeholder);

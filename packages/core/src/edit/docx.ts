@@ -170,7 +170,7 @@ export function writeParagraphParts(at: number, parts: ReadonlyArray<DocxPart>, 
   const pPr = kids.find((c) => localName(c.name) === 'pPr');
   const pPrXml = pPr ? xml.slice(pPr.start, pPr.end) : '';
   // A section break stays with the last part only.
-  const pPrNoSection = pPrXml.replace(/<([\w.-]+:)?sectPr\b[\s\S]*?<\/\1?sectPr>|<([\w.-]+:)?sectPr\b[^>]*\/>/, '');
+  const pPrNoSection = pPrXml.replace(/<([\w.-]+:)?sectPr\b[\s\S]*?<\/\1?sectPr>|<([\w.-]+:)?sectPr\b[^<>]*\/>/, '');
   // Markers still to write, by paragraph: this one's, and those of paragraphs joined away into it.
   const pending = new Map<number, SourceParagraph['markers']>([[at, src.markers.slice()]]);
   const markersBefore = (from: number, k: number) => {

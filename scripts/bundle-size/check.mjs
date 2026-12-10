@@ -38,6 +38,9 @@ const root = join(here, '../..');
 const budgetsPath = join(here, 'budgets.json');
 const update = process.argv.includes('--update');
 
+/** Sort order by UTF-16 code units, as `sort()` without a compare function, but stated. */
+const byCodeUnit = (a, b) => (a < b ? -1 : Number(a > b));
+
 /** Budget = size plus 5% (at least 512 bytes), rounded up to 100 bytes. */
 const HEADROOM = 0.05;
 const MIN_HEADROOM = 512;
@@ -126,7 +129,7 @@ function measure(manifest) {
       const k = Object.keys(manifest).find((key) => manifest[key].file === f);
       for (const d of manifest[k]?.dynamicImports ?? []) if (ours(d) && !parentFiles.has(manifest[d].file)) extras.add(d);
     }
-    for (const x of [...extras].sort()) units.push({ name: `${formatName(r)}+${chunkName(x)}`, files: subtract(closure(x), parentFiles) });
+    for (const x of [...extras].sort(byCodeUnit)) units.push({ name: `${formatName(r)}+${chunkName(x)}`, files: subtract(closure(x), parentFiles) });
   }
 
   // Parser chunks belong to the renderer that loads them. extractText's parsers are loaded by

@@ -51,7 +51,7 @@ interface Match {
 
 /** Rewrites every `local` element (not nested in one of its own kind); return '' to remove one. */
 function mapElements(xml: string, local: string, fn: (m: Match, whole: string) => string): string {
-  const re = new RegExp(`<(${P})${local}(?=[\\s/>])([^>]*?)(?:/>|>([\\s\\S]*?)</\\1${local}>)`, 'g');
+  const re = new RegExp(`<(${P})${local}(?=[\\s/>])([^<>]*?)(?:/>|>([\\s\\S]*?)</\\1${local}>)`, 'g');
   return xml.replace(re, (whole, prefix: string, attrs: string, inner: string | undefined) => fn({ prefix, attrs, inner }, whole));
 }
 
@@ -90,6 +90,25 @@ function recount(xml: string, container: string, item: string, counts: string[] 
 }
 
 const cellRef = (row: number, col: number) => `${columnLetters(col)}${row + 1}`;
+
+/**
+ * A cell's XML with its start tag's r attribute set to `ref`: replaced where there is one, added
+ * after the tag name where there is none. Scanned with indexOf rather than lookahead regexes,
+ * which backtrack polynomially on a long start tag.
+ */
+export function setCellRef(xml: string, ref: string): string {
+  const tagEnd = xml.indexOf('>');
+  const tag = tagEnd < 0 ? xml : xml.slice(0, tagEnd);
+  const attr = /\sr="/.exec(tag);
+  if (attr) {
+    const value = attr.index + attr[0].length;
+    const valueEnd = xml.indexOf('"', value);
+    if (valueEnd >= 0) return `${xml.slice(0, value)}${ref}${xml.slice(valueEnd)}`;
+  }
+  let nameEnd = 1;
+  while (nameEnd < tag.length && !/[\s/>]/.test(tag[nameEnd]!)) nameEnd++;
+  return `${xml.slice(0, nameEnd)} r="${ref}"${xml.slice(nameEnd)}`;
+}
 
 /** A row or column change, with what it does to the changing sheet's tables. */
 interface Shift extends SheetShift {
@@ -133,7 +152,7 @@ function refersTo(formula: string, s: SheetShift, host: string | undefined): boo
   return scanFormulaRefs(formula).some((r) => !r.external && (r.sheets ? r.sheets.length === 1 && r.sheets[0].toLowerCase() === target : host?.toLowerCase() === target));
 }
 
-const F = new RegExp(`<(${P})f(?=[\\s/>])([^>]*?)(?:/>|>([^<]*)</\\1f>)`);
+const F = new RegExp(`<(${P})f(?=[\\s/>])([^<>]*?)(?:/>|>([^<]*)</\\1f>)`);
 
 /** Writes out shared formulas a change could break, as one plain formula per cell. */
 function unshare(body: string, prefix: string, expand: (formula: string) => boolean): string {
@@ -205,10 +224,10 @@ function shiftCellFormula(xml: string, s: Shift, host: string, target: boolean, 
   let out = xml.slice(0, f.index) + (next === undefined ? `<${f[1]}f${attrs}/>` : `<${f[1]}f${attrs}>${next}</${f[1]}f>`) + xml.slice(f.index + f[0].length);
   if (next !== undefined && next.includes('#REF!') && !text!.includes('#REF!')) {
     // As Excel shows it: an error until the workbook recalculates.
-    const open = /^<[^>]*>/.exec(out)![0];
+    const open = /^<[^<>]*>/.exec(out)![0];
     out = open.replace(/\st="[^"]*"/, '').replace(/^(<\S+)/, '$1 t="e"') + out.slice(open.length);
     // The cached value, written open-and-closed or empty (`<v/>`); a second <v> would be invalid.
-    const v = new RegExp(`<(${P})v(?=[\\s/>])[^>]*?(?:/>|>[^<]*</\\1v>)`).exec(out);
+    const v = new RegExp(`<(${P})v(?=[\\s/>])[^<>]*?(?:/>|>[^<]*</\\1v>)`).exec(out);
     out = v ? out.slice(0, v.index) + `<${v[1]}v>#REF!</${v[1]}v>` + out.slice(v.index + v[0].length) : out.replace(new RegExp(`(</${P}f>)`), `$1<${f[1]}v>#REF!</${f[1]}v>`);
   }
   return out;
@@ -252,7 +271,7 @@ function shiftSheetData(body: string, prefix: string, s: Shift, host: string, ta
         c = n;
       }
       let xml = content.slice(cell.start, cell.end);
-      if (target) xml = xml.replace(/^(<[^>]*?)(\s)r="[^"]*"/, `$1$2r="${cellRef(r, c)}"`).replace(/^(<\S+)(?![^>]*\sr=")/, `$1 r="${cellRef(r, c)}"`);
+      if (target) xml = setCellRef(xml, cellRef(r, c));
       inner += shiftCellFormula(xml, s, host, target, tableAt(hosts, row.row, cell.col));
     }
     inner += content.slice(pos);
@@ -276,10 +295,10 @@ interface ColEntry {
 
 /** The sheet's <col> entries (1-based min and max), or undefined when it has no <cols>. */
 function readCols(xml: string): { entries: ColEntry[]; prefix: string } | undefined {
-  const cols = new RegExp(`<(${P})cols(?=[\\s>])[^>]*>([\\s\\S]*?)</\\1cols>`).exec(xml);
+  const cols = new RegExp(`<(${P})cols(?=[\\s>])[^<>]*>([\\s\\S]*?)</\\1cols>`).exec(xml);
   if (!cols) return undefined;
   const entries: ColEntry[] = [];
-  for (const m of cols[2]!.matchAll(new RegExp(`<${P}col(?=[\\s/>])([^>]*?)/?>`, 'g'))) {
+  for (const m of cols[2]!.matchAll(new RegExp(`<${P}col(?=[\\s/>])([^<>]*?)/?>`, 'g'))) {
     const min = Number(getAttr(m[1]!, 'min'));
     const max = Number(getAttr(m[1]!, 'max'));
     if (min >= 1 && max >= min) entries.push({ min, max, attrs: setAttr(setAttr(m[1]!, 'min', undefined), 'max', undefined) });
@@ -292,7 +311,7 @@ function writeCols(xml: string, entries: ColEntry[], prefix: string): string {
     .sort((a, b) => a.min - b.min)
     .map((e) => `<${prefix}col min="${e.min}" max="${e.max}"${e.attrs.trimEnd()}/>`)
     .join('');
-  const re = new RegExp(`<(${P})cols(?=[\\s>])[^>]*>[\\s\\S]*?</\\1cols>`);
+  const re = new RegExp(`<(${P})cols(?=[\\s>])[^<>]*>[\\s\\S]*?</\\1cols>`);
   if (re.test(xml)) return xml.replace(re, inner ? `<${prefix}cols>${inner}</${prefix}cols>` : '');
   // A new <cols> goes just before <sheetData>.
   return inner ? xml.replace(new RegExp(`<(${P})sheetData(?=[\\s/>])`), (m, p: string) => `<${p}cols>${inner}</${p}cols>${m}`) : xml;
@@ -348,7 +367,7 @@ function setHidden(attrs: string, hide: boolean, xml: string): string {
 
 /** The sheet's default column width, as written in <col> entries (characters plus padding). */
 function defaultColWidth(xml: string): number {
-  const fmt = new RegExp(`<${P}sheetFormatPr(?=[\\s/>])([^>]*)>`).exec(xml)?.[1] ?? '';
+  const fmt = new RegExp(`<${P}sheetFormatPr(?=[\\s/>])([^<>]*)>`).exec(xml)?.[1] ?? '';
   const width = Number(getAttr(fmt, 'defaultColWidth'));
   if (width > 0) return width;
   const base = Number(getAttr(fmt, 'baseColWidth') ?? 8);
@@ -592,7 +611,7 @@ function mergePane(pane: string, rows: boolean, cols: boolean): PaneName {
 function shiftPanes(xml: string, s: Shift): string {
   return mapElements(xml, 'sheetView', (view) => {
     if (view.inner === undefined) return element('sheetView', view);
-    const paneRe = new RegExp(`<(${P})pane(?=[\\s/>])([^>]*?)/>`);
+    const paneRe = new RegExp(`<(${P})pane(?=[\\s/>])([^<>]*?)/>`);
     const pane = paneRe.exec(view.inner);
     if (!pane) return element('sheetView', view);
     let attrs = pane[2]!;
@@ -710,8 +729,8 @@ interface TablePlan {
   deleted: Set<number>;
 }
 
-const TABLE_OPEN = new RegExp(`<(${P})table(?=[\\s>])([^>]*)>`);
-const TABLE_COLUMN = new RegExp(`<(${P})tableColumn(?=[\\s/>])([^>]*?)(?:/>|>[\\s\\S]*?</\\1tableColumn>)`, 'g');
+const TABLE_OPEN = new RegExp(`<(${P})table(?=[\\s>])([^<>]*)>`);
+const TABLE_COLUMN = new RegExp(`<(${P})tableColumn(?=[\\s/>])([^<>]*?)(?:/>|>[\\s\\S]*?</\\1tableColumn>)`, 'g');
 
 /**
  * The tables on the changing sheet and what the change does to each, as Excel does it:
@@ -786,7 +805,7 @@ function shiftTable(xml: string, plan: TablePlan & { next: NonNullable<TablePlan
   // The filter covers the header and data rows: written from the table, so it matches it.
   if (headerRows) out = mapElements(out, 'autoFilter', (m) => element('autoFilter', { ...m, attrs: setAttr(m.attrs, 'ref', rangeText({ ...next, r2: next.r2 - totals })) }));
   // Calculated and total formulas.
-  out = out.replace(new RegExp(`<(${P})(calculatedColumnFormula|totalsRowFormula)(\\b[^>]*)>([^<]*)</\\1\\2>`, 'g'), (_m, p: string, tag: string, a: string, text: string) => `<${p}${tag}${a}>${shiftText(text, (f) => fx(f, s, host, plan.name))}</${p}${tag}>`);
+  out = out.replace(new RegExp(`<(${P})(calculatedColumnFormula|totalsRowFormula)(\\b[^<>]*)>([^<]*)</\\1\\2>`, 'g'), (_m, p: string, tag: string, a: string, text: string) => `<${p}${tag}${a}>${shiftText(text, (f) => fx(f, s, host, plan.name))}</${p}${tag}>`);
   if (s.axis !== 'col') return out;
   // Columns: deleted ones go, new ones inside the table get names ("Column1", ...).
   return mapElements(out, 'tableColumns', (m) => {
@@ -894,7 +913,7 @@ function shiftDrawing(xml: string, s: SheetShift): string {
  * as a whole.
  */
 function shiftPivotTable(xml: string, s: SheetShift): string {
-  const name = getAttr(new RegExp(`<${P}pivotTableDefinition(?=[\\s>])([^>]*)>`).exec(xml)?.[1] ?? '', 'name') ?? 'PivotTable';
+  const name = getAttr(new RegExp(`<${P}pivotTableDefinition(?=[\\s>])([^<>]*)>`).exec(xml)?.[1] ?? '', 'name') ?? 'PivotTable';
   return mapElements(xml, 'location', (m, whole) => {
     const ref = getAttr(m.attrs, 'ref') ?? '';
     const loc = parseRange(ref);
@@ -1019,7 +1038,7 @@ export function applyStructureOp(parts: PartOverlay, ctx: StructureContext, op: 
       if (!text) continue;
       if (rel.type.endsWith('/table')) {
         const own = getAttr(TABLE_OPEN.exec(text)?.[2] ?? '', 'displayName');
-        parts.set(rel.target, text.replace(new RegExp(`<(${P})(calculatedColumnFormula|totalsRowFormula)(\\b[^>]*)>([^<]*)</\\1\\2>`, 'g'), (_m, p: string, tag: string, a: string, t: string) => `<${p}${tag}${a}>${shiftText(t, (f) => fx(f, s, other.name, own))}</${p}${tag}>`));
+        parts.set(rel.target, text.replace(new RegExp(`<(${P})(calculatedColumnFormula|totalsRowFormula)(\\b[^<>]*)>([^<]*)</\\1\\2>`, 'g'), (_m, p: string, tag: string, a: string, t: string) => `<${p}${tag}${a}>${shiftText(t, (f) => fx(f, s, other.name, own))}</${p}${tag}>`));
       } else if (rel.type.endsWith('/ctrlProp')) parts.set(rel.target, shiftCtrlProp(text, s, other.name));
       else if (rel.type.endsWith('/vmlDrawing')) parts.set(rel.target, shiftVmlLinks(text, s, other.name));
     }
