@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { waitForStable } from './fixtures/settle';
 
 /**
  * Renders every corpus file and demo sample in the bare harness and checks that:
@@ -43,38 +44,6 @@ const KNOWN_UNSUPPORTED: Record<string, { projects: string[]; message: RegExp }>
   // macOS writes AVIF variants Firefox can't decode (Chromium and WebKit can); a browser limitation.
   'samples/modern.avif': { projects: ['firefox'], message: /couldn't decode this AVIF/ },
 };
-
-/** Wait until the viewer has loaded and the DOM has stopped changing (pages laid out, images decoded). */
-async function waitForStable(page: Page, quietMs = 600, maxMs = 25_000) {
-  await page.waitForFunction(() => window.__dp?.status !== 'loading', null, { timeout: maxMs });
-  await page.evaluate(
-    ({ quietMs, maxMs }) =>
-      new Promise<void>((resolve) => {
-        const start = performance.now();
-        let timer = setTimeout(done, quietMs);
-        const observer = new MutationObserver(() => {
-          clearTimeout(timer);
-          timer = setTimeout(done, quietMs);
-        });
-        observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
-        const cap = setTimeout(done, maxMs);
-        async function done() {
-          // Still busy if anything shows a spinner or an image is undecoded.
-          // PDF pages report data-state="drawing" until pdf.js has painted their canvas.
-          const busy = document.querySelector('.dp-spinner, .dp-pdf__page[data-state="drawing"]') || [...document.images].some((i) => !i.complete);
-          if (busy && performance.now() - start < maxMs) {
-            timer = setTimeout(done, quietMs);
-            return;
-          }
-          observer.disconnect();
-          clearTimeout(cap);
-          await document.fonts.ready;
-          resolve();
-        }
-      }),
-    { quietMs, maxMs },
-  );
-}
 
 for (const entry of [...corpus, ...samples]) {
   test(`${entry.tier} · ${entry.file}`, async ({ page }, info) => {

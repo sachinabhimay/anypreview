@@ -1,7 +1,15 @@
+import { createHash } from 'node:crypto';
+import { realpathSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
 
-// PW_PORT: another port, when parallel checkouts each run their own dev server.
-const PORT = Number(process.env.PW_PORT) || 5199;
+/**
+ * Each checkout (the main one and every worktree) gets its own dev-server port, derived from its
+ * path, so parallel checkouts on one machine never share a server. CI uses 5199. PW_PORT overrides.
+ * The web server is checked at /__checkout/<id>.txt, which only this checkout's dev server answers
+ * (apps/demo/vite.config.ts): a server left on the port by another checkout is never reused.
+ */
+const CHECKOUT = createHash('sha1').update(realpathSync(import.meta.dirname)).digest('hex').slice(0, 12);
+const PORT = Number(process.env.PW_PORT) || (process.env.CI ? 5199 : 5200 + (parseInt(CHECKOUT.slice(0, 8), 16) % 700));
 
 /**
  * Visual regression and robustness tests over the real-file corpus and the demo samples.
@@ -40,7 +48,7 @@ export default defineConfig({
   ],
   webServer: {
     command: `npm run dev -w @anypreview/demo -- --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}/harness.html`,
+    url: `http://localhost:${PORT}/__checkout/${CHECKOUT}.txt`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },
