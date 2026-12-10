@@ -444,8 +444,8 @@ Run of the whole suite in Chromium (10 Dec 2026), with the guard:
 | `In HTML, <p> cannot be a descendant of <p>` / `<p> cannot contain a nested <p>` | the same files | W-PDIV (allowed) |
 | `Maximum update depth exceeded` when a picture is turned | fixed by IMG-ROT (#73) before this run | — |
 
-No uncaught page errors. Two tests failed for other reasons and are filed: C3J (the slideshow
-does not follow `goTo` on macOS Chromium; passes on Linux CI) and W-TABFOCUS (a Word keyboard test
+No uncaught page errors. Tests that failed for other reasons, all filed: the two slideshow tests,
+C3H and C3G (the slideshow does not follow `goTo` on macOS Chromium; Linux CI passes), and W-TABFOCUS (a Word keyboard test
 that failed once under load). Firefox and WebKit run the guard in CI.
 
 ---
@@ -465,4 +465,4 @@ that failed once under load). Firefox and WebKit run the guard in CI.
 | TC10 | Unit tests for untested logic modules | P2 | S |
 | TC11 | Accessibility in editing mode, sidebar and tree keyboard | P2 | S |
 
-Bugs found while building the map: C3J (P1), W-TABFOCUS (P1); console errors: W-PDIV.
+Bugs found while building the map: W-TABFOCUS (P1); C3H and C3G (already filed) seen again; console errors: W-PDIV.
