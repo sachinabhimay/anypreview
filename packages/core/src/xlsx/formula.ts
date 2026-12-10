@@ -591,4 +591,4 @@ export function isErrorValue(v: unknown): v is ErrorValue {
   return isErr(v);
 }
 
-export { toBool as formulaToBool, toNumber as formulaToNumber };
+export { toBool as formulaToBool };
