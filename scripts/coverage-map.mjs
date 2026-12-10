@@ -6,7 +6,7 @@
  *
  *   node scripts/coverage-map.mjs                 matrix: tests per format × feature, then per file
  *   node scripts/coverage-map.mjs --list          every test, one per line: kind, file, tags, title
- *   node scripts/coverage-map.mjs --grep print    only tests whose file or title matches (a regex)
+ *   node scripts/coverage-map.mjs --grep print    only tests whose file or title contains the text (any case)
  *   node scripts/coverage-map.mjs --format pdf --feature search
  *   node scripts/coverage-map.mjs --json          everything as JSON
  *   node scripts/coverage-map.mjs --check         each [file › title](…) link in the doc names a real test
@@ -145,10 +145,11 @@ function main(argv) {
     process.exitCode = problems.length ? 1 : 0;
     return;
   }
-  const grep = arg(argv, '--grep') && new RegExp(arg(argv, '--grep'), 'i');
+  // Plain text, any case: the argument is not turned into a regular expression.
+  const grep = arg(argv, '--grep')?.toLowerCase();
   const format = arg(argv, '--format');
   const feature = arg(argv, '--feature');
-  const shown = tests.filter((t) => (!grep || grep.test(`${t.file} ${t.title}`)) && (!format || t.formats.includes(format)) && (!feature || t.features.includes(feature)));
+  const shown = tests.filter((t) => (!grep || `${t.file} ${t.title}`.toLowerCase().includes(grep)) && (!format || t.formats.includes(format)) && (!feature || t.features.includes(feature)));
   if (argv.includes('--json')) return console.log(JSON.stringify(shown, null, 2));
   if (argv.includes('--list') || grep || format || feature) {
     for (const t of shown) console.log(`${t.kind}\t${t.file}:${t.line}\t[${[...t.formats, ...t.features].join(',')}]\t${t.title}`);
