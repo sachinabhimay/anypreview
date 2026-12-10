@@ -12,3 +12,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  # The workflow lint's tools (zizmor, shellcheck), pinned by hash; actionlint is pinned in ci.yml.
+  - package-ecosystem: pip
+    directory: /.github/workflow-lint
+    schedule:
+      interval: monthly

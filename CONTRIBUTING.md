@@ -50,6 +50,8 @@ CI fails when a format goes over its budget in `scripts/bundle-size/budgets.json
 
 CI runs only what a change needs: pull requests that touch only text (`docs/`, Markdown, changesets) skip the builds and browser tests, and changes to the docs site (`apps/site/`) skip the visual tests, and changes to the benchmark suite (`benchmarks/`) run only the checks. Everything runs on `main` and for any change to the library, tests, demo, dependencies or workflows. The rules are in `scripts/ci-changes.sh`; the "CI passed" check sums up the jobs that ran.
 
+Changes to `.github/workflows/` are also linted with [actionlint](https://github.com/rhysd/actionlint) and [zizmor](https://docs.zizmor.sh/). To run them before pushing: `uvx zizmor@1.33.1 .github/workflows` and `uvx --from actionlint-py --with shellcheck-py actionlint`. Checkouts set `persist-credentials: false` unless a later step pushes with git.
+
 
 1. Pick an item with `npm run plan -- next` (see [plan/README.md](plan/README.md)), claim it, branch from `main`, and keep each pull request to one change. Anything you leave for later becomes a plan item in the same change.
 2. Add or update tests. Prefer behaviour and geometry checks (text, positions, sizes, saved file contents) over screenshots; rendering fixes need a sample file. Run the tests natively; CI runs them on Linux. If the rendering changes on purpose, refresh the Linux baselines with the "Update screenshots" workflow (below); `npm run test:docker:update` does the same locally if you have Docker.
@@ -70,6 +72,6 @@ Screenshot baselines are kept per browser and per OS, and CI compares against th
    ```
 
    `specs` (spec files or filters) and `browsers` are optional; the default is every spec in all three browsers. Add `-f dry_run=true` to see the commit in the run summary without pushing it.
-3. It runs `playwright test --update-snapshots=changed` in the same Playwright container CI uses (the version in the branch's `package-lock.json`), commits only the changed or new `linux/*.png` files to your branch as "Update Linux screenshot baselines (…)", and starts CI on the branch. Pull, then look at the new images in the pull request before merging.
+3. It runs `playwright test --update-snapshots=changed` in the same Playwright container CI uses (the version in the branch's `package-lock.json`), commits only the changed or new `linux/*.png` files to your branch as "Update Linux screenshot baselines (…)", and gets CI going on that commit: a push with the workflow token leaves the pull request's CI run waiting for approval, so the workflow approves that run itself (with no open pull request, it starts CI on the branch). Nobody needs to re-run anything. Pull, then look at the new images in the pull request before merging.
 
 Running on the branch keeps its code out of `main`'s cache scope. It refuses `main`, the default branch, protected branches and tags, and pushes fast-forward only: if you push while it runs, it pushes nothing, so run it again. If a test fails for another reason than a screenshot, nothing is committed; the Playwright report is attached to the run.
