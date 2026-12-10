@@ -107,11 +107,35 @@ function parseHeaders(block: string): Headers {
   return { get: (n) => map.get(n.toLowerCase()) };
 }
 
+/**
+ * Split a header at the semicolons that are outside quoted strings, dropping empty pieces. A
+ * hand-written scanner, linear in the header's length: a regex with alternatives that overlap
+ * backtracks polynomially on crafted headers. An unclosed quote runs to the end of the header.
+ */
+function splitParams(header: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  let quoted = false;
+  for (let i = 0; i < header.length; i++) {
+    const c = header[i];
+    if (quoted) {
+      if (c === '\\') i++;
+      else if (c === '"') quoted = false;
+    } else if (c === '"') quoted = true;
+    else if (c === ';') {
+      if (i > start) parts.push(header.slice(start, i));
+      start = i + 1;
+    }
+  }
+  if (header.length > start) parts.push(header.slice(start));
+  return parts;
+}
+
 /** "text/html; charset=utf-8; name*=UTF-8''r%C3%A9sum%C3%A9.pdf" → value and parameters (with RFC 2231). */
 function parseParams(header: string | undefined): { value: string; params: Map<string, string> } {
   const params = new Map<string, string>();
   if (!header) return { value: '', params };
-  const parts = header.match(/(?:[^;"]+|"(?:\\.|[^"])*")+/g) ?? [];
+  const parts = splitParams(header);
   const value = (parts.shift() ?? '').trim().toLowerCase();
   const continued = new Map<string, string[]>();
   for (const part of parts) {
