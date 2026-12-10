@@ -70,7 +70,7 @@ export async function resolveCells(id: string, t: CellsTarget, host: CitationCel
   if (!head || !firstGrid) return { id, status: 'not-found', reason: 'out-of-range', page };
   const { cells } = head;
   // Ordered on the sheet by its top-left cell: row first, then column (C5B's `top`).
-  const first = cells.reduce((a, c) => (c.r1 < a.r1 || (c.r1 === a.r1 && c.c1 < a.c1) ? c : a));
+  const first = cells.reduce((a, c) => (c.r1 < a.r1 || (c.r1 === a.r1 && c.c1 < a.c1) ? c : a), cells[0]!);
   const top = (first.r1 + first.c1 / Math.max(1, firstGrid.cols)) / Math.max(1, firstGrid.rows);
   const out: CitationResult = { id, status: 'found', page: head.page, pageEnd: parts[parts.length - 1]!.page, cells, top };
   if (parts.length > 1) out.sheets = parts;

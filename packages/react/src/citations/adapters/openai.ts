@@ -144,7 +144,7 @@ export function fromOpenAI(input: unknown, options?: OpenAIOptions): AdapterResu
         else out.skip(a, 'no-text', "no retrieved text: request with include: ['file_search_call.results']");
         continue;
       }
-      if (options?.chunks !== 'all') chunks = [chunks.reduce((best, c) => ((c.score ?? 0) > (best.score ?? 0) ? c : best))];
+      if (options?.chunks !== 'all') chunks = [chunks.reduce((best, c) => ((c.score ?? 0) > (best.score ?? 0) ? c : best), chunks[0]!)];
     }
 
     const filename = str(a.filename) ?? chunks[0]?.filename;

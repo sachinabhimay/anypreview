@@ -42,17 +42,20 @@ export function formatItem(item) {
     const v = item[key];
     if (v === undefined || v === '' || (Array.isArray(v) && !v.length)) continue;
     const text = Array.isArray(v) ? `[${v.join(', ')}]` : String(v);
-    lines.push(`${key}: ${/^[\s"[]|:\s|\s$/.test(text) && !Array.isArray(v) ? JSON.stringify(text) : text}`);
+    lines.push(`${key}: ${/(?:^[\s"[])|:\s|(?:\s$)/.test(text) && !Array.isArray(v) ? JSON.stringify(text) : text}`);
   }
   lines.push('---');
   const body = (item.body ?? '').replace(/^\n+/, '');
   return `${lines.join('\n')}\n${body ? `\n${body.replace(/\n*$/, '\n')}` : ''}`;
 }
 
+/** File names in UTF-16 code-unit order, as `sort()` without a compare function: the same on every locale. */
+const byCodeUnit = (a, b) => (a < b ? -1 : Number(a > b));
+
 export function loadItems(dir) {
   return readdirSync(dir)
     .filter((f) => f.endsWith('.md'))
-    .sort()
+    .sort(byCodeUnit)
     .map((f) => ({ ...parseItem(readFileSync(join(dir, f), 'utf8'), f), file: f }));
 }
 
@@ -277,7 +280,7 @@ export function loadArchive(dir) {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
     .filter((f) => /^\d{4}-\d{2}\.md$/.test(f))
-    .sort()
+    .sort(byCodeUnit)
     .flatMap((f) => parseArchive(readFileSync(join(dir, f), 'utf8'), `archive/${f}`));
 }
 

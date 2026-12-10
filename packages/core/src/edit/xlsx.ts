@@ -147,7 +147,7 @@ function formulaBlocks(body: string, prefix: string) {
   const blocks: Array<{ type: string; anchor: string; ref?: string }> = [];
   // The cell's opening tag must not be self-closing: such a cell has no formula, and matching it
   // would run on into the next cell's.
-  const re = new RegExp(`<${prefix}c(?=[\\s>])((?:[^>/]|/(?!>))*)>(?:(?!</${prefix}c>)[\\s\\S])*?<${prefix}f\\b([^>]*\\bt="(shared|array|dataTable)"[^>]*)>`, 'g');
+  const re = new RegExp(`<${prefix}c(?=[\\s>])((?:[^>/]|/(?!>))*)>(?:(?!</${prefix}c>)[\\s\\S])*?<${prefix}f\\b([^<>]*\\bt="(shared|array|dataTable)"[^<>]*)>`, 'g');
   for (let m = re.exec(body); m; m = re.exec(body)) {
     const anchor = /\br="([A-Z]+\d+)"/.exec(m[1]!)?.[1];
     const ref = /\bref="([^"]+)"/.exec(m[2]!)?.[1];
@@ -159,7 +159,7 @@ function formulaBlocks(body: string, prefix: string) {
 /** Apply cell edits to a worksheet's XML. */
 export function patchSheetXml(xml: string, edits: ReadonlyMap<string, XlsxCellInput>): string {
   if (!edits.size) return xml;
-  const open = /<((?:[\w.-]+:)?)sheetData(?=[\s/>])[^>]*?(\/?)>/.exec(xml);
+  const open = /<((?:[\w.-]+:)?)sheetData(?=[\s/>])[^<>]*?(\/?)>/.exec(xml);
   if (!open) throw new Error('Damaged worksheet: no <sheetData>.');
   const prefix = open[1]!;
   let body = '';
@@ -263,7 +263,7 @@ interface HeaderTable {
   c2: number;
 }
 
-const TABLE_COLUMN = /<((?:[\w.-]+:)?)tableColumn(?=[\s/>])([^>]*?)(\/?)>/g;
+const TABLE_COLUMN = /<((?:[\w.-]+:)?)tableColumn(?=[\s/>])([^<>]*?)(\/?)>/g;
 const NAME_ATTR = /(\sname=)"([^"]*)"/;
 
 /** The tables with a header row on a sheet, as `text` (the current parts) holds them. */
@@ -272,7 +272,7 @@ function headerTables(pkg: OpcPackage, sheetPath: string, text: (path: string) =
   for (const rel of pkg.rels(sheetPath).values()) {
     if (!rel.type.endsWith('/table')) continue;
     const xml = text(rel.target);
-    const open = xml && /<(?:[\w.-]+:)?table(?=[\s/>])([^>]*)>/.exec(xml);
+    const open = xml && /<(?:[\w.-]+:)?table(?=[\s/>])([^<>]*)>/.exec(xml);
     if (!xml || !open) continue;
     const get = (name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(open[1]!)?.[1];
     const range = parseRange(get('ref') ?? '');
@@ -331,7 +331,7 @@ function renameHeaderColumns(tables: HeaderTable[], edits: ReadonlyMap<string, X
 
 /** Mark the workbook to recalculate when it opens. */
 export function setFullCalcOnLoad(xml: string): string {
-  const calcPr = /<((?:[\w.-]+:)?)calcPr\b([^>]*?)(\/?)>/.exec(xml);
+  const calcPr = /<((?:[\w.-]+:)?)calcPr\b([^<>]*?)(\/?)>/.exec(xml);
   if (calcPr) {
     const attrs = /\bfullCalcOnLoad="[^"]*"/.test(calcPr[2]!) ? calcPr[2]!.replace(/\bfullCalcOnLoad="[^"]*"/, 'fullCalcOnLoad="1"') : `${calcPr[2]} fullCalcOnLoad="1"`;
     return xml.slice(0, calcPr.index) + `<${calcPr[1]}calcPr${attrs}${calcPr[3]}>` + xml.slice(calcPr.index + calcPr[0].length);
@@ -339,7 +339,7 @@ export function setFullCalcOnLoad(xml: string): string {
   // <calcPr> goes after the last of <sheets>, <functionGroups>, <externalReferences> and
   // <definedNames> (CT_Workbook's order); each may be written open-and-closed or self-closing.
   for (const name of ['definedNames', 'externalReferences', 'functionGroups', 'sheets']) {
-    const end = new RegExp(`<\\/((?:[\\w.-]+:)?)${name}>|<((?:[\\w.-]+:)?)${name}\\b[^>]*\\/>`).exec(xml);
+    const end = new RegExp(`<\\/((?:[\\w.-]+:)?)${name}>|<((?:[\\w.-]+:)?)${name}\\b[^<>]*\\/>`).exec(xml);
     if (!end) continue;
     const prefix = end[1] ?? end[2] ?? '';
     const at = end.index + end[0].length;
@@ -458,9 +458,9 @@ export function openXlsxForEditing(bytes: Uint8Array): XlsxFile {
         const slash = workbookPath.lastIndexOf('/') + 1;
         const relsPath = `${workbookPath.slice(0, slash)}_rels/${workbookPath.slice(slash)}.rels`;
         const relsText = parts.text(relsPath);
-        if (relsText) parts.set(relsPath, relsText.replace(new RegExp(`<Relationship\\b[^>]*\\bId="${calcChainRel.id}"[^>]*/>`), ''));
+        if (relsText) parts.set(relsPath, relsText.replace(new RegExp(`<Relationship\\b[^<>]*\\bId="${calcChainRel.id}"[^<>]*/>`), ''));
         const types = parts.text('[Content_Types].xml');
-        if (types) parts.set('[Content_Types].xml', types.replace(new RegExp(`<Override\\b[^>]*PartName="/${calcChainRel.target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*/>`, 'i'), ''));
+        if (types) parts.set('[Content_Types].xml', types.replace(new RegExp(`<Override\\b[^<>]*PartName="/${calcChainRel.target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^<>]*/>`, 'i'), ''));
       }
       return zipOf(parts);
     },

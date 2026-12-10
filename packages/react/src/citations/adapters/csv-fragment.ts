@@ -7,7 +7,8 @@
  */
 import type { CellsTarget } from '../types';
 
-export const CSV_FRAGMENT = 'http://tools.ietf.org/rfc/rfc7111';
+// An identifier (W3C Web Annotation `conformsTo`), compared as a string and never fetched: it must stay http.
+export const CSV_FRAGMENT = 'http://tools.ietf.org/rfc/rfc7111'; // NOSONAR typescript:S5332
 
 const MAX_ROW = 1_048_576;
 const MAX_COL = 16_384;

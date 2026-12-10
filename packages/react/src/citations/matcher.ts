@@ -285,7 +285,7 @@ async function resolveQuote(id: string, target: QuoteTarget, t: MatchText, doc: 
       const d = Math.min(...best.map((c) => c.d));
       best = best.filter((c) => c.d === d);
     }
-    const chosen = near === undefined ? best[0]! : best.reduce((a, c) => (Math.abs(toSource(c)[0] - near) < Math.abs(toSource(a)[0] - near) ? c : a));
+    const chosen = near === undefined ? best[0]! : best.reduce((a, c) => (Math.abs(toSource(c)[0] - near) < Math.abs(toSource(a)[0] - near) ? c : a), best[0]!);
     const [s, e] = toSource(chosen);
     const others = best.filter((c) => c !== chosen).map((c) => pageAt(t.spans, toSource(c)[0]));
     const alsoOn = [...new Set(others.filter((p): p is number => p !== undefined).map((p) => p + 1))];

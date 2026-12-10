@@ -26,7 +26,7 @@ export interface RowSpan extends Span {
 /** Rows of a <sheetData> body, with their positions (row numbers 0-based; implicit ones counted). */
 export function scanRows(body: string, prefix: string): RowSpan[] {
   const rows: RowSpan[] = [];
-  const re = new RegExp(`<${prefix}row(?=[\\s/>])([^>]*?)(/?)>`, 'g');
+  const re = new RegExp(`<${prefix}row(?=[\\s/>])([^<>]*?)(/?)>`, 'g');
   const close = `</${prefix}row>`;
   let next = 0;
   for (let m = re.exec(body); m; m = re.exec(body)) {
@@ -48,7 +48,7 @@ export function scanRows(body: string, prefix: string): RowSpan[] {
 /** Cells of a row's content, with their positions (columns 0-based; implicit ones counted). */
 export function scanCells(content: string, prefix: string): CellSpan[] {
   const cells: CellSpan[] = [];
-  const re = new RegExp(`<${prefix}c(?=[\\s/>])([^>]*?)(/?)>`, 'g');
+  const re = new RegExp(`<${prefix}c(?=[\\s/>])([^<>]*?)(/?)>`, 'g');
   const close = `</${prefix}c>`;
   let next = 0;
   for (let m = re.exec(content); m; m = re.exec(content)) {
@@ -70,11 +70,14 @@ export function scanCells(content: string, prefix: string): CellSpan[] {
 
 /** A worksheet split around its <sheetData> body (a self-closing <sheetData/> is opened). */
 export function splitSheetData(xml: string): { head: string; body: string; tail: string; prefix: string } {
-  const open = /<((?:[\w.-]+:)?)sheetData(?=[\s/>])[^>]*?(\/?)>/.exec(xml);
-  if (!open) throw new Error('Damaged worksheet: no <sheetData>.');
-  const prefix = open[1]!;
-  const after = open.index + open[0].length;
-  if (open[2] === '/') return { head: `${xml.slice(0, open.index)}${open[0].replace(/\s*\/>$/, '>')}`, body: '', tail: `</${prefix}sheetData>${xml.slice(after)}`, prefix };
+  // The tag's end is found with indexOf: a lazy `[^>]*?>` in the regex rescans to the end of the
+  // file from every <sheetData that has no '>', which is quadratic on a crafted worksheet.
+  const name = /<((?:[\w.-]+:)?)sheetData(?=[\s/>])/.exec(xml);
+  const close = name ? xml.indexOf('>', name.index + name[0].length) : -1;
+  if (!name || close < 0) throw new Error('Damaged worksheet: no <sheetData>.');
+  const prefix = name[1]!;
+  const after = close + 1;
+  if (xml[close - 1] === '/') return { head: `${xml.slice(0, close - 1).trimEnd()}>`, body: '', tail: `</${prefix}sheetData>${xml.slice(after)}`, prefix };
   const end = xml.indexOf(`</${prefix}sheetData>`, after);
   if (end < 0) throw new Error('Damaged worksheet: <sheetData> is not closed.');
   return { head: xml.slice(0, after), body: xml.slice(after, end), tail: xml.slice(end), prefix };
