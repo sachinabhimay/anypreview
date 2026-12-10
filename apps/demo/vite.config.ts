@@ -1,4 +1,5 @@
-import { createReadStream, readdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream, readdirSync, realpathSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, extname, join, relative, sep } from 'node:path';
@@ -67,8 +68,32 @@ function corpusFiles(): Plugin {
   return { name: 'anypreview:corpus', configureServer: serve, configurePreviewServer: serve as never };
 }
 
+/**
+ * Answers /__checkout/<id>.txt only when <id> names this checkout (a hash of the repository's path;
+ * playwright.config.ts computes the same). Playwright waits on that URL, so with
+ * `reuseExistingServer` it never runs a checkout's tests against another worktree's dev server
+ * that happens to hold the port: it starts its own, which fails loudly on the busy port. (A dev
+ * server from a branch without this plugin answers 200 through the SPA fallback; the per-checkout
+ * port in playwright.config.ts keeps those apart.)
+ */
+function checkoutId(): Plugin {
+  const id = createHash('sha1').update(realpathSync(join(dirname(new URL(import.meta.url).pathname), '../..'))).digest('hex').slice(0, 12);
+  return {
+    name: 'anypreview:checkout-id',
+    configureServer(server) {
+      server.middlewares.use('/__checkout', (req, res) => {
+        // Answer every miss here: Vite's SPA fallback would serve index.html with a 200.
+        const mine = (req.url ?? '').split('?')[0] === `/${id}.txt`;
+        res.statusCode = mine ? 200 : 404;
+        res.setHeader('Content-Type', 'text/plain');
+        res.end(mine ? id : 'another checkout');
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), pdfjsAssets(), corpusFiles()],
+  plugins: [react(), pdfjsAssets(), corpusFiles(), checkoutId()],
   build: {
     rollupOptions: { input: { main: 'index.html', harness: 'harness.html' } },
   },

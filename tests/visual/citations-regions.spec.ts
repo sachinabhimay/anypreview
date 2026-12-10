@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { crc32 } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
+import { waitForStable } from './fixtures/settle';
 
 /**
  * Region citations (C2) and cited pages (C1D): boxes and polygons on PDF, picture, Word and
@@ -12,6 +13,8 @@ async function open(page: Page, file: string) {
   await page.goto(`/harness.html?file=${encodeURIComponent(`/samples/${file}`)}&theme=light`);
   await page.waitForFunction(() => window.__dp?.status !== 'loading', null, { timeout: 30_000 });
   expect(await page.evaluate(() => window.__dp.status)).toBe('loaded');
+  // Geometry is measured against the laid-out page: let late layout (web fonts) finish first.
+  await waitForStable(page);
 }
 
 async function cite(page: Page, list: Citation[]): Promise<CitationResult[]> {
