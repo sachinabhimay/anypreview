@@ -100,6 +100,28 @@ describe('email (.eml)', () => {
     expect([...msg.attachments[0]!.data]).toEqual([...png]);
     expect(new TextDecoder().decode(msg.attachments[1]!.data)).toBe('a,b\n1,2\n');
   });
+
+  const withHeader = (contentType: string) =>
+    enc.encode(`From: a@example.com\r\nSubject: x\r\nMIME-Version: 1.0\r\nContent-Type: ${contentType}\r\n\r\nbody\r\n`);
+
+  it('splits header parameters at semicolons outside quotes only', () => {
+    const m = parseEmail(withHeader('text/plain; charset=utf-8; name="a;b \\"c\\".txt"'));
+    expect(m.text).toBe('body\r\n');
+    const att = parseEmail(withHeader('application/octet-stream; name="a;b \\"c\\".txt"'));
+    expect(att.attachments.map((a) => a.name)).toEqual(['a;b "c".txt']);
+  });
+
+  // SEC1: the old parameter regex backtracked polynomially (CodeQL js/redos) on these.
+  it.each([
+    ['backslashes in an unclosed quote', `text/plain; name="${'\\'.repeat(50_000)}`],
+    ['runs of quotes and backslashes', `text/plain; ${'"\\'.repeat(30_000)}`],
+    ['many empty parameters', `text/plain${';'.repeat(100_000)}`],
+  ])('parses a hostile Content-Type (%s) quickly', (_name, contentType) => {
+    const bytes = withHeader(contentType);
+    const start = performance.now();
+    parseEmail(bytes);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
 });
 
 const msgDir = join(import.meta.dirname, '../../../corpus/files/poi/msg');
