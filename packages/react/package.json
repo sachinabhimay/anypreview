@@ -85,13 +85,13 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@fontsource/arimo": "^5.3.1",
-    "@fontsource/caladea": "^5.3.1",
-    "@fontsource/carlito": "^5.3.1",
-    "@fontsource/cousine": "^5.3.1",
-    "@fontsource/tinos": "^5.3.1",
     "react": ">=18.3",
-    "react-dom": ">=18.3"
+    "react-dom": ">=18.3",
+    "@fontsource/carlito": "^5.3.0",
+    "@fontsource/caladea": "^5.3.0",
+    "@fontsource/arimo": "^5.3.0",
+    "@fontsource/tinos": "^5.3.0",
+    "@fontsource/cousine": "^5.3.0"
   },
   "peerDependenciesMeta": {
     "@fontsource/carlito": {
