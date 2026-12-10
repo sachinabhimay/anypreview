@@ -40,7 +40,10 @@
     "size:update": "node scripts/bundle-size/check.mjs --update",
     "sonar": "scripts/sonar.sh scan",
     "sonar:start": "scripts/sonar.sh start",
-    "sonar:stop": "scripts/sonar.sh stop"
+    "sonar:stop": "scripts/sonar.sh stop",
+    "bench:efficiency": "node benchmarks/efficiency.mjs",
+    "audit:static": "node scripts/audit/static.mjs",
+    "audit:bundle": "node scripts/audit/bundle.mjs"
   },
   "license": "MIT",
   "devDependencies": {

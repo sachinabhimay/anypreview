@@ -207,16 +207,25 @@ function png([w, h]) {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw, { level: 6 })), chunk('IEND', Buffer.alloc(0))]);
 }
 
-const BUILDERS = { pdf, docx, pptx: (n) => buildLongPptx(n), xlsx, csv, log, png };
+// ---------- JSON: an array of `records` objects (nested, mixed types) ----------
+function json(records) {
+  const parts = [];
+  for (let i = 0; i < records; i++) {
+    parts.push(JSON.stringify({ id: i, customer: `Customer ${i}`, city: CITIES[i % CITIES.length], active: i % 3 !== 0, total: ((i * 7919) % 100000) / 100, tags: [`t${i % 7}`, `t${i % 11}`], address: { street: `${(i % 900) + 1} Main Street`, zip: String(10000 + (i % 89999)) }, ...(i % 50 === 0 ? { note: null } : {}) }));
+  }
+  return Buffer.from(`[\n${parts.join(',\n')}\n]\n`);
+}
+
+const BUILDERS = { pdf, docx, pptx: (n) => buildLongPptx(n), xlsx, csv, log, png, json };
 
 /** A PDF of `pages` letter pages of text (the citations benchmark makes its own size). */
 export const buildPdf = pdf;
 
 /** Makes every benchmark file that is missing (or all of them with force). Returns the files made. */
-export function makeFiles({ force = false, only } = {}) {
+export function makeFiles({ force = false, only, cases = CASES } = {}) {
   mkdirSync(FILES_DIR, { recursive: true });
   const made = [];
-  for (const c of CASES) {
+  for (const c of cases) {
     if (only && !only(c)) continue;
     const path = join(FILES_DIR, c.file);
     if (!force && existsSync(path)) continue;
