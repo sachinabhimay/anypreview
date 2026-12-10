@@ -8,7 +8,8 @@
 //
 // Needs the built packages, like `npm run size`. Bytes are minified bytes as bundled. A source's
 // share of one of our dist chunks comes from that chunk's source map (generated characters per
-// source), so the split inside a chunk is close but not exact; the chunk totals are exact.
+// source), and modules are scaled from their size before minification to the chunk's minified
+// size, so the split inside a chunk is close but not exact; the chunk totals are exact.
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
@@ -18,7 +19,15 @@ import { parseArgs } from 'node:util';
 import { build } from 'vite';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const { values: args } = parseArgs({ options: { json: { type: 'boolean', default: false }, top: { type: 'string', default: '8' } } });
+const { values: args } = parseArgs({
+  options: {
+    json: { type: 'boolean', default: false },
+    top: { type: 'string', default: '8' },
+    // Why is a module bundled where it is: the import chains from the entry to modules whose path
+    // contains this text (for example --why core/dist/pptx/parse).
+    why: { type: 'string' },
+  },
+});
 const TOP = Number(args.top);
 
 for (const pkg of ['core', 'react']) {
@@ -107,9 +116,15 @@ function attribute(id, bytes, into) {
 
 /** chunk file → { modules: Map(id → bytes), imports, dynamicImports, isEntry, code } */
 const chunks = new Map();
-const capture = () => ({
+/** module id → { importers, dynamicImporters } of the main build */
+const graph = new Map();
+const capture = (main = false) => ({
   name: 'audit:capture',
   generateBundle(_o, bundle) {
+    if (main) for (const id of this.getModuleIds()) {
+      const info = this.getModuleInfo(id);
+      graph.set(id, { importers: info.importers ?? [], dynamicImporters: info.dynamicImporters ?? [] });
+    }
     for (const c of Object.values(bundle)) {
       if (c.type !== 'chunk') continue;
       chunks.set(c.fileName, {
@@ -129,7 +144,7 @@ try {
     root: join(root, 'scripts/bundle-size'),
     configFile: false,
     logLevel: 'error',
-    plugins: [capture()],
+    plugins: [capture(true)],
     worker: { format: 'es', plugins: () => [capture()] },
     build: {
       outDir,
@@ -149,7 +164,10 @@ const describe = (files) => {
     const c = chunks.get(f);
     raw += Buffer.byteLength(c.code);
     gzip += gzipSync(c.code, { level: 9 }).length;
-    for (const [id, n] of c.modules) attribute(id, n, by);
+    // renderedLength is before minification: scale each chunk's modules to its minified size.
+    const rendered = [...c.modules.values()].reduce((a, b) => a + b, 0) || 1;
+    const scale = Buffer.byteLength(c.code) / rendered;
+    for (const [id, n] of c.modules) attribute(id, n * scale, by);
   }
   const rendered = [...by.values()].reduce((a, b) => a + b, 0) || 1;
   const sources = [...by].sort((a, b) => b[1] - a[1]).map(([s, n]) => ({ source: s, bytes: Math.round(n), percent: Math.round((n / rendered) * 1000) / 10 }));
@@ -191,7 +209,28 @@ for (const s of result.base.sources) {
 }
 result.base.areas = [...areas].sort((a, b) => b[1] - a[1]).map(([area, bytes]) => ({ area, bytes }));
 
-if (args.json) console.log(JSON.stringify(result, null, 2));
+if (args.why) {
+  // Breadth-first from each matching module up its importers to the entry; print the shortest chain.
+  const short = (id) => label(id);
+  for (const target of [...graph.keys()].filter((id) => id.includes(args.why))) {
+    const prev = new Map([[target, null]]);
+    const queue = [target];
+    let found = null;
+    while (queue.length && !found) {
+      const id = queue.shift();
+      const g = graph.get(id);
+      if (!g) continue;
+      if (g.importers.length === 0 && g.dynamicImporters.length === 0) found = id;
+      for (const [list, how] of [[g.importers, 'static'], [g.dynamicImporters, 'dynamic']]) {
+        for (const imp of list) if (!prev.has(imp)) { prev.set(imp, { id, how }); queue.push(imp); }
+      }
+    }
+    const chain = [];
+    for (let id = found; id; id = prev.get(id)?.id) chain.push(`${short(id)}${prev.get(id) ? ` (${prev.get(id).how})` : ''}`);
+    const where = [...chunks].filter(([, c]) => c.modules.has(target)).map(([f]) => f);
+    console.log(`${short(target)} in ${where.join(', ') || 'no chunk'}\n  ${chain.join('\n  → ')}\n`);
+  }
+} else if (args.json) console.log(JSON.stringify(result, null, 2));
 else {
   const kb = (n) => `${(n / 1000).toFixed(1)} kB`;
   const rows = (list) => list.slice(0, TOP).map((s) => `| ${s.source} | ${kb(s.bytes)} | ${s.percent}% |`).join('\n');

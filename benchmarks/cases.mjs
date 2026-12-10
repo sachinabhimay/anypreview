@@ -65,3 +65,18 @@ export const CASES = Object.entries(FORMATS).flatMap(([format, f]) =>
     return { id: `${format}-${size}`, format, label: f.label, size, description, file: `${format}-${size}.${f.ext}`, builder: f.builder, param, ready: f.ready };
   }),
 );
+
+// The efficiency baseline (`npm run bench:efficiency`, docs/benchmarks.md "How AnyPreview stays
+// fast"): one big file per format the audit asked about. Files shared with CASES keep their names.
+const extra = (id, format, builder, param, description, ext = FORMATS[format]?.ext ?? format) => ({
+  id, format, label: FORMATS[format]?.label ?? format.toUpperCase(), description, file: `${id}.${ext}`, builder, param,
+  ready: FORMATS[format]?.ready,
+});
+export const EFFICIENCY_CASES = [
+  extra('xlsx-100k', 'xlsx', 'xlsx', 100_000, '100,000 rows × 8 columns'),
+  extra('pdf-500', 'pdf', 'pdf', 500, '500 pages'),
+  { ...CASES.find((c) => c.id === 'docx-large'), id: 'docx-long', description: '343 pages' },
+  { ...CASES.find((c) => c.id === 'pptx-large'), id: 'pptx-big', description: '300 slides' },
+  { ...CASES.find((c) => c.id === 'csv-large'), id: 'csv-1m', description: '1,000,000 rows × 6 columns' },
+  { ...extra('json-100k', 'json', 'json', 100_000, '100,000 records (nested)'), label: 'JSON', ready: text('.dp-json__tree') },
+];

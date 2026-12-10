@@ -245,8 +245,10 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   // change then, quietly (nothing is announced), and never again for that page.
   useEffect(() => {
     const run = resolved.current;
+    // source() joins the whole text of an indexed document: only after the cheap checks.
+    if (!run?.measured || !regions || results.list !== list) return;
     const src = source();
-    if (!run?.measured || !regions || !src || src.text !== run.text || results.list !== list) return;
+    if (!src || src.text !== run.text) return;
     const next = resolver.current?.remeasure([...results.map.values()], src.ranges, regions.element, rotation, run.measured);
     if (next) setResults({ list, map: new Map(next.map((r) => [r.id, r])) });
   }, [version, results, list, regions, rotation, source]);
@@ -263,7 +265,8 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   // Paint the found citations that are drawn; reveal the active one once it is.
   useEffect(() => {
     const body = bodyRef.current;
-    const src = source();
+    // Nothing to paint without citations; source() would join the whole text of an indexed document.
+    const src = list.length ? source() : undefined;
     painted.current = new Map();
     if (!src || !resolved.current || resolved.current.text !== src.text || results.list !== list) {
       clearCitations(id, body);
