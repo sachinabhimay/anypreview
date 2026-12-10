@@ -25,6 +25,21 @@ npm run size         # bundle size per format against the budgets (build the pac
 npm run bench        # performance benchmarks (manual, see docs/benchmarks.md)
 ```
 
+### Running the browser tests locally
+
+```bash
+npx playwright install                           # once: the browsers
+npm run corpus:fetch                             # once: the real-file corpus (corpus/README.md)
+npx playwright test --project=chromium --update-snapshots=missing   # first run in a checkout
+npx playwright test --project=chromium           # then: compare
+npx playwright test tests/visual/rtf.spec.ts     # one spec, every browser
+```
+
+- **Local baselines.** Screenshots are compared against per-OS baselines. Only the Linux ones are committed; the macOS and Windows ones are git-ignored and written on the first run in each checkout (a new worktree too). Until they exist, every screenshot test fails with "A snapshot doesn't exist". Run once with `--update-snapshots=missing`, look at what it wrote, then compare. The same applies after `npm run corpus:fetch` brings new files.
+- **A dev server per checkout.** Playwright starts the demo's Vite dev server on a port derived from the checkout's path (CI uses 5199; set `PW_PORT` to choose one). It only reuses a server already running on that port when it serves the same checkout (it checks `/__checkout/<id>.txt`). Two worktrees therefore never test against each other's code. If two paths happen to hash to the same port, the second run stops with "port already in use" instead of testing the wrong code; set `PW_PORT` for one of them.
+- **Workers and load.** Playwright uses half the CPU cores by default. A full Chromium run takes 5 to 9 minutes on a 10-core Mac and is expected to be green. Other heavy work on the machine (another checkout's test run, a build) makes tests time out, not fail on their own: a load average far above the core count is the sign. Then run one suite at a time, or pass `--workers=2`.
+- **Writing tests that hold under load.** Wait for a signal, never a fixed time. `waitForStable(page)` in `tests/visual/fixtures/settle.ts` waits until the viewer has loaded, fonts and images are in, PDF pages are painted and the DOM has stopped changing. Use `expect(...).toHave…` and `expect.poll` for anything after that. Renderers lay out again when web fonts arrive, so measure geometry, or click by position, only after the page has settled. Timing assertions (long tasks, durations) compare the best of several runs.
+
 ### Bundle-size budgets
 
 `npm run size` bundles a minimal app that renders `<DocViewer>` from the built `packages/react` and `packages/core`, the way a consumer's bundler would (minified, code-split, third-party dependencies included, React left out). It then reports the gzip and brotli size of what each format costs: `base` is what loads with the viewer, and each format (`pdf`, `docx`, `xlsx`, `csv`, …) is what opening that kind of file adds, workers included. On-demand chunks such as `pdf+editing` are listed on their own. Shiki's per-language grammars and themes are not counted.
