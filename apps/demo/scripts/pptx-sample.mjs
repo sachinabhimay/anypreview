@@ -27,11 +27,9 @@ function sp({ name, x, y, w, h, geom = 'rect', av = '', fill = '', ln = '', text
     ? `<p:style><a:lnRef idx="2">${scheme('accent1', '<a:shade val="50000"/>')}</a:lnRef><a:fillRef idx="1">${scheme('accent1')}</a:fillRef><a:effectRef idx="0">${scheme('accent1')}</a:effectRef><a:fontRef idx="minor">${scheme('lt1')}</a:fontRef></p:style>`
     : '';
   const geomXml = geom.startsWith('<') ? geom : `<a:prstGeom prst="${geom}"><a:avLst>${av}</a:avLst></a:prstGeom>`;
-  const linkXml = link ? ` ><a:hlinkClick r:id="${link}"/></p:cNvPr` : '';
   const nvXml = link
     ? `<p:nvSpPr><p:cNvPr id="${shapeId++}" name="${esc(name)}"><a:hlinkClick r:id="${link}"/></p:cNvPr><p:cNvSpPr/><p:nvPr>${ph}</p:nvPr></p:nvSpPr>`
     : nv('Sp', name, ph);
-  void linkXml;
   const pos = x === undefined ? '' : xfrm(x, y, w, h, extra);
   return `<p:sp>${nvXml}<p:spPr>${pos}${ph && x === undefined ? '' : geomXml}${fill}${ln}${effect}</p:spPr>${styleXml}${text ? txBody(text, bodyPr) : ''}</p:sp>`;
 }
@@ -145,7 +143,7 @@ export function buildSamplePptx({ photoPng } = {}) {
       sp({ name: 'Donut', x: 800, y: 250, w: 100, h: 100, geom: 'donut', fill: solid(scheme('accent6')) }),
       sp({ name: 'Connector', x: 48, y: 380, w: 260, h: 60, geom: 'straightConnector1', ln: `<a:ln w="28575">${solid(scheme('tx2'))}<a:prstDash val="dash"/><a:tailEnd type="triangle"/></a:ln>`, style: false }),
       sp({ name: 'Wave', x: 340, y: 370, w: 240, h: 80, geom: `<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="240" h="80"><a:moveTo><a:pt x="0" y="40"/></a:moveTo><a:cubicBezTo><a:pt x="60" y="-20"/><a:pt x="120" y="100"/><a:pt x="180" y="40"/></a:cubicBezTo><a:quadBezTo><a:pt x="210" y="10"/><a:pt x="240" y="40"/></a:quadBezTo><a:lnTo><a:pt x="240" y="80"/></a:lnTo><a:lnTo><a:pt x="0" y="80"/></a:lnTo><a:close/></a:path></a:pathLst></a:custGeom>`, fill: solid(scheme('accent3', '<a:alpha val="70000"/>')), style: false }),
-      sp({ name: 'Text box', x: 620, y: 380, w: 290, h: 70, geom: 'rect', style: false, text: [para([r('Plain text box with '), r('mixed', ` i="1">${solid(scheme('accent2'))}`), r(' formatting and '), r('a link', ' u="sng">'.replace('>', `><a:hlinkClick r:id="rIdLink"/>`))])], bodyPr: '<a:bodyPr wrap="square"/>' }),
+      sp({ name: 'Text box', x: 620, y: 380, w: 290, h: 70, geom: 'rect', style: false, text: [para([r('Plain text box with '), r('mixed', ` i="1">${solid(scheme('accent2'))}`), r(' formatting and '), r('a link', ' u="sng"><a:hlinkClick r:id="rIdLink"/>')])], bodyPr: '<a:bodyPr wrap="square"/>' }),
       slideNumber,
     ]),
   });
