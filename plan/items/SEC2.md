@@ -1,13 +1,14 @@
 ---
 id: SEC2
 title: Run the SonarQube scan and fix bugs, vulnerabilities and security hotspots
-status: in-progress
+status: done
 priority: P1
 rank: 0
 size: M
 area: security
 owner: security-quality
 branch: claude/security-quality
+pr: 78
 created: 2026-12-10
 updated: 2026-12-10
 ---
@@ -17,3 +18,6 @@ scripts/sonar.sh scan (local SonarQube in Docker; token in .sonar/token). Last r
 ## Log
 
 - 2026-12-10: claimed by security-quality
+- 2026-12-10: Scan run with Docker up: bugs 7→0, vulnerabilities 3→0, hotspots 0, smells 9→7 (SQ1, SQ2); remaining tag scans in SEC3. See docs/quality.md.
+- 2026-12-10: in review (#78)
+- 2026-12-10: done (#78)
