@@ -436,17 +436,19 @@ Known messages are on its `ALLOWED` list, each with the plan item that removes i
 messages show as `console-allowed` annotations in the report. A test that provokes an error on
 purpose passes `test.use({ allowConsole: [/…/] })`.
 
-Run of the whole suite in Chromium (10 Dec 2026), with the guard:
+Run of the whole suite with the guard (10 Dec 2026; Chromium locally, Firefox and WebKit in CI on PR #80):
 
 | message | where | item |
 |---|---|---|
 | `In HTML, <div> cannot be a descendant of <p>` / `<p> cannot contain a nested <div>` | `samples/review.docx`, `poi/shapes-with-text.docx`, `python-docx/shp-inline-shape-access.docx`, `libreoffice/framebackgrounds.odt` (9 tests) | W-PDIV (allowed) |
 | `In HTML, <p> cannot be a descendant of <p>` / `<p> cannot contain a nested <p>` | the same files | W-PDIV (allowed) |
 | `Maximum update depth exceeded` when a picture is turned | fixed by IMG-ROT (#73) before this run | — |
+| `TypeError: … DrawingEditor.#currentDraw.isCancellable` (pdf.js ink drawing session left a window listener behind) | WebKit: `pdf-annotations.spec.ts` undo tests, intermittent | PDF-INK1 (allowed in that spec) |
+| `Importing a module script failed.` (WebKit checks a blob module worker's `import` against `worker-src`) | WebKit: `citations-quality.spec.ts › createMatchWorker` | C1G (allowed in that spec) |
 
 No uncaught page errors. Tests that failed for other reasons, all filed: the two slideshow tests,
 C3H and C3G (the slideshow does not follow `goTo` on macOS Chromium; Linux CI passes), and W-TABFOCUS (a Word keyboard test
-that failed once under load). Firefox and WebKit run the guard in CI.
+that failed once under load). Firefox passed with the guard; WebKit found the two allowed above.
 
 ---
 
@@ -465,4 +467,4 @@ that failed once under load). Firefox and WebKit run the guard in CI.
 | TC10 | Unit tests for untested logic modules | P2 | S |
 | TC11 | Accessibility in editing mode, sidebar and tree keyboard | P2 | S |
 
-Bugs found while building the map: W-TABFOCUS (P1); C3H and C3G (already filed) seen again; console errors: W-PDIV.
+Bugs found while building the map: W-TABFOCUS (P1), PDF-INK1 (P1), C1G (P2); C3H and C3G (already filed) seen again; console errors: W-PDIV.
