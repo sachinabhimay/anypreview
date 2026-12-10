@@ -5,6 +5,14 @@ import { toError } from './util';
 /** Workbooks kept open between requests, by the id of the request that opened them. */
 const open = new Map<number, WorkbookReader>();
 
+type Parse = (bytes: Uint8Array, args: unknown) => unknown;
+
+/**
+ * The parsers a message may name: an explicit map built from PARSERS' own entries, so a message
+ * can never reach an inherited property such as `constructor` or `__proto__`.
+ */
+const parsers = new Map<string, Parse>(Object.entries(PARSERS).map(([kind, fn]) => [kind, fn as Parse]));
+
 function handle(req: ParseRequest | SessionRequest): unknown {
   switch (req.session) {
     case 'open': {
@@ -20,8 +28,11 @@ function handle(req: ParseRequest | SessionRequest): unknown {
     case 'close':
       open.delete(req.handle);
       return undefined;
-    default:
-      return (PARSERS[req.kind] as (b: Uint8Array, a: unknown) => unknown)(req.bytes, req.args ?? {});
+    default: {
+      const parse = parsers.get(req.kind);
+      if (typeof parse !== 'function') throw new Error(`Unknown document kind: ${String(req.kind)}`);
+      return parse(req.bytes, req.args ?? {});
+    }
   }
 }
 

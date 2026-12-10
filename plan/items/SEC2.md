@@ -17,3 +17,4 @@ scripts/sonar.sh scan (local SonarQube in Docker; token in .sonar/token). Last r
 ## Log
 
 - 2026-12-10: claimed by security-quality
+- 2026-12-10: Waiting for Docker: Docker Desktop is not running, so scripts/sonar.sh cannot start the server; the user is asked to start it. SEC2 follows in its own PR.
