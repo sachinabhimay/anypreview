@@ -2,6 +2,15 @@
 
 How fast AnyPreview opens and scrolls files of each format at three sizes, and how much memory it uses. The suite lives in [`benchmarks/`](../benchmarks). It is run by hand and is never part of the test run or CI gating.
 
+## How AnyPreview stays fast
+
+- **Only the format you open is loaded.** `<DocViewer>` itself is the `base` chunk. Each renderer and its parsers are separate chunks, fetched when a file of that kind opens. Shiki grammars load per language, and pdf.js loads only for PDFs. CI holds every format to a size budget (`npm run size`).
+- **Big files are parsed off the main thread.** Office, OpenDocument, CSV and JSON files of 512 KB or more are parsed in a worker, so the page stays responsive while they load. Smaller files parse in place, because a worker round trip would cost more than it saves.
+- **Only what is near the view is drawn.** PDF pages, Word pages, slides, spreadsheet rows and columns, CSV rows and code lines are drawn as they scroll into view. A 1,000-page PDF shows its first page as quickly as a 5-page one.
+- **PDFs load in pieces.** A server that supports byte ranges sends only the pages being read.
+- **Search and citations read text a block at a time.** Windowed documents give a search index that is read one block at a time. The whole text is joined only when citations need it.
+- **It is measured.** The suite below, the efficiency baseline (`npm run bench:efficiency`) and the bundle budgets in CI catch regressions. [The December 2026 audit](REFACTOR-AUDIT-2026-12.md) has the current numbers and what comes next.
+
 ## Running it
 
 ```bash
@@ -110,3 +119,53 @@ These results are from main at `ec06110`, before the long-Word-documents rework 
 - **Spreadsheets cost the most at size.** 200,000 Excel rows take 4.4 s to first content and 1,000,000 CSV rows 2.0 s, with 100 MB and 253 MB of main-thread heap. Parsing runs in a worker, so the main thread stays responsive (first content and idle are almost the same) and scrolling stays at 60 Hz.
 - **Scrolling is smooth almost everywhere**: the 95th-percentile frame is 17 ms (60 Hz) for every file; the only frames over 50 ms were in the largest Word and Excel files.
 - **Image heap is not image memory.** Decoded pixels live outside the JS heap, so the 8000 × 6000 PNG (192 MB decoded) shows only 22 MB.
+
+## Efficiency baseline
+
+`npm run bench:efficiency` ([`benchmarks/efficiency.mjs`](../benchmarks/efficiency.mjs)) opens one big file per format and records what loading it costs. It uses the same production build, harness, server and probe as the suite above, with these files:
+
+- a 100,000-row workbook;
+- a 500-page PDF;
+- the 343-page Word file;
+- the 300-slide deck;
+- the 1,000,000-row CSV;
+- a 100,000-record JSON array.
+
+| Metric | Meaning |
+| --- | --- |
+| First paint | The browser's `first-paint`: the page shell (toolbar) drawn. |
+| First content | As above: the first real content of the file on screen. |
+| Total load (idle) | As above: no frame over 50 ms for a second. |
+| Peak JS heap | Highest main-thread `usedJSHeapSize` from navigation to idle. Workers and decoded pixels are not included. |
+| Long tasks, longest task, blocking time | Main-thread tasks over 50 ms (`PerformanceObserver` `longtask`) from navigation to idle. Blocking time adds up each task's part over 50 ms. |
+| Code loaded | JavaScript and CSS the page and its workers downloaded, uncompressed, because the local server does not compress. For compressed sizes, see `npm run size` and the audit. |
+
+Runs default to 3 after 1 warm-up. The table shows the median, with the lowest–highest spread below it. Results go to `benchmarks/results/efficiency-latest.json`. `--update docs/benchmarks.md` rewrites the table below; `--only xlsx,pdf` runs a subset.
+
+<!-- efficiency:start -->
+- **Machine**: Apple M5 (10 cores), 16 GB RAM; load average at start 3.1, 4.4, 3.5
+- **Browser**: Chromium 159.0.8154.6 (headless, 1280×900); **build**: demo production build, commit `8636b61`
+- **Runs**: 3 per file after 1 warm-up; median, with lowest–highest below it. Another session was running a SonarQube scan in Docker (load average 3–4).
+
+| File | First paint | First content | Total load (idle) | Peak JS heap | Long tasks | Longest task | Blocking time | Code loaded | of it workers |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Excel: 100,000 rows × 8 columns (4.8 MB) | 44 ms | 1148 ms | 1149 ms | 56 MB | 0 | 0 ms | 0 ms | 1.1 MB | 284 KB |
+| | <sub>44 ms–44 ms</sub> | <sub>1148 ms–1173 ms</sub> | <sub>1148 ms–1175 ms</sub> | <sub>56 MB–57 MB</sub> | <sub>0–1</sub> | <sub>0 ms–50 ms</sub> | <sub>0 ms–0 ms</sub> | <sub>1.1 MB–1.1 MB</sub> | <sub>284 KB–284 KB</sub> |
+| PDF: 500 pages (2.3 MB) | 44 ms | 414 ms | 414 ms | 11 MB | 0 | 0 ms | 0 ms | 2.3 MB | 1.1 MB |
+| | <sub>44 ms–44 ms</sub> | <sub>405 ms–417 ms</sub> | <sub>405 ms–417 ms</sub> | <sub>10 MB–11 MB</sub> | <sub>0–0</sub> | <sub>0 ms–0 ms</sub> | <sub>0 ms–0 ms</sub> | <sub>2.3 MB–2.3 MB</sub> | <sub>1.1 MB–1.1 MB</sub> |
+| Word: 343 pages (34 KB) | 44 ms | 671 ms | 671 ms | 55 MB | 1 | 102 ms | 52 ms | 828 KB | 0 KB |
+| | <sub>44 ms–48 ms</sub> | <sub>669 ms–671 ms</sub> | <sub>669 ms–671 ms</sub> | <sub>50 MB–55 MB</sub> | <sub>1–1</sub> | <sub>97 ms–108 ms</sub> | <sub>47 ms–58 ms</sub> | <sub>828 KB–828 KB</sub> | <sub>0 KB–0 KB</sub> |
+| PowerPoint: 300 slides (278 KB) | 44 ms | 354 ms | 354 ms | 13 MB | 0 | 0 ms | 0 ms | 775 KB | 0 KB |
+| | <sub>44 ms–44 ms</sub> | <sub>354 ms–354 ms</sub> | <sub>354 ms–354 ms</sub> | <sub>13 MB–13 MB</sub> | <sub>0–0</sub> | <sub>0 ms–0 ms</sub> | <sub>0 ms–0 ms</sub> | <sub>775 KB–775 KB</sub> | <sub>0 KB–0 KB</sub> |
+| CSV: 1,000,000 rows × 6 columns (49.6 MB) | 44 ms | 1229 ms | 1235 ms | 251 MB | 2 | 116 ms | 94 ms | 1.0 MB | 284 KB |
+| | <sub>44 ms–44 ms</sub> | <sub>1215 ms–1263 ms</sub> | <sub>1222 ms–1269 ms</sub> | <sub>251 MB–251 MB</sub> | <sub>2–2</sub> | <sub>112 ms–116 ms</sub> | <sub>91 ms–94 ms</sub> | <sub>1.0 MB–1.0 MB</sub> | <sub>284 KB–284 KB</sub> |
+| JSON: 100,000 records (nested) (15.1 MB) | 44 ms | 714 ms | 715 ms | 108 MB | 1 | 161 ms | 111 ms | 1.0 MB | 284 KB |
+| | <sub>44 ms–44 ms</sub> | <sub>694 ms–726 ms</sub> | <sub>696 ms–728 ms</sub> | <sub>108 MB–109 MB</sub> | <sub>1–1</sub> | <sub>160 ms–167 ms</sub> | <sub>110 ms–117 ms</sub> | <sub>1.0 MB–1.0 MB</sub> | <sub>284 KB–284 KB</sub> |
+<!-- efficiency:end -->
+
+What the numbers say (December 2026):
+
+- **Main-thread heap tracks the data, not the code.** The CSV's 251 MB is its 6,000,000 cells as JavaScript strings. Before RA2 fixed it, the viewer also joined the whole text of every indexed document (CSV, code, logs, sheets) on load, even with no citations. That peaked at 1.2 GB with a 400 ms task for the 1,000,000-row CSV, and at 188 MB with a 451 ms task for the 100,000-row workbook.
+- **Spreadsheets are the slowest to first content.** The 100,000-row workbook takes 1.1 s. Parsing it takes about 0.7 s, in the worker, then the model is copied to the page. A row or column change re-reads the whole file in place on the main thread, so each change costs about 0.7 s at this size (XE1E).
+- **PDF, Word and PowerPoint stay flat.** They reach first content in 0.35–0.7 s with tiny heaps, because pages are drawn near the view only. The one long task in Word (about 100 ms) is the first measuring pass.
+- **The code loaded is mostly third-party and shared base.** PDF pulls 1.1 MB of pdf.js worker plus 0.44 MB of pdf.js page code. Every format pays for the `base` chunk, which today still carries the core parsers through the `@anypreview/core` barrel; the audit's PF5 halves it.
