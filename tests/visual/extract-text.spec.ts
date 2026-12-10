@@ -28,9 +28,12 @@ test.describe('PDF: page by page, as the text layer draws it', () => {
       const result = await extract(page);
       expect(result.units.every((u, i) => u.kind === 'page' && u.index === i)).toBe(true);
       expect(result.units).toHaveLength(pages);
-      const dom = await page.evaluate((n) => Array.from({ length: n }, (_, i) => window.__text.collect(document.querySelector(`.dp-pdf__page[data-page-number="${i + 1}"] .textLayer`)!)), drawn);
-      expect(unitTexts(result).slice(0, drawn)).toEqual(dom);
-      expect(dom[0]!.length).toBeGreaterThan(20);
+      const collectDrawn = () =>
+        page.evaluate((n) => Array.from({ length: n }, (_, i) => window.__text.collect(document.querySelector(`.dp-pdf__page[data-page-number="${i + 1}"] .textLayer`)!)), drawn);
+      // A page's text layer is redrawn when its scale settles (fit width after load), and is empty for a
+      // moment while it is. Read the DOM until the drawn pages show the extracted text, rather than once.
+      await expect.poll(collectDrawn, { timeout: 10_000 }).toEqual(unitTexts(result).slice(0, drawn));
+      expect((await collectDrawn())[0]!.length).toBeGreaterThan(20);
     });
   }
 });
