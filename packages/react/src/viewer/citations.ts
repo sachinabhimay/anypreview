@@ -518,11 +518,15 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   const state: CitationsState = {
     list,
     results: resultList,
-    active,
     set,
     goTo: (cid: string) => goTo(cid),
     next: () => void step(1),
     prev: () => void step(-1),
+    // Live, not this render's (C5E): goTo() (and so next() and prev()) moves activeRef at once, and the
+    // handle's getState() reads this right after, before React has rendered the move.
+    get active() {
+      return activeRef.current;
+    },
   };
   return { state, onClick, announcement, stepFromKeys };
 }

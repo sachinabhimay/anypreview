@@ -1,6 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from './fixtures/test';
+import { waitForStable } from './fixtures/settle';
 
 /**
  * Translations and right-to-left UI. Under the accented pseudo-locale every piece of the viewer's
@@ -11,9 +12,7 @@ const samples = readdirSync(join(import.meta.dirname, '../../apps/demo/public/sa
 
 async function open(page: Page, file: string, query: string) {
   await page.goto(`/harness.html?file=${encodeURIComponent(`/samples/${file}`)}&theme=light&toolbar=1${query}`);
-  await page.waitForFunction(() => window.__dp?.status !== 'loading', null, { timeout: 25_000 });
-  await page.waitForFunction(() => !document.querySelector('.dp-spinner'), null, { timeout: 25_000 });
-  await page.waitForTimeout(800);
+  await waitForStable(page);
 }
 
 /** The viewer's own text: chrome text nodes plus labels, tooltips and placeholders. */

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from './fixtures/test';
+import { waitForStable } from './fixtures/settle';
 
 /**
  * The headless API: a complete viewer built only from useDocViewer and its building blocks (the
@@ -11,8 +12,7 @@ async function open(page: Page, file: string, query = '') {
   const url = file.startsWith('/') ? file : `/samples/${file}`;
   await page.goto(`/harness.html?file=${encodeURIComponent(url)}&theme=light${query}`);
   await page.waitForFunction(() => window.__dp?.status === 'loaded', null, { timeout: 25_000 });
-  await page.waitForFunction(() => !document.querySelector('.dp-spinner'), null, { timeout: 25_000 });
-  await page.waitForTimeout(800);
+  await waitForStable(page);
 }
 
 test('custom UI: paging, zoom, thumbnails and search all come from the controller', async ({ page }) => {

@@ -83,6 +83,22 @@ const quote = (id: string, q: string, page?: number): Citation => ({
 });
 
 test.describe("order on pages not drawn (C5C)", () => {
+  test("getState() shows the citation next() went to at once, before React renders (C5E)", async ({
+    page,
+  }) => {
+    await open(page, "long.pdf");
+    await cite(page, [region("b", 3, 0.5), region("a", 3, 0.1)]);
+    // next() and getState() in one task: React has not rendered the move yet.
+    const seen = await page.evaluate(() => {
+      const h = window.__cite.handle()!;
+      return [1, 2, 3].map(() => {
+        h.citations.next();
+        return h.getState().citations.active;
+      });
+    });
+    expect(seen).toEqual(["a", "b", "a"]);
+  });
+
   test("long PDF: text placed by its pdf.js position, before and after the page is drawn", async ({
     page,
   }) => {

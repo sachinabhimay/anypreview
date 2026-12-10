@@ -10,7 +10,9 @@ const people = readFileSync(join(samples, 'people.csv'), 'utf8');
 async function open(page: Page, file = 'people.csv', query = '&mode=edit') {
   await page.goto(`/harness.html?file=${encodeURIComponent(`/samples/${file}`)}&theme=light&toolbar=1&edit=1${query}`);
   await page.waitForFunction(() => window.__dp?.status === 'loaded', null, { timeout: 25_000 });
-  await expect(page.getByRole('grid', { name: 'Table' })).toBeVisible();
+  // A large file reports "loaded" while the worker is still parsing it (100,000 rows in large.csv):
+  // the grid follows, later on a busy machine. worker.spec gives the same file 20 s.
+  await expect(page.getByRole('grid', { name: 'Table' })).toBeVisible({ timeout: 20_000 });
 }
 const grid = (page: Page) => page.getByRole('grid', { name: 'Table' });
 /** A body cell by row and column (0-based, header excluded). */

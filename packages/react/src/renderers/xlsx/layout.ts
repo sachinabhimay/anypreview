@@ -67,3 +67,25 @@ export function computeLayout(sheet: Sheet, reach?: { row: number; col: number }
     covered,
   };
 }
+
+/**
+ * The blocks that meet the span `lo`…`hi`, where block `i` spans `tops[starts[i]]`…`tops[starts[i + 1]]`
+ * (`starts[i]` is the block's first line; `starts` ends with the line count). For mounting, before
+ * an observer can say, the blocks a scroll position shows: `lo`/`hi` are the view widened by the
+ * observer's margin.
+ */
+export function blocksIn(tops: ArrayLike<number>, starts: ArrayLike<number>, lo: number, hi: number): number[] {
+  const n = starts.length - 1;
+  const top = (i: number) => tops[starts[i]!]!;
+  // The first block that ends after lo.
+  let a = 0;
+  let b = n;
+  while (a < b) {
+    const mid = (a + b) >> 1;
+    if (top(mid + 1) <= lo) a = mid + 1;
+    else b = mid;
+  }
+  const out: number[] = [];
+  for (let i = a; i < n && top(i) < hi; i++) out.push(i);
+  return out;
+}

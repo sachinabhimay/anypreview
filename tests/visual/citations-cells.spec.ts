@@ -140,10 +140,21 @@ test.describe('Excel cells', () => {
     await cite(page, [{ id: 'far', target: { type: 'cells', sheet: 'Big', range: 'CZ2948:DB2952' } }]);
     // Not drawn yet.
     await expect(xlCell(page, 'DA2950')).toHaveCount(0);
+    // C3I: the first change to the grid's rows or columns after goTo (one per React commit) already
+    // has both corners. It used to take a re-render per step (the scroll event's column window, then
+    // the IntersectionObserver's row blocks), which ran past 5 s on slow CI runners.
+    const corners = [parseRef('CZ2948'), parseRef('DB2952')];
+    await page.evaluate(([a, z]) => {
+      const table = document.querySelector('.dp-xl table')!;
+      const has = (p: { row: number; col: number }) => !!table.querySelector(`td[data-cell="${p.row},${p.col}"]`);
+      const commits: boolean[] = ((window as unknown as { __commits: boolean[] }).__commits = []);
+      new MutationObserver(() => commits.push(has(a!) && has(z!))).observe(table, { childList: true, subtree: true });
+    }, corners);
     await goTo(page, 'far');
     // The whole range is brought into view.
     await expect(xlCell(page, 'CZ2948')).toBeInViewport({ ratio: 1 });
     await expect(xlCell(page, 'DB2952')).toBeInViewport({ ratio: 1 });
+    expect((await page.evaluate(() => (window as unknown as { __commits: boolean[] }).__commits))[0]).toBe(true);
     await expect.poll(async () => (await markedCells(page, 'far')).length).toBe(15);
     await expect(xlCell(page, 'CZ2948')).toHaveAttribute('data-citation-cells', 'far');
     // The marked cells' box lines up with the range's corner cells.

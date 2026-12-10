@@ -29,8 +29,15 @@ test('a large workbook is parsed in the worker and the page stays responsive', a
   expect(await workerScripts(page)).toBeGreaterThan(0);
 
   test.skip(info.project.name !== 'chromium', 'the Long Tasks API is Chromium-only');
-  const inPlace = await longestTask(page, '&workers=0');
-  const inWorker = await longestTask(page, '');
+  // A single pair of timings is noise on a busy machine (other workers, GC): compare the best of
+  // three runs each, interleaved so both see the same load.
+  test.slow();
+  let inPlace = Infinity;
+  let inWorker = Infinity;
+  for (let i = 0; i < 3; i++) {
+    inPlace = Math.min(inPlace, await longestTask(page, '&workers=0'));
+    inWorker = Math.min(inWorker, await longestTask(page, ''));
+  }
   // Only copying the result back and drawing stay on the main thread.
   expect(inWorker).toBeLessThan(inPlace * 0.75);
 });
