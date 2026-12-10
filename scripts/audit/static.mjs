@@ -250,13 +250,17 @@ function walkAny(dir, out = []) {
   return out;
 }
 const corpus = [...files.map((f) => [f, text.get(f)]), ...elsewhere.map((f) => [f, readFileSync(f, 'utf8')])];
+/** Escapes every character that has a meaning in a regular expression (backslash included). */
+const escapeRegExp = (s) => s.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&');
+/** A whole identifier: `\b` would treat `$` as a boundary, so look for identifier characters instead. */
+const identifierPattern = (name) => new RegExp(`(?<![\\w$])${escapeRegExp(name)}(?![\\w$])`);
 const unusedExports = [];
 const testOnlyExports = [];
 for (const f of files) {
   const pub = publicNames.get(f);
   for (const name of own.get(f)) {
     if (pub && (pub.has('*') || pub.has(name))) continue;
-    const word = new RegExp(`\\b${name.replace(/\$/g, '\\$')}\\b`);
+    const word = identifierPattern(name);
     const users = corpus.filter(([g, src]) => g !== f && word.test(src)).map(([g]) => rel(g));
     const inOwn = (text.get(f).match(new RegExp(word.source, 'g')) ?? []).length;
     if (users.length === 0) unusedExports.push(`${rel(f)}: ${name}${inOwn <= 1 ? ' (dead: not used in its own file either)' : ''}`);
