@@ -25,7 +25,7 @@ Code coverage (section at the end):
 
 ```bash
 npm run test:coverage                            # unit tests, V8, per package, into coverage/
-PW_COVERAGE=1 npx playwright test --project=chromium --workers=3
+rm -rf coverage/e2e && PW_COVERAGE=1 npx playwright test --project=chromium --workers=3
 node scripts/e2e-coverage.mjs --below 50         # library modules the Playwright suite barely runs
 ```
 
@@ -33,7 +33,7 @@ node scripts/e2e-coverage.mjs --below 50         # library modules the Playwrigh
 
 | suite | tests |
 |---|---|
-| Playwright, per browser | 767 listed (212 corpus and sample renders, 96 axe runs, 87 Excel overflow cases) |
+| Playwright, per browser | 770 (212 corpus and sample renders, 96 axe runs, 87 Excel overflow cases) |
 | `packages/core` unit | 1,087 run (432 titles; the corpus and table-driven ones expand) |
 | `packages/react` unit | 225 run |
 
@@ -389,13 +389,64 @@ table grid, Word page tops). Plain logic with no unit test at all, worth one (TC
 
 ### Playwright (Chromium JS coverage)
 
-E2E_COVERAGE_PLACEHOLDER
+Chromium, all 770 tests, `PW_COVERAGE=1` (10 Dec 2026). Coverage is of the code the dev server
+serves (after the TypeScript/JSX transform), measured in bytes, merged over every test.
+
+| | run |
+|---|---|
+| all library modules loaded in the page | 95.4% (211 of 231 modules loaded) |
+| `packages/core` | 94.2% |
+| `packages/react` | 96.4% |
+
+These figures run high: they include import and JSX boilerplate, and code in workers (parsing large
+files, matching, highlighting, pdf.js) is not seen. Use them to rank modules, not as a target.
+Not loaded in the page at all: type-only modules, the four workers, `parsers.ts` and the citation
+adapters (`fromClaude`, `fromOpenAI`, `fromGemini`, W3C…: unit-tested at 92–100%, called by the app,
+not by the viewer). The modules the suite exercises least, each tied to a gap item:
+
+| module | run by e2e | gap |
+|---|---|---|
+| `react/src/PasswordForm.tsx` | 67.6% | TC5: the password form is never shown |
+| `react/src/CopyTab.tsx` | 80.3% | none: a one-line component; the rest is import boilerplate |
+| `react/src/renderers/MediaRenderer.tsx` | 80.4% | TC7 |
+| `core/src/text/encode.ts` | 81.3% | TC7: other text encodings |
+| `react/src/renderers/heic.ts` | 82.8% | TC7 (HEIC decodes only in WebKit) |
+| `react/src/renderers/xlsx/Runs.tsx` | 83.5% | TC2: rich text runs in cells |
+| `core/src/drawingml/presets-more.ts` | 85.7% | rare preset shapes |
+| `core/src/metafile/emf.ts` | 88.0% | TC10 |
+| `react/src/renderers/xlsx/CfIcon.tsx` | 88.2% | TC2: icon sets |
+| `core/src/xlsx/formula.ts` | 88.5% | TC2: formula errors and functions |
+| `core/src/edit/xlsx-structure.ts` | 89.1% | TC2 |
+| `react/src/useResolvedTheme.ts` | 89.3% | TC8: `theme="system"` |
+| `react/src/renderers/xlsx/ChartSheetView.tsx` | 89.7% | TC2: chart sheets |
+
+`node scripts/e2e-coverage.mjs` prints every module.
 
 ---
 
 ## Console guard
 
-CONSOLE_PLACEHOLDER
+[`tests/visual/fixtures/test.ts`](../../tests/visual/fixtures/test.ts) is the `test` every spec
+imports. It is an automatic fixture: while a test runs, any page in its context that throws an
+uncaught error, or logs a React error or warning, fails the test. React's messages are matched by
+where they come from (React's own code) and by their text ("Maximum update depth exceeded",
+invalid DOM nesting, missing keys, setState during render, …), with the `%s` arguments filled in.
+
+Known messages are on its `ALLOWED` list, each with the plan item that removes it; allowed
+messages show as `console-allowed` annotations in the report. A test that provokes an error on
+purpose passes `test.use({ allowConsole: [/…/] })`.
+
+Run of the whole suite in Chromium (10 Dec 2026), with the guard:
+
+| message | where | item |
+|---|---|---|
+| `In HTML, <div> cannot be a descendant of <p>` / `<p> cannot contain a nested <div>` | `samples/review.docx`, `poi/shapes-with-text.docx`, `python-docx/shp-inline-shape-access.docx`, `libreoffice/framebackgrounds.odt` (9 tests) | W-PDIV (allowed) |
+| `In HTML, <p> cannot be a descendant of <p>` / `<p> cannot contain a nested <p>` | the same files | W-PDIV (allowed) |
+| `Maximum update depth exceeded` when a picture is turned | fixed by IMG-ROT (#73) before this run | — |
+
+No uncaught page errors. Two tests failed for other reasons and are filed: C3J (the slideshow
+does not follow `goTo` on macOS Chromium; passes on Linux CI) and W-TABFOCUS (a Word keyboard test
+that failed once under load). Firefox and WebKit run the guard in CI.
 
 ---
 
@@ -413,3 +464,5 @@ CONSOLE_PLACEHOLDER
 | TC9 | Headless and custom-renderer API, prop changes, load failures | P2 | S |
 | TC10 | Unit tests for untested logic modules | P2 | S |
 | TC11 | Accessibility in editing mode, sidebar and tree keyboard | P2 | S |
+
+Bugs found while building the map: C3J (P1), W-TABFOCUS (P1); console errors: W-PDIV.

@@ -15,7 +15,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const dir = join(root, 'test-results', 'e2e-coverage');
+const dir = join(root, 'coverage', 'e2e');
 const argv = process.argv.slice(2);
 const below = argv.includes('--below') ? Number(argv[argv.indexOf('--below') + 1]) : 101;
 

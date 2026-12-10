@@ -63,6 +63,14 @@ export function isReactMessage(msg: { type: string; text: string; url?: string }
   return REACT_TEXT.some((re) => re.test(msg.text));
 }
 
+/** printf-style console arguments as the browser's console shows them. */
+export function formatConsole(args: unknown[]): string {
+  const [first, ...rest] = args;
+  if (typeof first !== 'string') return args.map(String).join(' ');
+  const text = first.replace(/%[sdifoOc]/g, (spec) => (spec === '%c' ? (rest.shift(), '') : rest.length ? String(rest.shift()) : spec));
+  return [text, ...rest.map((a) => (typeof a === 'string' ? a : JSON.stringify(a)))].join(' ');
+}
+
 export function allowedBy(problem: Problem, file: string, extra: RegExp[] = []): string | undefined {
   if (extra.some((re) => re.test(problem.text))) return 'test';
   const name = file.split(/[\\/]/).pop()!;
@@ -97,7 +105,7 @@ export function unrunRanges(entries: Array<{ url: string; source?: string; funct
 export const test = base.extend<{ allowConsole: RegExp[]; consoleGuard: void; jsCoverage: void }>({
   /**
    * PW_COVERAGE=1 (Chromium only): writes the unrun ranges of each library module this test loaded
-   * to test-results/e2e-coverage/; scripts/e2e-coverage.mjs merges them. Code in workers is not seen.
+   * to coverage/e2e/ (Playwright empties test-results/ on each run); scripts/e2e-coverage.mjs merges them. Code in workers is not seen.
    */
   jsCoverage: [
     async ({ page, browserName }, use, info) => {
@@ -108,7 +116,7 @@ export const test = base.extend<{ allowConsole: RegExp[]; consoleGuard: void; js
       // A test that closed its page has nothing to report.
       const entries = await page.coverage.stopJSCoverage().catch(() => []);
       const result = unrunRanges(entries);
-      const dir = join(process.cwd(), 'test-results', 'e2e-coverage');
+      const dir = join(process.cwd(), 'coverage', 'e2e');
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, `${info.testId}.json`), JSON.stringify(result));
     },
@@ -118,16 +126,24 @@ export const test = base.extend<{ allowConsole: RegExp[]; consoleGuard: void; js
   consoleGuard: [
     async ({ context, allowConsole }, use, info) => {
       const problems: Problem[] = [];
+      const pending: Promise<unknown>[] = [];
       const watch = (page: Page) => {
         page.on('pageerror', (e) => problems.push({ kind: 'pageerror', text: `${e.name}: ${e.message}` }));
         page.on('console', (m) => {
           const url = m.location().url;
-          if (isReactMessage({ type: m.type(), text: m.text(), url })) problems.push({ kind: 'console', text: m.text(), url });
+          if (!isReactMessage({ type: m.type(), text: m.text(), url })) return;
+          // React logs a format string ("In HTML, %s cannot be …") with the values as arguments.
+          pending.push(
+            Promise.all(m.args().map((a) => a.jsonValue().catch(() => '?')))
+              .then((args) => problems.push({ kind: 'console', text: formatConsole(args), url }))
+              .catch(() => problems.push({ kind: 'console', text: m.text(), url })),
+          );
         });
       };
       context.pages().forEach(watch);
       context.on('page', watch);
       await use();
+      await Promise.all(pending);
       const allowed = problems.map((p) => ({ ...p, allowedBy: allowedBy(p, info.file, allowConsole) }));
       const failing = allowed.filter((p) => !p.allowedBy);
       if (allowed.length) await info.attach('console-guard.json', { body: JSON.stringify(allowed, null, 2), contentType: 'application/json' });
