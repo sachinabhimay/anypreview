@@ -34,29 +34,33 @@ export function intersect(a, b) {
   return out;
 }
 
-const merged = new Map();
-for (const name of readdirSync(dir)) {
-  const data = JSON.parse(readFileSync(join(dir, name), 'utf8'));
-  for (const [file, { length, unrun }] of Object.entries(data)) {
-    const prev = merged.get(file);
-    // A module's served text can differ by a few bytes between server restarts; keep the first.
-    if (!prev) merged.set(file, { length, unrun });
-    else if (prev.length === length) prev.unrun = intersect(prev.unrun, unrun);
+function main() {
+  const merged = new Map();
+  for (const name of readdirSync(dir)) {
+    const data = JSON.parse(readFileSync(join(dir, name), 'utf8'));
+    for (const [file, { length, unrun }] of Object.entries(data)) {
+      const prev = merged.get(file);
+      // A module's served text can differ by a few bytes between server restarts; keep the first.
+      if (!prev) merged.set(file, { length, unrun });
+      else if (prev.length === length) prev.unrun = intersect(prev.unrun, unrun);
+    }
   }
+
+  const walk = (d) => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
+  const sources = ['core', 'react'].flatMap((p) => walk(join(root, 'packages', p, 'src'))).map((f) => relative(root, f)).filter((f) => /\.tsx?$/.test(f) && !f.endsWith('.d.ts'));
+
+  const rows = sources.map((file) => {
+    const m = merged.get(file);
+    if (!m) return { file, pct: 0, loaded: false };
+    const unrun = m.unrun.reduce((n, [s, e]) => n + e - s, 0);
+    return { file, pct: Math.round((1000 * (m.length - unrun)) / m.length) / 10, loaded: true };
+  });
+  const shown = rows.filter((r) => r.pct < below).sort((a, b) => a.pct - b.pct || a.file.localeCompare(b.file));
+  const md = argv.includes('--markdown');
+  if (md) console.log('| module | run by e2e |\n|---|---|');
+  for (const r of shown) console.log(md ? `| \`${r.file}\` | ${r.loaded ? `${r.pct}%` : 'not loaded'} |` : `${r.loaded ? `${r.pct}%`.padStart(7) : ' unload'}  ${r.file}`);
+  const loaded = rows.filter((r) => r.loaded);
+  console.log(`\n${loaded.length} of ${rows.length} modules loaded in the page by ${readdirSync(dir).length} tests`);
 }
 
-const walk = (d) => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
-const sources = ['core', 'react'].flatMap((p) => walk(join(root, 'packages', p, 'src'))).map((f) => relative(root, f)).filter((f) => /\.tsx?$/.test(f) && !f.endsWith('.d.ts'));
-
-const rows = sources.map((file) => {
-  const m = merged.get(file);
-  if (!m) return { file, pct: 0, loaded: false };
-  const unrun = m.unrun.reduce((n, [s, e]) => n + e - s, 0);
-  return { file, pct: Math.round((1000 * (m.length - unrun)) / m.length) / 10, loaded: true };
-});
-const shown = rows.filter((r) => r.pct < below).sort((a, b) => a.pct - b.pct || a.file.localeCompare(b.file));
-const md = argv.includes('--markdown');
-if (md) console.log('| module | run by e2e |\n|---|---|');
-for (const r of shown) console.log(md ? `| \`${r.file}\` | ${r.loaded ? `${r.pct}%` : 'not loaded'} |` : `${r.loaded ? `${r.pct}%`.padStart(7) : ' unload'}  ${r.file}`);
-const loaded = rows.filter((r) => r.loaded);
-console.log(`\n${loaded.length} of ${rows.length} modules loaded in the page by ${readdirSync(dir).length} tests`);
+if (process.argv[1] === fileURLToPath(import.meta.url)) main();
