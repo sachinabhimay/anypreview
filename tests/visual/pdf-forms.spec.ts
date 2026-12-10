@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 /** PDF form filling (E1a): fields fill in, undo and redo, and saving as an incremental update. */

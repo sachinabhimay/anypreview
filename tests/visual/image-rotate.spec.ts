@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 
 /**
  * Rotating a picture (IMG-ROT): every quarter turn, several times round, at each zoom mode and a

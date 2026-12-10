@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 import { colName, parseRef, WorkbookBuilder } from './fixtures/xlsx';
 import { DeckBuilder, SLIDE_H, SLIDE_W } from './fixtures/pptx';
 

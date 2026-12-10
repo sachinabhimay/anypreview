@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 
 /**
  * Copy and selection: spreadsheet ranges copy as TSV + HTML, and viewer chrome never ends up in

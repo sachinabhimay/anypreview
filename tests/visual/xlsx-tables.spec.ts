@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 import { applyTint, DEFAULT_THEME } from '../../packages/core/src/index';
 import { WorkbookBuilder, type SheetBuilder } from './fixtures/xlsx';
 import { cell, openWorkbook } from './fixtures/xlsx-page';

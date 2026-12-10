@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 import { colName, titlesWorkbook, WorkbookBuilder, type Align, type CellStyleSpec, type CellValue, type SheetBuilder } from './fixtures/xlsx';
 import { cell, edges, mustSpill, openWorkbook, scrollGridTo, spill, spillGeometry } from './fixtures/xlsx-page';
 

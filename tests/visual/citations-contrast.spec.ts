@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 
 /**
  * Citation colours (C1C): text under both highlights keeps WCAG 2.2 AA text contrast (4.5:1), and

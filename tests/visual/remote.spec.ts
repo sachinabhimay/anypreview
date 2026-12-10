@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 
 /**
  * Large PDFs from a URL are read in pieces with HTTP range requests: the viewer opens after

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 // @ts-expect-error -- plain JS module without types
 import { buildMergedTableDocx } from '../../apps/demo/scripts/docx-sample.mjs';
 

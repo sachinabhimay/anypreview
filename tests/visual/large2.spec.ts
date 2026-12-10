@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 
 /** Large text and tables: windowed views keep the DOM small; search, line numbers and copy still work. */
 

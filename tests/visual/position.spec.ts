@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 
 /** Remember position: reopening a document (a reload, same storage) returns to where the reader was. */
 

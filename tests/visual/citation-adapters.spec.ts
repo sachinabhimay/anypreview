@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 import { fromClaude, fromGemini } from '../../packages/react/src/citations/adapters/index';
 
 /**

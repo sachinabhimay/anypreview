@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 
 /** RTF is read by our own parser into the Word model and laid out by the Word renderer. */
 

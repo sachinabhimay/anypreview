@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 
 /**
  * Citation quality (C4B, C1B, C5B): offsets checked against their quote, matching in a worker for

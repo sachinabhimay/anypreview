@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 
 /** Large JSON: parsed into a flat tree in the worker, rows windowed; search, expand and raw reach everything. */
 

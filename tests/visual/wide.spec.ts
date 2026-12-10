@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 
 /** Very wide sheets mount only the columns near the view; scrolling, keys and search reach the rest. */
 

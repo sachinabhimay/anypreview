@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures/test';
 
 /**
  * Documents drawn in windows (large CSV, long code and logs) report a search index whose text is

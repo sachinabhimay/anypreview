@@ -1,5 +1,5 @@
 import axe, { type AxeResults } from 'axe-core';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/test';
 
 /**
  * Citations panel, keyboard and screen readers (C5): the side panel lists every citation with its
