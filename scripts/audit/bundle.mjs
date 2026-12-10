@@ -26,6 +26,8 @@ const { values: args } = parseArgs({
     // Why is a module bundled where it is: the import chains from the entry to modules whose path
     // contains this text (for example --why core/dist/pptx/parse).
     why: { type: 'string' },
+    // Write the bundled chunks to this directory, to read them.
+    dump: { type: 'string' },
   },
 });
 const TOP = Number(args.top);
@@ -157,6 +159,14 @@ try {
   rmSync(outDir, { recursive: true, force: true });
 }
 
+if (args.dump) {
+  const { mkdirSync, writeFileSync } = await import('node:fs');
+  for (const [f, c] of chunks) {
+    mkdirSync(dirname(join(args.dump, f)), { recursive: true });
+    writeFileSync(join(args.dump, f), c.code);
+  }
+}
+
 const describe = (files) => {
   const by = new Map();
   let raw = 0, gzip = 0;
@@ -186,6 +196,30 @@ const result = { base: describe(baseFiles), chunks: [] };
 for (const [f] of [...chunks].sort((a, b) => Buffer.byteLength(b[1].code) - Buffer.byteLength(a[1].code))) {
   if (baseFiles.has(f)) continue;
   result.chunks.push({ chunk: f.replace(/^assets\//, ''), ...describe([f]) });
+}
+
+// What the lazy chunks' file names cost in base: the entry chunk lists every lazy chunk it can
+// load (dynamic imports and Vite's preload map) by its content-hashed name, so a change to any
+// renderer or parser changes base's bytes too (SIZE2). Measured by compressing base with the hashes
+// replaced by a fixed placeholder of the same length, and with the names removed altogether.
+{
+  // `./x-HASH.js` in import() calls and `assets/x-HASH.js` in the preload map; a name from our dist
+  // carries the dist's hash too (x-DISTHASH-HASH.js).
+  const NAME = /(?:\.\/|assets\/)[\w.+-]+?((?:-[\w-]{8}){1,2})\.(?:js|css)/g;
+  let names = 0, nameBytes = 0;
+  const hashes = new Set();
+  for (const f of baseFiles) {
+    for (const m of chunks.get(f).code.matchAll(NAME)) {
+      names++;
+      nameBytes += m[0].length;
+      hashes.add(m[0].replace(/^\.\/|^assets\//, ''));
+    }
+  }
+  const gz = (fn) => [...baseFiles].reduce((n, f) => n + gzipSync(fn(chunks.get(f).code), { level: 9 }).length, 0);
+  const asIs = gz((c) => c);
+  const fixedHashes = gz((c) => c.replace(NAME, (m, h) => m.replace(h, h.replace(/[^-]/g, '0'))));
+  const noNames = gz((c) => c.replace(NAME, ''));
+  result.base.chunkNames = { references: names, files: hashes.size, rawBytes: nameBytes, gzip: asIs, gzipFixedHashes: fixedHashes, gzipWithoutNames: noNames };
 }
 
 // Group the base by area so the table says what it is for.
@@ -237,6 +271,8 @@ else {
   console.log(`## Base (${result.base.files.length} files, ${kb(result.base.raw)} minified, ${kb(result.base.gzip)} gzip)\n`);
   console.log('| Area | Minified |\n| --- | ---: |');
   console.log(result.base.areas.map((a) => `| ${a.area} | ${kb(a.bytes)} |`).join('\n'));
+  const n = result.base.chunkNames;
+  console.log(`\nChunk names in base: ${n.references} references to ${n.files} hashed files, ${kb(n.rawBytes)} raw. gzip ${n.gzip} B as built, ${n.gzipFixedHashes} B with fixed hashes (${n.gzip - n.gzipFixedHashes} B are hash bytes), ${n.gzipWithoutNames} B without the names (${n.gzip - n.gzipWithoutNames} B).`);
   console.log(`\n| Source | Minified | Share |\n| --- | ---: | ---: |\n${rows(result.base.sources)}\n`);
   for (const c of result.chunks.filter((c) => c.raw > 8000)) {
     console.log(`## ${c.chunk} (${kb(c.raw)} minified, ${kb(c.gzip)} gzip)\n\n| Source | Minified | Share |\n| --- | ---: | ---: |\n${rows(c.sources)}\n`);
