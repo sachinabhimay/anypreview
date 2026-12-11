@@ -1,5 +1,7 @@
 // Parsers for the Excel renderer: XLSX read sheet by sheet, ODS read whole.
-import { openXlsx, parseOds, parseXlsx, type Sheet, type Workbook } from '@anypreview/core';
+import type { Sheet, Workbook } from '@anypreview/core';
+import { parseOds } from '@anypreview/core/internal/odf/ods';
+import { openXlsx, parseXlsx } from '@anypreview/core/internal/xlsx/parse';
 
 export const sheetParsers = {
   xlsx: (bytes: Uint8Array) => parseXlsx(bytes),

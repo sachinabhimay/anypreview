@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { decodeText } from '@anypreview/core';
+import { decodeText } from '@anypreview/core/internal/text/decode';
 import type { RendererProps } from '../types';
 import { ensureLanguage, getHighlighter, highlightToHtml } from './highlighter';
 import { highlightBlocks } from './highlight';

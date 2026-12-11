@@ -1,7 +1,9 @@
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { docxTextMap, revisionAuthors, revisionView, type Block, type DocxComment, type DocxDocument, type DocxRevision, type DocxTextMap, type MarkupMode } from '@anypreview/core';
+import type { Block, DocxComment, DocxDocument, DocxRevision, DocxTextMap, MarkupMode } from '@anypreview/core';
+import { revisionAuthors, revisionView } from '@anypreview/core/internal/docx/revisions';
+import { docxTextMap } from '@anypreview/core/internal/extract/docx';
 import type { RendererProps, ThumbnailProvider } from '../../types';
 import { BlockBox, Blocks, DocxContext, TableView, type DocxRenderContext } from './blocks';
 import { useBlobUrls } from '../../useObjectUrl';

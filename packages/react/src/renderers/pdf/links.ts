@@ -4,7 +4,7 @@
  * with the renderer's own destination code. Scripts, attachments and optional-content actions are
  * never run.
  */
-import { safeHref } from '@anypreview/core';
+import { safeHref } from '@anypreview/core/internal/links';
 
 export interface ViewerLinkService {
   externalLinkEnabled: boolean;

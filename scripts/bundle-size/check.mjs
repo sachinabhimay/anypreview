@@ -22,7 +22,8 @@
 //
 // A renderer's parsers are a chunk of their own, `<format>-parsers`, which the registry loads
 // together with the renderer (see packages/react/src/parser-loaders.ts); they count in <format>.
-// A format read into another format's renderer (.ppt) has its parsers as a unit of its own.
+// A format read into another format's renderer (.ppt) has its parsers as a unit of its own: what
+// opening such a file adds on top of that renderer.
 //
 // Each file is compressed on its own (each is a separate request) with gzip level 9 and brotli
 // quality 11, and the sizes are added up. Content hashes in file names (the consumer build's and
@@ -88,7 +89,11 @@ try {
 function hashStandIns(manifest) {
   const HASH = /-([\w-]{8})(?=\.[\w.]+$)/;
   const files = (dir, prefix = '') => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name), `${prefix}${e.name}/`) : [prefix + e.name]));
-  const inner = new Set(files(join(root, 'packages/react/dist')).map((f) => HASH.exec(f)?.[1]).filter(Boolean));
+  const inner = new Set(
+    files(join(root, 'packages/react/dist'))
+      .map((f) => HASH.exec(f)?.[1])
+      .filter(Boolean),
+  );
   const source = new Map(Object.entries(manifest).map(([key, e]) => [e.file, key]));
   const out = new Map();
   for (const file of files(outDir).filter((f) => !f.startsWith('.vite/'))) {
@@ -112,7 +117,10 @@ function measure(manifest) {
   const sizes = (file) => {
     let s = sizeCache.get(file);
     if (!s) {
-      const buf = Buffer.from(readFileSync(join(outDir, file), 'latin1').replace(hashes, (h) => standIns.get(h)), 'latin1');
+      const buf = Buffer.from(
+        readFileSync(join(outDir, file), 'latin1').replace(hashes, (h) => standIns.get(h)),
+        'latin1',
+      );
       s = {
         raw: buf.length,
         gzip: gzipSync(buf, { level: 9 }).length,
@@ -137,8 +145,15 @@ function measure(manifest) {
     return into;
   };
   const ours = (key) => /(^|\/)packages\/(react|core)\/dist\//.test(key);
-  const chunkName = (key) => key.split('/').pop().replace(/-[\w-]{8}\.js$/, '');
-  const formatName = (key) => chunkName(key).replace(/Renderer$/, '').toLowerCase();
+  const chunkName = (key) =>
+    key
+      .split('/')
+      .pop()
+      .replace(/-[\w-]{8}\.js$/, '');
+  const formatName = (key) =>
+    chunkName(key)
+      .replace(/Renderer$/, '')
+      .toLowerCase();
   const subtract = (a, b) => new Set([...a].filter((f) => !b.has(f)));
 
   const entryKey = Object.keys(manifest).find((k) => manifest[k].isEntry);
@@ -169,13 +184,23 @@ function measure(manifest) {
   const OWN_UNIT = new Set(['extract-parsers']);
   // Parsers of a format another renderer draws (.ppt in the PowerPoint renderer) load only when
   // that format opens: they are a unit of their own, what such a file adds on top of its renderer.
-  const FORMAT_PARSERS = new Map([['ppt-parsers', 'ppt']]);
-  for (const p of units.filter((u) => FORMAT_PARSERS.has(u.name))) p.name = FORMAT_PARSERS.get(p.name);
+  // Their unit leaves out what the renderer that draws them already loads.
+  const FORMAT_PARSERS = new Map([['ppt-parsers', { name: 'ppt', renderer: 'pptx' }]]);
+  const formatUnits = [];
+  for (const p of units.filter((u) => FORMAT_PARSERS.has(u.name))) {
+    formatUnits.push([p, FORMAT_PARSERS.get(p.name).renderer]);
+    p.name = FORMAT_PARSERS.get(p.name).name;
+  }
   for (const p of units.filter((u) => u.name.endsWith('-parsers') && !OWN_UNIT.has(u.name))) {
     const owner = units.find((u) => u.name === p.name.slice(0, -'-parsers'.length));
     if (!owner) throw new Error(`${p.name}: no renderer unit named ${p.name.slice(0, -'-parsers'.length)}`);
     for (const f of p.files) owner.files.add(f);
     units.splice(units.indexOf(p), 1);
+  }
+  for (const [p, renderer] of formatUnits) {
+    const owner = units.find((u) => u.name === renderer);
+    if (!owner) throw new Error(`${p.name}: no renderer unit named ${renderer}`);
+    for (const f of owner.files) p.files.delete(f);
   }
   // A worker that several formats start is its own unit.
   const isWorker = (f) => /\.worker-[\w-]+\.js$/.test(f);
@@ -184,7 +209,13 @@ function measure(manifest) {
   for (const [f, users] of [...workerUsers].sort(([a], [b]) => a.localeCompare(b))) {
     if (users.length < 2) continue;
     for (const u of users) u.files.delete(f);
-    units.push({ name: f.split('/').pop().replace(/\.worker-.*$/, '.worker'), files: new Set([f]) });
+    units.push({
+      name: f
+        .split('/')
+        .pop()
+        .replace(/\.worker-.*$/, '.worker'),
+      files: new Set([f]),
+    });
   }
 
   for (const u of units) {
@@ -223,7 +254,10 @@ function report(units) {
       '',
       '| Unit | Files | Minified | gzip | Budget (gzip) | brotli | Budget (brotli) | |',
       '| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
-      ...rows.map((r) => `| \`${r.name}\` | ${r.files} | ${kb(r.raw)} | ${kb(r.gzip)} | ${r.budget ? kb(r.budget.gzip) : '—'} | ${kb(r.brotli)} | ${r.budget ? kb(r.budget.brotli) : '—'} | ${r.status === 'ok' ? '✅' : `❌ ${r.status}`} |`),
+      ...rows.map(
+        (r) =>
+          `| \`${r.name}\` | ${r.files} | ${kb(r.raw)} | ${kb(r.gzip)} | ${r.budget ? kb(r.budget.gzip) : '—'} | ${kb(r.brotli)} | ${r.budget ? kb(r.budget.brotli) : '—'} | ${r.status === 'ok' ? '✅' : `❌ ${r.status}`} |`,
+      ),
       ...(stale.length ? ['', `Budgets with nothing to measure (remove them): ${stale.map((s) => `\`${s}\``).join(', ')}`] : []),
       '',
     ].join('\n');
@@ -255,7 +289,11 @@ function printTable(units, budgets) {
   const head = ['unit', 'files', 'minified', 'gzip', 'budget', 'brotli', 'budget', ''];
   const body = rows.map((r) => [r.name, String(r.files), kb(r.raw), kb(r.gzip), r.budget ? kb(r.budget.gzip) : '-', kb(r.brotli), r.budget ? kb(r.budget.brotli) : '-', r.status]);
   const widths = head.map((_, i) => Math.max(...[head, ...body].map((row) => row[i].length)));
-  const line = (row) => row.map((c, i) => (i === 0 || i === row.length - 1 ? c.padEnd(widths[i]) : c.padStart(widths[i]))).join('  ').trimEnd();
+  const line = (row) =>
+    row
+      .map((c, i) => (i === 0 || i === row.length - 1 ? c.padEnd(widths[i]) : c.padStart(widths[i])))
+      .join('  ')
+      .trimEnd();
   console.log(line(head));
   for (const row of body) console.log(line(row));
   return rows;

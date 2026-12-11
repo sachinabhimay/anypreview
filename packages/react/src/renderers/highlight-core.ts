@@ -3,7 +3,7 @@
  * (no language or theme lists), so the worker bundle stays small.
  */
 import type { GrammarState, HighlighterCore } from 'shiki/core';
-import { escapeHtml } from '@anypreview/core';
+import { escapeHtml } from '@anypreview/core/internal/util/html';
 
 
 /**

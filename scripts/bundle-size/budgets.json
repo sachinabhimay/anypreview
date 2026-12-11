@@ -2,140 +2,144 @@
   "$comment": "Bundle-size budgets in bytes, per format (see scripts/bundle-size/check.mjs). Regenerate with: npm run size:update",
   "units": {
     "base": {
-      "gzip": 137500,
-      "brotli": 119500
+      "gzip": 66700,
+      "brotli": 59200
     },
     "citationspanel": {
-      "gzip": 1900,
-      "brotli": 1800
+      "gzip": 2000,
+      "brotli": 1900
     },
     "code": {
-      "gzip": 125900,
-      "brotli": 110600
+      "gzip": 127000,
+      "brotli": 111500
     },
     "csv": {
-      "gzip": 6700,
-      "brotli": 6100
+      "gzip": 7200,
+      "brotli": 6600
     },
     "csv+CsvEditor": {
+      "gzip": 6300,
+      "brotli": 5800
+    },
+    "docx": {
+      "gzip": 114500,
+      "brotli": 102500
+    },
+    "docx+edit.js": {
+      "gzip": 71900,
+      "brotli": 64400
+    },
+    "docx+tops": {
+      "gzip": 1500,
+      "brotli": 1400
+    },
+    "email": {
+      "gzip": 63700,
+      "brotli": 56400
+    },
+    "email+src": {
       "gzip": 3800,
       "brotli": 3500
     },
-    "docx": {
-      "gzip": 66600,
-      "brotli": 60000
-    },
-    "docx+tops": {
-      "gzip": 1400,
-      "brotli": 1300
-    },
-    "email": {
-      "gzip": 60800,
-      "brotli": 53900
-    },
-    "email+src": {
-      "gzip": 59900,
-      "brotli": 54000
-    },
     "extract-parsers": {
-      "gzip": 57000,
-      "brotli": 51400
+      "gzip": 120700,
+      "brotli": 108900
     },
     "html": {
-      "gzip": 1600,
-      "brotli": 1500
+      "gzip": 2100,
+      "brotli": 1800
     },
     "image": {
-      "gzip": 6500,
-      "brotli": 6000
+      "gzip": 18200,
+      "brotli": 16300
     },
     "json": {
-      "gzip": 7300,
+      "gzip": 7400,
       "brotli": 6700
     },
     "markdown": {
-      "gzip": 123500,
-      "brotli": 108400
+      "gzip": 124100,
+      "brotli": 108700
     },
     "marks": {
       "gzip": 1500,
-      "brotli": 1400
+      "brotli": 1300
     },
     "media": {
       "gzip": 1300,
       "brotli": 1200
     },
     "notebook": {
-      "gzip": 125300,
-      "brotli": 110000
+      "gzip": 126200,
+      "brotli": 110600
     },
     "overlay": {
-      "gzip": 3300,
-      "brotli": 3100
-    },
-    "parse.worker": {
-      "gzip": 120400,
-      "brotli": 102300
+      "gzip": 3500,
+      "brotli": 3200
     },
     "pdf": {
-      "gzip": 531100,
-      "brotli": 440900
+      "gzip": 532500,
+      "brotli": 442500
     },
     "pdf+editing": {
-      "gzip": 19100,
+      "gzip": 19200,
       "brotli": 16300
     },
     "pdf+tops": {
-      "gzip": 1100,
-      "brotli": 1100
-    },
-    "ppt": {
-      "gzip": 13600,
-      "brotli": 12200
+      "gzip": 1200,
+      "brotli": 1200
     },
     "pptx": {
-      "gzip": 27600,
-      "brotli": 25000
+      "gzip": 71800,
+      "brotli": 64000
     },
     "resolve": {
-      "gzip": 11900,
-      "brotli": 10900
+      "gzip": 12200,
+      "brotli": 11100
     },
     "resolve+attachments": {
       "gzip": 1000,
       "brotli": 900
     },
     "resolve+cells": {
-      "gzip": 2300,
-      "brotli": 2100
+      "gzip": 5200,
+      "brotli": 4800
     },
     "resolve+region": {
-      "gzip": 1700,
-      "brotli": 1600
+      "gzip": 1800,
+      "brotli": 1700
     },
     "resolve+slides": {
-      "gzip": 2000,
-      "brotli": 1800
+      "gzip": 2500,
+      "brotli": 2300
     },
     "tiff": {
-      "gzip": 8800,
-      "brotli": 7900
+      "gzip": 8900,
+      "brotli": 8000
     },
     "unsupported": {
       "gzip": 1000,
       "brotli": 900
     },
     "xlsx": {
-      "gzip": 42300,
-      "brotli": 38300
+      "gzip": 108200,
+      "brotli": 97000
     },
-    "xlsx-structure.js": {
-      "gzip": 12000,
-      "brotli": 11000
+    "xlsx+edit.js": {
+      "gzip": 12900,
+      "brotli": 11800
     },
     "zip": {
-      "gzip": 2400,
-      "brotli": 2200
+      "gzip": 3900,
+      "brotli": 3600
+    },
+    "parse.worker": {
+      "gzip": 120400,
+      "brotli": 103000
+    },
+    "ppt": {
+      "gzip": 13900,
+      "brotli": 12500
     }
   }
 }

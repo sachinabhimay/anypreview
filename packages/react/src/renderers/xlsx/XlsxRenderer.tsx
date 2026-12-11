@@ -1,23 +1,12 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import {
-  columnLetters,
-  copyRange,
-  cellAt,
-  definedNameLabel,
-  expandToMerges,
-  forEachCellIn,
-  formatValue,
-  resolveGoTo,
-  selectionStats,
-  sheetCharts,
-  textAt,
-  parseCellRef,
-  rangeOf,
-  type CellRange,
-  type Cell,
-  type Sheet,
-  type Workbook,
-} from '@anypreview/core';
+import type { CellRange, Cell, Sheet, Workbook } from '@anypreview/core';
+import { sheetCharts } from '@anypreview/core/internal/extract/sheets';
+import { forEachCellIn, selectionStats } from '@anypreview/core/internal/xlsx/aggregate';
+import { cellAt, textAt } from '@anypreview/core/internal/xlsx/cells';
+import { copyRange, expandToMerges, rangeOf } from '@anypreview/core/internal/xlsx/clipboard';
+import { definedNameLabel, resolveGoTo } from '@anypreview/core/internal/xlsx/names';
+import { formatValue } from '@anypreview/core/internal/xlsx/numfmt';
+import { columnLetters, parseCellRef } from '@anypreview/core/internal/xlsx/parse';
 import type { RendererEditing, RendererProps } from '../../types';
 import { cellViewFor, inputText, useXlsxEditing, useXlsxModel, type XlsxEditing } from './editing';
 import { HeaderMenu, type StructureAction } from './HeaderMenu';

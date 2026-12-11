@@ -3,7 +3,10 @@
  * HTML the renderer draws is built in an inert document (nothing loads, nothing runs, nothing is
  * laid out) and read with search's own `collectText`, so the text matches search exactly.
  */
-import { decodeText, parseAnsi, parseEmail, parseNotebook, type MimeBundle, type NotebookCell } from '@anypreview/core';
+import type { MimeBundle, NotebookCell } from '@anypreview/core';
+import { parseEmail } from '@anypreview/core/internal/email/parse';
+import { parseAnsi, parseNotebook } from '@anypreview/core/internal/notebook/parse';
+import { decodeText } from '@anypreview/core/internal/text/decode';
 import { collectText } from './search';
 import { md, purifier, sanitizeFragment } from './renderers/markdown';
 

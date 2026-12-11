@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { decodeText, jsonKey, jsonText, jsonTreeToText, type JsonTree } from '@anypreview/core';
+import type { JsonTree } from '@anypreview/core';
+import { jsonKey, jsonText, jsonTreeToText } from '@anypreview/core/internal/json/tree';
+import { decodeText } from '@anypreview/core/internal/text/decode';
 import type { RendererProps } from '../types';
 import { onTabKeyDown } from '../a11y';
 import { useI18n } from '../messages';

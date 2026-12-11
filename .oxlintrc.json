@@ -34,5 +34,31 @@
     "apps/site/out/**",
     "apps/site/.source/**",
     "corpus/**"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "packages/react/src/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@anypreview/core",
+                "allowTypeImports": true,
+                "message": "PF5: import values from @anypreview/core/internal/<module>; the barrel reaches every parser and puts them in the viewer's entry chunk."
+              },
+              {
+                "name": "@anypreview/core/edit",
+                "allowTypeImports": true,
+                "message": "PF5: import values from @anypreview/core/internal/edit/<module>, or load the editing entry with import()."
+              }
+            ]
+          }
+        ]
+      }
+    }
   ]
 }

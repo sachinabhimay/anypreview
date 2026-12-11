@@ -1,6 +1,7 @@
 /** Printing, downloading and full screen. */
 import { useCallback, useState, type RefObject } from 'react';
-import { loadSource, type DocSource } from '@anypreview/core';
+import type { DocSource } from '@anypreview/core';
+import { loadSource } from '@anypreview/core/internal/load';
 import type { I18n } from '../messages';
 import { cloneForPrint, printJob, type PrintJob } from '../print';
 import type { RendererInfo } from '../types';

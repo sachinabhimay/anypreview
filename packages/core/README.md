@@ -35,6 +35,8 @@ Detection reads magic numbers, ZIP and compound-file (OLE) structure and the tex
 | Notebooks | `parseNotebook`, `parseAnsi` for Jupyter outputs |
 | Protected Office files | `isEncryptedOffice`, `decryptOffice` (Agile and Standard encryption) |
 
+Every parser is exported from the package root, so a static `import { … } from '@anypreview/core'` brings all of them into the importing chunk, even if only one is used. Load the ones you need with `import()` where it matters (each parser is its own module, so bundlers split them). `@anypreview/core/internal/*` is used by `@anypreview/react` to import single modules; it is not public API and changes with every release.
+
 ## Editing that keeps the file intact (experimental)
 
 `@anypreview/core/edit` opens a document as a model, applies edits as plain-JSON operations with undo and redo, and writes the file back in its own format. Only what changed is rewritten: CSV keeps untouched rows byte for byte, and XLSX and DOCX are patched in place inside the original ZIP package.

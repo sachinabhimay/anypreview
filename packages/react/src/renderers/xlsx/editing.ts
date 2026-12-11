@@ -3,7 +3,10 @@
  * cells are shown. Edits live in the session's model as a layer over the sheet's packed cells; the
  * grid reads through `cellView`, so a 100,000-row sheet is never repacked.
  */
-import { cellAt, evaluateFormula, formatValue, isDateFormat, type Cell, type Sheet, type Workbook } from '@anypreview/core';
+import type { Cell, Sheet, Workbook } from '@anypreview/core';
+import { cellAt } from '@anypreview/core/internal/xlsx/cells';
+import { evaluateFormula } from '@anypreview/core/internal/xlsx/formula';
+import { formatValue, isDateFormat } from '@anypreview/core/internal/xlsx/numfmt';
 import type { EditSession, XlsxCellInput, XlsxModel, XlsxOp } from '@anypreview/core/edit';
 import type { RendererEditing, RendererProps } from '../../types';
 import { useEditingSession, useSessionModel } from '../useEditingSession';

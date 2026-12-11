@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { slideText, type Presentation, type Slide } from '@anypreview/core';
+import type { Presentation, Slide } from '@anypreview/core';
+import { slideText } from '@anypreview/core/internal/extract/slides';
 import type { NavigationHandle, RendererProps, ThumbnailProvider } from '../../types';
 import type { CitationSlideShape } from '../../citations/hosts';
 import { useNearBlocks } from '../../virtual';
