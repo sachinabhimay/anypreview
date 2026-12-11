@@ -8,13 +8,14 @@ import { csvParsers } from './parsers/csv-parsers';
 import { jsonParsers } from './parsers/json-parsers';
 import { sheetParsers } from './parsers/xlsx-parsers';
 import { slideParsers } from './parsers/pptx-parsers';
+import { legacySlideParsers } from './parsers/ppt-parsers';
 import { wordParsers } from './parsers/docx-parsers';
 import { extractParsers } from './parsers/extract-parsers';
 
 export { openWorkbook } from './parsers/xlsx-parsers';
 export type { SheetResult, WorkbookReader } from './parsers/xlsx-parsers';
 
-export const PARSERS = { ...sheetParsers, ...wordParsers, ...slideParsers, ...jsonParsers, ...csvParsers, ...extractParsers };
+export const PARSERS = { ...sheetParsers, ...wordParsers, ...slideParsers, ...legacySlideParsers, ...jsonParsers, ...csvParsers, ...extractParsers };
 
 export type Parsers = typeof PARSERS;
 export type ParseKind = keyof Parsers;

@@ -12,6 +12,8 @@ const GROUPS = {
   word: () => import('./parsers/docx-parsers').then((m): Group => ({ parsers: m.wordParsers })),
   sheet: () => import('./parsers/xlsx-parsers').then((m): Group => ({ parsers: m.sheetParsers, openWorkbook: m.openWorkbook })),
   slides: () => import('./parsers/pptx-parsers').then((m): Group => ({ parsers: m.slideParsers })),
+  // PowerPoint 97–2003: only fetched when a .ppt opens.
+  legacySlides: () => import('./parsers/ppt-parsers').then((m): Group => ({ parsers: m.legacySlideParsers })),
   csv: () => import('./parsers/csv-parsers').then((m): Group => ({ parsers: m.csvParsers })),
   json: () => import('./parsers/json-parsers').then((m): Group => ({ parsers: m.jsonParsers })),
   // extractText only: loaded the first time it is called.
@@ -19,7 +21,7 @@ const GROUPS = {
 };
 type GroupName = keyof typeof GROUPS;
 
-const GROUP_OF: Record<ParseKind, GroupName> = { docx: 'word', odt: 'word', rtf: 'word', xlsx: 'sheet', ods: 'sheet', pptx: 'slides', odp: 'slides', csv: 'csv', json: 'json', extract: 'extract' };
+const GROUP_OF: Record<ParseKind, GroupName> = { docx: 'word', odt: 'word', rtf: 'word', xlsx: 'sheet', ods: 'sheet', pptx: 'slides', odp: 'slides', ppt: 'legacySlides', csv: 'csv', json: 'json', extract: 'extract' };
 
 const loaded = new Map<GroupName, Group>();
 const loading = new Map<GroupName, Promise<Group>>();

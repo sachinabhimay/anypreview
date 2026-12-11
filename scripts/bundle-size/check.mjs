@@ -22,6 +22,7 @@
 //
 // A renderer's parsers are a chunk of their own, `<format>-parsers`, which the registry loads
 // together with the renderer (see packages/react/src/parser-loaders.ts); they count in <format>.
+// A format read into another format's renderer (.ppt) has its parsers as a unit of its own.
 //
 // Each file is compressed on its own (each is a separate request) with gzip level 9 and brotli
 // quality 11, and the sizes are added up. Content hashes in file names (the consumer build's and
@@ -166,6 +167,10 @@ function measure(manifest) {
   // Parser chunks belong to the renderer that loads them. extractText's parsers are loaded by
   // extractText alone, so they keep a unit (and a budget) of their own.
   const OWN_UNIT = new Set(['extract-parsers']);
+  // Parsers of a format another renderer draws (.ppt in the PowerPoint renderer) load only when
+  // that format opens: they are a unit of their own, what such a file adds on top of its renderer.
+  const FORMAT_PARSERS = new Map([['ppt-parsers', 'ppt']]);
+  for (const p of units.filter((u) => FORMAT_PARSERS.has(u.name))) p.name = FORMAT_PARSERS.get(p.name);
   for (const p of units.filter((u) => u.name.endsWith('-parsers') && !OWN_UNIT.has(u.name))) {
     const owner = units.find((u) => u.name === p.name.slice(0, -'-parsers'.length));
     if (!owner) throw new Error(`${p.name}: no renderer unit named ${p.name.slice(0, -'-parsers'.length)}`);

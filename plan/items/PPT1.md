@@ -1,13 +1,14 @@
 ---
 id: PPT1
 title: "PowerPoint 97–2003 (.ppt): read into the slide model, shown by the PowerPoint renderer"
-status: todo
+status: in-progress
 priority: P0
 rank: 3
 size: L
 area: pptx
 depends: [LEG0]
 spec: docs/specs/legacy-office.spec.md
+owner: legacy-ppt
 created: 2026-12-11
 updated: 2026-12-11
 ---

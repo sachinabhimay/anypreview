@@ -14,6 +14,7 @@ import { parseOdp } from '../odf/odp';
 import { parseDocx } from '../docx/parse';
 import { revisionView } from '../docx/revisions';
 import { parsePptx } from '../pptx/parse';
+import { parsePpt } from '../ppt/parse';
 import { isRtf, parseRtf } from '../rtf/parse';
 import { docxText } from './docx';
 import { presentationTexts } from './slides';
@@ -62,7 +63,7 @@ export interface ExtractTextOptions {
 }
 
 /** Formats whose text `@anypreview/core` reads itself. The others need `extractText` from `@anypreview/react`. */
-export const CORE_TEXT_KINDS: readonly DocKind[] = ['docx', 'odt', 'rtf', 'pptx', 'odp', 'xlsx', 'ods', 'csv', 'tsv', 'json', 'text', 'code', 'xml'];
+export const CORE_TEXT_KINDS: readonly DocKind[] = ['docx', 'odt', 'rtf', 'pptx', 'ppt', 'odp', 'xlsx', 'ods', 'csv', 'tsv', 'json', 'text', 'code', 'xml'];
 
 /** Thrown for a format whose text needs the browser (PDF, Markdown, HTML…) or has no text (images, media). */
 export class TextExtractionUnsupportedError extends Error {
@@ -93,7 +94,7 @@ const whole = (text: string): ExtractedText => joinUnits([{ kind: 'document', in
  *
  * - Word, ODT, RTF: one `document` unit (pages depend on the layout). Headers and footers are left
  *   out; footnotes and endnotes follow the body.
- * - PowerPoint, ODP: one `slide` unit per slide. Speaker notes are left out.
+ * - PowerPoint (.pptx and .ppt), ODP: one `slide` unit per slide. Speaker notes are left out.
  * - Excel, ODS: one `sheet` unit per visible sheet; CSV and TSV: one `sheet`.
  * - JSON: the fully expanded tree, one row per line. Text, code, XML: the decoded text.
  *
@@ -112,8 +113,9 @@ export function extractText(bytes: Uint8Array, options: ExtractTextOptions): Ext
     case 'rtf':
       return whole(docxText(parseRtf(bytes)));
     case 'pptx':
+    case 'ppt':
     case 'odp': {
-      const pres = type === 'pptx' ? parsePptx(bytes) : parseOdp(bytes);
+      const pres = type === 'pptx' ? parsePptx(bytes) : type === 'ppt' ? parsePpt(bytes) : parseOdp(bytes);
       return joinUnits(presentationTexts(pres).map((text, index) => ({ kind: 'slide', index, text })));
     }
     case 'xlsx':

@@ -34,12 +34,12 @@
       "brotli": 53900
     },
     "email+src": {
-      "gzip": 44300,
-      "brotli": 40000
+      "gzip": 59900,
+      "brotli": 54000
     },
     "extract-parsers": {
-      "gzip": 42100,
-      "brotli": 38000
+      "gzip": 57000,
+      "brotli": 51400
     },
     "html": {
       "gzip": 1600,
@@ -74,8 +74,8 @@
       "brotli": 3100
     },
     "parse.worker": {
-      "gzip": 101700,
-      "brotli": 86800
+      "gzip": 120400,
+      "brotli": 102300
     },
     "pdf": {
       "gzip": 531100,
@@ -88,6 +88,10 @@
     "pdf+tops": {
       "gzip": 1100,
       "brotli": 1100
+    },
+    "ppt": {
+      "gzip": 13600,
+      "brotli": 12200
     },
     "pptx": {
       "gzip": 27600,
