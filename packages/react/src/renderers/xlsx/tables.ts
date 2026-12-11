@@ -5,7 +5,8 @@
  * any other style index.
  */
 import type { CSSProperties } from 'react';
-import { tableAt, tableCellFormat, type Cell, type CellStyle, type FontStyle, type Sheet, type TableCellFormat, type Workbook } from '@anypreview/core';
+import type { Cell, CellStyle, FontStyle, Sheet, TableCellFormat, Workbook } from '@anypreview/core';
+import { tableAt, tableCellFormat } from '@anypreview/core/internal/xlsx/tables';
 import { fontString } from './cellFit';
 import { baseCss } from './styles';
 

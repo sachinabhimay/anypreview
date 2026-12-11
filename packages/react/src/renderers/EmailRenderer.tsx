@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { escapeHtml, parseEmail, type EmailAttachment, type EmailMessage } from '@anypreview/core';
+import type { EmailAttachment, EmailMessage } from '@anypreview/core';
+import { parseEmail } from '@anypreview/core/internal/email/parse';
+import { escapeHtml } from '@anypreview/core/internal/util/html';
 import type { RendererProps } from '../types';
 import { DocViewer, type DocViewerHandle } from '../DocViewer';
 import { partsText } from '../citations/parts';

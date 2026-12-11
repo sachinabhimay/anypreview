@@ -1,4 +1,5 @@
-import { parseHeif, type HeifImage } from '@anypreview/core';
+import type { HeifImage } from '@anypreview/core';
+import { parseHeif } from '@anypreview/core/internal/heif/parse';
 
 /**
  * Decode a HEIC image with the browser's own HEVC decoder (WebCodecs). Safari shows HEIC in <img>

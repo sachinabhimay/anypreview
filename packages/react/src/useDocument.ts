@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { detect, loadSource, type DetectionResult, type DocKind, type DocSource, type RangeOptions, type RemoteFile } from '@anypreview/core';
+import type { DetectionResult, DocKind, DocSource, RangeOptions, RemoteFile } from '@anypreview/core';
+import { detect } from '@anypreview/core/internal/detect/index';
+import { loadSource } from '@anypreview/core/internal/load';
 import { toError } from './util';
 
 export interface UseDocumentOptions {

@@ -4,7 +4,8 @@
  * `onSave` gets the bytes; without it, saving downloads the file.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { DRAFT_SCHEMA, draftKey, usableDraft, type BaseOp, type ChangeSource, type DraftStore, type EditSession, type EditSessionOptions, type SessionState } from '@anypreview/core/edit';
+import type { BaseOp, ChangeSource, DraftStore, EditSession, EditSessionOptions, SessionState } from '@anypreview/core/edit';
+import { DRAFT_SCHEMA, draftKey, usableDraft } from '@anypreview/core/internal/edit/drafts';
 import type { EditMode, EditorHandle, EditTool, RendererEditing } from '../types';
 import { downloadBytes, toError, warn } from '../util';
 

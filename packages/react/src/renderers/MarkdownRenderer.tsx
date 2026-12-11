@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { decodeText } from '@anypreview/core';
+import { decodeText } from '@anypreview/core/internal/text/decode';
 import type { RendererProps } from '../types';
 import { domOutline } from '../outline';
 import { ensureLanguage, getHighlighter, highlightToHtml } from './highlighter';

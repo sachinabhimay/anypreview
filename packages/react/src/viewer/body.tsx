@@ -3,7 +3,7 @@
  * Office files, the renderer) and the root element's attributes.
  */
 import { Component, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
-import { decryptOffice, WrongPasswordError } from '@anypreview/core';
+import { decryptOffice, WrongPasswordError } from '@anypreview/core/internal/office/decrypt';
 import { PasswordForm } from '../PasswordForm';
 import { I18nContext, useI18n } from '../messages';
 import { toError } from '../util';

@@ -52,6 +52,11 @@
       "types": "./dist/edit/index.d.ts",
       "import": "./dist/edit.js"
     },
+    "./internal/*": {
+      "@anypreview/source": "./src/*.ts",
+      "types": "./dist/*.d.ts",
+      "import": "./dist/*.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
