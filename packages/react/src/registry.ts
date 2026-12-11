@@ -24,9 +24,12 @@ export const defaultRenderers: RendererDefinition[] = [
   { id: 'json', kinds: ['json'], load: withParsers(() => import('./renderers/JsonRenderer'), ['json']), zoom: 'css' },
   {
     id: 'xlsx',
-    kinds: ['xlsx', 'ods'],
-    // XLSB is a binary format; it falls through to the unsupported view for now.
-    test: (d) => d.ext !== 'xlsb' && !d.encrypted,
+    // Excel 97–2003 (.xls) and ODS are read into the same workbook model.
+    kinds: ['xlsx', 'xls', 'ods'],
+    // XLSB is a binary format; it falls through to the unsupported view for now. Protected .xls
+    // files and Excel 5/95 get the unsupported view's message (spec §5).
+    test: (d) => d.ext !== 'xlsb' && !d.encrypted && !d.unsupportedVersion,
+    // An .xls's parser is its own chunk, fetched when the renderer first asks for it.
     load: withParsers(() => import('./renderers/xlsx/XlsxRenderer'), ['xlsx']),
     // Zoom scales only the grid so the formula bar and sheet tabs stay put.
     zoom: 'native',

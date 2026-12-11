@@ -122,7 +122,12 @@ export function* biffRecords(r: ByteReader, opts: { continues?: boolean; limit?:
     const offset = r.pos;
     const type = r.u16();
     const size = r.u16();
-    if (size > r.remaining) throw new LegacyReadError(`BIFF record 0x${type.toString(16)} at ${offset} claims ${size} bytes; only ${r.remaining} remain`);
+    if (size > r.remaining) {
+      // The record before a damaged one is still whole: hand it out first.
+      if (pending) yield pending;
+      pending = undefined;
+      throw new LegacyReadError(`BIFF record 0x${type.toString(16)} at ${offset} claims ${size} bytes; only ${r.remaining} remain`);
+    }
     const data = r.read(size);
     if (opts.continues && type === BIFF_CONTINUE && pending) {
       pending.continues.push(data);

@@ -1,13 +1,15 @@
 ---
 id: XLS1
 title: "Excel 97–2003 (.xls): read into the workbook model, shown by the Excel renderer"
-status: todo
+status: in-progress
 priority: P0
 rank: 4
 size: L
 area: excel
 depends: [LEG0]
 spec: docs/specs/legacy-office.spec.md
+owner: legacy-xls
+branch: claude/legacy-xls-359016
 created: 2026-12-11
 updated: 2026-12-11
 ---

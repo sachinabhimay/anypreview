@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Sheet, Workbook } from '@anypreview/core';
-import type { ParseArgs, ParseKind, ParseRequest, ParseResponse, ParseResult, Parsers, SessionRequest, SheetResult, WorkbookReader } from './parsers';
+import type { ParseArgs, ParseKind, ParseRequest, ParseResponse, ParseResult, Parsers, SessionRequest, SheetResult, WorkbookKind, WorkbookReader } from './parsers';
 import { loadedParser, loadedWorkbookOpener, loadParser, loadWorkbookOpener } from './parser-loaders';
 import type { ViewerOptions } from './types';
 import { toError } from './util';
@@ -163,13 +163,13 @@ const merge = (cur: Loaded, r: SheetResult): Loaded => {
  * keeps the file and reads each sheet when its tab is first shown; the first visible sheet comes
  * with the workbook. Small files (and anywhere workers are unavailable) are read in place.
  */
-export function useWorkbook(kind: 'xlsx' | 'ods', bytes: Uint8Array, options: ViewerOptions, active?: number): WorkbookState {
+export function useWorkbook(kind: WorkbookKind, bytes: Uint8Array, options: ViewerOptions, active?: number): WorkbookState {
   const inPlace = options.workers === false || bytes.length < WORKER_MIN_BYTES || typeof Worker === 'undefined';
   const key = useMemo(() => ({}), [kind, bytes, inPlace]); // eslint-disable-line react-hooks/exhaustive-deps
   // In place: opened during render (no spinner flash), sheets read on demand.
   const local = useRef<{ key: object; reader?: WorkbookReader }>(undefined);
   const openHere = useCallback((): Loaded => {
-    const openWorkbook = loadedWorkbookOpener();
+    const openWorkbook = loadedWorkbookOpener(kind);
     // Not loaded yet (normally it comes with the renderer): pending until openLater has it.
     if (!openWorkbook) return { key, media: new Map(), sheetErrors: new Map() };
     try {
@@ -183,11 +183,11 @@ export function useWorkbook(kind: 'xlsx' | 'ods', bytes: Uint8Array, options: Vi
   }, [kind, bytes, key]);
   /** Open here once the spreadsheet parsers have loaded. */
   const openLater = useCallback(() => {
-    loadWorkbookOpener().then(
+    loadWorkbookOpener(kind).then(
       () => setState((s) => (s.key === key ? openHere() : s)),
       (err: unknown) => setState((s) => (s.key === key ? { key, error: toError(err), media: new Map(), sheetErrors: new Map() } : s)),
     );
-  }, [key, openHere]);
+  }, [kind, key, openHere]);
   const [state, setState] = useState<Loaded>(() => (inPlace ? openHere() : { key, media: new Map(), sheetErrors: new Map() }));
   let current = state;
   if (state.key !== key) {
@@ -208,7 +208,7 @@ export function useWorkbook(kind: 'xlsx' | 'ods', bytes: Uint8Array, options: Vi
 
   useEffect(() => {
     if (inPlace) {
-      if (!loadedWorkbookOpener()) openLater();
+      if (!loadedWorkbookOpener(kind)) openLater();
       return;
     }
     const w = getWorker(options.createParseWorker);

@@ -15,6 +15,7 @@ import { parseDocx } from '../docx/parse';
 import { revisionView } from '../docx/revisions';
 import { parsePptx } from '../pptx/parse';
 import { parsePpt } from '../ppt/parse';
+import { parseXls } from '../xls/parse';
 import { isRtf, parseRtf } from '../rtf/parse';
 import { docxText } from './docx';
 import { presentationTexts } from './slides';
@@ -54,7 +55,7 @@ const whole = (text: string): ExtractedText => joinUnits([{ kind: 'document', in
  * - Word, ODT, RTF: one `document` unit (pages depend on the layout). Headers and footers are left
  *   out; footnotes and endnotes follow the body.
  * - PowerPoint (.pptx and .ppt), ODP: one `slide` unit per slide. Speaker notes are left out.
- * - Excel, ODS: one `sheet` unit per visible sheet; CSV and TSV: one `sheet`.
+ * - Excel (.xlsx and .xls), ODS: one `sheet` unit per visible sheet; CSV and TSV: one `sheet`.
  * - JSON: the fully expanded tree, one row per line. Text, code, XML: the decoded text.
  *
  * @throws TextExtractionUnsupportedError for other kinds (PDF, Markdown, HTML, notebooks, email:
@@ -78,8 +79,9 @@ export function extractText(bytes: Uint8Array, options: ExtractTextOptions): Ext
       return joinUnits(presentationTexts(pres).map((text, index) => ({ kind: 'slide', index, text })));
     }
     case 'xlsx':
+    case 'xls':
     case 'ods': {
-      const wb = type === 'xlsx' ? parseXlsx(bytes) : parseOds(bytes);
+      const wb = type === 'xlsx' ? parseXlsx(bytes) : type === 'xls' ? parseXls(bytes) : parseOds(bytes);
       return joinUnits(workbookTexts(wb).map((s) => ({ kind: 'sheet', ...s })));
     }
     case 'csv':

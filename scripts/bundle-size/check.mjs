@@ -185,7 +185,10 @@ function measure(manifest) {
   // Parsers of a format another renderer draws (.ppt in the PowerPoint renderer) load only when
   // that format opens: they are a unit of their own, what such a file adds on top of its renderer.
   // Their unit leaves out what the renderer that draws them already loads.
-  const FORMAT_PARSERS = new Map([['ppt-parsers', { name: 'ppt', renderer: 'pptx' }]]);
+  const FORMAT_PARSERS = new Map([
+    ['ppt-parsers', { name: 'ppt', renderer: 'pptx' }],
+    ['xls-parsers', { name: 'xls', renderer: 'xlsx' }],
+  ]);
   const formatUnits = [];
   for (const p of units.filter((u) => FORMAT_PARSERS.has(u.name))) {
     formatUnits.push([p, FORMAT_PARSERS.get(p.name).renderer]);

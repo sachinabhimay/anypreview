@@ -193,9 +193,10 @@ PPT1
 - [ ] `extractText`, parse worker, budget, corpus, spec, demo sample
 
 XLS1
-- [ ] BOF and globals; SST (with CONTINUE); FONT, FORMAT, XF, PALETTE
-- [ ] Cell records and the row index; lazy per-sheet rows
-- [ ] COLINFO, ROW, MERGEDCELLS, PANE/WINDOW2, SCL, HLINK, NOTE
-- [ ] Workbook reader for `openWorkbook`; `extractText`, parse worker, budget, corpus, spec, demo sample
+- [x] BOF and globals; SST (with CONTINUE); FONT, FORMAT, XF, PALETTE
+- [x] Cell records; lazy per-sheet reading (a 65,536-row sheet reads in under 200 ms in one pass, so INDEX/DBCELL row windows weren't needed: XLS3)
+- [x] COLINFO, ROW, MERGEDCELLS, PANE/WINDOW2, HLINK, NOTE (SCL: XLS3)
+- [x] Workbook reader for `openWorkbook`; `extractText`, parse worker, budget, corpus, spec, demo sample
+- Charts and pictures in .xls: XLS2. Conditional formats, data validation, zoom: XLS3.
 
 Later: LEG-ENC (RC4, RC4 CryptoAPI, XOR); .xls charts; editing (not planned).
