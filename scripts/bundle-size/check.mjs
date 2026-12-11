@@ -106,7 +106,7 @@ function hashStandIns(manifest) {
 
 function measure(manifest) {
   const standIns = hashStandIns(manifest);
-  const hashes = new RegExp([...standIns.keys()].map((h) => h.replace(/[-]/g, '\\-')).join('|'), 'g');
+  const hashes = new RegExp([...standIns.keys()].map((h) => h.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')).join('|'), 'g');
   const sizeCache = new Map();
   const sizes = (file) => {
     let s = sizeCache.get(file);
