@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { readZip, readZipEntry, type ZipArchive, type ZipEntry } from '@anypreview/core';
+import type { ZipArchive, ZipEntry } from '@anypreview/core';
+import { readZip, readZipEntry } from '@anypreview/core/internal/zip/archive';
 import type { RendererProps } from '../types';
 import { DocViewer } from '../DocViewer';
 import { useI18n } from '../messages';

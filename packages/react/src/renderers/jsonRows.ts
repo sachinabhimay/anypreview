@@ -1,5 +1,6 @@
 /** The rows the JSON tree view shows, from the flat tree and which containers are open. Pure. */
-import { jsonKey, jsonText, type JsonTree } from '@anypreview/core';
+import type { JsonTree } from '@anypreview/core';
+import { jsonKey, jsonText } from '@anypreview/core/internal/json/tree';
 import type { Messages } from '../messages';
 
 export const ARRAY = 4;

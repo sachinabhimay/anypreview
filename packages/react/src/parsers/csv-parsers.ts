@@ -1,5 +1,6 @@
 // Parser for the CSV / TSV renderer.
-import { decodeText, parseCsv } from '@anypreview/core';
+import { parseCsv } from '@anypreview/core/internal/csv/parse';
+import { decodeText } from '@anypreview/core/internal/text/decode';
 
 export const csvParsers = {
   csv: (bytes: Uint8Array, args: { encoding?: string; delimiter?: string; maxRows?: number; sources?: boolean }) =>

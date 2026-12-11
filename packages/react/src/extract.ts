@@ -6,7 +6,9 @@
  * (in the parse worker for large files). PDF goes through pdf.js; Markdown, notebooks, email and
  * HTML through the same HTML their renderers draw, in an inert document.
  */
-import { CORE_TEXT_KINDS, detect, joinUnits, TextExtractionUnsupportedError, type DocKind, type ExtractedText } from '@anypreview/core';
+import type { DocKind, ExtractedText } from '@anypreview/core';
+import { detect } from '@anypreview/core/internal/detect/index';
+import { CORE_TEXT_KINDS, joinUnits, TextExtractionUnsupportedError } from '@anypreview/core/internal/extract/units';
 import { parseDocument } from './parse';
 import type { PdfOptions } from './types';
 

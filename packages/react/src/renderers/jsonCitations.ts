@@ -3,7 +3,8 @@
  * without indentation (as `extractText` gives it), whatever is open: a citation of a value inside
  * a collapsed node resolves all the same, and going to it opens the nodes around it.
  */
-import { jsonKey, jsonTreeToText, type JsonTree } from '@anypreview/core';
+import type { JsonTree } from '@anypreview/core';
+import { jsonKey, jsonTreeToText } from '@anypreview/core/internal/json/tree';
 import { collectText } from '../search';
 import { rangeFromText } from '../citations/text';
 import type { CitationText } from '../citations/types';

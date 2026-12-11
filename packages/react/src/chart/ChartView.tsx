@@ -1,5 +1,7 @@
 import { isValidElement, useMemo, type ReactElement, type ReactNode } from 'react';
-import { dataLabelText, formatValue, pieLabelText, pieValues, type Axis, type ChartModel, type ChartText, type PlotGroup, type Series } from '@anypreview/core';
+import type { Axis, ChartModel, ChartText, PlotGroup, Series } from '@anypreview/core';
+import { dataLabelText, pieLabelText, pieValues } from '@anypreview/core/internal/chart/text';
+import { formatValue } from '@anypreview/core/internal/xlsx/numfmt';
 import { useI18n } from '../messages';
 
 /** Chart rendering shared by the DOCX, XLSX and PPTX viewers. Pure SVG, sized in px. */

@@ -41,7 +41,7 @@ export { loadPosition, savePosition } from './position';
 export { en as englishMessages, localeDirection, pseudoMessages, useI18n } from './messages';
 export type { I18n, Messages, PageKind } from './messages';
 export type { PositionStorage, RememberPositionOptions, SavedPosition } from './position';
-export { detect } from '@anypreview/core';
+export { detect } from '@anypreview/core/internal/detect/index';
 export type { DetectionResult, DocKind, DocSource } from '@anypreview/core';
 export { extractText } from './extract';
 export type { ExtractTextOptions, ExtractedText, TextUnit, TextUnitKind } from './extract';

@@ -26,6 +26,7 @@ export function useEditingSession<T extends { session: object }>(
   useEffect(() => {
     if (!options || !enabled) return;
     let alive = true;
+    // oxlint-disable-next-line no-restricted-imports -- loaded on demand, so it stays out of base
     import('@anypreview/core/edit')
       .then((edit) => {
         if (alive) setState(open(edit, data, options));

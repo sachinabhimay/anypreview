@@ -8,8 +8,11 @@
  * keeps focus and points at the active cell with aria-activedescendant.
  */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react';
-import { parseCsv, type CsvParseResult } from '@anypreview/core';
-import { createEditSession, csvFromParsed, type BaseOp, type CsvModel, type CsvOp, type EditSession } from '@anypreview/core/edit';
+import type { CsvParseResult } from '@anypreview/core';
+import { parseCsv } from '@anypreview/core/internal/csv/parse';
+import type { BaseOp, CsvModel, CsvOp, EditSession } from '@anypreview/core/edit';
+import { createEditSession } from '@anypreview/core/internal/edit/session';
+import { csvFromParsed } from '@anypreview/core/internal/edit/csv';
 import type { RendererEditing, RendererProps } from '../../types';
 import { useI18n } from '../../messages';
 import { columnName, CsvTable, type TableHandle } from './CsvTable';

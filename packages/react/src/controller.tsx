@@ -5,7 +5,10 @@
  * `viewer/body.tsx`) draws the document for it.
  */
 import { lazy, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type LazyExoticComponent, type RefObject } from 'react';
-import { detect, fingerprint, isEncryptedOffice, type DetectionResult, type DocKind, type DocSource, type RangeOptions } from '@anypreview/core';
+import type { DetectionResult, DocKind, DocSource, RangeOptions } from '@anypreview/core';
+import { detect } from '@anypreview/core/internal/detect/index';
+import { fingerprint } from '@anypreview/core/internal/fingerprint';
+import { isEncryptedOffice } from '@anypreview/core/internal/office/decrypt';
 import { defaultRenderers, pickRenderer } from './registry';
 import type { SearchState, useSearch } from './SearchBar';
 import type { SidebarTab } from './Sidebar';

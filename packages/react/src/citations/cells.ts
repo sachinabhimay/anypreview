@@ -4,7 +4,8 @@
  * hand-written scanner (the name box's Go To, X6). Ranges are clipped to the sheet's used range
  * and widened to the merged areas they touch. Loaded on demand by the matcher.
  */
-import { expandToMerges, resolveGoTo, sheetIndexByName, splitSheetPrefix } from '@anypreview/core';
+import { expandToMerges } from '@anypreview/core/internal/xlsx/clipboard';
+import { resolveGoTo, sheetIndexByName, splitSheetPrefix } from '@anypreview/core/internal/xlsx/names';
 import type { CitationCells, CitationSheetGrid } from './hosts';
 import type { CellsTarget, CitationCellRange, CitationResult, CitationSheetCells } from './types';
 
