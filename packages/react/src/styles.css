@@ -1452,6 +1452,11 @@
   overflow: hidden;
 }
 
+/* A cut table cell clips only above and below: content wider than the cell (nested tables) still shows, as in Word. */
+.dp-docx__slice--cell {
+  overflow: visible clip;
+}
+
 /* Stand-ins for floating pictures a continued paragraph wrapped around on the page before. */
 .dp-docx__wrap {
   display: block;

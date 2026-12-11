@@ -292,6 +292,15 @@ test('DOCX: a row taller than a page breaks across pages between lines (W1C)', a
   await expect(page.locator('.dp-docx__page', { hasText: 'After left' })).toHaveCount(1);
 });
 
+test('DOCX: a tall row whose lines are inside nested tables breaks between those lines (W1C)', async ({ page }) => {
+  await open(page, 'tall-row-nested.docx', buildTallRowDocx({ lines: 80, nested: 3 }) as Uint8Array, 'docx');
+  const perPage = await shownLines(page);
+  expect(perPage.flat()).toEqual(Array.from({ length: 80 }, (_, i) => i + 1));
+  // The first page with the row is filled, not cut after the first line.
+  const first = perPage.find((l) => l.length)!;
+  expect(first.length).toBeGreaterThan(20);
+});
+
 test('DOCX: a row marked cantSplit stays whole, even taller than a page (W1C)', async ({ page }) => {
   await open(page, 'tall-row-cantsplit.docx', buildTallRowDocx({ lines: 80, cantSplit: true }) as Uint8Array, 'docx');
   // The whole row is drawn on one page (as before W1C: what is below the page edge is cut off).

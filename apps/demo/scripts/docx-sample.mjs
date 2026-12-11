@@ -386,14 +386,17 @@ export function buildMergedTableDocx({ rows = 30, rowHeight = 600, rule = 'exact
  * holds `lines` numbered paragraphs ("Line 1" …), its right cell one word. With `cantSplit` the row
  * is marked to stay on one page.
  */
-export function buildTallRowDocx({ lines = 80, cantSplit = false } = {}) {
+export function buildTallRowDocx({ lines = 80, cantSplit = false, nested = 0 } = {}) {
   const OFFICE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const borders = `<w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((s) => `<w:${s} w:val="single" w:sz="8" w:space="0" w:color="000000"/>`).join('')}</w:tblBorders>`;
   const tc = (paras) => `<w:tc><w:tcPr><w:tcW w:w="4680" w:type="dxa"/></w:tcPr>${paras.join('')}</w:tc>`;
   const line = (text) => p(run(text), '<w:spacing w:after="0"/>');
   const tall = Array.from({ length: lines }, (_, i) => line(`Line ${i + 1}`));
+  // nested: the lines sit inside that many tables, one inside the other, in the tall cell.
+  let content = tall;
+  for (let n = 0; n < nested; n++) content = [`<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>${borders}</w:tblPr><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="4000" w:type="dxa"/></w:tcPr>${content.join('')}</w:tc></w:tr></w:tbl>`, line('')];
   const trPr = cantSplit ? '<w:trPr><w:cantSplit/></w:trPr>' : '';
-  const trs = [`<w:tr>${tc([line('Head left')])}${tc([line('Head right')])}</w:tr>`, `<w:tr>${trPr}${tc(tall)}${tc([line('Short')])}</w:tr>`, `<w:tr>${tc([line('After left')])}${tc([line('After right')])}</w:tr>`];
+  const trs = [`<w:tr>${tc([line('Head left')])}${tc([line('Head right')])}</w:tr>`, `<w:tr>${trPr}${tc(content)}${tc([line('Short')])}</w:tr>`, `<w:tr>${tc([line('After left')])}${tc([line('After right')])}</w:tr>`];
   const table = `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>${borders}</w:tblPr><w:tblGrid><w:gridCol w:w="4680"/><w:gridCol w:w="4680"/></w:tblGrid>${trs.join('')}</w:tbl>`;
   const body = [p(run('A table row taller than a page.')), table, p(run('After the table.'))];
   const sect = `<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>`;

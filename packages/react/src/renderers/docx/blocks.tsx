@@ -395,7 +395,7 @@ export function TableView({ table, rowStart = 0, rowEnd = table.rows.length, rep
     // A merge cut by a page break: each piece shows its part of the content.
     if (clip)
       return (
-        <div className="dp-docx__slice" style={{ height: clip.to === undefined ? undefined : clip.to - clip.from }}>
+        <div className="dp-docx__slice dp-docx__slice--cell" style={{ height: clip.to === undefined ? undefined : clip.to - clip.from }}>
           <div style={{ marginTop: -clip.from }}>
             <Blocks blocks={cell.blocks} />
           </div>
