@@ -42,8 +42,8 @@
       "brotli": 3500
     },
     "extract-parsers": {
-      "gzip": 107300,
-      "brotli": 96300
+      "gzip": 120700,
+      "brotli": 108900
     },
     "html": {
       "gzip": 2100,
@@ -134,8 +134,12 @@
       "brotli": 3600
     },
     "parse.worker": {
-      "gzip": 105600,
-      "brotli": 90800
+      "gzip": 120400,
+      "brotli": 103000
+    },
+    "ppt": {
+      "gzip": 13900,
+      "brotli": 12500
     }
   }
 }

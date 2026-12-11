@@ -111,14 +111,21 @@ export function docxTextMap(doc: DocxDocument): DocxTextMap {
     s.blocks.map((b): FlowBlock => {
       if (b.type !== 'table') return t.span(() => docxBlocks(t, [b]));
       const rows: FlowSpan[] = [];
-      const span = t.span(() => t.block(() => {
-        for (const row of b.rows) rows.push(t.span(() => t.block(() => row.cells.forEach((cell) => t.block(() => docxBlocks(t, cell.blocks))))));
-      }));
+      const span = t.span(() =>
+        t.block(() => {
+          for (const row of b.rows) rows.push(t.span(() => t.block(() => row.cells.forEach((cell) => t.block(() => docxBlocks(t, cell.blocks))))));
+        }),
+      );
       return { ...span, rows };
     }),
   );
   const notes = { footnote: new Map<string, FlowSpan>(), endnote: new Map<string, FlowSpan>() };
   for (const kind of ['footnote', 'endnote'] as const)
-    for (const n of doc.notes) if (n.kind === kind) notes[kind].set(n.label, t.span(() => t.block(() => docxBlocks(t, n.blocks))));
+    for (const n of doc.notes)
+      if (n.kind === kind)
+        notes[kind].set(
+          n.label,
+          t.span(() => t.block(() => docxBlocks(t, n.blocks))),
+        );
   return { text: t.toString(), blocks, footnotes: notes.footnote, endnotes: notes.endnote };
 }

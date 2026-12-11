@@ -1,7 +1,7 @@
 import type { RendererProps } from '../types';
 import { useI18n } from '../messages';
 
-const PLANNED = { xlsx: 'xlsb', doc: 'doc', xls: 'xls', ppt: 'ppt', epub: 'epub' } as const;
+const PLANNED = { xlsx: 'xlsb', doc: 'doc', xls: 'xls', epub: 'epub' } as const;
 const LEGACY = new Set(['doc', 'xls', 'ppt'] as const);
 const isLegacy = (kind: string): kind is 'doc' | 'xls' | 'ppt' => LEGACY.has(kind as 'doc');
 

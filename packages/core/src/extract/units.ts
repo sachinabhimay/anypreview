@@ -22,7 +22,7 @@ export interface ExtractedText {
 }
 
 /** Formats whose text `@anypreview/core` reads itself. The others need `extractText` from `@anypreview/react`. */
-export const CORE_TEXT_KINDS: readonly DocKind[] = ['docx', 'odt', 'rtf', 'pptx', 'odp', 'xlsx', 'ods', 'csv', 'tsv', 'json', 'text', 'code', 'xml'];
+export const CORE_TEXT_KINDS: readonly DocKind[] = ['docx', 'odt', 'rtf', 'pptx', 'ppt', 'odp', 'xlsx', 'ods', 'csv', 'tsv', 'json', 'text', 'code', 'xml'];
 
 /** Thrown for a format whose text needs the browser (PDF, Markdown, HTML…) or has no text (images, media). */
 export class TextExtractionUnsupportedError extends Error {
@@ -44,4 +44,3 @@ export function joinUnits(parts: Array<{ kind: TextUnitKind; index: number; text
   });
   return { text, units };
 }
-
