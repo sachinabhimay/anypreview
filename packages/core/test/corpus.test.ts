@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { decodeTiffPage, decryptOffice, detect, metafileToSvg, parseOdp, parseOds, parseOdt, readTiff, parseDocx, parseEmail, parsePptx, parseXlsx, WrongPasswordError } from '../src';
+import { decodeTiffPage, decryptOffice, detect, metafileToSvg, parseDoc, parseOdp, parseOds, parseOdt, readTiff, parseDocx, parseEmail, parsePptx, parseXlsx, WrongPasswordError } from '../src';
 
 /**
  * Parses every downloaded corpus file (run `npm run corpus:fetch` first; skipped otherwise).
@@ -16,6 +16,7 @@ const files = manifest.files.filter((f) => existsSync(join(root, 'corpus/files',
 
 const PARSERS: Record<string, ((b: Uint8Array) => unknown) | undefined> = {
   docx: parseDocx,
+  doc: parseDoc,
   xlsx: parseXlsx,
   pptx: parsePptx,
   email: parseEmail,
@@ -52,6 +53,8 @@ describe.skipIf(!files.length)('real-world corpus', () => {
     }
 
     expect(detection.kind).toBe(KIND[f.format] ?? f.format);
+    // Older versions and protected 97–2003 files are named by the viewer, not parsed.
+    if (detection.unsupportedVersion || detection.encrypted) return;
     if (parse) expect(() => parse(bytes)).not.toThrow();
   });
 });

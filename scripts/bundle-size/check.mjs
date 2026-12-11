@@ -164,8 +164,9 @@ function measure(manifest) {
   }
 
   // Parser chunks belong to the renderer that loads them. extractText's parsers are loaded by
-  // extractText alone, so they keep a unit (and a budget) of their own.
-  const OWN_UNIT = new Set(['extract-parsers']);
+  // extractText alone, so they keep a unit (and a budget) of their own; so does the .doc parser,
+  // which the Word renderer loads only for .doc files.
+  const OWN_UNIT = new Set(['extract-parsers', 'doc-parsers']);
   for (const p of units.filter((u) => u.name.endsWith('-parsers') && !OWN_UNIT.has(u.name))) {
     const owner = units.find((u) => u.name === p.name.slice(0, -'-parsers'.length));
     if (!owner) throw new Error(`${p.name}: no renderer unit named ${p.name.slice(0, -'-parsers'.length)}`);

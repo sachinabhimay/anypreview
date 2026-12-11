@@ -21,6 +21,10 @@
       "gzip": 6300,
       "brotli": 5800
     },
+    "doc-parsers": {
+      "gzip": 32600,
+      "brotli": 29300
+    },
     "docx": {
       "gzip": 114500,
       "brotli": 102500
@@ -42,8 +46,8 @@
       "brotli": 3500
     },
     "extract-parsers": {
-      "gzip": 107300,
-      "brotli": 96300
+      "gzip": 123200,
+      "brotli": 110800
     },
     "html": {
       "gzip": 2100,
@@ -76,6 +80,10 @@
     "overlay": {
       "gzip": 3500,
       "brotli": 3200
+    },
+    "parse.worker": {
+      "gzip": 122200,
+      "brotli": 104700
     },
     "pdf": {
       "gzip": 532500,
@@ -132,10 +140,6 @@
     "zip": {
       "gzip": 3900,
       "brotli": 3600
-    },
-    "parse.worker": {
-      "gzip": 105600,
-      "brotli": 90800
     }
   }
 }

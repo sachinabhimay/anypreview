@@ -10,6 +10,7 @@ type Group = { parsers: Partial<Parsers>; openWorkbook?: Opener };
 
 const GROUPS = {
   word: () => import('./parsers/docx-parsers').then((m): Group => ({ parsers: m.wordParsers })),
+  doc: () => import('./parsers/doc-parsers').then((m): Group => ({ parsers: m.docParsers })),
   sheet: () => import('./parsers/xlsx-parsers').then((m): Group => ({ parsers: m.sheetParsers, openWorkbook: m.openWorkbook })),
   slides: () => import('./parsers/pptx-parsers').then((m): Group => ({ parsers: m.slideParsers })),
   csv: () => import('./parsers/csv-parsers').then((m): Group => ({ parsers: m.csvParsers })),
@@ -19,7 +20,7 @@ const GROUPS = {
 };
 type GroupName = keyof typeof GROUPS;
 
-const GROUP_OF: Record<ParseKind, GroupName> = { docx: 'word', odt: 'word', rtf: 'word', xlsx: 'sheet', ods: 'sheet', pptx: 'slides', odp: 'slides', csv: 'csv', json: 'json', extract: 'extract' };
+const GROUP_OF: Record<ParseKind, GroupName> = { docx: 'word', odt: 'word', rtf: 'word', doc: 'doc', xlsx: 'sheet', ods: 'sheet', pptx: 'slides', odp: 'slides', csv: 'csv', json: 'json', extract: 'extract' };
 
 const loaded = new Map<GroupName, Group>();
 const loading = new Map<GroupName, Promise<Group>>();
