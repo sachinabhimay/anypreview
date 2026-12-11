@@ -1,7 +1,12 @@
 /**
  * Compound File Binary (MS-CFB) reader: the container behind .doc/.xls/.ppt, Outlook .msg and
  * password-protected OOXML. Reads the directory and stream contents (regular and mini streams).
- * Every chain walk is bounded, so malformed files fail with an error instead of looping.
+ * Every chain walk is bounded, so malformed files fail with an error instead of looping:
+ * - a chain that revisits a sector throws; a chain stops at a sector outside the file, or once it
+ *   covers the stream's size, so a stream is never larger than the file;
+ * - sizes are trusted only up to what the chain holds (no allocation from a claimed size alone);
+ * - the mini stream cutoff is the specified 4096 whatever the header says;
+ * - the directory tree is walked without recursion, so a degenerate tree can't overflow the stack.
  */
 
 const END_OF_CHAIN = 0xfffffffe;
@@ -34,10 +39,11 @@ export function readCfb(bytes: Uint8Array): Cfb {
   const sectorShift = view.getUint16(0x1e, true);
   if (sectorShift !== 9 && sectorShift !== 12) throw new Error(`Unexpected CFB sector shift ${sectorShift}`);
   const sectorSize = 1 << sectorShift;
-  const miniShift = view.getUint16(0x20, true);
-  const miniSize = 1 << (miniShift || 6);
+  // MS-CFB fixes mini sectors at 64 bytes.
+  const miniSize = 64;
   const firstDirSector = view.getUint32(0x30, true);
-  const miniCutoff = view.getUint32(0x38, true) || 4096;
+  // MS-CFB fixes the cutoff at 4096; a header claiming more would put huge streams in the mini stream.
+  const miniCutoff = 4096;
   const firstMiniFatSector = view.getUint32(0x3c, true);
   let difatSector = view.getUint32(0x44, true);
   const difatCount = view.getUint32(0x48, true);
@@ -70,20 +76,24 @@ export function readCfb(bytes: Uint8Array): Cfb {
     const fatSector = fatSectors[Math.floor(n / perFat)];
     return fatSector === undefined ? END_OF_CHAIN : readU32(sectorOffset(fatSector) + (n % perFat) * 4);
   };
-  /** Sector numbers of a FAT chain. */
-  const chain = (start: number, next: (n: number) => number): number[] => {
+  /**
+   * Sector numbers of a FAT chain: stops at the end of chain, at a sector `exists` rejects (outside
+   * the file) and after `max` sectors; throws if the chain loops.
+   */
+  const chain = (start: number, next: (n: number) => number, exists: (n: number) => boolean, max = MAX_SECTORS_WALKED): number[] => {
     const out: number[] = [];
     const seen = new Set<number>();
-    for (let s = start; s !== END_OF_CHAIN && s !== FREE_SECT; s = next(s)) {
-      if (seen.has(s) || out.length > MAX_SECTORS_WALKED) throw new Error('CFB sector chain loops');
+    for (let s = start; s !== END_OF_CHAIN && s !== FREE_SECT && out.length < max && exists(s); s = next(s)) {
+      if (seen.has(s) || out.length >= MAX_SECTORS_WALKED) throw new Error('CFB sector chain loops');
       seen.add(s);
       out.push(s);
     }
     return out;
   };
-  /** Concatenate a regular-sector chain, trimmed to `size`. */
+  const inFile = (n: number) => sectorOffset(n) < bytes.length;
+  /** Concatenate a regular-sector chain, trimmed to `size` (and to what the chain holds). */
   const readChain = (start: number, size: number): Uint8Array => {
-    const sectors = chain(start, nextSector);
+    const sectors = chain(start, nextSector, inFile, Math.ceil(Math.min(size, bytes.length) / sectorSize));
     const out = new Uint8Array(Math.min(size, sectors.length * sectorSize));
     sectors.forEach((s, i) => {
       const from = sectorOffset(s);
@@ -97,7 +107,7 @@ export function readCfb(bytes: Uint8Array): Cfb {
   const entries: CfbEntry[] = [];
   // Raw directory slots by stream id, with their red-black tree links.
   const slots: Array<{ entry?: CfbEntry; left: number; right: number; child: number }> = [];
-  for (const s of chain(firstDirSector, nextSector)) {
+  for (const s of chain(firstDirSector, nextSector, inFile)) {
     const base = sectorOffset(s);
     for (let e = 0; e < sectorSize / 128; e++) {
       const off = base + e * 128;
@@ -119,29 +129,39 @@ export function readCfb(bytes: Uint8Array): Cfb {
   // Paths: each storage's children form a tree through left/right sibling links.
   const childrenOf = new Map<string, CfbEntry[]>();
   const visited = new Set<number>();
-  const walk = (id: number, parentPath: string, out: CfbEntry[]) => {
-    if (id === FREE_SECT || id >= slots.length || visited.has(id) || visited.size > slots.length) return;
-    visited.add(id);
-    const slot = slots[id]!;
-    walk(slot.left, parentPath, out);
-    if (slot.entry) {
-      slot.entry.path = parentPath ? `${parentPath}/${slot.entry.name}` : slot.entry.name;
-      out.push(slot.entry);
-      if (slot.entry.type === 1) {
-        const kids: CfbEntry[] = [];
-        walk(slot.child, slot.entry.path, kids);
-        childrenOf.set(slot.entry.path, kids);
+  // Storages (slot ids) whose children are still to be listed: breadth first, so nesting depth costs no stack.
+  const storages: number[] = [];
+  /** In-order walk of one storage's sibling tree, with an explicit stack. */
+  const siblings = (rootId: number, parentPath: string): CfbEntry[] => {
+    const out: CfbEntry[] = [];
+    const stack: number[] = [];
+    let id = rootId;
+    for (;;) {
+      while (id !== FREE_SECT && id < slots.length && !visited.has(id)) {
+        visited.add(id);
+        stack.push(id);
+        id = slots[id]!.left;
       }
+      const top = stack.pop();
+      if (top === undefined) return out;
+      const slot = slots[top]!;
+      if (slot.entry) {
+        slot.entry.path = parentPath ? `${parentPath}/${slot.entry.name}` : slot.entry.name;
+        out.push(slot.entry);
+        if (slot.entry.type === 1) storages.push(top);
+      }
+      id = slot.right;
     }
-    walk(slot.right, parentPath, out);
   };
   const rootSlot = slots[0];
   if (rootSlot?.entry?.type === 5) {
     rootSlot.entry.path = '';
     visited.add(0);
-    const top: CfbEntry[] = [];
-    walk(rootSlot.child, '', top);
-    childrenOf.set('', top);
+    childrenOf.set('', siblings(rootSlot.child, ''));
+    for (let i = 0; i < storages.length; i++) {
+      const slot = slots[storages[i]!]!;
+      childrenOf.set(slot.entry!.path, siblings(slot.child, slot.entry!.path));
+    }
   }
 
   // Small streams live in the mini stream (held by the root entry), addressed through the mini FAT.
@@ -169,8 +189,9 @@ export function readCfb(bytes: Uint8Array): Cfb {
     const { stream: ms, fat } = miniParts();
     const fatView = new DataView(fat.buffer, fat.byteOffset, fat.byteLength);
     const next = (n: number) => (n * 4 + 4 <= fat.length ? fatView.getUint32(n * 4, true) : END_OF_CHAIN);
-    const out = new Uint8Array(entry.size);
-    chain(entry.startSector, next).forEach((s, i) => {
+    const sectors = chain(entry.startSector, next, (n) => n * miniSize < ms.length, Math.ceil(entry.size / miniSize));
+    const out = new Uint8Array(Math.min(entry.size, sectors.length * miniSize));
+    sectors.forEach((s, i) => {
       const len = Math.min(miniSize, out.length - i * miniSize);
       if (len > 0) out.set(ms.subarray(s * miniSize, s * miniSize + len), i * miniSize);
     });

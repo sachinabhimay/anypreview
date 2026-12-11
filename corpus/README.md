@@ -6,7 +6,7 @@ downloaded from openly licensed upstream test suites, pinned to exact commits:
 
 | Source | Licence | Used for |
 | --- | --- | --- |
-| [apache/poi](https://github.com/apache/poi) `test-data/` | Apache-2.0 | DOCX, XLSX, PPTX (incl. charts, comments, SmartArt, malformed files) |
+| [apache/poi](https://github.com/apache/poi) `test-data/` | Apache-2.0 | DOCX, XLSX, PPTX (incl. charts, comments, SmartArt, malformed files); DOC, PPT, XLS (97–2003, incl. old versions and encrypted files) |
 | [python-openxml/python-docx](https://github.com/python-openxml/python-docx) | MIT | DOCX |
 | [scanny/python-pptx](https://github.com/scanny/python-pptx) | MIT | PPTX (incl. charts) |
 | [mozilla/pdf.js](https://github.com/mozilla/pdf.js) | Apache-2.0 | PDF |

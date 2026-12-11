@@ -2139,6 +2139,804 @@
         "commit": "e2dc267756d88e979036b1a5715d8c585a9e85e6",
         "url": "https://raw.githubusercontent.com/LibreOffice/core/e2dc267756d88e979036b1a5715d8c585a9e85e6/sd/qa/unit/data/odp/masterpage_style_parent.odp"
       }
+    },
+    {
+      "file": "poi/SampleDoc.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 27136,
+      "license": "Apache-2.0",
+      "note": "Styles, headings and paragraph formatting (Word 97).",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/SampleDoc.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/SampleDoc.doc"
+      }
+    },
+    {
+      "file": "poi/simple-table.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 19456,
+      "license": "Apache-2.0",
+      "note": "A plain table (TAP row properties, cell marks).",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/simple-table.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/simple-table.doc"
+      }
+    },
+    {
+      "file": "poi/table-merges.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 11264,
+      "license": "Apache-2.0",
+      "note": "Table with merged cells (horizontal and vertical merges).",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/table-merges.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/table-merges.doc"
+      }
+    },
+    {
+      "file": "poi/innertable.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 11776,
+      "license": "Apache-2.0",
+      "note": "Nested table (table depth 2).",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/innertable.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/innertable.doc"
+      }
+    },
+    {
+      "file": "poi/Lists.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 27648,
+      "license": "Apache-2.0",
+      "note": "Numbered, bulleted and multi-level lists (LST/LFO).",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/Lists.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/Lists.doc"
+      }
+    },
+    {
+      "file": "poi/simple-list.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 19456,
+      "license": "Apache-2.0",
+      "note": "A simple numbered list.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/simple-list.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/simple-list.doc"
+      }
+    },
+    {
+      "file": "poi/ThreeColHeadFoot.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 27136,
+      "license": "Apache-2.0",
+      "note": "Headers and footers with three columns of text.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/ThreeColHeadFoot.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/ThreeColHeadFoot.doc"
+      }
+    },
+    {
+      "file": "poi/DiffFirstPageHeadFoot.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 27648,
+      "license": "Apache-2.0",
+      "note": "Different first-page header and footer.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/DiffFirstPageHeadFoot.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/DiffFirstPageHeadFoot.doc"
+      }
+    },
+    {
+      "file": "poi/footnote.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 9728,
+      "license": "Apache-2.0",
+      "note": "Footnotes.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/footnote.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/footnote.doc"
+      }
+    },
+    {
+      "file": "poi/endingnote.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 9728,
+      "license": "Apache-2.0",
+      "note": "Endnotes.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/endingnote.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/endingnote.doc"
+      }
+    },
+    {
+      "file": "poi/test-fields.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 30720,
+      "license": "Apache-2.0",
+      "note": "Fields shown as their results.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/test-fields.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/test-fields.doc"
+      }
+    },
+    {
+      "file": "poi/hyperlink.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 9728,
+      "license": "Apache-2.0",
+      "note": "HYPERLINK field.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/hyperlink.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/hyperlink.doc"
+      }
+    },
+    {
+      "file": "poi/PngPicture.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 14336,
+      "license": "Apache-2.0",
+      "note": "Inline PNG picture (PICF in the Data stream).",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/PngPicture.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/PngPicture.doc"
+      }
+    },
+    {
+      "file": "poi/two_images.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 24064,
+      "license": "Apache-2.0",
+      "note": "Two inline pictures.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/two_images.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/two_images.doc"
+      }
+    },
+    {
+      "file": "poi/pictures_escher.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 120320,
+      "license": "Apache-2.0",
+      "note": "Floating pictures (OfficeArt, BSE blip store).",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/pictures_escher.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/pictures_escher.doc"
+      }
+    },
+    {
+      "file": "poi/page-break-before.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 9216,
+      "license": "Apache-2.0",
+      "note": "Page break before a paragraph.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/page-break-before.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/page-break-before.doc"
+      }
+    },
+    {
+      "file": "poi/57603-seven_columns.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 42496,
+      "license": "Apache-2.0",
+      "note": "Section with seven text columns.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/57603-seven_columns.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/57603-seven_columns.doc"
+      }
+    },
+    {
+      "file": "poi/Bug47286.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 44544,
+      "license": "Apache-2.0",
+      "note": "Fast-saved (complex) document: text through the piece table.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/Bug47286.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/Bug47286.doc"
+      }
+    },
+    {
+      "file": "poi/HeaderFooterUnicode.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 28672,
+      "license": "Apache-2.0",
+      "note": "Unicode (uncompressed) text in headers and footers.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/HeaderFooterUnicode.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/HeaderFooterUnicode.doc"
+      }
+    },
+    {
+      "file": "poi/Word6.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 6656,
+      "license": "Apache-2.0",
+      "note": "Word 6 file: the viewer names the version and says it isn't supported.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/Word6.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/Word6.doc"
+      }
+    },
+    {
+      "file": "poi/Word95.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 102400,
+      "license": "Apache-2.0",
+      "note": "Word 95 file: the viewer names the version and says it isn't supported.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/Word95.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/Word95.doc"
+      }
+    },
+    {
+      "file": "poi/PasswordProtected.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 19968,
+      "license": "Apache-2.0",
+      "note": "Encrypted (fEncrypted): the viewer says it is password-protected.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/PasswordProtected.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/PasswordProtected.doc"
+      }
+    },
+    {
+      "file": "poi/password_tika_binaryrc4.doc",
+      "format": "doc",
+      "tier": "feature",
+      "size": 22016,
+      "license": "Apache-2.0",
+      "note": "RC4-encrypted document: the viewer says it is password-protected.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/password_tika_binaryrc4.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/password_tika_binaryrc4.doc"
+      }
+    },
+    {
+      "file": "poi/clusterfuzz-testcase-minimized-POIHWPFFuzzer-5832867957309440.doc",
+      "format": "doc",
+      "tier": "robustness",
+      "size": 4748,
+      "license": "Apache-2.0",
+      "note": "Fuzzed .doc; must fail cleanly.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/clusterfuzz-testcase-minimized-POIHWPFFuzzer-5832867957309440.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/clusterfuzz-testcase-minimized-POIHWPFFuzzer-5832867957309440.doc"
+      }
+    },
+    {
+      "file": "poi/clusterfuzz-testcase-minimized-POIHWPFFuzzer-5074346559012864.doc",
+      "format": "doc",
+      "tier": "robustness",
+      "size": 9729,
+      "license": "Apache-2.0",
+      "note": "Fuzzed .doc; must fail cleanly.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/clusterfuzz-testcase-minimized-POIHWPFFuzzer-5074346559012864.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/clusterfuzz-testcase-minimized-POIHWPFFuzzer-5074346559012864.doc"
+      }
+    },
+    {
+      "file": "poi/clusterfuzz-testcase-minimized-POIHWPFFuzzer-5418937293340672.doc",
+      "format": "doc",
+      "tier": "robustness",
+      "size": 9216,
+      "license": "Apache-2.0",
+      "note": "Fuzzed .doc; must fail cleanly.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/document/clusterfuzz-testcase-minimized-POIHWPFFuzzer-5418937293340672.doc",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/document/clusterfuzz-testcase-minimized-POIHWPFFuzzer-5418937293340672.doc"
+      }
+    },
+    {
+      "file": "poi/SampleShow.ppt",
+      "format": "ppt",
+      "tier": "feature",
+      "size": 125440,
+      "license": "Apache-2.0",
+      "note": "Slides with titles, bullets and a picture.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/SampleShow.ppt",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/SampleShow.ppt"
+      }
+    },
+    {
+      "file": "poi/WithMaster.ppt",
+      "format": "ppt",
+      "tier": "feature",
+      "size": 143360,
+      "license": "Apache-2.0",
+      "note": "Slide master and title master with inherited text styles.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/WithMaster.ppt",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/WithMaster.ppt"
+      }
+    },
+    {
+      "file": "poi/slide_master.ppt",
+      "format": "ppt",
+      "tier": "feature",
+      "size": 18432,
+      "license": "Apache-2.0",
+      "note": "Slide master placeholders and positions.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/slide_master.ppt",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/slide_master.ppt"
+      }
+    },
+    {
+      "file": "poi/bullets.ppt",
+      "format": "ppt",
+      "tier": "feature",
+      "size": 18944,
+      "license": "Apache-2.0",
+      "note": "Bullets at several indent levels.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/bullets.ppt",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/bullets.ppt"
+      }
+    },
+    {
+      "file": "poi/pictures.ppt",
+      "format": "ppt",
+      "tier": "feature",
+      "size": 75776,
+      "license": "Apache-2.0",
+      "note": "Pictures from the Pictures stream.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/pictures.ppt",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/pictures.ppt"
+      }
+    },
+    {
+      "file": "poi/table_test.ppt",
+      "format": "ppt",
+      "tier": "feature",
+      "size": 122368,
+      "license": "Apache-2.0",
+      "note": "Tables (group shapes with table properties).",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/table_test.ppt",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/table_test.ppt"
+      }
+    },
+    {
+      "file": "poi/backgrounds.ppt",
+      "format": "ppt",
+      "tier": "feature",
+      "size": 27136,
+      "license": "Apache-2.0",
+      "note": "Slide and master backgrounds.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/backgrounds.ppt",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/backgrounds.ppt"
+      }
+    },
+    {
+      "file": "poi/text_shapes.ppt",
+      "format": "ppt",
+      "tier": "feature",
+      "size": 11264,
+      "license": "Apache-2.0",
+      "note": "Text boxes and autoshapes.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/text_shapes.ppt",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/text_shapes.ppt"
+      }
+    },
+    {
+      "file": "poi/headers_footers.ppt",
+      "format": "ppt",
+      "tier": "feature",
+      "size": 12800,
+      "license": "Apache-2.0",
+      "note": "Headers and footers.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/headers_footers.ppt",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/headers_footers.ppt"
+      }
+    },
+    {
+      "file": "poi/57272_corrupted_usereditatom.ppt",
+      "format": "ppt",
+      "tier": "robustness",
+      "size": 72192,
+      "license": "Apache-2.0",
+      "note": "Corrupt UserEditAtom chain; must fail cleanly.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/57272_corrupted_usereditatom.ppt",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/57272_corrupted_usereditatom.ppt"
+      }
+    },
+    {
+      "file": "poi/pp40only.ppt",
+      "format": "ppt",
+      "tier": "feature",
+      "size": 263681,
+      "license": "Apache-2.0",
+      "note": "PowerPoint 95 file (no PowerPoint 97 stream): the viewer names the version.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/pp40only.ppt",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/pp40only.ppt"
+      }
+    },
+    {
+      "file": "poi/Password_Protected-hello.ppt",
+      "format": "ppt",
+      "tier": "feature",
+      "size": 10752,
+      "license": "Apache-2.0",
+      "note": "Encrypted presentation (CryptSession10Container): the viewer says it is password-protected.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/Password_Protected-hello.ppt",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/Password_Protected-hello.ppt"
+      }
+    },
+    {
+      "file": "poi/clusterfuzz-testcase-minimized-POIHSLFFuzzer-6614960949821440.ppt",
+      "format": "ppt",
+      "tier": "robustness",
+      "size": 7232,
+      "license": "Apache-2.0",
+      "note": "Fuzzed .ppt; must fail cleanly.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/clusterfuzz-testcase-minimized-POIHSLFFuzzer-6614960949821440.ppt",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/clusterfuzz-testcase-minimized-POIHSLFFuzzer-6614960949821440.ppt"
+      }
+    },
+    {
+      "file": "poi/clusterfuzz-testcase-minimized-POIHSLFFuzzer-5962760801091584.ppt",
+      "format": "ppt",
+      "tier": "robustness",
+      "size": 9728,
+      "license": "Apache-2.0",
+      "note": "Fuzzed .ppt; must fail cleanly.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/slideshow/clusterfuzz-testcase-minimized-POIHSLFFuzzer-5962760801091584.ppt",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/slideshow/clusterfuzz-testcase-minimized-POIHSLFFuzzer-5962760801091584.ppt"
+      }
+    },
+    {
+      "file": "poi/SampleSS.xls",
+      "format": "xls",
+      "tier": "feature",
+      "size": 17408,
+      "license": "Apache-2.0",
+      "note": "Basic workbook: strings, numbers, formats.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/SampleSS.xls",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/SampleSS.xls"
+      }
+    },
+    {
+      "file": "poi/TwoSheetsOneHidden.xls",
+      "format": "xls",
+      "tier": "feature",
+      "size": 13824,
+      "license": "Apache-2.0",
+      "note": "Two sheets, one hidden (BOUNDSHEET visibility).",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/TwoSheetsOneHidden.xls",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/TwoSheetsOneHidden.xls"
+      }
+    },
+    {
+      "file": "poi/DateFormats.xls",
+      "format": "xls",
+      "tier": "feature",
+      "size": 13824,
+      "license": "Apache-2.0",
+      "note": "Date and time number formats.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/DateFormats.xls",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/DateFormats.xls"
+      }
+    },
+    {
+      "file": "poi/1904DateWindowing.xls",
+      "format": "xls",
+      "tier": "feature",
+      "size": 6144,
+      "license": "Apache-2.0",
+      "note": "1904 date system (DATEMODE).",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/1904DateWindowing.xls",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/1904DateWindowing.xls"
+      }
+    },
+    {
+      "file": "poi/SimpleWithFormula.xls",
+      "format": "xls",
+      "tier": "feature",
+      "size": 13824,
+      "license": "Apache-2.0",
+      "note": "Formulas with cached results.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/SimpleWithFormula.xls",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/SimpleWithFormula.xls"
+      }
+    },
+    {
+      "file": "poi/SimpleWithStyling.xls",
+      "format": "xls",
+      "tier": "feature",
+      "size": 13824,
+      "license": "Apache-2.0",
+      "note": "Fonts, fills and borders through XF.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/SimpleWithStyling.xls",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/SimpleWithStyling.xls"
+      }
+    },
+    {
+      "file": "poi/SimpleMultiCell.xls",
+      "format": "xls",
+      "tier": "feature",
+      "size": 13824,
+      "license": "Apache-2.0",
+      "note": "MULRK and MULBLANK cell records.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/SimpleMultiCell.xls",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/SimpleMultiCell.xls"
+      }
+    },
+    {
+      "file": "poi/colwidth.xls",
+      "format": "xls",
+      "tier": "feature",
+      "size": 13824,
+      "license": "Apache-2.0",
+      "note": "Column widths (COLINFO).",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/colwidth.xls",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/colwidth.xls"
+      }
+    },
+    {
+      "file": "poi/ContinueRecordProblem.xls",
+      "format": "xls",
+      "tier": "feature",
+      "size": 64512,
+      "license": "Apache-2.0",
+      "note": "SST split across CONTINUE records.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/ContinueRecordProblem.xls",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/ContinueRecordProblem.xls"
+      }
+    },
+    {
+      "file": "poi/WithHyperlink.xls",
+      "format": "xls",
+      "tier": "feature",
+      "size": 13824,
+      "license": "Apache-2.0",
+      "note": "Hyperlinks (HLINK).",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/WithHyperlink.xls",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/WithHyperlink.xls"
+      }
+    },
+    {
+      "file": "poi/SimpleWithComments.xls",
+      "format": "xls",
+      "tier": "feature",
+      "size": 13824,
+      "license": "Apache-2.0",
+      "note": "Cell comments (NOTE with a text box).",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/SimpleWithComments.xls",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/SimpleWithComments.xls"
+      }
+    },
+    {
+      "file": "poi/SimpleWithImages.xls",
+      "format": "xls",
+      "tier": "feature",
+      "size": 48128,
+      "license": "Apache-2.0",
+      "note": "Pictures in a sheet.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/SimpleWithImages.xls",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/SimpleWithImages.xls"
+      }
+    },
+    {
+      "file": "poi/testEXCEL_95.xls",
+      "format": "xls",
+      "tier": "feature",
+      "size": 7680,
+      "license": "Apache-2.0",
+      "note": "Excel 95 (BIFF5, Book stream): the viewer names the version.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/testEXCEL_95.xls",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/testEXCEL_95.xls"
+      }
+    },
+    {
+      "file": "poi/password.xls",
+      "format": "xls",
+      "tier": "feature",
+      "size": 22528,
+      "license": "Apache-2.0",
+      "note": "Encrypted workbook (FILEPASS, RC4): the viewer says it is password-protected.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/password.xls",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/password.xls"
+      }
+    },
+    {
+      "file": "poi/xor-encryption-abc.xls",
+      "format": "xls",
+      "tier": "feature",
+      "size": 4096,
+      "license": "Apache-2.0",
+      "note": "XOR-obfuscated workbook (FILEPASS): the viewer says it is password-protected.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/xor-encryption-abc.xls",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/xor-encryption-abc.xls"
+      }
+    },
+    {
+      "file": "poi/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6137883240824832.xls",
+      "format": "xls",
+      "tier": "robustness",
+      "size": 1663,
+      "license": "Apache-2.0",
+      "note": "Fuzzed .xls; must fail cleanly.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6137883240824832.xls",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6137883240824832.xls"
+      }
+    },
+    {
+      "file": "poi/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4819588401201152.xls",
+      "format": "xls",
+      "tier": "robustness",
+      "size": 3182,
+      "license": "Apache-2.0",
+      "note": "Fuzzed .xls; must fail cleanly.",
+      "source": {
+        "repo": "apache/poi",
+        "path": "test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4819588401201152.xls",
+        "commit": "fe4184d649c0f7950e3a610c7dbc0591b7a52e3e",
+        "url": "https://raw.githubusercontent.com/apache/poi/fe4184d649c0f7950e3a610c7dbc0591b7a52e3e/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4819588401201152.xls"
+      }
     }
   ]
 }

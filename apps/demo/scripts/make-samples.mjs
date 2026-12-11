@@ -520,6 +520,28 @@ write('slides.pptx', buildSamplePptx({ photoPng: makePng(800, 500) }));
 write('long.pptx', buildLongPptx(200));
 write('media.pptx', buildMediaPptx({ posterPng: makePng(240, 150), wav: makeWav() }));
 
+// 97–2003 binary Office files (LEG0): the feature samples above, saved by LibreOffice as .doc, .ppt
+// and .xls. `--convert` or `--convert-legacy` (only these) with LibreOffice installed remakes them
+// (soffice --headless --convert-to); otherwise the stored copies in scripts/converted are used.
+const CONVERT_LEGACY = CONVERT || process.argv.includes('--convert-legacy');
+const LEGACY = [
+  ['report.docx', 'doc', 'report.doc'],
+  ['slides.pptx', 'ppt', 'slides.ppt'],
+  ['budget.xlsx', 'xls', 'budget.xls'],
+];
+const soffice = ['/Applications/LibreOffice.app/Contents/MacOS/soffice', '/usr/bin/soffice', '/usr/bin/libreoffice', '/usr/local/bin/soffice', '/opt/homebrew/bin/soffice'].find((p) => existsSync(p));
+for (const [source, format, name] of LEGACY) {
+  if (CONVERT_LEGACY && soffice) {
+    const work = join(convertedDir, '.soffice');
+    mkdirSync(work, { recursive: true });
+    // A private profile, so a running LibreOffice or its settings don't interfere.
+    execFileSync(soffice, [`-env:UserInstallation=file://${join(work, 'profile')}`, '--headless', '--convert-to', format, '--outdir', work, join(out, source)], { stdio: 'ignore' });
+    copyFileSync(join(work, source.replace(/\.\w+$/, `.${format}`)), join(convertedDir, name));
+    rmSync(work, { recursive: true, force: true });
+  }
+  if (existsSync(join(convertedDir, name))) copyFileSync(join(convertedDir, name), join(out, name));
+}
+
 console.log(`Samples written to ${out}`);
 console.log(CONVERT ? 'Converted samples regenerated with sips / textutil' : 'Converted samples copied from scripts/converted/');
 

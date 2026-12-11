@@ -171,11 +171,12 @@ LEG0 lands, so two can run at once.
 ## 7. Implementation checklist
 
 LEG0
-- [ ] This spec; plan items WD97, PPT1, XLS1, LEG-ENC
-- [ ] Corpus entries from POI test-data, and LibreOffice-made demo samples
-- [ ] `packages/core/src/legacy/`: a record reader over CFB streams (bounds, loops) and the string decoders
-- [ ] CFB reader review against hostile files (sector chains, mini stream, sizes)
-- [ ] Registry wiring: `doc`/`ppt`/`xls` → renderer plus parser group; old-version and encrypted messages; remove them from `comingSoon`
+- [x] This spec; plan items WD97, PPT1, XLS1, LEG-ENC
+- [x] Corpus entries from POI test-data, and LibreOffice-made demo samples
+- [x] `packages/core/src/legacy/`: a record reader over CFB streams (bounds, loops) and the string decoders
+- [x] CFB reader review against hostile files (sector chains, mini stream, sizes)
+- [x] Old-version and encrypted messages (`detect()`'s `unsupportedVersion` and `encrypted`)
+- [ ] Registry wiring: `doc`/`ppt`/`xls` → renderer plus parser group; remove them from `comingSoon` (with WD97, PPT1, XLS1)
 
 WD97
 - [ ] FIB and table stream; piece table; text
