@@ -1,7 +1,23 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { decodeTiffPage, decryptOffice, detect, metafileToSvg, parseDoc, parseOdp, parseOds, parseOdt, readTiff, parseDocx, parseEmail, parsePptx, parseXlsx, WrongPasswordError } from '../src';
+import {
+  decodeTiffPage,
+  decryptOffice,
+  detect,
+  metafileToSvg,
+  parseDoc,
+  parseOdp,
+  parseOds,
+  parseOdt,
+  readTiff,
+  parseDocx,
+  parseEmail,
+  parsePpt,
+  parsePptx,
+  parseXlsx,
+  WrongPasswordError,
+} from '../src';
 
 /**
  * Parses every downloaded corpus file (run `npm run corpus:fetch` first; skipped otherwise).
@@ -19,6 +35,7 @@ const PARSERS: Record<string, ((b: Uint8Array) => unknown) | undefined> = {
   doc: parseDoc,
   xlsx: parseXlsx,
   pptx: parsePptx,
+  ppt: parsePpt,
   email: parseEmail,
   emf: metafileToSvg,
   wmf: metafileToSvg,
@@ -53,8 +70,8 @@ describe.skipIf(!files.length)('real-world corpus', () => {
     }
 
     expect(detection.kind).toBe(KIND[f.format] ?? f.format);
-    // Older versions and protected 97–2003 files are named by the viewer, not parsed.
-    if (detection.unsupportedVersion || detection.encrypted) return;
-    if (parse) expect(() => parse(bytes)).not.toThrow();
+    // A file the viewer won't open (protected without a password here, or an older version) its parser refuses too.
+    if (parse && (detection.encrypted || detection.unsupportedVersion)) expect(() => parse(bytes)).toThrow();
+    else if (parse) expect(() => parse(bytes)).not.toThrow();
   });
 });

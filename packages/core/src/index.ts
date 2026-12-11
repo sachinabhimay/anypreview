@@ -26,6 +26,7 @@ export { readCfb } from './cfb/reader';
 export { parseOdt } from './odf/odt';
 export { parseOds } from './odf/ods';
 export { parseOdp } from './odf/odp';
+export { parsePpt, PptUnsupportedError } from './ppt/parse';
 export { readTiff, decodeTiffPage } from './tiff/decode';
 export { parseHeif, hevcCodecString } from './heif/parse';
 export type { HeifImage, HeifTile } from './heif/parse';

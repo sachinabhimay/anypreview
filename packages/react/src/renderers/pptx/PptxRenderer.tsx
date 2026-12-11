@@ -75,7 +75,7 @@ function renderedPrintJob(pres: Presentation, ctx: SlideRenderContext): PrintJob
 
 export default function PptxRenderer({ data, detection, zoom, options, onInfo, registerNavigation }: RendererProps) {
   const { m } = useI18n();
-  const result = useParsed(detection.kind === 'odp' ? 'odp' : 'pptx', data, options);
+  const result = useParsed(detection.kind === 'odp' ? 'odp' : detection.kind === 'ppt' ? 'ppt' : 'pptx', data, options);
   if (result.status === 'pending') {
     return (
       <div className="dp-message" role="status">

@@ -53,8 +53,11 @@ export const defaultRenderers: RendererDefinition[] = [
   },
   {
     id: 'pptx',
-    kinds: ['pptx', 'odp'],
-    test: (d) => !d.encrypted,
+    // PowerPoint 97–2003 (.ppt) and ODP are read into the same slide model.
+    kinds: ['pptx', 'ppt', 'odp'],
+    // Protected files and PowerPoint 95 get the unsupported view's message (spec §5).
+    test: (d) => !d.encrypted && !d.unsupportedVersion,
+    // A .ppt's parser is its own chunk, fetched when the renderer first asks for it.
     load: withParsers(() => import('./renderers/pptx/PptxRenderer'), ['pptx']),
     zoom: 'native',
     fit: true,

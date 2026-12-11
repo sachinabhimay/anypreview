@@ -14,6 +14,7 @@ import { parseOdp } from '../odf/odp';
 import { parseDocx } from '../docx/parse';
 import { revisionView } from '../docx/revisions';
 import { parsePptx } from '../pptx/parse';
+import { parsePpt } from '../ppt/parse';
 import { isRtf, parseRtf } from '../rtf/parse';
 import { parseDoc } from '../doc/parse';
 import { docxText } from './docx';
@@ -53,7 +54,7 @@ const whole = (text: string): ExtractedText => joinUnits([{ kind: 'document', in
  *
  * - Word (.docx and .doc), ODT, RTF: one `document` unit (pages depend on the layout). Headers and footers are left
  *   out; footnotes and endnotes follow the body.
- * - PowerPoint, ODP: one `slide` unit per slide. Speaker notes are left out.
+ * - PowerPoint (.pptx and .ppt), ODP: one `slide` unit per slide. Speaker notes are left out.
  * - Excel, ODS: one `sheet` unit per visible sheet; CSV and TSV: one `sheet`.
  * - JSON: the fully expanded tree, one row per line. Text, code, XML: the decoded text.
  *
@@ -74,8 +75,9 @@ export function extractText(bytes: Uint8Array, options: ExtractTextOptions): Ext
     case 'doc':
       return whole(docxText(parseDoc(bytes)));
     case 'pptx':
+    case 'ppt':
     case 'odp': {
-      const pres = type === 'pptx' ? parsePptx(bytes) : parseOdp(bytes);
+      const pres = type === 'pptx' ? parsePptx(bytes) : type === 'ppt' ? parsePpt(bytes) : parseOdp(bytes);
       return joinUnits(presentationTexts(pres).map((text, index) => ({ kind: 'slide', index, text })));
     }
     case 'xlsx':
