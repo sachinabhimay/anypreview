@@ -43,6 +43,11 @@ export interface DetectionResult {
   confidence: 'certain' | 'high' | 'low';
   /** Password-protected Office file or encrypted PDF. */
   encrypted?: boolean;
+  /**
+   * For 97–2003 Office files written by an older version than the viewer reads: that version,
+   * e.g. "Word 6/95", "Excel 5/95" or "PowerPoint 95".
+   */
+  unsupportedVersion?: string;
   /** Macro-enabled Office variant (docm, xlsm, pptm). */
   macroEnabled?: boolean;
   /** Programming language id for `code` (Shiki ids). */

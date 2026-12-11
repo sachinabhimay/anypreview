@@ -1,12 +1,13 @@
 ---
 id: LEG0
 title: "Legacy Office (DOC, PPT, XLS): spec, test files and the shared binary-record readers"
-status: todo
+status: in-progress
 priority: P0
 rank: 1
 size: S-M
 area: formats
 spec: docs/specs/legacy-office.spec.md
+owner: legacy-doc
 created: 2026-12-11
 updated: 2026-12-11
 ---

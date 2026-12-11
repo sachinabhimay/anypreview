@@ -309,6 +309,10 @@ export interface Messages {
 
   // ---- unsupported ----
   comingSoon: (format: 'xlsb' | 'doc' | 'xls' | 'ppt' | 'epub') => string;
+  /** A 97–2003 Office file from an older version, e.g. ("Word 6/95", "doc"). */
+  oldVersion: (version: string, kind: 'doc' | 'xls' | 'ppt') => string;
+  /** A password-protected 97–2003 Office file (opening these isn't supported yet). */
+  protectedLegacy: (kind: 'doc' | 'xls' | 'ppt') => string;
   noPreview: string;
   fileLabel: string;
   detectedLabel: string;
@@ -656,6 +660,11 @@ export const en: Messages = {
         epub: 'EPUB books',
       }[f]
     } are coming soon.`,
+  oldVersion: (version, kind) => {
+    const [noun, app] = ({ doc: ['document', 'Word'], xls: ['workbook', 'Excel'], ppt: ['presentation', 'PowerPoint'] } as const)[kind];
+    return `This is ${/^[AEIOU]/.test(version) ? 'an' : 'a'} ${version} ${noun}; only ${app} 97 and later are supported.`;
+  },
+  protectedLegacy: (kind) => `This file is password-protected; opening protected .${kind} files isn't supported yet.`,
   noPreview: 'No preview is available for this file type.',
   fileLabel: 'File',
   detectedLabel: 'Detected',

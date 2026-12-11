@@ -45,7 +45,7 @@ export function detect(input: DetectInput): DetectionResult {
   }
   if (magic?.container === 'cfb') {
     const hit = inspectCfb(bytes);
-    if (hit.encrypted) {
+    if (hit.encrypted && hit.kind === 'unknown') {
       const inner = byName && OOXML_KINDS.has(byName.kind) ? byName : undefined;
       return {
         kind: inner?.kind ?? 'unknown',
@@ -57,7 +57,16 @@ export function detect(input: DetectInput): DetectionResult {
         notes: hit.notes,
       };
     }
-    return { kind: hit.kind, mime: hit.mime, ext: hit.ext, source: 'container', confidence: 'certain', notes: hit.notes };
+    return {
+      kind: hit.kind,
+      mime: hit.mime,
+      ext: hit.ext,
+      source: 'container',
+      confidence: 'certain',
+      ...(hit.encrypted && { encrypted: true }),
+      ...(hit.unsupportedVersion && { unsupportedVersion: hit.unsupportedVersion }),
+      notes: hit.notes,
+    };
   }
   if (magic) return { kind: magic.kind, mime: magic.mime, ext: magic.ext, source: 'magic', confidence: 'certain' };
 
