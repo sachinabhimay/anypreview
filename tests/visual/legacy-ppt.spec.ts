@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Citation } from '@anypreview/react';
 import { expect, test, type Page } from './fixtures/test';
 
 /**
