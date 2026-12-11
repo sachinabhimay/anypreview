@@ -15,7 +15,11 @@ npm run plan -- list --area excel
 npm run plan -- show X1
 ```
 
-## Current focus: stability first (since 9 Dec 2026)
+## Current focus: legacy Office formats (since 11 Dec 2026)
+
+Word, PowerPoint and Excel 97–2003 files (.doc, .ppt, .xls) are P0: LEG0 (spec, test files, shared readers), then WD97, PPT1 and XLS1. Each reads into the model its modern format already uses, so the existing renderers, search, text extraction and citations work unchanged. The remaining stability P1s wait until these land.
+
+## Before that: stability first (9–11 Dec 2026)
 
 The library is made stable before new features land. P1 holds the bugs (wrong or broken saved files first), the test and CI items that make a green run trustworthy, and the 1.0 release (REL1, last). New features (XE2–XE5, X3–X7, E4C2, E4D, …) stay at P2 and on hold until P1 is done. A bug found along the way is filed at P1.
 
