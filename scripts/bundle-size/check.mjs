@@ -24,10 +24,14 @@
 // together with the renderer (see packages/react/src/parser-loaders.ts); they count in <format>.
 //
 // Each file is compressed on its own (each is a separate request) with gzip level 9 and brotli
-// quality 11, and the sizes are added up. Dynamic imports into third-party packages (Shiki's
+// quality 11, and the sizes are added up. Content hashes in file names (the consumer build's and
+// @anypreview/react's own chunk names) are swapped for stand-ins of the same length that depend only
+// on the file's name, so a change to one chunk doesn't move the measured size of the chunks that
+// name it (base names every lazy chunk; SIZE2). Dynamic imports into third-party packages (Shiki's
 // per-language grammars and themes) depend on the file and are not counted.
+import { createHash } from 'node:crypto';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -75,12 +79,39 @@ try {
 }
 
 // ---------------------------------------------------------------------------------------------
+/**
+ * Stable stand-ins for the content hashes in output file names: `name-HASH.ext`, where name may
+ * itself end in @anypreview/react's chunk hash. Each hash maps to 8 base64url characters derived
+ * from the file's name without its hashes (and the source module, for chunks with the same name).
+ */
+function hashStandIns(manifest) {
+  const HASH = /-([\w-]{8})(?=\.[\w.]+$)/;
+  const files = (dir, prefix = '') => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name), `${prefix}${e.name}/`) : [prefix + e.name]));
+  const inner = new Set(files(join(root, 'packages/react/dist')).map((f) => HASH.exec(f)?.[1]).filter(Boolean));
+  const source = new Map(Object.entries(manifest).map(([key, e]) => [e.file, key]));
+  const out = new Map();
+  for (const file of files(outDir).filter((f) => !f.startsWith('.vite/'))) {
+    const outer = HASH.exec(file)?.[1];
+    if (!outer) continue;
+    let bare = file.replace(`-${outer}`, '');
+    const own = bare.match(/-([\w-]{8})(?=\.[\w.]+$)/)?.[1];
+    if (own && inner.has(own)) bare = bare.replace(`-${own}`, '');
+    const id = `${bare} ${(source.get(file) ?? '').replace(/-[\w-]{8}(?=\.)/g, '')}`;
+    const stand = (role) => createHash('sha256').update(`${role} ${id}`).digest('base64url').slice(0, 8);
+    out.set(outer, stand('outer'));
+    if (own && inner.has(own)) out.set(own, stand('inner'));
+  }
+  return out;
+}
+
 function measure(manifest) {
+  const standIns = hashStandIns(manifest);
+  const hashes = new RegExp([...standIns.keys()].map((h) => h.replace(/[-]/g, '\\-')).join('|'), 'g');
   const sizeCache = new Map();
   const sizes = (file) => {
     let s = sizeCache.get(file);
     if (!s) {
-      const buf = readFileSync(join(outDir, file));
+      const buf = Buffer.from(readFileSync(join(outDir, file), 'latin1').replace(hashes, (h) => standIns.get(h)), 'latin1');
       s = {
         raw: buf.length,
         gzip: gzipSync(buf, { level: 9 }).length,
