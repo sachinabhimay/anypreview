@@ -19,3 +19,17 @@ export function showsOwnDocument(frame: HTMLIFrameElement): boolean {
     return false;
   }
 }
+
+/**
+ * Inserts `content` right after the first `<tag …>` start tag of an HTML document, or returns
+ * undefined when there is none. A linear scan (SEC3): `/<head(\s[^>]*)?>/` rescans to the next '>'
+ * from every '<head', which is quadratic on a crafted document with many of them and no '>'.
+ */
+export function insertAfterStartTag(html: string, tag: 'head' | 'html', content: (startTag: string) => string): string | undefined {
+  const at = new RegExp(`<${tag}[\\s>]`, 'i').exec(html)?.index;
+  if (at === undefined) return undefined;
+  const gt = html.indexOf('>', at);
+  if (gt < 0) return undefined;
+  const startTag = html.slice(at, gt + 1);
+  return html.slice(0, at) + content(startTag) + html.slice(gt + 1);
+}

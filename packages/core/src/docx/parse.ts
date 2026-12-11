@@ -977,6 +977,8 @@ class DocxParser {
         header: !!element(trPr, 'tblHeader'),
         cells: [],
       };
+      const cantSplit = element(trPr, 'cantSplit');
+      if (cantSplit && boolAttr(cantSplit, 'val', true)) row.cantSplit = true;
       if (this.options.revisions) {
         const revEl = element(trPr, 'ins') ?? element(trPr, 'del');
         if (revEl) row.rev = this.newRevision(revEl, localName(revEl.name) as DocxRevision['kind'], 'row', part);

@@ -70,7 +70,7 @@ interface Slice {
 
 /** Positions between lines of a paragraph where it can be cut, relative to its block box. */
 function lineCuts(block: HTMLElement): number[] {
-  const p = block.querySelector<HTMLElement>(':scope > p');
+  const p = block.querySelector<HTMLElement>(':scope > .dp-docx__p');
   if (!p) return [];
   const top = block.getBoundingClientRect().top;
   const range = document.createRange();
@@ -95,7 +95,7 @@ function lineCuts(block: HTMLElement): number[] {
  */
 function mergedCell(box: HTMLElement): MergedCell {
   const td = box.parentElement as HTMLTableCellElement;
-  const [row, col] = box.dataset.merge!.split(':').map(Number) as [number, number];
+  const [row, col] = (box.dataset.merge ?? box.dataset.cellMeasure)!.split(':').map(Number) as [number, number];
   const cs = getComputedStyle(td);
   const pad = td.getBoundingClientRect().height - td.clientHeight + (Number.parseFloat(cs.paddingTop) || 0) + (Number.parseFloat(cs.paddingBottom) || 0);
   const top = box.getBoundingClientRect().top;
@@ -124,6 +124,9 @@ function mergedCell(box: HTMLElement): MergedCell {
   };
 }
 
+/** Rows at least this tall (px) have their cells' line cuts measured, so a page break can cut them. */
+const TALL_ROW = 100;
+
 /** Heights, table rows, line cuts and footnote positions of one measured block. */
 function measureBlock(m: Measurements, key: string, el: HTMLElement) {
   const [si, bi] = key.split(':').map(Number) as [number, number];
@@ -132,6 +135,11 @@ function measureBlock(m: Measurements, key: string, el: HTMLElement) {
   if (table) {
     const own = [...table.querySelectorAll(':scope > tbody > tr')].map((tr) => tr.getBoundingClientRect().height);
     const merges = [...table.querySelectorAll<HTMLElement>(':scope > tbody > tr > td > [data-merge]')].map(mergedCell);
+    // Rows that may need to break across pages (W1C): their cells' heights and line cuts.
+    const tall = [...table.querySelectorAll<HTMLElement>(':scope > tbody > tr > td > [data-cell-measure]')]
+      .filter((box) => (own[Number(box.dataset.cellMeasure!.split(':')[0])] ?? 0) > TALL_ROW)
+      .map(mergedCell);
+    if (tall.length) (m.rowCells ??= new Map()).set(key, tall);
     if (!merges.length) return void m.rows.set(key, own);
     // The rows as Word lays them out, the merged content's extra height on each merge's last row.
     const rows = mergedRowHeights(own, merges);

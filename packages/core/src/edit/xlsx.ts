@@ -25,6 +25,7 @@ import { PartOverlay, XlsxEditError } from './xlsx-parts';
 import type { XlsxStructureOp } from './xlsx-structure';
 import type { SheetShift } from '../xlsx/refs';
 import type { BaseOp, FormatDriver } from './session';
+import { firstXmlElement, xmlElements } from '../xml/elements';
 
 export { XlsxEditError };
 export type { XlsxStructureOp };
@@ -145,13 +146,16 @@ function cellXml(prefix: string, ref: string, style: string | undefined, input: 
 /** Ranges of shared / array / data-table formulas in a <sheetData> body, by their anchor cell. */
 function formulaBlocks(body: string, prefix: string) {
   const blocks: Array<{ type: string; anchor: string; ref?: string }> = [];
-  // The cell's opening tag must not be self-closing: such a cell has no formula, and matching it
-  // would run on into the next cell's.
-  const re = new RegExp(`<${prefix}c(?=[\\s>])((?:[^>/]|/(?!>))*)>(?:(?!</${prefix}c>)[\\s\\S])*?<${prefix}f\\b([^<>]*\\bt="(shared|array|dataTable)"[^<>]*)>`, 'g');
-  for (let m = re.exec(body); m; m = re.exec(body)) {
-    const anchor = /\br="([A-Z]+\d+)"/.exec(m[1]!)?.[1];
-    const ref = /\bref="([^"]+)"/.exec(m[2]!)?.[1];
-    if (anchor && (ref || m[3] !== 'shared')) blocks.push({ type: m[3]!, anchor, ref });
+  // A linear scan (SEC3): each cell with content, then its formula element. Self-closing cells
+  // have no formula.
+  for (const c of xmlElements(body, 'c')) {
+    if (c.inner === undefined || c.prefix !== prefix) continue;
+    const f = firstXmlElement(c.inner, 'f', (e) => e.prefix === prefix);
+    const type = f && /\bt="(shared|array|dataTable)"/.exec(f.attrs)?.[1];
+    if (!type) continue;
+    const anchor = /\br="([A-Z]+\d+)"/.exec(c.attrs)?.[1];
+    const ref = /\bref="([^"]+)"/.exec(f.attrs)?.[1];
+    if (anchor && (ref || type !== 'shared')) blocks.push({ type, anchor, ref });
   }
   return blocks;
 }
