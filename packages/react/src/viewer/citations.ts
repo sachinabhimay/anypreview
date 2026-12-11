@@ -300,7 +300,11 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     }
     overlay.paintCitationShapes(id, regions, list, resultList, active, rotation);
     const body = bodyRef.current;
-    if (pendingReveal.current && pendingReveal.current === active && body && overlay.revealRegion(id, active, body)) pendingReveal.current = undefined;
+    if (pendingReveal.current && pendingReveal.current === active && body) {
+      const page = resultList.find((r) => r.id === active)?.page;
+      const host = page ? regions.element(page - 1) : undefined;
+      if (host !== null && overlay.revealRegion(id, active, body, host)) pendingReveal.current = undefined;
+    }
   }, [id, bodyRef, regions, resultList, results, list, active, version, rotation, overlay]);
 
   // Cited cells (C3): the renderer draws them, including cells that mount later (windowing).
@@ -405,7 +409,9 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       }
       if (r.region && r.page) {
         // A region: scroll it into view, or bring its page into view and reveal it once drawn.
-        if (body && overlayRef.current?.revealRegion(id, cid, body)) {
+        // Where the page is shown now; none means it isn't drawn (or another slide is presented).
+        const host = regionsRef.current ? regionsRef.current.element(r.page - 1) : undefined;
+        if (body && host !== null && overlayRef.current?.revealRegion(id, cid, body, host)) {
           pendingReveal.current = undefined;
           return;
         }

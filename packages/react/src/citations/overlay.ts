@@ -147,8 +147,10 @@ export function shapeRect(shape: SVGElement): DOMRect {
 }
 
 /** Scroll the scroller so the citation's first shape is in view. False when it is not drawn. */
-export function revealRegion(viewer: string, id: string, scroller: Element): boolean {
-  const shape = regionShapes(viewer, id)[0];
+export function revealRegion(viewer: string, id: string, scroller: Element, within?: Element | null): boolean {
+  // Only a shape on the page as it is shown now: one drawn before the view changed (a slideshow
+  // opened over the slide list) may still be in the page, behind it (C3G).
+  const shape = regionShapes(viewer, id).find((e) => !within || within.contains(e));
   if (!shape) return false;
   const r = shapeRect(shape);
   const s = scroller.getBoundingClientRect();

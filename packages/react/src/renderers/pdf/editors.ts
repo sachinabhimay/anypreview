@@ -180,6 +180,23 @@ export function createPdfEditors(doc: PDFDocumentProxy, container: HTMLElement, 
 
   const ui = new AnnotationEditorUIManager(scroller, container, null, null, null, null, bus, doc, null, HIGHLIGHT_COLORS, false, false, false, null, null, false, false);
   const pages = new Map<number, { layer: AnnotationEditorLayer; draw: DrawLayer; div: HTMLDivElement }>();
+  // PDF-INK1: a stroke's window listeners (pointerup, a capture-phase pointerdown, …) are removed
+  // through a signal from the layer's combinedSignal, an AbortSignal.any() of the stroke's own.
+  // WebKit can garbage-collect that combined signal when only the listeners refer to it; aborting
+  // the stroke then never reaches them, and the pointerdown listener throws on every later click
+  // (pdf.js 6.5: 'DrawingEditor.#currentDraw.isCancellable'). Hold each one until its stroke ends.
+  const held = new Set<AbortSignal>();
+  const holdStrokeSignals = (layer: AnnotationEditorLayer) => {
+    const own = layer as unknown as { combinedSignal(ac: AbortController): AbortSignal };
+    const combined = own.combinedSignal.bind(layer);
+    own.combinedSignal = (ac) => {
+      const signal = combined(ac);
+      held.add(signal);
+      signal.addEventListener('abort', () => held.delete(signal), { once: true });
+      return signal;
+    };
+  };
+
   const states = new Set<(s: EditorStates) => void>();
   bus.on('editingstateschanged', (e) => {
     const d = e.details as Partial<EditorStates> | undefined;
@@ -222,6 +239,7 @@ export function createPdfEditors(doc: PDFDocumentProxy, container: HTMLElement, 
         textLayer: { div: textLayerDiv },
         drawLayer: draw,
       } as never);
+      holdStrokeSignals(layer);
       pages.set(pageIndex, { layer, draw, div });
       await layer.render({ viewport: view, div, annotations: null, intent: 'display' } as never);
     },
