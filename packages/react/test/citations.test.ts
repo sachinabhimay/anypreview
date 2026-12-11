@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { normalize } from '../src/citations/normalize';
 import { AbortError, quoteParts, resolveCitations, type MatchText } from '../src/citations/matcher';
 import type { Citation, CitationTarget } from '../src/citations/types';
+import { expectWithin } from '../../core/test/timing';
 
 /** Pages joined by "\n", as extractText gives them. */
 function pagesText(pages: string[]): MatchText {
@@ -220,21 +221,25 @@ describe('resolving stays responsive', () => {
     const exact = big.text.slice(at, at + 4000).trimEnd();
     // One changed character in every 100: 40 edits, within the 10% allowed.
     const quote = [...exact].map((c, i) => (i % 100 === 50 ? (c === 'x' ? 'y' : 'x') : c)).join('');
-    let last = performance.now();
-    let longest = 0;
-    let running = true;
-    const watch = () => {
-      const now = performance.now();
-      longest = Math.max(longest, now - last);
-      last = now;
-      if (running) setTimeout(watch, 0);
-    };
-    setTimeout(watch, 0);
-    const r = await one({ type: 'quote', quote }, big);
-    running = false;
-    expect(r).toMatchObject({ status: 'approximate', page: 26, start: at, end: at + exact.length });
-    expect(r.distance).toBeLessThanOrEqual(40);
-    expect(longest).toBeLessThan(50);
+    // The longest gap between timer ticks while matching is the longest the thread was held. A busy
+    // machine can stall one tick for reasons of its own (C1F), so a run that misses is repeated.
+    await expectWithin(50, async () => {
+      let last = performance.now();
+      let longest = 0;
+      let running = true;
+      const watch = () => {
+        const now = performance.now();
+        longest = Math.max(longest, now - last);
+        last = now;
+        if (running) setTimeout(watch, 0);
+      };
+      setTimeout(watch, 0);
+      const r = await one({ type: 'quote', quote }, big);
+      running = false;
+      expect(r).toMatchObject({ status: 'approximate', page: 26, start: at, end: at + exact.length });
+      expect(r.distance).toBeLessThanOrEqual(40);
+      return longest;
+    });
   });
 
   it('can be cancelled', async () => {

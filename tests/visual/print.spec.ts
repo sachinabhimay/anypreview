@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './fixtures/test';
+import { waitForStable } from './fixtures/settle';
 
 /**
  * Printing. The print frame's print() is replaced so the test can inspect exactly what would be
@@ -58,7 +59,7 @@ async function open(page: Page, file: string) {
   await page.goto(`/harness.html?file=${encodeURIComponent(`/samples/${file}`)}&theme=light&toolbar=1`);
   await page.waitForFunction(() => window.__dp?.status === 'loaded', null, { timeout: 25_000 });
   await page.waitForFunction(() => !document.querySelector('.dp-spinner'), null, { timeout: 25_000 });
-  await page.waitForTimeout(1000);
+  await waitForStable(page);
 }
 
 async function print(page: Page): Promise<Printed> {

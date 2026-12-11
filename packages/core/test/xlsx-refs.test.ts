@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { scanFormulaRefs, shiftFormula, shiftIndex, shiftRange, shiftSpan, shiftSqref, shiftTableRefs, translateFormula, type SheetShift, type TableChange } from '../src/xlsx/refs';
+import { expectWithinSync } from './timing';
 
 const rows = (at: number, delta: number, sheet = 'Sheet1'): SheetShift => ({ sheet, axis: 'row', at, delta });
 const cols = (at: number, delta: number, sheet = 'Sheet1'): SheetShift => ({ sheet, axis: 'col', at, delta });
@@ -121,12 +122,12 @@ describe('ranges in attributes', () => {
 describe('long adversarial input', () => {
   // Each finishes in well under a second; a backtracking scan would take minutes.
   it('scans long runs of letters, names and prefixes in linear time', () => {
-    const t = performance.now();
-    expect(scanFormulaRefs('A'.repeat(200_000))).toEqual([]);
-    expect(scanFormulaRefs(`${'A'.repeat(100_000)}:${'A'.repeat(100_000)}`)).toEqual([]);
-    expect(scanFormulaRefs('A1+'.repeat(20_000)).length).toBe(20_000);
-    expect(shiftFormula(`${'Sheet1'.repeat(30_000)}!A1+'${"x'".repeat(30_000)}`, rows(0, 1), 'Sheet1')).toContain('A1');
-    expect(performance.now() - t).toBeLessThan(1500);
+    expectWithinSync(1500, () => {
+      expect(scanFormulaRefs('A'.repeat(200_000))).toEqual([]);
+      expect(scanFormulaRefs(`${'A'.repeat(100_000)}:${'A'.repeat(100_000)}`)).toEqual([]);
+      expect(scanFormulaRefs('A1+'.repeat(20_000)).length).toBe(20_000);
+      expect(shiftFormula(`${'Sheet1'.repeat(30_000)}!A1+'${"x'".repeat(30_000)}`, rows(0, 1), 'Sheet1')).toContain('A1');
+    });
   });
 });
 
@@ -170,12 +171,12 @@ describe('structured references (XE1C)', () => {
   });
 
   it('scans long runs in linear time', () => {
-    const t0 = performance.now();
     const t = sales([1]);
-    shiftTableRefs('Sales['.repeat(20_000), t);
-    shiftTableRefs(`Sales[${"'".repeat(50_000)}]`, t);
-    shiftTableRefs('[[Qty]:'.repeat(20_000), t, 'Sales');
-    expect(shiftTableRefs('Sales[Qty]+'.repeat(20_000) + '1', t)).toBe('#REF!+'.repeat(20_000) + '1');
-    expect(performance.now() - t0).toBeLessThan(1500);
+    expectWithinSync(1500, () => {
+      shiftTableRefs('Sales['.repeat(20_000), t);
+      shiftTableRefs(`Sales[${"'".repeat(50_000)}]`, t);
+      shiftTableRefs('[[Qty]:'.repeat(20_000), t, 'Sales');
+      expect(shiftTableRefs('Sales[Qty]+'.repeat(20_000) + '1', t)).toBe('#REF!+'.repeat(20_000) + '1');
+    });
   });
 });

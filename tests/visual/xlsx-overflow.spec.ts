@@ -336,7 +336,9 @@ test.describe('frozen panes', () => {
 
   test('text in a frozen row spills as usual', async ({ page }) => {
     await open(page, (s) => s.freeze(2, 0).set('B1', LONG).set('B5', LONG));
-    expect((await mustSpill(page, 'B1')).shown.width).toBeCloseTo((await mustSpill(page, 'B1')).text.width, 0);
+    // One measurement for both sides (X1D): two could straddle a relayout.
+    const b1 = await mustSpill(page, 'B1');
+    expect(b1.shown.width).toBeCloseTo(b1.text.width, 0);
     expect((await mustSpill(page, 'B5')).box.right).toBeGreaterThan((await edges(page, 'C5')).right);
   });
 

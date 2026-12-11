@@ -226,7 +226,14 @@ test('pasting inserts plain text', async ({ page }) => {
 
 test('keyboard: Tab reaches editable paragraphs, Enter opens one', async ({ page }) => {
   await open(page);
-  await para(page, 'Open time is under one second').focus();
+  // Paragraphs join the tab order once editing is ready; focus() before that does nothing, and
+  // Enter would go to the page (W-TABFOCUS). Wait for the paragraph to take the focus first.
+  const target = para(page, 'Open time is under one second');
+  await expect(target).toHaveAttribute('tabindex', '0');
+  await expect(async () => {
+    await target.focus();
+    await expect(target).toBeFocused({ timeout: 500 });
+  }).toPass({ timeout: 10_000 });
   await page.keyboard.press('Enter');
   await expect(editor(page)).toBeFocused();
   await expect(editor(page)).toContainText('Open time is under one second');

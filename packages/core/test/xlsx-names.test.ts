@@ -6,6 +6,7 @@ import { findDefinedName, formatReference, MAX_COLS, MAX_ROWS, parseAreaRef, par
 import { forEachCellIn, selectionStats } from '../src/xlsx/aggregate';
 import { packCells } from '../src/xlsx/cells';
 import type { Cell } from '../src/xlsx/types';
+import { expectWithinSync } from './timing';
 
 const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
 
@@ -41,11 +42,11 @@ describe('parseAreaRef', () => {
   });
 
   it('stays fast on long hostile input', () => {
-    const t = performance.now();
-    expect(parseReference(`${'A'.repeat(100_000)}1`)).toBeUndefined();
-    expect(parseReference(`'${"''".repeat(50_000)}`)).toBeUndefined();
-    expect(parseReference(','.repeat(100_000))).toBeUndefined();
-    expect(performance.now() - t).toBeLessThan(500);
+    expectWithinSync(500, () => {
+      expect(parseReference(`${'A'.repeat(100_000)}1`)).toBeUndefined();
+      expect(parseReference(`'${"''".repeat(50_000)}`)).toBeUndefined();
+      expect(parseReference(','.repeat(100_000))).toBeUndefined();
+    });
   });
 });
 
@@ -217,11 +218,9 @@ describe('selectionStats', () => {
       big.set(r, row);
     }
     const s = packCells(big);
-    selectionStats(s, [{ r1: 0, c1: 0, r2: MAX_ROWS - 1, c2: MAX_COLS - 1 }]); // warm up
-    const t = performance.now();
-    const stats = selectionStats(s, [{ r1: 0, c1: 0, r2: MAX_ROWS - 1, c2: MAX_COLS - 1 }]);
-    expect(performance.now() - t).toBeLessThan(50);
-    expect(stats.sum).toBe(1_000_000);
+    const all = [{ r1: 0, c1: 0, r2: MAX_ROWS - 1, c2: MAX_COLS - 1 }];
+    selectionStats(s, all); // warm up
+    expectWithinSync(50, () => expect(selectionStats(s, all).sum).toBe(1_000_000));
   });
 });
 

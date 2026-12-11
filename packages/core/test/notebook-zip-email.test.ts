@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { detect, parseAnsi, parseEmail, parseNotebook, readZip, readZipEntry } from '../src';
 // @ts-expect-error -- plain JS module without types
 import { buildArchive, buildEml, buildNotebook } from '../../../apps/demo/scripts/misc-samples.mjs';
+import { expectWithinSync } from './timing';
 
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 const enc = new TextEncoder();
@@ -118,9 +119,7 @@ describe('email (.eml)', () => {
     ['many empty parameters', `text/plain${';'.repeat(100_000)}`],
   ])('parses a hostile Content-Type (%s) quickly', (_name, contentType) => {
     const bytes = withHeader(contentType);
-    const start = performance.now();
-    parseEmail(bytes);
-    expect(performance.now() - start).toBeLessThan(500);
+    expectWithinSync(500, () => parseEmail(bytes));
   });
 });
 

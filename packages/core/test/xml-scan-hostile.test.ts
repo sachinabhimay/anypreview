@@ -3,16 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { scanCells, scanRows, splitSheetData as splitForEdit } from '../src/edit/sheet-xml';
 import { setCellRef } from '../src/edit/xlsx-structure';
 import { scanSheetData, splitSheetData } from '../src/xlsx/sheetData';
+import { expectWithinSync } from './timing';
 
 /** Runs fn and fails if it takes longer than a generous bound (the old scans took minutes). */
 function quickly(fn: () => unknown, ms = 500) {
-  const start = performance.now();
-  try {
-    fn();
-  } catch {
-    /* damaged input may throw; only the time matters here */
-  }
-  expect(performance.now() - start).toBeLessThan(ms);
+  expectWithinSync(ms, () => {
+    try {
+      fn();
+    } catch {
+      /* damaged input may throw; only the time matters here */
+    }
+  });
 }
 
 describe('setCellRef', () => {

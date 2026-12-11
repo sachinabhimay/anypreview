@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './fixtures/test';
+import { waitForStable } from './fixtures/settle';
 
 /**
  * Copy and selection: spreadsheet ranges copy as TSV + HTML, and viewer chrome never ends up in
@@ -10,8 +11,7 @@ async function open(page: Page, file: string) {
   await page.waitForFunction(() => window.__dp?.status === 'loaded', null, { timeout: 25_000 });
   // Renderers load lazily: wait until the spinner is gone and the content has settled.
   await page.waitForFunction(() => !document.querySelector('.dp-spinner') && !/Preparing viewer/.test(document.querySelector('.dp-body')?.textContent ?? ''), null, { timeout: 25_000 });
-  await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(300);
+  await waitForStable(page);
 }
 
 /** Fire a copy event at the focused element and return what the page put on the clipboard. */
