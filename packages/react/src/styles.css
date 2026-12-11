@@ -1454,6 +1454,8 @@
 
 /* A cut table cell clips only above and below: content wider than the cell (nested tables) still shows, as in Word. */
 .dp-docx__slice--cell {
+  /* clip, unlike hidden, starts no block formatting context: flow-root keeps the content's negative top margin inside. */
+  display: flow-root;
   overflow: visible clip;
 }
 
