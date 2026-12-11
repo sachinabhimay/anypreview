@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { Block, BorderLine, DocxRevision, Inline, Paragraph, ParagraphStyle, RunStyle, Table } from '@anypreview/core';
 import { fontFamily, singleLineFactor } from '../../fonts';
 import { ChartView } from '../../chart/ChartView';
@@ -265,7 +265,7 @@ function lineExtent(range: Range, lineTop: number, lineBottom: number): number {
  * default grid), honouring left / centre / right / decimal alignment and dot or dash leaders.
  */
 function layoutTabs(el: HTMLElement, style: ParagraphStyle, tabSize: number) {
-  const tabs = [...el.querySelectorAll<HTMLElement>('[data-tab]')].filter((t) => t.closest('p') === el);
+  const tabs = [...el.querySelectorAll<HTMLElement>('[data-tab]')].filter((t) => t.closest('p, .dp-docx__p') === el);
   if (!tabs.length) return;
   const cs = getComputedStyle(el);
   const box = el.getBoundingClientRect();
@@ -316,9 +316,17 @@ function layoutTabs(el: HTMLElement, style: ParagraphStyle, tabSize: number) {
   });
 }
 
+/**
+ * Drawings and text boxes hold blocks (their own paragraphs, shape boxes). A <p> cannot hold those
+ * (W-PDIV): the parser would close it, and React warns. Such a paragraph is a <div role=paragraph>.
+ */
+function holdsBlocks(inlines: readonly Inline[]): boolean {
+  return inlines.some((i) => i.type === 'drawing' || i.type === 'textbox' || (i.type === 'link' && holdsBlocks(i.children)));
+}
+
 function ParagraphView({ p }: { p: Paragraph }) {
   const ctx = useContext(DocxContext);
-  const ref = useRef<HTMLParagraphElement>(null);
+  const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (ref.current) layoutTabs(ref.current, p.style, ctx.tabSize);
   }, [p, ctx.tabSize, ctx.pageNumber, ctx.pageCount, ctx.layoutEpoch]);
@@ -336,9 +344,10 @@ function ParagraphView({ p }: { p: Paragraph }) {
       {p.marker.suffix === 'space' ? ' ' : p.marker.suffix === 'tab' ? <CopyTab /> : null}
     </span>
   );
-  const heading = p.headingLevel ? { role: 'heading', 'aria-level': p.headingLevel } : {};
+  const Tag = holdsBlocks(p.inlines) ? 'div' : 'p';
+  const heading = p.headingLevel ? { role: 'heading', 'aria-level': p.headingLevel } : Tag === 'div' ? { role: 'paragraph' } : {};
   return (
-    <p ref={ref} className="dp-docx__p" style={paragraphCss(p)} {...heading} data-anchor={p.anchors?.join(' ')} data-source={p.source ? `${p.source.start}:${p.source.part ?? 0}` : undefined} data-rev={p.former?.rev}>
+    <Tag ref={ref as RefObject<HTMLParagraphElement>} className="dp-docx__p" style={paragraphCss(p)} {...heading} data-anchor={p.anchors?.join(' ')} data-source={p.source ? `${p.source.start}:${p.source.part ?? 0}` : undefined} data-rev={p.former?.rev}>
       {marker}
       {p.inlines.map((inl, i) => (
         <InlineView key={i} inline={inl} />
@@ -350,7 +359,7 @@ function ParagraphView({ p }: { p: Paragraph }) {
           <span className="dp-docx__mark" aria-hidden />
         </RevisionMark>
       )}
-    </p>
+    </Tag>
   );
 }
 
@@ -386,13 +395,22 @@ export function TableView({ table, rowStart = 0, rowEnd = table.rows.length, rep
     // A merge cut by a page break: each piece shows its part of the content.
     if (clip)
       return (
-        <div className="dp-docx__slice" style={{ height: clip.to === undefined ? undefined : clip.to - clip.from }}>
+        <div className="dp-docx__slice dp-docx__slice--cell" style={{ height: clip.to === undefined ? undefined : clip.to - clip.from }}>
           <div style={{ marginTop: -clip.from }}>
             <Blocks blocks={cell.blocks} />
           </div>
         </div>
       );
-    return continued ? null : <Blocks blocks={cell.blocks} />;
+    if (continued) return null;
+    // Measured in the flow, with a box around the content: rows taller than a page are cut between
+    // the cells' lines (W1C, see `measure.tsx`).
+    if (measure)
+      return (
+        <div data-cell-measure={`${row}:${col}`}>
+          <Blocks blocks={cell.blocks} />
+        </div>
+      );
+    return <Blocks blocks={cell.blocks} />;
   };
   return (
     <table

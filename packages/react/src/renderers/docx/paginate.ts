@@ -93,6 +93,11 @@ export interface Measurements {
   wraps?: Map<string, Wrap[]>;
   /** Vertically merged cells of a table, by "section:block". `rows` then holds the heights from `mergedRowHeights`. */
   merges?: Map<string, MergedCell[]>;
+  /**
+   * Cells of table rows tall enough that they may have to break across pages (W1C), measured like
+   * merged cells (`span` 1), by "section:block".
+   */
+  rowCells?: Map<string, MergedCell[]>;
 }
 
 /**
@@ -465,6 +470,18 @@ export function paginate(doc: DocxDocument, m: Measurements): PageModel[] {
       const last = c.row + c.span - 1;
       endsAt.set(last, [...(endsAt.get(last) ?? []), c]);
     }
+    // W1C: a row taller than a page breaks across pages between its cells' lines, as Word does
+    // unless the row is marked cantSplit (or has an exact height, or is part of a vertical merge).
+    const tallCells = m.rowCells?.get(key) ?? [];
+    const cellsOf = (r: number) => tallCells.filter((c) => c.row === r);
+    const canCut = (r: number) => {
+      const row = table.rows[r]!;
+      return !row.cantSplit && row.height?.rule !== 'exact' && !merges.some((c) => c.row <= r && r < c.row + c.span) && cellsOf(r).length > 0;
+    };
+    /** A row cut on an earlier page: how much of each cell's content was shown. */
+    let cont: { row: number; shown: Map<MergedCell, number> } | undefined;
+    const contHeight = (c: NonNullable<typeof cont>) => Math.max(0, ...cellsOf(c.row).map((k) => Math.max(0, k.height - (c.shown.get(k) ?? 0)) + k.pad));
+    const headerHeights = (before: number) => headers.filter((i) => i < before).map((i) => rows[i] ?? 0);
     let start = 0;
     let first = true;
     while (start < table.rows.length) {
@@ -473,6 +490,7 @@ export function paginate(doc: DocxDocument, m: Measurements): PageModel[] {
       // that row taller when the rest of its content needs more room (see `mergedPiece`).
       const drawn: number[] = [];
       const rowHeight = (r: number) => {
+        if (cont && r === cont.row) return contHeight(cont);
         let h = rows[r] ?? 0;
         for (const c of endsAt.get(r) ?? []) {
           let space = h - c.pad;
@@ -494,18 +512,65 @@ export function paginate(doc: DocxDocument, m: Measurements): PageModel[] {
       // Don't strand header rows (or nothing at all) at the bottom of a page.
       const leadingHeaders = table.rows.findIndex((r) => !r.header);
       const onlyHeaders = first && end <= (leadingHeaders < 0 ? table.rows.length : leadingHeaders) && end < table.rows.length;
-      if (end === start || (onlyHeaders && column().length)) {
-        if (!fresh()) {
-          advance(si);
-          continue;
-        }
-        h += rowHeight(end++); // a single row taller than a page
+      const strand = end === start || (onlyHeaders && column().length > 0);
+      // W1C: a row that doesn't fit (alone, or after header rows) is cut on a fresh page; one taller
+      // than any page is cut where it starts, as Word does. Others move to the next page whole.
+      const space = avail - h;
+      const cuttable = end < table.rows.length && (end === start || onlyHeaders) && space > 24 && canCut(end) && (end === start || !merges.length);
+      const tooTall = cuttable && rowHeight(end) + (first ? 0 : headerHeight) > contentHeight(doc.sections[si]!);
+      if (strand && !fresh() && !tooTall) {
+        advance(si);
+        continue;
       }
+      if (cuttable) {
+        // Each cell shows its content up to the last line that fits.
+        const r = end;
+        const was = cont?.row === r ? cont.shown : undefined;
+        const shown = new Map(was ?? []);
+        const clips: CellClip[] = [];
+        let done = true;
+        for (const c of cellsOf(r)) {
+          const from = Math.min(c.height, was?.get(c) ?? 0);
+          const budget = space - c.pad;
+          let to = from;
+          if (c.height - from <= budget + 0.5) to = c.height;
+          else {
+            for (const cut of c.cuts) if (cut > from && cut - from <= budget + 0.5) to = cut;
+            // No line fits (a picture taller than the page): cut through it.
+            if (to === from) to = Math.min(c.height, from + Math.max(1, budget));
+          }
+          clips.push({ row: r, col: c.col, from, to: to < c.height ? to : undefined });
+          shown.set(c, to);
+          if (to < c.height) done = false;
+        }
+        place({ section: si, block: bi, rows: [start, r + 1], repeatHeader: !first, heights: [...(first ? [] : headerHeights(start)), ...drawn, space], cells: clips }, avail);
+        if (first) page.footnotes.push(...notes);
+        first = false;
+        if (done) {
+          cont = undefined;
+          start = r + 1;
+        } else {
+          cont = { row: r, shown };
+          start = r;
+        }
+        if (start < table.rows.length) advance(si);
+        continue;
+      }
+      if (strand) h += rowHeight(end++); // a single row taller than a page, kept whole
       const item: PageItem = { section: si, block: bi, rows: [start, end], repeatHeader: !first };
       if (merges.length) {
         const piece = mergedPiece(rows, merges, start, end, shown);
-        item.heights = [...(first ? [] : headers.filter((i) => i < start).map((i) => rows[i] ?? 0)), ...piece.heights];
+        item.heights = [...(first ? [] : headerHeights(start)), ...piece.heights];
         if (piece.cells.length) item.cells = piece.cells;
+      }
+      if (cont && cont.row === start) {
+        // The rest of a row cut on the page before: drawn first here, at the height it needs.
+        const heights = item.heights ?? [...(first ? [] : headerHeights(start)), ...rows.slice(start, end)];
+        heights[first ? 0 : headerHeights(start).length] = contHeight(cont);
+        item.heights = heights;
+        const c0 = cont;
+        item.cells = [...(item.cells ?? []), ...cellsOf(start).map((c) => ({ row: start, col: c.col, from: Math.min(c.height, c0.shown.get(c) ?? 0) }))];
+        cont = undefined;
       }
       place(item, h);
       if (first) page.footnotes.push(...notes);

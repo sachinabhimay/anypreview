@@ -323,6 +323,8 @@ export interface TableRow {
   height?: { px: number; rule: 'atLeast' | 'exact' };
   /** Repeat as a header row on each page. */
   header: boolean;
+  /** Keep the row on one page (w:cantSplit); by default a row taller than a page breaks across pages. */
+  cantSplit?: boolean;
   /** Tracked insertion or deletion of the row. */
   rev?: number;
   cells: TableCell[];

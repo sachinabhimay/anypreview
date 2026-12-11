@@ -22,8 +22,8 @@
       "brotli": 3500
     },
     "docx": {
-      "gzip": 66300,
-      "brotli": 59800
+      "gzip": 66600,
+      "brotli": 60000
     },
     "docx+tops": {
       "gzip": 1400,
@@ -42,8 +42,8 @@
       "brotli": 38000
     },
     "html": {
-      "gzip": 1500,
-      "brotli": 1400
+      "gzip": 1600,
+      "brotli": 1500
     },
     "image": {
       "gzip": 6500,

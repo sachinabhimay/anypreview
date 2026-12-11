@@ -19,6 +19,7 @@ import { scanCells, scanRows, splitSheetData } from './sheet-xml';
 import type { BaseOp } from './session';
 import { XlsxEditError, type PartOverlay } from './xlsx-parts';
 import type { XlsxCellInput, XlsxModel } from './xlsx';
+import { firstXmlElement, replaceXmlElements, xmlElements } from '../xml/elements';
 
 /** Insert or delete rows or columns, or hide or show them. Coordinates are 0-based. */
 export type XlsxStructureOp = BaseOp & {
@@ -51,8 +52,7 @@ interface Match {
 
 /** Rewrites every `local` element (not nested in one of its own kind); return '' to remove one. */
 function mapElements(xml: string, local: string, fn: (m: Match, whole: string) => string): string {
-  const re = new RegExp(`<(${P})${local}(?=[\\s/>])([^<>]*?)(?:/>|>([\\s\\S]*?)</\\1${local}>)`, 'g');
-  return xml.replace(re, (whole, prefix: string, attrs: string, inner: string | undefined) => fn({ prefix, attrs, inner }, whole));
+  return replaceXmlElements(xml, local, (e, whole) => fn({ prefix: e.prefix, attrs: e.attrs, inner: e.inner }, whole));
 }
 
 const element = (local: string, m: Match) => `<${m.prefix}${local}${m.attrs}${m.inner === undefined ? '/>' : `>${m.inner}</${m.prefix}${local}>`}`;
@@ -295,24 +295,27 @@ interface ColEntry {
 
 /** The sheet's <col> entries (1-based min and max), or undefined when it has no <cols>. */
 function readCols(xml: string): { entries: ColEntry[]; prefix: string } | undefined {
-  const cols = new RegExp(`<(${P})cols(?=[\\s>])[^<>]*>([\\s\\S]*?)</\\1cols>`).exec(xml);
+  const cols = firstCols(xml);
   if (!cols) return undefined;
   const entries: ColEntry[] = [];
-  for (const m of cols[2]!.matchAll(new RegExp(`<${P}col(?=[\\s/>])([^<>]*?)/?>`, 'g'))) {
+  for (const m of cols.inner!.matchAll(new RegExp(`<${P}col(?=[\\s/>])([^<>]*?)/?>`, 'g'))) {
     const min = Number(getAttr(m[1]!, 'min'));
     const max = Number(getAttr(m[1]!, 'max'));
     if (min >= 1 && max >= min) entries.push({ min, max, attrs: setAttr(setAttr(m[1]!, 'min', undefined), 'max', undefined) });
   }
-  return { entries, prefix: cols[1]! };
+  return { entries, prefix: cols.prefix };
 }
+
+/** The sheet's <cols> element with content (a linear scan, SEC3). */
+const firstCols = (xml: string) => firstXmlElement(xml, 'cols', (e) => e.inner !== undefined);
 
 function writeCols(xml: string, entries: ColEntry[], prefix: string): string {
   const inner = entries
     .sort((a, b) => a.min - b.min)
     .map((e) => `<${prefix}col min="${e.min}" max="${e.max}"${e.attrs.trimEnd()}/>`)
     .join('');
-  const re = new RegExp(`<(${P})cols(?=[\\s>])[^<>]*>[\\s\\S]*?</\\1cols>`);
-  if (re.test(xml)) return xml.replace(re, inner ? `<${prefix}cols>${inner}</${prefix}cols>` : '');
+  const cols = firstCols(xml);
+  if (cols) return xml.slice(0, cols.start) + (inner ? `<${prefix}cols>${inner}</${prefix}cols>` : '') + xml.slice(cols.end);
   // A new <cols> goes just before <sheetData>.
   return inner ? xml.replace(new RegExp(`<(${P})sheetData(?=[\\s/>])`), (m, p: string) => `<${p}cols>${inner}</${p}cols>${m}`) : xml;
 }
@@ -730,7 +733,6 @@ interface TablePlan {
 }
 
 const TABLE_OPEN = new RegExp(`<(${P})table(?=[\\s>])([^<>]*)>`);
-const TABLE_COLUMN = new RegExp(`<(${P})tableColumn(?=[\\s/>])([^<>]*?)(?:/>|>[\\s\\S]*?</\\1tableColumn>)`, 'g');
 
 /**
  * The tables on the changing sheet and what the change does to each, as Excel does it:
@@ -754,7 +756,7 @@ function planTables(parts: PartOverlay, sheetPath: string, s: SheetShift): Table
     if (!range) continue;
     const headerRows = Number(getAttr(attrs, 'headerRowCount') ?? 1) ? 1 : 0;
     const totalRows = Number(getAttr(attrs, 'totalsRowCount') ?? 0) ? 1 : 0;
-    const columns = [...xml.matchAll(TABLE_COLUMN)].map((c) => getAttr(c[2]!, 'name') ?? '');
+    const columns = [...xmlElements(xml, 'tableColumn')].map((c) => getAttr(c.attrs, 'name') ?? '');
     const plan: TablePlan = { path: rel.target, relId: rel.id, name, range, headerRows, columns, totalsOff: false, deleted: new Set() };
     plans.push(plan);
     const moved = shiftRange(cellRef(range.r1, range.c1) + ':' + cellRef(range.r2, range.c2), s);
@@ -809,10 +811,11 @@ function shiftTable(xml: string, plan: TablePlan & { next: NonNullable<TablePlan
   if (s.axis !== 'col') return out;
   // Columns: deleted ones go, new ones inside the table get names ("Column1", ...).
   return mapElements(out, 'tableColumns', (m) => {
-    const cols = [...(m.inner ?? '').matchAll(TABLE_COLUMN)];
+    const inner0 = m.inner ?? '';
+    const cols = [...xmlElements(inner0, 'tableColumn')];
     const kept: string[] = [];
-    const names = new Set(cols.map((c) => (getAttr(c[2]!, 'name') ?? '').toLowerCase()));
-    let maxId = Math.max(0, ...cols.map((c) => Number(getAttr(c[2]!, 'id')) || 0));
+    const names = new Set(cols.map((c) => (getAttr(c.attrs, 'name') ?? '').toLowerCase()));
+    let maxId = Math.max(0, ...cols.map((c) => Number(getAttr(c.attrs, 'id')) || 0));
     cols.forEach((c, i) => {
       const col = range.c1 + i;
       if (s.delta > 0 && col === s.at && s.at > range.c1) {
@@ -820,11 +823,11 @@ function shiftTable(xml: string, plan: TablePlan & { next: NonNullable<TablePlan
           let n = 1;
           while (names.has(`column${n}`)) n++;
           names.add(`column${n}`);
-          kept.push(`<${c[1]}tableColumn id="${++maxId}" name="Column${n}"/>`);
+          kept.push(`<${c.prefix}tableColumn id="${++maxId}" name="Column${n}"/>`);
           if (headerRows) headers.set(`${next.r1},${s.at + k}`, { kind: 'string', value: `Column${n}` });
         }
       }
-      if (shiftIndex(col, s) !== undefined) kept.push(c[0]);
+      if (shiftIndex(col, s) !== undefined) kept.push(inner0.slice(c.start, c.end));
     });
     const inner = kept.join('');
     return element('tableColumns', { ...m, attrs: setAttr(m.attrs, 'count', String(kept.length)), inner });

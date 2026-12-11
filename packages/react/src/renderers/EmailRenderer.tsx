@@ -7,7 +7,7 @@ import type { CitationAttachments } from '../citations/hosts';
 import { attachmentIndex } from '../citations/attachments';
 import type { Citation, CitationResult } from '../citations/types';
 import { purifier } from './markdown';
-import { FRAME_HIGHLIGHT_CSS } from './frame-highlights';
+import { FRAME_HIGHLIGHT_CSS, insertAfterStartTag } from './frame-highlights';
 import { useI18n } from '../messages';
 import { downloadBytes, toError } from '../util';
 
@@ -42,7 +42,7 @@ function buildSrcDoc(html: string, allowRemote: boolean): string {
     '<base target="_blank"><style>html,body{margin:0;background:#fff;color:#1f1f1f}body{padding:16px;font:14px/1.5 -apple-system,Segoe UI,Arial,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}' +
     // The viewer's search and citation highlights (C0B): the frame doesn't have the viewer's stylesheet.
     `${FRAME_HIGHLIGHT_CSS}</style>`;
-  return /<head[\s>]/i.test(clean) ? clean.replace(/<head(\s[^>]*)?>/i, (m) => m + head) : `<!doctype html><html><head>${head}</head><body>${clean}</body></html>`;
+  return insertAfterStartTag(clean, 'head', (m) => m + head) ?? `<!doctype html><html><head>${head}</head><body>${clean}</body></html>`;
 }
 
 

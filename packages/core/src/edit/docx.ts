@@ -20,6 +20,7 @@ import { patchZip } from '../zip/patch';
 import type { BaseOp, FormatDriver } from './session';
 import type { Paragraph } from '../docx/types';
 import { resolveRevisions, type RevisionDecision } from './docx-revisions';
+import { firstXmlElement } from '../xml/elements';
 
 /** Content of a run. */
 export type DocxRunItem = { t: 'text'; v: string } | { t: 'tab' } | { t: 'br' };
@@ -170,7 +171,8 @@ export function writeParagraphParts(at: number, parts: ReadonlyArray<DocxPart>, 
   const pPr = kids.find((c) => localName(c.name) === 'pPr');
   const pPrXml = pPr ? xml.slice(pPr.start, pPr.end) : '';
   // A section break stays with the last part only.
-  const pPrNoSection = pPrXml.replace(/<([\w.-]+:)?sectPr\b[\s\S]*?<\/\1?sectPr>|<([\w.-]+:)?sectPr\b[^<>]*\/>/, '');
+  const sect = firstXmlElement(pPrXml, 'sectPr');
+  const pPrNoSection = sect ? pPrXml.slice(0, sect.start) + pPrXml.slice(sect.end) : pPrXml;
   // Markers still to write, by paragraph: this one's, and those of paragraphs joined away into it.
   const pending = new Map<number, SourceParagraph['markers']>([[at, src.markers.slice()]]);
   const markersBefore = (from: number, k: number) => {

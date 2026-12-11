@@ -3,7 +3,7 @@ import { decodeText } from '@anypreview/core';
 import type { HtmlOptions, RendererProps } from '../types';
 import { onTabKeyDown } from '../a11y';
 import { useI18n } from '../messages';
-import { FRAME_HIGHLIGHT_CSS, showsOwnDocument } from './frame-highlights';
+import { FRAME_HIGHLIGHT_CSS, insertAfterStartTag, showsOwnDocument } from './frame-highlights';
 
 /**
  * Build the iframe document. Safety comes from three layers:
@@ -26,8 +26,8 @@ function buildSrcDoc(html: string, opts: HtmlOptions, zoom: number): string {
     // The viewer's highlight colours, for search and citations (the frame doesn't get its stylesheet).
     `<style>${zoom !== 1 ? `html{zoom:${zoom}}` : ''}${opts.allowScripts ? '' : FRAME_HIGHLIGHT_CSS}</style>`;
   // The CSP must come before any content it governs, so insert right after <head> (or create one).
-  if (/<head[\s>]/i.test(html)) return html.replace(/<head(\s[^>]*)?>/i, (m) => m + head);
-  if (/<html[\s>]/i.test(html)) return html.replace(/<html(\s[^>]*)?>/i, (m) => `${m}<head>${head}</head>`);
+  const out = insertAfterStartTag(html, 'head', (m) => m + head) ?? insertAfterStartTag(html, 'html', (m) => `${m}<head>${head}</head>`);
+  if (out !== undefined) return out;
   return `<!doctype html><html><head><meta charset="utf-8">${head}</head><body>${html}</body></html>`;
 }
 

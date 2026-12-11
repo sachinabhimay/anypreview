@@ -382,6 +382,35 @@ export function buildMergedTableDocx({ rows = 30, rowHeight = 600, rule = 'exact
 }
 
 /**
+ * A document with a two-column table whose second row is taller than a page (W1C): its left cell
+ * holds `lines` numbered paragraphs ("Line 1" …), its right cell one word. With `cantSplit` the row
+ * is marked to stay on one page.
+ */
+export function buildTallRowDocx({ lines = 80, cantSplit = false, nested = 0 } = {}) {
+  const OFFICE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const borders = `<w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((s) => `<w:${s} w:val="single" w:sz="8" w:space="0" w:color="000000"/>`).join('')}</w:tblBorders>`;
+  const tc = (paras) => `<w:tc><w:tcPr><w:tcW w:w="4680" w:type="dxa"/></w:tcPr>${paras.join('')}</w:tc>`;
+  const line = (text) => p(run(text), '<w:spacing w:after="0"/>');
+  const tall = Array.from({ length: lines }, (_, i) => line(`Line ${i + 1}`));
+  // nested: the lines sit inside that many tables, one inside the other, in the tall cell.
+  let content = tall;
+  for (let n = 0; n < nested; n++) content = [`<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>${borders}</w:tblPr><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="4000" w:type="dxa"/></w:tcPr>${content.join('')}</w:tc></w:tr></w:tbl>`, line('')];
+  const trPr = cantSplit ? '<w:trPr><w:cantSplit/></w:trPr>' : '';
+  const trs = [`<w:tr>${tc([line('Head left')])}${tc([line('Head right')])}</w:tr>`, `<w:tr>${trPr}${tc(content)}${tc([line('Short')])}</w:tr>`, `<w:tr>${tc([line('After left')])}${tc([line('After right')])}</w:tr>`];
+  const table = `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>${borders}</w:tblPr><w:tblGrid><w:gridCol w:w="4680"/><w:gridCol w:w="4680"/></w:tblGrid>${trs.join('')}</w:tbl>`;
+  const body = [p(run('A table row taller than a page.')), table, p(run('After the table.'))];
+  const sect = `<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>`;
+  const files = {
+    '[Content_Types].xml': `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`,
+    '_rels/.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${OFFICE}/officeDocument" Target="word/document.xml"/></Relationships>`,
+    'word/document.xml': `${XML}<w:document ${W}><w:body>${body.join('')}${sect}</w:body></w:document>`,
+    'word/_rels/document.xml.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="${OFFICE}/styles" Target="styles.xml"/></Relationships>`,
+    'word/styles.xml': STYLES,
+  };
+  return zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])));
+}
+
+/**
  * A document with tracked changes by two authors (E4C): inserted and deleted text, a formatting
  * change, a deleted and an inserted paragraph mark, a move, a paragraph property change, inserted
  * and deleted table rows, and `deletedParagraphs` whole paragraphs deleted (enough by default to

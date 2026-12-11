@@ -167,3 +167,72 @@ describe('Word pagination: vertically merged cells', () => {
     expect(only!.cells).toBeUndefined();
   });
 });
+
+/**
+ * W1C: a paragraph `before` px tall, then a two-column table: a 40 px header row, row 1 whose left
+ * cell holds `height` px of content (a line every 20 px) and whose right cell holds 20 px, then a
+ * 40 px row. 1000 px of room per page.
+ */
+function tallRowTable({ before = 200, height = 1500, pad = 10, cantSplit = false, header = true } = {}) {
+  const cell = () => ({ colSpan: 1, rowSpan: 1, blocks: [], borders: {}, padding: { top: 0, right: 0, bottom: 0, left: 0 } });
+  const rows = [
+    { header, cells: [cell(), cell()] },
+    { header: false, cantSplit, cells: [cell(), cell()] },
+    { header: false, cells: [cell(), cell()] },
+  ];
+  const base = paragraphs(1);
+  base.sections[0]!.blocks.push({ type: 'table', rows, columns: [100, 100] } as never);
+  const left: MergedCell = { row: 1, col: 0, span: 1, height, pad, cuts: Array.from({ length: height / 20 - 1 }, (_, k) => 20 * (k + 1)) };
+  const right: MergedCell = { row: 1, col: 1, span: 1, height: 20, pad, cuts: [] };
+  const own = [40, height + pad, 40];
+  const m = measured([before, own.reduce((a, b) => a + b, 0)], { rows: new Map([['0:1', own]]), rowCells: new Map([['0:1', [left, right]]]) });
+  return { doc: base, m };
+}
+
+describe('Word pagination: a row taller than a page (W1C)', () => {
+  it('breaks the row between its lines and draws the rest on the next page', () => {
+    const { doc, m } = tallRowTable();
+    const pages = paginate(doc, m);
+    const pieces = tablePieces(pages);
+    // Page 1: the header fits after the paragraph, but the row needs a page of its own: page 2
+    // starts with the header again (40 px) and 960 px of the row: 950 px of content, cut at 940.
+    // Page 1: the paragraph (200 px), the header (40 px) and 760 px of the row, 750 of content: cut at 740.
+    expect(pieces.map((p) => [p.rows, p.repeatHeader])).toEqual([
+      [[0, 2], false],
+      [[1, 3], true],
+    ]);
+    expect(startPage(pages, 1)).toBe(0);
+    const cut = pieces.find((p) => p.cells?.some((c) => c.to !== undefined))!;
+    expect(cut.cells).toEqual([
+      { row: 1, col: 0, from: 0, to: 740 },
+      { row: 1, col: 1, from: 0, to: undefined },
+    ]);
+    // The rest: 760 px of the left cell; the right cell, shown in full already, draws nothing.
+    const rest = pieces[pieces.indexOf(cut) + 1]!;
+    expect(rest.rows).toEqual([1, 3]);
+    expect(rest.cells).toEqual([
+      { row: 1, col: 0, from: 740 },
+      { row: 1, col: 1, from: 20 },
+    ]);
+    expect(rest.heights).toEqual([40, 760 + 10, 40]);
+    expect(pieces[0]!.heights).toEqual([40, 760]);
+    for (const p of pages) for (const r of p.regions) for (const h of r.heights) expect(h).toBeLessThanOrEqual(1000.5);
+  });
+
+  it('carries a row over as many pages as it needs', () => {
+    const { doc, m } = tallRowTable({ height: 3000, header: false });
+    const pieces = tablePieces(paginate(doc, m));
+    const left = pieces.flatMap((p) => p.cells ?? []).filter((c) => c.col === 0);
+    // Each piece starts where the one before stopped, and the last one shows the rest.
+    for (let i = 1; i < left.length; i++) expect(left[i]!.from).toBe(left[i - 1]!.to);
+    expect(left.at(-1)!.to).toBeUndefined();
+    expect(left.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('keeps a cantSplit row whole', () => {
+    const { doc, m } = tallRowTable({ cantSplit: true });
+    const pieces = tablePieces(paginate(doc, m));
+    expect(pieces.some((p) => p.cells?.length)).toBe(false);
+    expect(pieces.filter((p) => p.rows![0] <= 1 && 1 < p.rows![1])).toHaveLength(1);
+  });
+});

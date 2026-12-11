@@ -70,7 +70,7 @@ interface Slice {
 
 /** Positions between lines of a paragraph where it can be cut, relative to its block box. */
 function lineCuts(block: HTMLElement): number[] {
-  const p = block.querySelector<HTMLElement>(':scope > p');
+  const p = block.querySelector<HTMLElement>(':scope > .dp-docx__p');
   if (!p) return [];
   const top = block.getBoundingClientRect().top;
   const range = document.createRange();
@@ -89,24 +89,48 @@ function lineCuts(block: HTMLElement): number[] {
 }
 
 /**
+ * Where a cell's content may be cut, relative to `top`: between blocks, between lines, between the
+ * rows of a nested table, and inside a nested row where every one of its cells can be cut (or has
+ * ended), to any depth (W1C).
+ */
+function contentCuts(container: Element, top: number, depth = 0): number[] {
+  const cuts: number[] = [];
+  for (const block of container.querySelectorAll<HTMLElement>(':scope > .dp-docx__block, :scope > [data-cell-measure] > .dp-docx__block')) {
+    const y = block.getBoundingClientRect().top - top;
+    if (y > 0.5) cuts.push(y);
+    const rows = block.querySelectorAll<HTMLTableRowElement>(':scope > table > tbody > tr');
+    if (!rows.length) {
+      cuts.push(...lineCuts(block).map((c) => c + y));
+      continue;
+    }
+    rows.forEach((tr, i) => {
+      if (i > 0) cuts.push(tr.getBoundingClientRect().top - top);
+      if (depth < 64) cuts.push(...rowCuts(tr, top, depth + 1));
+    });
+  }
+  return cuts;
+}
+
+/** Cuts inside a nested table row: places where each of its cells can be cut, or has ended. */
+function rowCuts(tr: HTMLTableRowElement, top: number, depth: number): number[] {
+  const cells = [...tr.cells].map((td) => ({ end: td.getBoundingClientRect().bottom - top, cuts: contentCuts(td, top, depth) }));
+  if (!cells.length) return [];
+  const [first, ...rest] = [...cells].sort((a, b) => b.end - a.end);
+  return first!.cuts.filter((y) => rest.every((c) => y >= c.end - 0.5 || c.cuts.some((z) => Math.abs(z - y) <= 1)));
+}
+
+/**
  * A vertically merged cell, drawn for measuring with its content out of the flow (`TableView`'s
  * `measure`): the content's height, the cell's padding and borders, and where the content may be
  * cut across pages (between lines and blocks, not through floating pictures).
  */
 function mergedCell(box: HTMLElement): MergedCell {
   const td = box.parentElement as HTMLTableCellElement;
-  const [row, col] = box.dataset.merge!.split(':').map(Number) as [number, number];
+  const [row, col] = (box.dataset.merge ?? box.dataset.cellMeasure)!.split(':').map(Number) as [number, number];
   const cs = getComputedStyle(td);
   const pad = td.getBoundingClientRect().height - td.clientHeight + (Number.parseFloat(cs.paddingTop) || 0) + (Number.parseFloat(cs.paddingBottom) || 0);
   const top = box.getBoundingClientRect().top;
-  const cuts: number[] = [];
-  for (const block of box.querySelectorAll<HTMLElement>(':scope > .dp-docx__block')) {
-    const y = block.getBoundingClientRect().top - top;
-    if (y > 0.5) cuts.push(y);
-    const rows = block.querySelectorAll(':scope > table > tbody > tr');
-    if (rows.length) rows.forEach((tr, i) => i > 0 && cuts.push(tr.getBoundingClientRect().top - top));
-    else cuts.push(...lineCuts(block).map((c) => c + y));
-  }
+  const cuts = contentCuts(box, top);
   const floats: Array<[number, number]> = [];
   for (const f of box.querySelectorAll<HTMLElement>('[style*="float"]')) {
     const fs = getComputedStyle(f);
@@ -124,6 +148,9 @@ function mergedCell(box: HTMLElement): MergedCell {
   };
 }
 
+/** Rows at least this tall (px) have their cells' line cuts measured, so a page break can cut them. */
+const TALL_ROW = 100;
+
 /** Heights, table rows, line cuts and footnote positions of one measured block. */
 function measureBlock(m: Measurements, key: string, el: HTMLElement) {
   const [si, bi] = key.split(':').map(Number) as [number, number];
@@ -132,6 +159,11 @@ function measureBlock(m: Measurements, key: string, el: HTMLElement) {
   if (table) {
     const own = [...table.querySelectorAll(':scope > tbody > tr')].map((tr) => tr.getBoundingClientRect().height);
     const merges = [...table.querySelectorAll<HTMLElement>(':scope > tbody > tr > td > [data-merge]')].map(mergedCell);
+    // Rows that may need to break across pages (W1C): their cells' heights and line cuts.
+    const tall = [...table.querySelectorAll<HTMLElement>(':scope > tbody > tr > td > [data-cell-measure]')]
+      .filter((box) => (own[Number(box.dataset.cellMeasure!.split(':')[0])] ?? 0) > TALL_ROW)
+      .map(mergedCell);
+    if (tall.length) (m.rowCells ??= new Map()).set(key, tall);
     if (!merges.length) return void m.rows.set(key, own);
     // The rows as Word lays them out, the merged content's extra height on each merge's last row.
     const rows = mergedRowHeights(own, merges);

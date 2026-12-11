@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './fixtures/test';
 // @ts-expect-error -- plain JS module without types
-import { buildMergedTableDocx } from '../../apps/demo/scripts/docx-sample.mjs';
+import { buildMergedTableDocx, buildTallRowDocx } from '../../apps/demo/scripts/docx-sample.mjs';
 
 /**
  * Word tables split across pages: a vertically merged cell that spans the page break is drawn on
@@ -251,4 +251,62 @@ test('RTF: a \\clvmrg cell taller than its rows on page 1 carries its text on to
   const rtf = mergedRtf(30, 15).replace('Merged', words(120)).replaceAll('\\trrh-600', '\\trrh600');
   await open(page, 'merged-long.rtf', rtf, 'rtf');
   expectCarried(await mergedViews(page), 120);
+});
+
+/** Lines ("Line N") of the tall cell that show on each page: inside both the cell and the page's content box. */
+async function shownLines(page: Page): Promise<number[][]> {
+  return page.locator('.dp-docx__page').evaluateAll((pages) =>
+    pages.map((pg) => {
+      const pageBox = pg.getBoundingClientRect();
+      const out: number[] = [];
+      for (const p of pg.querySelectorAll<HTMLElement>('td .dp-docx__p')) {
+        const m = /^Line (\d+)$/.exec(p.textContent!.trim());
+        if (!m) continue;
+        const r = p.getBoundingClientRect();
+        // Inside the slice that clips the cell (overflow hidden) and inside the page.
+        const slice = p.closest<HTMLElement>('.dp-docx__slice') ?? p.closest('td')!;
+        const s = slice.getBoundingClientRect();
+        if (r.height > 0 && r.top >= s.top - 0.5 && r.bottom <= s.bottom + 0.5 && r.bottom <= pageBox.bottom) out.push(Number(m[1]));
+      }
+      return out;
+    }),
+  );
+}
+
+test('DOCX: a row taller than a page breaks across pages between lines (W1C)', async ({ page }) => {
+  await open(page, 'tall-row.docx', buildTallRowDocx({ lines: 80 }) as Uint8Array, 'docx');
+  const perPage = await shownLines(page);
+  const all = perPage.flat();
+  // Every line shows exactly once, in order, over more than one page.
+  expect(all).toEqual(Array.from({ length: 80 }, (_, i) => i + 1));
+  expect(perPage.filter((l) => l.length).length).toBeGreaterThan(1);
+  // No cell runs past the bottom of its page.
+  const overflow = await page.locator('.dp-docx__page').evaluateAll((pages) =>
+    pages.flatMap((pg) => {
+      const bottom = pg.getBoundingClientRect().bottom;
+      return [...pg.querySelectorAll('td')].filter((td) => td.getBoundingClientRect().bottom > bottom + 0.5).map((td) => td.textContent!.slice(0, 20));
+    }),
+  );
+  expect(overflow).toEqual([]);
+  // The row after it, and the text after the table, still come after.
+  await expect(page.locator('.dp-docx__page', { hasText: 'After left' })).toHaveCount(1);
+});
+
+test('DOCX: a tall row whose lines are inside nested tables breaks between those lines (W1C)', async ({ page }) => {
+  await open(page, 'tall-row-nested.docx', buildTallRowDocx({ lines: 80, nested: 3 }) as Uint8Array, 'docx');
+  const perPage = await shownLines(page);
+  expect(perPage.flat()).toEqual(Array.from({ length: 80 }, (_, i) => i + 1));
+  // The first page with the row is filled, not cut after the first line.
+  const first = perPage.find((l) => l.length)!;
+  expect(first.length).toBeGreaterThan(20);
+});
+
+test('DOCX: a row marked cantSplit stays whole, even taller than a page (W1C)', async ({ page }) => {
+  await open(page, 'tall-row-cantsplit.docx', buildTallRowDocx({ lines: 80, cantSplit: true }) as Uint8Array, 'docx');
+  // The whole row is drawn on one page (as before W1C: what is below the page edge is cut off).
+  const pagesWith = (text: string) => page.locator('.dp-docx__page').filter({ has: page.locator('td .dp-docx__p', { hasText: new RegExp(`^${text}$`) }) });
+  await expect(pagesWith('Line 1')).toHaveCount(1);
+  await expect(pagesWith('Line 80')).toHaveCount(1);
+  expect(await pagesWith('Line 1').getAttribute('aria-label')).toBe(await pagesWith('Line 80').getAttribute('aria-label'));
+  await expect(page.locator('.dp-docx__slice')).toHaveCount(0);
 });
