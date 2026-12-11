@@ -31,8 +31,6 @@ export interface AllowedMessage {
 export const ALLOWED: AllowedMessage[] = [
   // Drawings (text boxes, SmartArt) inside a Word paragraph render a <div> inside a <p>.
   { message: /cannot (contain a nested|be a descendant of) <p>|<div> cannot be a descendant of <p>|<p> cannot contain a nested <div>/, item: 'W-PDIV' },
-  // pdf.js's ink drawing session leaves a window pointerdown listener behind (WebKit, under load).
-  { message: /DrawingEditor\.#currentDraw\.isCancellable/, item: 'PDF-INK1', files: ['pdf-annotations.spec.ts'] },
   // WebKit applies worker-src to a blob module worker's import, so the harness's app worker can't load.
   { message: /^: Importing a module script failed\.$/, item: 'C1G', files: ['citations-quality.spec.ts'] },
 ];
