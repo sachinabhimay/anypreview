@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './fixtures/test';
+import { waitForStable } from './fixtures/settle';
 
 /** Large text and tables: windowed views keep the DOM small; search, line numbers and copy still work. */
 
@@ -6,7 +7,7 @@ async function open(page: Page, file: string) {
   await page.goto(`/harness.html?file=${encodeURIComponent(`/samples/${file}`)}&theme=light&toolbar=1`);
   await page.waitForFunction(() => window.__dp?.status === 'loaded', null, { timeout: 25_000 });
   await page.waitForFunction(() => !document.querySelector('.dp-spinner') && !/Preparing viewer/.test(document.querySelector('.dp-body')?.textContent ?? ''), null, { timeout: 25_000 });
-  await page.waitForTimeout(500);
+  await waitForStable(page);
 }
 
 test('large log: 100,000 lines with only a few blocks in the DOM', async ({ page }) => {
@@ -56,7 +57,9 @@ test('large CSV: 100,000 rows, fixed columns, windowed rows, search across all o
   // Column widths don't change as other rows mount.
   const w1 = await page.locator('.dp-table col').nth(2).evaluate((c) => (c as HTMLElement).style.width);
   await page.evaluate(() => (document.querySelector('.dp-table-scroll')!.scrollTop = 0));
-  await page.waitForTimeout(300);
+  // The first rows mount again at the top.
+  await expect(page.locator('.dp-table tbody tr').first()).toBeInViewport();
+  await waitForStable(page, 300);
   expect(await page.locator('.dp-table col').nth(2).evaluate((c) => (c as HTMLElement).style.width)).toBe(w1);
 });
 

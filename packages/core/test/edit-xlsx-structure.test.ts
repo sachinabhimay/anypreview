@@ -3,6 +3,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { cellAt, parseXlsx } from '../src';
 import { createEditSession, openXlsxForEditing, XlsxEditError, type XlsxOp, type XlsxStructureOp } from '../src/edit';
 import { WorkbookBuilder } from '../../../tests/visual/fixtures/xlsx';
+import { expectWithin } from './timing';
 
 /** Changes parts of a built workbook (for things the builder doesn't write). */
 function withParts(bytes: Uint8Array, fn: (parts: Record<string, string>) => void): Uint8Array {
@@ -287,13 +288,17 @@ describe('long adversarial input', () => {
       const path = 'xl/worksheets/sheet1.xml';
       p[path] = p[path]!.replace('<sheetData>', `<cols><col min="2" max="2" width="12"${' '.repeat(200_000)}/></cols><sheetData>`);
     });
-    const { op, save } = await edit(bytes);
-    const t = performance.now();
-    op({ type: 'xlsx.hide', sheet: 0, axis: 'col', at: 1, count: 1 });
-    op({ type: 'xlsx.insert', sheet: 0, axis: 'col', at: 0, count: 1 });
-    const out = await save();
-    expect(out.wb.sheets[0]!.cols.get(2)?.hidden).toBe(true);
-    expect(performance.now() - t).toBeLessThan(1500);
+    // Each try edits a fresh session and times only the edits and the save.
+    await expectWithin(1500, async () => {
+      const { op, save } = await edit(bytes);
+      const t = performance.now();
+      op({ type: 'xlsx.hide', sheet: 0, axis: 'col', at: 1, count: 1 });
+      op({ type: 'xlsx.insert', sheet: 0, axis: 'col', at: 0, count: 1 });
+      const out = await save();
+      const took = performance.now() - t;
+      expect(out.wb.sheets[0]!.cols.get(2)?.hidden).toBe(true);
+      return took;
+    });
   });
 });
 

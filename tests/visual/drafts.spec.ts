@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './fixtures/test';
+import { waitForStable } from './fixtures/settle';
 
 /**
  * Drafts (E5): with a draft store (here the IndexedDB one), unsaved changes survive a reload and are
@@ -90,7 +91,8 @@ test('a draft is offered only for the same file', async ({ page }) => {
   // Same document id, different bytes: no offer.
   await open(page, 'inventory.tsv', '&docid=shared');
   await expect(page.locator('.dp-table')).toBeVisible();
-  await page.waitForTimeout(500);
+  // Nothing to wait for when no offer comes: let the page settle (the offer would show by then).
+  await waitForStable(page);
   await expect(bar(page)).toHaveCount(0);
 });
 
@@ -110,6 +112,9 @@ test('without a draft store nothing is written to the browser', async ({ page })
   await cell(page, 0, 3).click();
   await page.keyboard.type('Paris');
   await page.keyboard.press('Enter');
+  await expect(cell(page, 0, 3)).toHaveText('Paris');
+  // A fixed wait on purpose: this checks that nothing is written, so there is no signal to wait for.
+  // Drafts are written 1 s after the last edit (drafts.delay); wait past that.
   await page.waitForTimeout(1500);
   const names = await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
   expect(names).not.toContain('anypreview-test-drafts');

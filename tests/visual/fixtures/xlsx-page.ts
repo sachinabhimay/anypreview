@@ -28,9 +28,15 @@ export async function openWorkbook(page: Page, bytes: Uint8Array, opts: OpenOpti
   await expect(page.locator('.dp-xl table')).toBeVisible();
   // The grid measures text again when web fonts finish loading (useFontsVersion), which can move
   // column edges. On a busy machine that lands after the grid shows, under a test's first click.
+  // fonts.ready resolves at once when no load has started yet, so wait until no font is loading
+  // across two frames in a row (X1D: a late font load narrowed spilled text between two reads).
   await page.evaluate(async () => {
-    await document.fonts.ready;
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    for (let quiet = 0; quiet < 2; ) {
+      await document.fonts.ready;
+      await frames();
+      quiet = document.fonts.status === 'loaded' ? quiet + 1 : 0;
+    }
   });
   if (opts.zoom !== undefined && opts.zoom !== 1) {
     await page.locator('.dp-toolbar__zoom').selectOption(String(opts.zoom));

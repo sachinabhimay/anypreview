@@ -42,8 +42,7 @@ test('long PDF: all 500 pages are laid out, but only a few are drawn at a time',
 
 test('long PDF: search counts matches on pages that are not drawn and jumps to them', async ({ page }) => {
   await open(page, 'long.pdf');
-  // Wait for the background text pass to finish.
-  await page.waitForTimeout(500);
+  // No wait for the background text pass: the search status below is polled until the count is in.
   await page.getByRole('button', { name: 'Find in document' }).click();
   await page.locator('.dp-search__input').fill('zanzibarite');
   await expect(page.locator('.dp-search__status')).toHaveText('1 of 1', { timeout: 20_000 });

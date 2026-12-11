@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './fixtures/test';
+import { waitForStable } from './fixtures/settle';
 
 /** Large workbooks: rows are windowed; frozen rows, keyboard, search and copy still cover the sheet. */
 
@@ -6,7 +7,7 @@ async function open(page: Page, file: string) {
   await page.goto(`/harness.html?file=${encodeURIComponent(`/samples/${file}`)}&theme=light&toolbar=1`);
   await page.waitForFunction(() => window.__dp?.status === 'loaded', null, { timeout: 30_000 });
   await page.waitForFunction(() => !!document.querySelector('.dp-xl__grid td'), null, { timeout: 30_000 });
-  await page.waitForTimeout(500);
+  await waitForStable(page);
 }
 
 const rowsInDom = (page: Page) => page.evaluate(() => document.querySelectorAll('.dp-xl__grid tbody tr[data-row]').length);
