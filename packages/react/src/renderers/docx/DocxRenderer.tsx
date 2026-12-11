@@ -28,7 +28,7 @@ export default function DocxRenderer({ data, detection, zoom, options, onInfo, r
   const { m } = useI18n();
   // Editing (E4): DOCX is read with sources, so editable paragraphs know where they are in the file.
   const sources = !!editing && detection.kind === 'docx';
-  const result = useParsed(detection.kind === 'odt' ? 'odt' : 'docx', data, options, (sources ? { sources: true } : undefined) as never);
+  const result = useParsed(detection.kind === 'odt' ? 'odt' : detection.kind === 'doc' ? 'doc' : 'docx', data, options, (sources ? { sources: true } : undefined) as never);
   const dx = useDocxEditing(data, detection.kind, editing, onInfo);
   const edits = useDocxEdits(dx?.session);
   const decisions = useDocxDecisions(dx?.session);

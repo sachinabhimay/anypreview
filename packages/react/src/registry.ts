@@ -42,6 +42,16 @@ export const defaultRenderers: RendererDefinition[] = [
     fit: true,
   },
   {
+    // Word 97–2003: read into the Word model by its own parser chunk; older versions and protected
+    // files fall through to the unsupported view, which says why.
+    id: 'doc',
+    kinds: ['doc'],
+    test: (d) => !d.encrypted && !d.unsupportedVersion,
+    load: withParsers(() => import('./renderers/docx/DocxRenderer'), ['doc']),
+    zoom: 'native',
+    fit: true,
+  },
+  {
     id: 'pptx',
     // PowerPoint 97–2003 (.ppt) and ODP are read into the same slide model.
     kinds: ['pptx', 'ppt', 'odp'],

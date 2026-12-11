@@ -179,18 +179,18 @@ LEG0
 - [ ] Registry wiring: `doc`/`ppt`/`xls` → renderer plus parser group; remove them from `comingSoon` (with WD97, PPT1, XLS1)
 
 WD97
-- [ ] FIB and table stream; piece table; text
-- [ ] STSH, CHPX/PAPX FKPs, SEPX → runs, paragraphs, styles, sections
-- [ ] Tables (TAP), lists (LST/LFO), headers and footers, notes, comments, fields, hyperlinks
-- [ ] Pictures (Data stream PICF, OfficeArt BSE)
-- [ ] `extractText`, parse worker, budget, corpus, spec, demo sample
+- [x] FIB and table stream; piece table; text
+- [x] STSH, CHPX/PAPX FKPs, SEPX → runs, paragraphs, styles, sections
+- [x] Tables (TAP), lists (LST/LFO), headers and footers, notes, comments, fields, hyperlinks
+- [x] Pictures (Data stream PICF, OfficeArt BSE)
+- [x] `extractText`, parse worker, budget, corpus, spec, demo sample
 
 PPT1
 - [ ] Current User, UserEditAtom chain, persist directory
 - [ ] Document, slide and master containers; text styles and inheritance
 - [ ] Text atoms and style runs; OfficeArt shapes and geometry mapping; pictures
 - [ ] Tables, notes, hidden slides, backgrounds
-- [ ] `extractText`, parse worker, budget, corpus, spec, demo sample
+- [x] `extractText`, parse worker, budget, corpus, spec, demo sample
 
 XLS1
 - [ ] BOF and globals; SST (with CONTINUE); FONT, FORMAT, XF, PALETTE

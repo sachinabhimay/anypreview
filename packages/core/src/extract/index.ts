@@ -16,6 +16,7 @@ import { revisionView } from '../docx/revisions';
 import { parsePptx } from '../pptx/parse';
 import { parsePpt } from '../ppt/parse';
 import { isRtf, parseRtf } from '../rtf/parse';
+import { parseDoc } from '../doc/parse';
 import { docxText } from './docx';
 import { presentationTexts } from './slides';
 import { workbookTexts } from './sheets';
@@ -51,7 +52,7 @@ const whole = (text: string): ExtractedText => joinUnits([{ kind: 'document', in
  * The document's text as in-viewer search reads it, without drawing anything. Synchronous; for
  * large files call it in a worker (`extractText` from `@anypreview/react` does).
  *
- * - Word, ODT, RTF: one `document` unit (pages depend on the layout). Headers and footers are left
+ * - Word (.docx and .doc), ODT, RTF: one `document` unit (pages depend on the layout). Headers and footers are left
  *   out; footnotes and endnotes follow the body.
  * - PowerPoint (.pptx and .ppt), ODP: one `slide` unit per slide. Speaker notes are left out.
  * - Excel, ODS: one `sheet` unit per visible sheet; CSV and TSV: one `sheet`.
@@ -71,6 +72,8 @@ export function extractText(bytes: Uint8Array, options: ExtractTextOptions): Ext
       return whole(docxText(parseOdt(bytes)));
     case 'rtf':
       return whole(docxText(parseRtf(bytes)));
+    case 'doc':
+      return whole(docxText(parseDoc(bytes)));
     case 'pptx':
     case 'ppt':
     case 'odp': {

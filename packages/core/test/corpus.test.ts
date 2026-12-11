@@ -1,7 +1,23 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { decodeTiffPage, decryptOffice, detect, metafileToSvg, parseOdp, parseOds, parseOdt, readTiff, parseDocx, parseEmail, parsePpt, parsePptx, parseXlsx, WrongPasswordError } from '../src';
+import {
+  decodeTiffPage,
+  decryptOffice,
+  detect,
+  metafileToSvg,
+  parseDoc,
+  parseOdp,
+  parseOds,
+  parseOdt,
+  readTiff,
+  parseDocx,
+  parseEmail,
+  parsePpt,
+  parsePptx,
+  parseXlsx,
+  WrongPasswordError,
+} from '../src';
 
 /**
  * Parses every downloaded corpus file (run `npm run corpus:fetch` first; skipped otherwise).
@@ -16,6 +32,7 @@ const files = manifest.files.filter((f) => existsSync(join(root, 'corpus/files',
 
 const PARSERS: Record<string, ((b: Uint8Array) => unknown) | undefined> = {
   docx: parseDocx,
+  doc: parseDoc,
   xlsx: parseXlsx,
   pptx: parsePptx,
   ppt: parsePpt,
