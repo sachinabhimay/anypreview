@@ -1,7 +1,7 @@
 ---
 id: PPT1
 title: "PowerPoint 97–2003 (.ppt): read into the slide model, shown by the PowerPoint renderer"
-status: review
+status: done
 priority: P0
 rank: 3
 size: L
@@ -19,3 +19,4 @@ Parse the binary PowerPoint format (MS-PPT: current user, persist directory, doc
 ## Log
 
 - 2026-12-11: in review (#91)
+- 2026-12-11: done (#91)
