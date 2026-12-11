@@ -29,8 +29,6 @@ export interface AllowedMessage {
 
 /** Known messages, each with the plan item that fixes it. Keep this list short and dated in the item. */
 export const ALLOWED: AllowedMessage[] = [
-  // pdf.js's ink drawing session leaves a window pointerdown listener behind (WebKit, under load).
-  { message: /DrawingEditor\.#currentDraw\.isCancellable/, item: 'PDF-INK1', files: ['pdf-annotations.spec.ts'] },
   // WebKit applies worker-src to a blob module worker's import, so the harness's app worker can't load.
   { message: /^: Importing a module script failed\.$/, item: 'C1G', files: ['citations-quality.spec.ts'] },
 ];
