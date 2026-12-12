@@ -11,6 +11,8 @@ const entries = (page: Page) => page.getByRole('list', { name: 'Citations' }).ge
 const statuses = (page: Page) => entries(page).locator('.dp-cite__status').allTextContents();
 const controls = (page: Page) => page.getByRole('complementary', { name: 'Playground controls' });
 const summary = (page: Page) => controls(page).locator('[data-citations-summary]');
+/** Opens one of the playground's settings tabs. */
+const tab = (page: Page, name: string) => controls(page).getByRole('tab', { name }).click();
 
 /** Text highlights (Custom Highlight API, or the overlay fallback) and region or page outlines. */
 const marks = (page: Page) =>
@@ -40,6 +42,7 @@ for (const [file, list] of Object.entries(CITATION_EXAMPLES)) {
 test('turning citations on shows the examples, highlights them and keeps the mode in the URL', async ({ page }) => {
   await page.goto('/playground?sample=report.pdf');
   await expect(page.locator('.dp-root')).toContainText('Rendered in your browser', { timeout: 30_000 });
+  await tab(page, 'Citations');
   await page.getByRole('switch', { name: 'Turn citations on' }).click();
   await expect(page).toHaveURL(/[?&]citations=examples/);
   await expect(page).toHaveURL(/[?&]sample=report\.pdf/);
@@ -51,11 +54,15 @@ test('turning citations on shows the examples, highlights them and keeps the mod
   await page.getByRole('button', { name: 'Next citation' }).click();
   await expect(entries(page).and(page.locator('[aria-current]'))).toHaveCount(1);
   // The snippet passes the citations to the viewer.
+  await tab(page, 'Code');
+  await expect(page).toHaveURL(/[?&]panel=code/);
   const code = controls(page).locator('pre');
   await expect(code).toContainText('citations={citations}');
   await expect(code).toContainText('showCitations');
   await expect(code).toContainText('type: "quote"');
-  // A shared link opens the same mode.
+  await tab(page, 'Citations');
+  await expect(page).not.toHaveURL(/panel=/);
+  // A shared link opens the same mode, on the Citations tab.
   await page.reload();
   await expect(page.getByRole('switch', { name: 'Turn citations on' })).toBeChecked();
   await expect(entries(page)).toHaveCount(CITATION_EXAMPLES['report.pdf']!.length, { timeout: 30_000 });
@@ -83,20 +90,23 @@ test('the JSON editor shows mistakes inline and applies valid citations', async 
   await expect(entries(page)).toHaveCount(1);
   await expect(entries(page)).toContainText('[A]');
   await expect(entries(page)).toContainText('Found', { timeout: 30_000 });
+  await tab(page, 'Code');
   await expect(controls(page).locator('pre')).toContainText('label: "[A]"');
 });
 
 test('a provider example runs through its adapter and lists what it skipped', async ({ page }) => {
   await page.goto('/playground?citations=openai');
   await expect(page).toHaveURL(/citations=openai/);
-  await expect(page.getByRole('combobox', { name: 'Sample file' })).toContainText('Report');
+  await expect(page.locator('.dp-toolbar__name')).toHaveAttribute('title', 'report.docx');
   const result = controls(page).locator('[data-adapter-result]');
   await expect(result).toContainText('1 citation, 1 skipped', { timeout: 30_000 });
   await expect(result.getByRole('list', { name: 'Skipped items' })).toContainText('unsupported-type');
   await expect(entries(page)).toHaveCount(1);
   await expect(entries(page)).toContainText('Support tickets about previews fell by 60%.');
   await expect(entries(page)).toContainText('Found', { timeout: 30_000 });
+  await tab(page, 'Code');
   await expect(controls(page).locator('pre')).toContainText('fromOpenAI(response)');
+  await tab(page, 'Citations');
 
   // Another provider: its sample opens and its example runs.
   await page.getByRole('combobox', { name: 'Provider' }).click();

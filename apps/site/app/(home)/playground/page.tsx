@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function PlaygroundPage() {
   return (
-    <main className="flex flex-col lg:h-[calc(100dvh-var(--fd-nav-height,56px))] lg:min-h-[640px]">
+    <main className="flex h-[calc(100dvh-var(--fd-nav-height,56px))] min-h-[480px] flex-col lg:min-h-[640px]">
       <h1 className="sr-only">Playground</h1>
       <Playground />
     </main>

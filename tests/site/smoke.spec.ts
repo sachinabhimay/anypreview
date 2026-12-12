@@ -8,6 +8,9 @@ const CASES: [file: string, text: RegExp][] = [
   ['large.xlsx', /Customer/],
   ['large.csv', /100,000 rows/],
   ['slides.pptx', /./],
+  ['report.doc', /Project Phoenix/],
+  ['budget.xls', /./],
+  ['slides.ppt', /./],
 ];
 
 for (const [file, text] of CASES) {
@@ -76,7 +79,10 @@ test('playground: editing a PDF form saves a file to download, and shows the cod
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/playground?sample=form.pdf');
   await expect(page.locator('.dp-root')).toContainText('Registration form', { timeout: 30_000 });
+  const controls = page.getByRole('complementary', { name: 'Playground controls' });
+  await controls.getByRole('tab', { name: 'Editing' }).click();
   await page.getByRole('switch', { name: 'Turn editing on' }).click();
+  await expect(controls.getByRole('tab', { name: 'Editing' })).toContainText('(on)');
   const viewer = page.locator('.dp-root');
   await expect(viewer.getByRole('combobox', { name: 'Mode' })).toHaveValue('edit');
   await expect(viewer.getByRole('radiogroup', { name: 'Editing tools' })).toBeVisible();
@@ -84,7 +90,8 @@ test('playground: editing a PDF form saves a file to download, and shows the cod
   await viewer.getByRole('button', { name: 'Save' }).click();
   await expect(viewer.locator('.dp-toolbar__status')).toHaveText('Saved');
   await expect(page.getByRole('button', { name: /Download what was saved \(form\.pdf\)/ })).toBeEnabled();
-  await expect(page.getByRole('complementary', { name: 'Playground controls' }).locator('pre')).toContainText("edit={{ initialMode: 'edit' }}");
+  await controls.getByRole('tab', { name: 'Code' }).click();
+  await expect(controls.locator('pre')).toContainText("edit={{ initialMode: 'edit' }}");
   await expect(page.getByText('save: form.pdf')).toBeVisible();
   expect(errors).toEqual([]);
 });
