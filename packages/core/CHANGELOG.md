@@ -1,5 +1,109 @@
 # @anypreview/core
 
+## 0.5.0
+
+### Minor Changes
+
+- [#52](https://github.com/sachinabhimay/anypreview/pull/52) [`8fa3b39`](https://github.com/sachinabhimay/anypreview/commit/8fa3b39d47477428cec058a73c584c061af38366) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Citations of spreadsheet cells and of slides and shapes.
+  
+  - `{ type: 'cells', sheet, range }` marks cells in Excel, ODS, CSV and TSV files: `B2`, `A1:C5`, whole columns `C:E` and rows `3:5`, several areas, sheet-qualified references (`'Q1 data'!B2:B9`) and defined names, workbook- or sheet-scoped. `sheet` is a name or the 1-based place among the sheet tabs. Ranges are clipped to the used range and widened to the merged cells they touch; results carry the cells as `cells`. `goTo` opens the sheet and scrolls the range into view, also in large windowed sheets, where cells get their highlight as they scroll in. An unknown sheet or name resolves as `not-found` (`no-match`), cells outside the sheet or an empty file as `not-found` (`out-of-range`), and a bad reference as `not-found` (`invalid`).
+  - `{ type: 'slide', slide, shape? }` outlines a slide, or a shape on it found by name, id or place (master and layout decorations are not counted), in PowerPoint and ODP decks. While the slideshow is on, `goTo` shows the cited slide in it.
+  - The Citations panel names these targets `Summary!B2:D4` and `Slide 3, Title 1`. `toW3C` / `fromW3C` map cells on the first sheet to RFC 7111 CSV fragments (`cell=2,2-4,4`, exported as `CSV_FRAGMENT`).
+  - Renderers report sheets and slides through `RendererInfo.citationCells` and `citationSlides`. Core's slide elements carry `shapeId`, `shapeName` and `inherited` (from the master or layout).
+  - Cell and shape citations take their place in document order on their sheet or slide: cells by their top-left cell, shapes by their top edge.
+  - Fix: quote and character citations in PowerPoint and ODP decks report the slide they are on (they reported slide 1).
+
+- [#57](https://github.com/sachinabhimay/anypreview/pull/57) [`affb499`](https://github.com/sachinabhimay/anypreview/commit/affb499caf1160aaf953e8b328434446e97a94c6) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Cell, slide and chart citations across sheets and diagrams.
+  
+  - A defined name whose ranges are on several sheets resolves to one part a sheet: `CitationResult.sheets` lists them (`{ page, name, cells }`), each sheet's cells are marked, `goTo` opens the first and `next()` / `prev()` step through the others. The Citations panel names the sheets, e.g. "Totals (Summary, Detail)". Core's `resolveGoTo` takes `{ manySheets: true }` for this (C3D).
+  - SmartArt shapes can be cited by their `modelId` (braces and case don't matter); their ids no longer come from the drawing's `cNvPr`, which are all 0 (C3E).
+  - Excel chart titles, axis titles and data labels are searchable and part of `extractText`: after the sheet's cells, or as a chart sheet's text. Core exports `sheetCharts` (C0G).
+
+- [#54](https://github.com/sachinabhimay/anypreview/pull/54) [`0b9a59f`](https://github.com/sachinabhimay/anypreview/commit/0b9a59f77296ac21c69a3b82a84cc30e8757fd2c) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Smaller citation improvements.
+  
+  - Highlights meet WCAG 2.2 AA contrast in light, dark and forced colors, with dark-theme colours for text highlights and region boxes (C1C).
+  - Regions in inches or points on pictures use the picture's own DPI (PNG pHYs, JPEG JFIF or EXIF). Small PDF pages and Word pages that grow past their set height place region boxes correctly (C2B).
+  - `toW3C` writes polygons as an `SvgSelector`, and takes a `pageHeight` option for regions measured from the bottom left (C4D).
+  - The Claude, OpenAI and Gemini adapters take a `sources` table that maps web and search-result citations to the documents you showed (C4C).
+  - Search and `extractText` read the HTML body of emails, and citations quoting it are found and highlighted inside the body (C0B).
+  - Chart titles, axis titles and data labels in Word and PowerPoint are searchable and part of `extractText` (C0C).
+  - `createMatchWorker` lets the app start the citation matching worker itself, for strict Content Security Policies and custom bundlers (C1E).
+  - Shapes in a turned or flipped group are outlined turned with their group, and `goTo` a hidden slide while presenting shows it (C3B).
+
+- [#36](https://github.com/sachinabhimay/anypreview/pull/36) [`2331617`](https://github.com/sachinabhimay/anypreview/commit/23316173824388930365bfb8e9500328926ff612) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Citations: show where an answer came from.
+  
+  - `@anypreview/react`: a `citations` prop (and `viewer.citations` / the handle's `citations`) takes quotes, character offsets into `extractText`'s text, or page ranges. Each resolves to `found`, `approximate`, `ambiguous`, `not-found` or `unsupported` (`onCitationsResolved`), is highlighted with the CSS Custom Highlight API (overlay boxes where it is missing), and `goTo`, `next` and `prev` bring it into view, also in long PDF and Word documents whose pages are drawn as they scroll in. Quotes match after normalising whitespace, case, quotes, dashes and hyphenation, with prefix/suffix and page hints, and approximately (up to 10% different), in slices that keep the page responsive. `onCitationClick` reports clicks on a highlight. The matcher is a separate chunk that only viewers with citations load.
+  - `@anypreview/core`: `docxTextMap(doc)` gives `docxText` with where each body block, table row and note lies in it, so Word text offsets can be mapped to laid-out pages.
+
+- [#42](https://github.com/sachinabhimay/anypreview/pull/42) [`c0d04a2`](https://github.com/sachinabhimay/anypreview/commit/c0d04a247d28cd97d884486f5fbcd6ea0eca2aba) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Excel editing: insert, delete, hide and unhide rows and columns.
+  
+  - `@anypreview/react`: in Editing mode, the row and column headers have a menu (right-click, Shift+F10 or the Menu key) to insert above/below or left/right, delete, hide and unhide; Ctrl/⌘+Shift+= inserts and Ctrl/⌘+− deletes. Each change is one undo step, and changes Excel refuses show its reason.
+  - `@anypreview/core`: the XLSX driver takes `xlsx.insert`, `xlsx.delete`, `xlsx.hide` and `xlsx.unhide` operations. Every reference moves as in Excel (formulas on every sheet, defined names and print areas, merges, conditional formatting and data validation, hyperlinks, tables and AutoFilter, notes, threaded comments, drawings, charts and pivot sources); references to deleted cells become `#REF!`. Only the affected parts are rewritten on save. `openXlsxForEditing(...).viewBytes(model)` gives the restructured file to show.
+
+- [#44](https://github.com/sachinabhimay/anypreview/pull/44) [`3963977`](https://github.com/sachinabhimay/anypreview/commit/3963977baed5480a40a2ba3409f1065ce4c99fb8) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Excel: a status bar with the selection's figures, and a name box with Go To.
+  
+  - The status bar shows Average, Count and Sum, as Excel does, once two or more filled cells are selected, across every range of a multi-range selection. Values use the cells' number formats; text and booleans are counted but not added; an error leaves only Count. A menu (⋯ button or right-click) adds Numerical Count, Min and Max. Figures are computed over the packed cells only, so whole columns of large sheets stay fast. Screen readers hear them through a polite live region once the selection rests.
+  - The name box (a labelled combobox) shows the active cell, or the defined name the selection matches. Typing `B3`, `A1:C4`, `C:E`, `2:5`, `Sheet2!A1`, `'Q1 data'!B2`, `A1,C3:D4` or a defined name selects it and scrolls there, on another sheet or beyond the used range; its list offers the workbook's names. A reference it can't go to is explained.
+  - Ctrl+click (Cmd+click on a Mac) adds ranges to the selection. Delete in editing mode clears every selected range.
+  - The parser reads `<definedNames>` (workbook and sheet scope) into `workbook.definedNames`, with the cells each name refers to.
+  - New exports: `resolveGoTo`, `parseReference`, `parseAreaRef`, `splitSheetPrefix`, `formatReference`, `quoteSheetName`, `findDefinedName`, `definedNameLabel`, `definedNameAreas`, `readDefinedNames`, `sheetIndexByName`, `selectionStats`, `forEachCellIn`, `MAX_ROWS`, `MAX_COLS`, and the types `DefinedName`, `SheetArea`, `SelectionStats`, `GoToResult`.
+
+- [#38](https://github.com/sachinabhimay/anypreview/pull/38) [`69a7d4c`](https://github.com/sachinabhimay/anypreview/commit/69a7d4c5e9cc56b2aeea4ae00b718d2e756541f0) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Excel: tables (ListObjects) are drawn with their table styles.
+  
+  - The parser reads `xl/tables/tableN.xml` (name, range, header and totals rows, columns, AutoFilter, style name and options) into `sheet.tables`, and custom table styles from `styles.xml` into `workbook.tableStyles`.
+  - All 60 built-in styles (`TableStyleLight1–21`, `Medium1–28`, `Dark1–11`) are generated from the workbook's theme colours, so a table follows its theme. Banded rows and columns, first and last column, header and totals rows, stripe sizes and the corner cells of custom styles are honoured.
+  - Formatting set on a cell (its fill, a border edge, a font colour or weight) wins over the table style, as in Excel.
+  - Header cells of tables with an AutoFilter show filter buttons. They are drawn only: filtering is not offered yet.
+  - New exports: `tableCellFormat`, `tableAt`, `builtinTableStyle`, `BUILTIN_TABLE_STYLES`, `TABLE_STYLE_ELEMENTS`.
+
+- [#30](https://github.com/sachinabhimay/anypreview/pull/30) [`1b22865`](https://github.com/sachinabhimay/anypreview/commit/1b228653ea06e6c2d603b7bbad9974b70efed2e4) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - `extractText`: a document's text exactly as search reads it, with the offsets of each page, sheet or slide, so character offsets an AI model cites can be mapped back to the viewer.
+  
+  - `@anypreview/core` exports a synchronous `extractText(bytes, { type })` for Word, ODT, RTF, PowerPoint, ODP, Excel, ODS, CSV, TSV, JSON, text, code and XML, plus `SearchText`, `slideText`, `sheetText`, `docxText` and `TextExtractionUnsupportedError`.
+  - `@anypreview/react` exports `extractText(source, options)` for those and for PDF (through pdf.js), Markdown, notebooks, email and HTML. Large files are read in the parse worker; nothing is drawn.
+  - Search no longer reads CSV row numbers, generated column names (A, B…), JSON toggle arrows, chart labels, Word page-number fields, the Endnotes heading, or the zero-width space in empty paragraphs. Search over long decks now reads bullets and line breaks as the slides draw them.
+
+- [#93](https://github.com/sachinabhimay/anypreview/pull/93) [`39fb4af`](https://github.com/sachinabhimay/anypreview/commit/39fb4af84c0bb6c0acb648a87dfcbd3ceb57764c) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Word 97–2003 (.doc) files open as Word pages: `parseDoc` reads text through the piece table, styles and direct formatting, sections, tables (merges, nested), lists, headers and footers, footnotes, endnotes, comments, hyperlinks and pictures into the Word model. `extractText` reads .doc text. Word 6/95 and password-protected .doc files say why they can't be shown.
+
+- [#24](https://github.com/sachinabhimay/anypreview/pull/24) [`2a199df`](https://github.com/sachinabhimay/anypreview/commit/2a199dfc8b0eb2b877ec7834376cd73ea1c79351) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Open RTF documents. `parseRtf` in `@anypreview/core` reads Rich Text Format with our own parser (fonts, colours, character and paragraph formatting, lists, tables with merged cells, pictures, links, footnotes, headers and footers, Unicode and code-page text) into the Word document model, and the viewer draws `.rtf` files with the Word page layout.
+
+- [#46](https://github.com/sachinabhimay/anypreview/pull/46) [`4415ec9`](https://github.com/sachinabhimay/anypreview/commit/4415ec94d230b575cb7adf56d3d4f2e0e8be0f9f) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Word tracked changes. `parseDocx(bytes, { revisions: true })` reads insertions, deletions, moves, formatting changes, paragraph marks and table rows with their author and date (`DocxDocument.revisions`), and `revisionView(doc, mode)` gives the document as Word's All Markup, Simple Markup, No Markup or Original shows it. The viewer has a markup selector, draws insertions, deletions, moves and change bars in a colour per author, and lays pages out for the mode. With `edit` on, changes can be accepted or rejected one at a time or all at once (undoable); saving rewrites only what holds them (`docx.resolveRevision` operations, `resolveRevisions` in `@anypreview/core/edit`). `extractText` takes `markup: 'final' | 'original' | 'all'` (default `final`).
+
+### Patch Changes
+
+- [#89](https://github.com/sachinabhimay/anypreview/pull/89) [`8f839d5`](https://github.com/sachinabhimay/anypreview/commit/8f839d57d12ed50d1f667a2d3d00c8d7d694c3d3) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Word, Excel and PowerPoint 97–2003 files: `detect()` now reports `unsupportedVersion` for Word 6/95, Excel 5/95 and PowerPoint 95 files and `encrypted` for password-protected .doc/.xls/.ppt files, and the viewer names the old version or says the file is protected instead of "coming soon". The compound-file reader is hardened against hostile files: sector chains stop at the end of the file and at the stream's size, claimed sizes never allocate more than the chain holds, the mini-stream cutoff is fixed at 4096, and the directory tree is walked without recursion.
+
+- [#91](https://github.com/sachinabhimay/anypreview/pull/91) [`14458c5`](https://github.com/sachinabhimay/anypreview/commit/14458c575956f715e1460c66cf9e2e16bdc63b57) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - PowerPoint 97–2003 presentations (.ppt) open in the PowerPoint viewer. `parsePpt` reads them into the same slide model as .pptx, following the newest saved edit. It reads masters and title masters with their text styles, text with its paragraph and character runs, OfficeArt shapes mapped to the preset geometries, freeforms, fills, lines, rotation, flips and groups, pictures from the Pictures stream (EMF and WMF as SVG), tables, hyperlinks, backgrounds, hidden slides and speaker notes. The slideshow, search, `extractText` (`type: 'ppt'`) and slide and shape citations work as they do for .pptx. A .ppt's parser is its own lazy chunk. Password-protected and PowerPoint 95 files throw `PptUnsupportedError`.
+
+- [#94](https://github.com/sachinabhimay/anypreview/pull/94) [`8eed101`](https://github.com/sachinabhimay/anypreview/commit/8eed101a9353254471406fb191e1876df85b5fe1) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Excel 97–2003 workbooks (.xls) open in the Excel viewer. `openXls` and `parseXls` read BIFF8 into the same workbook model as .xlsx: sheets with their hidden and very hidden states, shared strings with rich text, fonts, number formats, cell formats (alignment, wrap, indent, rotation, borders, fills) and the palette, 1904 dates, defined names, numbers, text, booleans, errors and formulas with their cached results (and their text in the formula bar, shared formulas included), column widths, row heights, hidden rows and columns, merged cells, frozen panes, gridlines, tab colours, hyperlinks and notes. Selection figures, Go To, search, `extractText` (`type: 'xls'`) and cell citations work as they do for .xlsx. Sheets are read when first shown; an .xls's parser is its own lazy chunk. Password-protected and Excel 5/95 workbooks throw `XlsUnsupportedError`, and the viewer names them.
+
+- [#84](https://github.com/sachinabhimay/anypreview/pull/84) [`e2dbd32`](https://github.com/sachinabhimay/anypreview/commit/e2dbd32ad8cb5f81b2726da1ca8172d6baba2cc0) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Word: a table row taller than a page now breaks across pages between its lines, as Word does, instead of being cut off at the page edge. Rows marked "Allow row to break across pages" off (`w:cantSplit`, now read as `TableRow.cantSplit`) stay whole. A paragraph holding a drawing or a text box is drawn as a `<div role="paragraph">`, so the markup is valid HTML and React no longer warns. Security: the remaining XML element scans in Excel and Word editing, and the HTML and email viewers' `<head>` insertion, are linear on crafted files.
+
+- [#87](https://github.com/sachinabhimay/anypreview/pull/87) [`f92b645`](https://github.com/sachinabhimay/anypreview/commit/f92b64527d449c9d86ca0e756cb6774530731061) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Smaller start-up download: `<DocViewer>` no longer loads every parser before a document opens. The viewer's entry is down from 128 kB to 62 kB (gzip), and each format loads its own parsers when it opens, so every format is smaller to open in total (Word 192 → 168 kB, PowerPoint 154 → 129 kB, Excel 169 → 163 kB, CSV 134 → 68 kB). `@anypreview/react` imports single core modules through `@anypreview/core/internal/*`, which is not public API.
+
+- [#77](https://github.com/sachinabhimay/anypreview/pull/77) [`18f90b8`](https://github.com/sachinabhimay/anypreview/commit/18f90b8b737fe8091006732d25c67149cc1b8205) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Security: email parsing no longer slows down on crafted Content-Type headers (a linear scanner replaces a regex that could backtrack), and the parse worker only runs parsers from an explicit list.
+
+- [#78](https://github.com/sachinabhimay/anypreview/pull/78) [`255da0d`](https://github.com/sachinabhimay/anypreview/commit/255da0dd041b57aca277b449a92d9beefb46f560) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Security: reading and editing Excel worksheets no longer slows down on crafted XML. Tag scans stop at the next tag instead of rescanning to the end of the part. Moving a cell when rows or columns are inserted or deleted now sets its reference correctly when the cell has no attributes (`<c>`).
+
+- [#27](https://github.com/sachinabhimay/anypreview/pull/27) [`8a6febf`](https://github.com/sachinabhimay/anypreview/commit/8a6febfd71a26ebff1298982e8c8a4d22ab536d4) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Smaller downloads per format. Each renderer now loads only its own parsers, and `@anypreview/core` ships one file per module, so an app's bundler puts each format's code in the chunk that uses it. Measured gzip, on top of the shared viewer: CSV 102 → 5 kB, JSON 102 → 6 kB, Word 127 → 56 kB, Excel 125 → 32 kB, PowerPoint 114 → 24 kB. The viewer itself, loaded before any document, drops from about 158 to 112 kB. The parse worker, which starts only for files of 512 KB and up, still holds every parser.
+
+- [#63](https://github.com/sachinabhimay/anypreview/pull/63) [`c795d9e`](https://github.com/sachinabhimay/anypreview/commit/c795d9eab426450a61cc51dfa6b23d12e2dd058a) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Excel row and column editing no longer leaves wrong references in saved workbooks:
+  - frozen panes grow and shrink with the rows and columns inside them;
+  - sparklines and other `extLst` ranges move, and so do form control and OLE object anchors and their linked cells;
+  - PivotTables move whole, and changes that would cut through one are refused, as in Excel;
+  - hyperlinks into deleted cells are removed.
+  
+  Tables now behave as in Excel:
+  - deleting all of a table's rows or columns removes the table;
+  - deleting the total row turns totals off;
+  - a table left without data keeps one row;
+  - structured references to a deleted column or table (`Table1[Qty]`, `[@Qty]`) become `#REF!`.
+  
+  `SUM`, `AVERAGE`, `MAX` and `MIN` now return an error found in their arguments, as Excel does.
+
+- [#62](https://github.com/sachinabhimay/anypreview/pull/62) [`11404d1`](https://github.com/sachinabhimay/anypreview/commit/11404d1b55ac422e7137103809b92025f64fd805) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Excel editing: typing into a table's header cell now renames the table column too, as Excel does (a blank header becomes "ColumnN", a name another column has gets a number, and a number is stored as text). Before, the saved header and the column name disagreed and Excel offered to repair the file. A formula in a header cell is refused with a message.
+  
+  Excel editing: deleting a row or column that a formula refers to no longer writes a second cached value into the formula's cell when the file stored an empty one (`<v/>`, as Apache POI writes); the file was invalid and Excel offered to repair it.
+
 ## 0.4.1
 
 ### Patch Changes

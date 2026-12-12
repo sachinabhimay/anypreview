@@ -1,6 +1,6 @@
 {
   "name": "@anypreview/core",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Framework-agnostic file type detection, loading and parsing for Office, OpenDocument, PDF, images, email and more, plus lossless editing of DOCX, XLSX and CSV files. Runs in the browser, Web Workers and Node.",
   "keywords": [
     "file-type",
