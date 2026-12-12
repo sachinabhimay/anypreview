@@ -1,130 +1,67 @@
 # AnyPreview roadmap
 
-Where the project stands and what comes next, in the order agreed:
-1. missing features (paused; the rest is held for later) → 2. common features ✅ → 5. headless API (hooks) for custom UIs ✅
-(brought forward) → 3. virtualization (current) → 4. optimisation, benchmarks and npm release.
+Where the project stands and what comes next. Phases 0, 2, 3, 4 and 5 are done (common features, headless API, large documents, benchmarks and the npm release); citations, Excel editing, Word tracked changes and the Office 97–2003 formats shipped in 0.5.0. Now: stability (P1), then 1.0, then the P2 features below.
 
 Sizes are rough: **S** ≈ a day, **M** ≈ a few days, **L** ≈ a week or more.
 Every item ships with sample files in the demo, parser tests, and a browser check.
 
 **Status, priority and what comes next live in [`plan/`](../plan/README.md)**, one file per item: run `npm run plan -- next` or `npm run plan -- board`. This file keeps the narrative and the history. **Deferred work becomes a plan item** (`npm run plan -- add …`) in the same change, with what, where and why; a mention in a reply, a PR body or a session note is not enough on its own.
 
-## Pending now (updated 7 Dec 2026)
+## Where things stand (updated 12 Dec 2026)
 
-Published: `@anypreview/core` and `@anypreview/react` 0.4.1 on npm, released from CI by the "Version packages" pull request; docs and playground at https://anypreview.pages.dev. Changesets pending on `main`: long Word documents, Word measuring in slices.
+Published: `@anypreview/core` and `@anypreview/react` **0.5.0** on npm (12 Dec 2026); docs and playground at https://anypreview.pages.dev. Pending on `main` for the next patch: the email viewer update-loop fix (RA3, #98).
 
-### Next (agreed 7 Dec 2026)
-Specs, with requirements, acceptance criteria and error handling, are in [specs/citations.spec.md](specs/citations.spec.md) and [specs/excel.spec.md](specs/excel.spec.md).
+### Shipped since 0.4.1 (7–12 Dec 2026)
 
-Order:
-1. **X1 + T1**: Excel title overflow bug, with its test suite.
-2. **C0 → C1**: citations core.
-3. **XE1 + X6**: Excel rows and columns, status bar.
-4. Then the rest, by the tables below.
+| Area | What | Items |
+| --- | --- | --- |
+| Citations | Show where an AI answer came from, in every format: `citations` prop and controller, quote and character matching (approximate too, in a worker for large texts), regions on pages and pictures, Excel/ODS/CSV cell ranges and defined names, slides and shapes, emails and other formats, a Citations panel with keyboard and screen-reader support, adapters for Claude, OpenAI, Gemini, Azure Document Intelligence and Textract, W3C selectors | C0–C7 and their follow-ups |
+| Text | `extractText()` in core and React: the text search sees, with page, sheet and slide offsets | C0 |
+| Excel | Text overflow as in Excel (the title bug), tables with their styles, status bar and name box with Go To, insert/delete/hide rows and columns with every reference shifted | X1, X2, X6, XE1 (+ XE1C, XE1G, XE1H) |
+| Word | Tracked changes: All Markup, Simple Markup, No Markup and Original, accept and reject; tall table rows split across pages; merged cells across page breaks | E4C, W1, W1B, W1C |
+| New formats | RTF; Word, Excel and PowerPoint 97–2003 (.doc, .xls, .ppt), read into the DOCX/XLSX/PPTX models, view only | RTF, LEG0, WD97, XLS1, PPT1 |
+| Performance | Base bundle 128 → 62 kB gzip (react imports single core modules), per-format bundle budgets, benchmark suite and page | PF1, PF5, SIZE, SIZE2, BENCH |
+| Quality | CodeQL and SonarQube findings fixed, linear XML and HTML scans, update-loop guard, test coverage map, flaky tests fixed, Linux screenshot baselines from CI | SEC1–SEC3, RA2, RA3, TC1, T1–T7 |
+| Site | Office 97–2003 page, playground redesign (sample gallery, tabs, mobile first), favicon, branded social images, structured data | #95–#97 |
 
-**Testing (T)**
-Local Docker runs are paused until the library is stable. Test natively on the Mac; CI's Linux run is the cross-check. New tests check behaviour and geometry, not screenshots.
+### Now: stability (P1)
 
-| Item | Size |
-| --- | --- |
-| T1: Excel behaviour suite. Workbooks are built inside each test from a small builder (`tests/visual/fixtures/xlsx.ts`) and served with `page.route`, so each condition costs one test, not one sample file. It covers overflow (alignment × neighbours × merges × frozen panes × windowed columns × zoom), editing (values, formulas, undo/redo, save then re-parse with core) and complex sheets (many sheets, large sheets, conditional formatting with edits). Aim: 150+ tests, Chromium on every PR, all browsers in CI | M, then grows with each X/XE item |
-| T2: CI "Update screenshots" workflow (manual dispatch on a PR branch). It runs `--update-snapshots` in CI's Playwright container and commits the Linux baselines, so intentional visual changes don't need local Docker | S |
-| T3: Fix the flaky "keyboard: Tab reaches editable paragraphs" Word editing test. It fails under heavy parallel load in Docker (8–14 of 15) and passes natively 20/20 | S |
+New features wait until these are done (see [`plan/`](../plan/README.md): `npm run plan -- next`):
 
-**Citations (C)**: show where an AI answer came from, in every format.
+- **Speed:** parse worker imports one parser per kind (PF2), Word asks for the RTF parser by kind (PF3), citations cache their indexed text (PF8), row and column changes within 200 ms on 100k-row sheets (XE1E).
+- **Excel:** spilled text over comment markers and gridlines (X1B), exact measuring of rich text (X1C), table-level formats (X2B), status bar figures checked against Excel (X6H), inserted rows take their neighbours' formatting (XE1D), table and PivotTable deletes as Excel does them (XE1J, XE1K), renaming a table column updates structured references (XE1H-2).
+- **Word:** a cut table cell draws only its piece on each page (W1F), the remaining tracked-changes cases (E4C3).
+- **Tests:** Excel editing and data correctness (TC2, T1B), Word editing and save round trips (TC3), PDF forms and annotations (TC4), hostile and broken input (TC5), CI on the Version packages PR (T8).
+- **Needs a person:** open the XE1H checklist files in Excel for Windows and Mac (XE1H-3).
+- **Last:** the 1.0 release with a written deprecation policy (REL1), when you decide.
 
-| Item | Size |
-| --- | --- |
-| C0: `extractText()` in core: the text search sees, with per-page/sheet/slide offsets, so apps send models the same text the viewer matches | M |
-| C1: `citations` prop and controller (`goTo`, `next`, `prev`, statuses, events); quote and char resolver (normalised, prefix/suffix, approximate match); text highlights. PDF, Word, Markdown and text first | L |
-| C2: Region citations (boxes and polygons) on PDF, images, TIFF, and Word and PowerPoint pages | M |
-| C3: Cell-range citations for Excel, ODS and CSV; slide and shape citations | M |
-| C4: Adapters for Claude, OpenAI, Gemini, Azure Document Intelligence and Textract; W3C selector converters | M |
-| C5: Citations panel, keyboard and screen-reader support, `useCitations` hook, docs and playground | M |
-| C6: Remaining formats (email, notebook, HTML, JSON/XML, code); a quality corpus of 200+ misquoted citations | M |
+### Next: features (P2)
 
-**Excel (X viewing, XE editing)**: XE1–XE5 replace E3b.
+- **Excel viewing:** AutoFilter and sort state (X3), grouped rows and columns (X4), data validation, zoom, headers and right-to-left sheets (X5), fill/justify alignment and shrink-to-fit (X7).
+- **Excel editing:** formatting bar (XE2), clipboard, Paste Special and fill handle (XE3), sort and filter editing (XE4), sheet tabs and freeze panes (XE5).
+- **Word:** Suggesting mode (E4C2), add and reply to comments (E4D).
+- **Office 97–2003:** password-protected files (LEG-ENC), .ppt headers, footers and WordArt (PPT2), .xls charts and pictures (XLS2), .xls conditional formats and validation (XLS3), .doc text boxes, shapes and PICT pictures (WD97-SHAPES, WD97-PICT).
+- **Citations:** quotes with swapped words or reformatted numbers (C6B).
+- **Docs site:** architecture page (DOC1), a roadmap page generated from the plan (DOC3).
 
-| Item | Size |
-| --- | --- |
-| X1: Text overflow as in Excel: centred and right-aligned spill, Center Across Selection, stop at filled cells (the title bug) | M |
-| X2: Tables (ListObjects) with built-in and custom table styles | M |
-| X3: AutoFilter and sort state; view-only filter and sort menu | M |
-| X4: Grouped rows and columns with +/− and level buttons | S–M |
-| X5: Data validation (tooltip, dropdown when editing), saved zoom, headers toggle, right-to-left sheets | M |
-| X6: Status bar (Sum, Average, Count, Min, Max) and a name box with Go To and defined names | S |
-| X7: Fill, justify and distributed alignment, vertical text, shrink-to-fit | S |
-| XE1: Insert, delete and hide rows and columns, shifting every reference in the workbook; `#REF!` | L |
-| XE2: Formatting bar (font, fill, borders, alignment, number formats, merge) with minimal `styles.xml` additions | M |
-| XE3: Clipboard (within the workbook and from Excel/Sheets), Paste Special, fill handle and series | M |
-| XE4: Sort and AutoFilter editing, saved | M |
-| XE5: Sheets (add, delete, rename, duplicate, move, hide, tab colour) and freeze panes | M |
+### Held for later
 
-### 1. Release follow-ups (now)
-| Item | State |
-| --- | --- |
-| Tests in CI's container locally (`npm run test:docker`) | ✅ Runs on a snapshot, several at once |
-| Security hardening (link schemes, zip bombs) and refactor audit (`docs/REFACTOR-AUDIT.md`) | ✅ |
-| GitHub settings: description, website, topics, Discussions, Dependabot alerts and security updates, SHA-pinned actions required, Actions may open the release PR, CODEOWNERS | ✅ |
-| Merge the 0.2.0 work into `main` | ✅ (PR #2) |
-| Make the GitHub repository public | ✅ (commit emails rewritten first) |
-| Branch ruleset for `main`, secret scanning with push protection, private vulnerability reporting, CodeQL | ✅ |
-| npm trusted publishing for both packages (`release.yml`) | ✅ |
-| Dependabot PRs: #15 (11 minor and patch updates; fixed the Playwright image tag and aligned the Fumadocs packages), #16 (`@changesets/changelog-github` 1 → 2, major) | CI green on both: merge #15, then #16 |
-| Delete the old `openpreview` Cloudflare Pages project | ✅ (gone; `openpreview.pages.dev` no longer resolves) |
-| Custom domain for the docs site | Optional |
-| `scripts/docker-test.sh` exits 1 with no output when `corpus/files` is missing (a worktree without the corpus): `[ -d "$extra" ] && find …` is the last command of the `{ … }` group, so `pipefail` stops the script. Workaround: `mkdir -p corpus/files` (gitignored). Fix: `if [ -d … ]; then find …; fi` | To do (S) |
-
-### 2. Phase 3: large documents (remaining)
-| Item | Size |
-| --- | --- |
-| ✅ Remote PDFs loaded by range requests (only the parts being viewed are downloaded) | M |
-| ✅ Excel: sheets read one at a time, when first shown; packed cell store (worker hand-off 148 → 28 ms, page heap 96 → 41 MB for 100,000 rows) | M |
-| ✅ Very wide sheets: columns windowed too (all 16,384 columns reachable; only those near the view are mounted; keys, search and links reach the rest) | M |
-| ✅ Highlight large code files in a worker, block by block (250 KB file: colours in 0.6 s instead of 1.4 s, no main-thread freeze over 50 ms instead of 0.4 s) | M |
-| ✅ Word: unmount far pages in long documents (181 pages: 705 elements instead of 19,660, heap 44 MB instead of 78 MB). Pagination itself takes 1–2 ms even at 721 pages, so it stays on the main thread | L |
-| ✅ Word: measure in slices of about 40 ms, yielding between them; only the current slice is in the measured copy, and paragraphs cut across pages are drawn again to find their cut points (721 pages: longest freeze 85 ms instead of 479 ms, first page in 1.0 s instead of 1.17 s; 181 pages: 90 ms instead of 130 ms) | M |
-| Word: a vertically merged cell (`rowSpan`) split by a page break. On the next page, the continuation rows leave out the cells under the merge, and with `rowSpan` clipped at the page boundary the remaining cells shift left into the merged column. Affects DOCX `vMerge` and RTF `\clvmrg` alike (`packages/react/src/renderers/docx/` table drawing / `paginate.ts`). The RTF sample avoids it by keeping its table on one page | M |
-| ✅ Word: floating pictures that reach past the bottom of the page: a paragraph goes on the page together with the pictures hanging below it, a cut never goes through a picture, "keep with next" counts the next paragraph's picture, and a paragraph continued on the next page keeps the line breaks it had beside a picture (test document with 120 tall pictures: 0 pages grow past their size instead of 25) | M |
-| ✅ PowerPoint: unmount far slides in very long decks (200 slides: 765 elements instead of 6,841, heap 8 MB instead of 23 MB) | S |
-| ✅ JSON: flat, windowed tree, parsed in a worker (every node expandable and searchable; 43 MB file: heap 34 MB instead of 47 MB, first rows 0.4 s later) | M |
-
-### Editing (remaining)
-Opt-in editing with lossless saving is built: refactors R1–R8, E0 (sessions, undo, save, autosave), E1a (PDF forms), E1b (PDF annotations and signatures), E2 (CSV/TSV), E3 (XLSX values and formulas), E4a and E4b (DOCX paragraph text, split/join, bold/italic/underline) and E5 (drafts). Detail in [editing/plan.md](editing/plan.md).
-
-| Item | Size |
-| --- | --- |
-| ✅ E1b: PDF signatures dialog (PR #23): Draw, Type, Upload, with a description used as alt text, placed like an image stamp and saved as an incremental update | S–M |
-| E4c: DOCX tracked changes view, then Suggesting mode (`w:ins` / `w:del`) | L |
-| E4d: DOCX add and reply to comments | M |
-| E3b: XLSX insert/delete rows and columns, formatting: now XE1–XE5 above | — |
-| E1c: PDF page operations: delete, rotate, reorder (when asked for) | M |
-
-### 3. Phase 4: benchmarks and optimisation
-| Item | Size |
-| --- | --- |
-| ✅ Benchmark suite by size per format (time to first content, idle, scroll smoothness, peak heap), with comparisons between two runs and a manual workflow: `npm run bench`, results in [benchmarks.md](benchmarks.md). Bundle size is its own item below | L |
-| ✅ Split the parsers per format. Each renderer loads only its own parsers (`packages/react/src/parsers/<format>-parsers.ts`, through `parser-loaders.ts` alongside the renderer chunk), and `@anypreview/core` builds one file per module so an app's bundler can split it. gzip per unit: CSV 102 → 5 kB, JSON 102 → 6 kB, Word 127 → 56 kB, Excel 125 → 32 kB, PowerPoint 114 → 24 kB; base 158 → 112 kB (TIFF and image code moved from base into their own units). `npm run size` folds `<format>-parsers` chunks into their renderer and counts a worker shared by several formats once (`parse.worker`) | M |
-| Split the parse worker per format. `packages/react/src/parse.worker.ts` still imports every parser (`parse.worker` unit, ~92 kB gzip). It only downloads for files of 512 KB and up, but then every format pays for all parsers. Options: one worker file per parser group (needs `createParseWorker` to take the group, a documented API change), or lazy imports inside the worker (check that webpack 5, Turbopack and Rspack emit worker chunks correctly before choosing it) | M |
-| `DocxRenderer` should ask for the `'rtf'` parser by kind (`useParsed(kind === 'rtf' ? 'rtf' : …)`) so `docx` in `packages/react/src/parsers/docx-parsers.ts` can stop checking for `{\rtf`. Left for the Word-renderer owner (`packages/react/src/renderers/docx/*`) | S |
-| Decide React vs direct DOM/canvas for the heaviest views, and WebAssembly only where profiling shows a hot spot | M |
-| ✅ Per-format bundle-size budgets in CI (`npm run size`, `scripts/bundle-size/budgets.json`; table in the CI job summary) | S |
-| ✅ Benchmarks page on the docs site (`/docs/benchmarks`, tables generated from `benchmarks/baseline.json`) | S |
-| 1.0 release with a written deprecation policy | S |
-
-### 4. Held for later
 | Group | Items |
 | --- | --- |
-| New document types | EPUB, XLS / XLSB, DOC / PPT, Apple iWork previews, fonts, Visio, XPS |
-| Word | Tracked-changes view, more field types (DATE, REF), content controls |
-| Excel | "Show all comments" panel (shrink-to-fit moved to X7) |
+| New document types | EPUB, XLSB, Apple iWork previews, fonts, Visio, XPS |
+| Word | More field types (DATE, REF), content controls |
+| Excel | "Show all comments" panel |
 | Charts | Office 2016 types (waterfall, treemap, sunburst, histogram, box and whisker, funnel), trendlines, error bars |
 | PowerPoint | Entrance and emphasis animations |
 | OpenDocument | ODS charts and images, ODT tracked changes |
-| RTF | Nested tables (shown flattened into the outer cell), drawing objects (`\shp` without a picture result, `\do`), comments (`\annotation`), tracked changes, BMP and Mac PICT pictures, editing |
+| RTF | Nested tables, drawing objects, comments, tracked changes, BMP and Mac PICT pictures, editing |
 | Images | HEIC without an HEVC decoder; TIFF old-style JPEG and floating-point samples; EMF+ (GDI+) pictures |
-| Passwords | Legacy Office encryption (RC4, .doc/.xls/.ppt) |
 | Email, archives, notebooks | RTF-only Outlook bodies, embedded .msg attachments; encrypted ZIP entries, 7z/RAR/TAR; LaTeX maths and widget outputs |
+| PDF | Page operations: delete, rotate, reorder (E1c, when asked for) |
+
+### History: the plan agreed on 7 Dec 2026
+
+X1 + T1 (Excel title bug and its suite), then citations C0 → C1, then XE1 + X6, then the rest. All of it shipped in 0.5.0, together with C2–C7, X2, E4C (tracked changes view) and the legacy Office formats, which the user moved ahead on 11 Dec. Large-document work (Phase 3) and the benchmarks (Phase 4) are done except PF2–PF4 above.
 
 The sections below are the original phase plan with its detail; where they disagree with this list, this list is current.
 
@@ -390,14 +327,15 @@ const thumbs = useThumbnails(viewer, { width: 120 });
 > (not necessarily published) during Phase 2. Phase 5 then adds docs, stability guarantees and the
 > remaining hooks.
 
-## Current status (snapshot)
+## Current status (snapshot, 12 Dec 2026)
 
 | Format | Status |
 | --- | --- |
-| PDF, images (HEIC needs a browser with HEVC), CSV/TSV, JSON, Markdown, HTML, code/text, audio/video | ✅ |
-| XLSX | ✅ except shrink-to-fit and an all-comments panel |
-| DOCX | ✅ except tracked-changes view |
+| PDF, images (HEIC needs a browser with HEVC), CSV/TSV, JSON, Markdown, HTML, code/text, audio/video, email, ZIP, notebooks | ✅ |
+| XLSX | ✅ except AutoFilter/sort state, grouping, data validation, shrink-to-fit and an all-comments panel |
+| DOCX | ✅ including tracked changes; Suggesting mode and adding comments not yet |
 | PPTX | ✅ except entrance animations |
 | ODT, ODS, ODP | ✅ (no ODS charts/images, no ODT tracked changes) |
 | RTF | ✅ (no nested tables, drawing objects or comments) |
-| DOC, XLS, PPT, EPUB, XLSB | Detected only |
+| DOC, XLS, PPT | ✅ view only (no password-protected files; .xls charts and pictures, .doc text boxes and shapes, .ppt WordArt not yet) |
+| EPUB, XLSB | Detected only |
