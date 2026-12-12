@@ -26,12 +26,14 @@ Detection reads magic numbers, ZIP and compound-file (OLE) structure and the tex
 | Word (DOCX) | `parseDocx`: paragraphs, runs, styles, numbering, tables, sections, headers and footers, footnotes, comments, images, charts |
 | Excel (XLSX) | `parseXlsx`, `openXlsx`: cells, shared strings, styles and number formats (`formatValue`), merges, conditional formatting, formulas (`evaluateFormula`) |
 | PowerPoint (PPTX) | `parsePptx`: slides, masters and layouts, DrawingML shapes (`presetGeometry`), tables, charts (`parseChartXml`), notes |
+| Office 97–2003 | `parseDoc` (into the `parseDocx` model), `parseXls` and `openXls` (the `parseXlsx` / `openXlsx` model), `parsePpt` (the `parsePptx` model) |
 | OpenDocument | `parseOdt`, `parseOds`, `parseOdp` |
 | Rich Text Format | `parseRtf` (into the same model as `parseDocx`), `isRtf` |
 | CSV and TSV | `parseCsv` with delimiter detection (`detectDelimiter`), and `decodeText` for encodings and byte-order marks |
 | Email | `parseEml`, `parseMsg`: headers, HTML and text bodies, attachments |
 | Archives | `readZip`, `readZipEntry`, with zip-bomb limits |
 | Images | `readTiff` / `decodeTiffPage` (including CCITT fax), `parseHeif`, `metafileToSvg` for EMF and WMF |
+| Text | `extractText(bytes, { type })`: a document's text as search reads it, with where each page, sheet or slide starts |
 | Notebooks | `parseNotebook`, `parseAnsi` for Jupyter outputs |
 | Protected Office files | `isEncryptedOffice`, `decryptOffice` (Agile and Standard encryption) |
 
