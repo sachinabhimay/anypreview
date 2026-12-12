@@ -27,11 +27,12 @@ export function Preview({ file }: { file: File }) {
 
 | Format | Highlights |
 | --- | --- |
-| Word (DOCX, DOCM, DOTX) | Paged layout, styles, tables, headers and footers, footnotes, comments, charts |
-| Excel (XLSX, XLSM, XLTX) | Sheet tabs, number formats, merges, frozen panes, charts, conditional formatting, 100,000-row sheets |
+| Word (DOCX, DOCM, DOTX) | Paged layout, styles, tables, headers and footers, footnotes, comments, tracked changes, charts |
+| Excel (XLSX, XLSM, XLTX) | Sheet tabs, number formats, merges, frozen panes, tables, charts, conditional formatting, a status bar and name box, 100,000-row sheets |
 | PowerPoint (PPTX, PPSX, POTX) | Masters and layouts, 187 preset shapes, tables, charts, notes, presenter mode |
 | PDF | pdf.js in a worker, selectable text, passwords, smooth 1,000-page files |
 | OpenDocument (ODT, ODS, ODP) | Through the same Word, Excel and PowerPoint renderers |
+| Office 97–2003 (DOC, XLS, PPT) | Through the same Word, Excel and PowerPoint renderers, for viewing |
 | Rich Text Format (RTF) | Through the Word renderer: lists, tables, pictures, links, footnotes |
 | CSV, TSV, JSON, XML | Delimiter detection, a million rows windowed, JSON tree |
 | Markdown, code, text, notebooks | Shiki highlighting, sanitised Markdown, Jupyter outputs, huge logs |
@@ -51,8 +52,8 @@ Turn editing on and the same viewer can change documents, saving them back in th
 | --- | --- |
 | PDF | Highlights, text, drawings and images (pdf.js's editors), and form fields. Saved as an incremental update |
 | CSV, TSV | Cells, rows and columns, spreadsheet-style. Untouched rows are kept byte for byte |
-| Excel (XLSX) | Cell values and formulas, with the formula bar. Only the edited cells change |
-| Word (DOCX) | Paragraph text in place, keeping each run's formatting; split and join paragraphs; bold, italic, underline. Only the edited paragraphs change |
+| Excel (XLSX) | Cell values and formulas, with the formula bar; insert, delete, hide and unhide rows and columns, with every reference moving as in Excel. Only the changed parts are rewritten |
+| Word (DOCX) | Paragraph text in place, keeping each run's formatting; split and join paragraphs; bold, italic, underline; accept or reject tracked changes. Only the edited paragraphs change |
 
 Undo and redo, a save status, autosave, a leave guard and optional drafts (unsaved changes kept in IndexedDB with `@anypreview/react/drafts-indexeddb`) come with it. Nothing is stored or sent unless you handle `onSave`. See [Editing](https://anypreview.pages.dev/docs/guides/editing).
 

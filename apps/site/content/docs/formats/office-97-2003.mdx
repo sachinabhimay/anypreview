@@ -1,0 +1,64 @@
+---
+title: Office 97–2003 (DOC, XLS, PPT)
+description: Show legacy Word, Excel and PowerPoint 97–2003 files (.doc, .xls, .ppt) in React, entirely in the browser, with the same viewers as DOCX, XLSX and PPTX.
+---
+
+Binary Office files from Word, Excel and PowerPoint 97–2003 are read by our own parsers, written from Microsoft's open specifications ([MS-DOC](https://learn.microsoft.com/openspecs/office_file_formats/ms-doc/), [MS-XLS](https://learn.microsoft.com/openspecs/office_file_formats/ms-xls/), [MS-PPT](https://learn.microsoft.com/openspecs/office_file_formats/ms-ppt/)), into the same models their newer siblings use. So a `.doc` is drawn by the [Word](/docs/formats/word) page layout, an `.xls` by the [Excel](/docs/formats/excel) grid and a `.ppt` by the [PowerPoint](/docs/formats/powerpoint) renderer, and search, `extractText`, citations, the controller and printing work as they do for DOCX, XLSX and PPTX.
+
+These files open for viewing. Editing them is not offered: save them as DOCX, XLSX or PPTX to edit.
+
+Each parser is its own chunk, loaded only when such a file is opened.
+
+## Word 97–2003 (.doc)
+
+<LiveExample file="report.doc" caption="Live: the Word report sample, saved as .doc by LibreOffice." />
+
+- **Text:** read through the piece table (fast-saved files too), in Unicode or the file's code page.
+- **Formatting:** paragraph and character styles and direct formatting, lists and numbering.
+- **Pages:** sections with their own page size, margins and columns, headers and footers.
+- **Tables:** merged cells and nested tables.
+- **Notes and review:** footnotes, endnotes and comments.
+- **Links and pictures:** hyperlinks, and inline pictures (PNG, JPEG, EMF and WMF).
+
+`parseDoc(bytes)` in `@anypreview/core` gives the same `DocxDocument` that `parseDocx` does.
+
+## Excel 97–2003 (.xls)
+
+<LiveExample file="budget.xls" caption="Live: the budget workbook, saved as .xls by LibreOffice." />
+
+- **Sheets:** hidden and very hidden sheets, tab colours, column widths, row heights, hidden rows and columns, frozen panes and gridlines.
+- **Cells:** numbers, text (shared strings with rich text), booleans, errors and formulas with their saved results. The formula bar shows a formula's text, shared formulas included.
+- **Formatting:** fonts, number formats, alignment, wrap, indent and rotation, borders, fills and the workbook's palette, 1904 dates, merged cells.
+- **Names and links:** defined names (Go To and the name box use them), hyperlinks and notes.
+
+Sheets are read when first shown, so a large workbook opens on its first sheet quickly. `openXls(bytes)` reads sheet by sheet and `parseXls(bytes)` reads the whole workbook, both into the model `openXlsx` and `parseXlsx` give.
+
+## PowerPoint 97–2003 (.ppt)
+
+<LiveExample file="slides.ppt" caption="Live: the slides sample, saved as .ppt by LibreOffice." />
+
+- **Design:** masters and title masters with their text styles, and backgrounds.
+- **Edits:** the newest saved edit of the deck is shown.
+- **Text:** paragraph and character runs, bullets, hyperlinks.
+- **Shapes:** OfficeArt shapes drawn as the matching preset geometry, freeforms, fills, lines, rotation, flips and groups.
+- **Pictures and tables:** pictures (EMF and WMF as SVG) and tables.
+- **Slides:** hidden slides and speaker notes. The slideshow works as it does for PPTX.
+
+`parsePpt(bytes)` gives the same `Presentation` that `parsePptx` does.
+
+## Files that don't open
+
+Some old files are recognised but not drawn. The viewer says why and offers a download:
+
+- **Password-protected** `.doc`, `.xls` and `.ppt` files (`detect()` reports `encrypted`).
+- **Older versions:** Word 6 and 95, Excel 5 and 95, and PowerPoint 95 (`detect()` reports `unsupportedVersion`).
+
+From `@anypreview/core`, `parseDoc`, `parseXls`, `openXls` and `parsePpt` throw `DocNotSupportedError`, `XlsUnsupportedError` or `PptUnsupportedError` for these.
+
+## Not yet
+
+- **Word:** text boxes and drawn shapes; PICT and TIFF pictures and the pictures of OLE objects.
+- **Excel:** charts and pictures on sheets; conditional formats, data validation and zoom.
+- **PowerPoint:** headers and footers, adjusted shape handles, opacity, date and slide-number fields, and WordArt.
+- **All three:** opening password-protected files.
+

@@ -7,7 +7,7 @@ Workbooks are read by our own parser and drawn as an accessible grid that looks 
 
 <LiveExample file="budget.xlsx" />
 
-**File types:** `.xlsx`, `.xlsm` (macros are never run), `.xltx`. Password-protected workbooks open after the reader enters the password.
+**File types:** `.xlsx`, `.xlsm` (macros are never run), `.xltx`. Excel 97–2003 `.xls` files open too: see [Office 97–2003](/docs/formats/office-97-2003). Password-protected workbooks open after the reader enters the password.
 
 With `edit` on, cell values and formulas can be edited, and rows and columns inserted, deleted, hidden and unhidden (every reference moves with them), then saved back into the same file. See [Editing](/docs/guides/editing#excel).
 
@@ -75,4 +75,4 @@ A workbook viewer with sheet navigation, a zoom menu, search and printing:
 
 - Recalculating formulas when viewing. Cells show the values Excel saved; once cells are edited, the formulas that depend on them are computed in the view.
 - Office 2016 chart types (waterfall, funnel, treemap and similar).
-- Legacy `.xls` and binary `.xlsb` files.
+- Binary `.xlsb` files.

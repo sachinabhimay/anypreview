@@ -14,11 +14,12 @@ export const metadata: Metadata = {
 };
 
 const FORMATS: { name: string; types: string; href: string; detail: string }[] = [
-  { name: 'Word', types: 'DOCX, DOCM, DOTX', href: '/docs/formats/word', detail: 'Paged layout, styles, tables, headers and footers, footnotes, comments, charts. Edit paragraphs in place' },
-  { name: 'Excel', types: 'XLSX, XLSM, XLTX', href: '/docs/formats/excel', detail: 'Sheet tabs, formulas shown, merges, frozen panes, charts, conditional formatting. Edit cells and formulas' },
+  { name: 'Word', types: 'DOCX, DOCM, DOTX', href: '/docs/formats/word', detail: 'Paged layout, styles, tables, headers and footers, footnotes, comments, tracked changes, charts. Edit paragraphs in place' },
+  { name: 'Excel', types: 'XLSX, XLSM, XLTX', href: '/docs/formats/excel', detail: 'Sheet tabs, formulas shown, merges, frozen panes, charts, conditional formatting. Edit cells, formulas, rows and columns' },
   { name: 'PowerPoint', types: 'PPTX, PPSX, POTX', href: '/docs/formats/powerpoint', detail: 'Masters and layouts, 187 preset shapes, tables, charts, notes, presenter mode' },
   { name: 'PDF', types: 'PDF', href: '/docs/formats/pdf', detail: 'pdf.js in a worker, text selection, passwords, 1,000-page files stay smooth. Annotate and fill in forms' },
   { name: 'OpenDocument', types: 'ODT, ODS, ODP', href: '/docs/formats/opendocument', detail: 'LibreOffice files through the same Word, Excel and PowerPoint renderers' },
+  { name: 'Office 97–2003', types: 'DOC, XLS, PPT', href: '/docs/formats/office-97-2003', detail: 'Legacy binary Office files, read by our own parsers into the same Word, Excel and PowerPoint renderers' },
   { name: 'Rich Text', types: 'RTF', href: '/docs/formats/rtf', detail: 'Our own RTF reader, drawn by the Word page layout: lists, tables, pictures, links' },
   { name: 'Spreadsheets and data', types: 'CSV, TSV, JSON, XML', href: '/docs/formats/data', detail: 'Delimiter detection, a million rows windowed, collapsible JSON tree. Edit CSV and TSV like a spreadsheet' },
   { name: 'Text and code', types: 'Markdown, 200+ languages, notebooks', href: '/docs/formats/text-and-code', detail: 'Shiki highlighting, sanitised Markdown, Jupyter outputs, huge logs' },
