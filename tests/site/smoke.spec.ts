@@ -112,3 +112,32 @@ test('benchmarks page shows a results table per format, generated from the resul
   await expect(page.getByText(/Chromium \d+/).first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'Benchmarks' }).first()).toBeVisible();
 });
+
+test('icons, social images and structured data are published', async ({ page, request }) => {
+  for (const [path, type] of [
+    ['/icon.svg', 'image/svg+xml'],
+    ['/apple-icon.png', 'image/png'],
+    ['/og/image.png', 'image/png'],
+    ['/og/docs/formats/word/image.png', 'image/png'],
+    ['/manifest.webmanifest', 'manifest+json'],
+    ['/llms.mdx/docs/formats/word.md', 'text/'],
+  ]) {
+    const res = await request.get(path);
+    expect(res.status(), path).toBe(200);
+    expect(res.headers()['content-type'], path).toContain(type);
+  }
+
+  await page.goto('/playground');
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/icon.svg');
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/apple-icon.png');
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/og\/image\.png$/);
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', /\/playground$/);
+
+  await page.goto('/docs/formats/word');
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/og\/docs\/formats\/word\/image\.png$/);
+  await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', /\/og\/docs\/formats\/word\/image\.png$/);
+  await expect(page.locator('link[rel="alternate"][type="text/markdown"]')).toHaveAttribute('href', /\/llms\.mdx\/docs\/formats\/word\.md$/);
+  const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent()) ?? '[]');
+  expect(ld.map((d: { '@type': string }) => d['@type'])).toEqual(['TechArticle', 'BreadcrumbList']);
+  expect(ld[1].itemListElement.map((i: { name: string }) => i.name)).toEqual(['Docs', 'Word (DOCX)']);
+});
