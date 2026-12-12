@@ -1,6 +1,6 @@
 {
   "name": "@anypreview/react",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "React document viewer and editor: open Word, Excel, PowerPoint, PDF, OpenDocument, CSV, Markdown, code, images, email and ZIP files in the browser, and annotate PDFs and edit Word, Excel and CSV files, saving back to the same format. No server.",
   "keywords": [
     "react",
@@ -111,7 +111,7 @@
     }
   },
   "dependencies": {
-    "@anypreview/core": "^0.5.0",
+    "@anypreview/core": "^0.5.1",
     "dompurify": "^3.5.1",
     "markdown-it": "^15.0.3",
     "pdfjs-dist": "6.5.438",

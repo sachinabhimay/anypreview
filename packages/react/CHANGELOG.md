@@ -1,5 +1,13 @@
 # @anypreview/react
 
+## 0.5.1
+
+### Patch Changes
+
+- [#98](https://github.com/sachinabhimay/anypreview/pull/98) [`dc69c22`](https://github.com/sachinabhimay/anypreview/commit/dc69c22a235440d598036f0b328ce9c5948115c7) Thanks [@sachinabhimay](https://github.com/sachinabhimay)! - Fix: an email with attachments no longer re-renders the viewer in a loop when the app passes `pdf` (or `workers`) as a new object on every render, as `useDocViewer({ source, pdf: { assetsUrl } })` in a component does. The loop kept the page busy and blocked app navigation, such as Next.js links. Renderer reports that change nothing no longer re-render the viewer, and the citation loaders' failures are reported as warnings.
+- Updated dependencies []:
+  - @anypreview/core@0.5.1
+
 ## 0.5.0
 
 ### Minor Changes
