@@ -9,14 +9,21 @@ import { jsonParsers } from './parsers/json-parsers';
 import { sheetParsers } from './parsers/xlsx-parsers';
 import { slideParsers } from './parsers/pptx-parsers';
 import { legacySlideParsers } from './parsers/ppt-parsers';
+import { legacySheetParsers, openXlsWorkbook } from './parsers/xls-parsers';
 import { wordParsers } from './parsers/docx-parsers';
 import { docParsers } from './parsers/doc-parsers';
 import { extractParsers } from './parsers/extract-parsers';
 
-export { openWorkbook } from './parsers/xlsx-parsers';
+import { openWorkbook as openOoxmlWorkbook, type WorkbookReader } from './parsers/xlsx-parsers';
 export type { SheetResult, WorkbookReader } from './parsers/xlsx-parsers';
 
-export const PARSERS = { ...sheetParsers, ...wordParsers, ...docParsers, ...slideParsers, ...legacySlideParsers, ...jsonParsers, ...csvParsers, ...extractParsers };
+/** Spreadsheets read sheet by sheet. */
+export type WorkbookKind = 'xlsx' | 'ods' | 'xls';
+
+/** Open a workbook for reading sheet by sheet (the worker's sessions). */
+export const openWorkbook = (kind: WorkbookKind, bytes: Uint8Array): WorkbookReader => (kind === 'xls' ? openXlsWorkbook(bytes) : openOoxmlWorkbook(kind, bytes));
+
+export const PARSERS = { ...sheetParsers, ...wordParsers, ...docParsers, ...slideParsers, ...legacySlideParsers, ...legacySheetParsers, ...jsonParsers, ...csvParsers, ...extractParsers };
 
 export type Parsers = typeof PARSERS;
 export type ParseKind = keyof Parsers;
@@ -35,6 +42,6 @@ export type ParseResponse = { id: number; model: unknown } | { id: number; error
 
 /** Messages for workbooks kept open in the worker. */
 export type SessionRequest =
-  | { id: number; session: 'open'; kind: 'xlsx' | 'ods'; bytes: Uint8Array }
+  | { id: number; session: 'open'; kind: WorkbookKind; bytes: Uint8Array }
   | { id: number; session: 'sheet'; handle: number; index: number }
   | { id: number; session: 'close'; handle: number };

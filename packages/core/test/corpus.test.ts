@@ -15,6 +15,7 @@ import {
   parseEmail,
   parsePpt,
   parsePptx,
+  parseXls,
   parseXlsx,
   WrongPasswordError,
 } from '../src';
@@ -36,6 +37,7 @@ const PARSERS: Record<string, ((b: Uint8Array) => unknown) | undefined> = {
   xlsx: parseXlsx,
   pptx: parsePptx,
   ppt: parsePpt,
+  xls: parseXls,
   email: parseEmail,
   emf: metafileToSvg,
   wmf: metafileToSvg,

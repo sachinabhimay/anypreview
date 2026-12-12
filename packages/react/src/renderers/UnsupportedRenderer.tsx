@@ -1,8 +1,8 @@
 import type { RendererProps } from '../types';
 import { useI18n } from '../messages';
 
-// .doc and .ppt open in the Word and PowerPoint renderers; they land here only when they're an older version or protected.
-const PLANNED = { xlsx: 'xlsb', xls: 'xls', epub: 'epub' } as const;
+// .doc, .ppt and .xls open in the Word, PowerPoint and Excel renderers; they land here only when they're an older version or protected.
+const PLANNED = { xlsx: 'xlsb', epub: 'epub' } as const;
 const LEGACY = new Set(['doc', 'xls', 'ppt'] as const);
 const isLegacy = (kind: string): kind is 'doc' | 'xls' | 'ppt' => LEGACY.has(kind as 'doc');
 

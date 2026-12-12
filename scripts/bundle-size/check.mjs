@@ -187,6 +187,7 @@ function measure(manifest) {
   // Their unit leaves out what the renderer that draws them already loads.
   const FORMAT_PARSERS = new Map([
     ['ppt-parsers', { name: 'ppt', renderer: 'pptx' }],
+    ['xls-parsers', { name: 'xls', renderer: 'xlsx' }],
     ['doc-parsers', { name: 'doc', renderer: 'docx' }],
   ]);
   const formatUnits = [];

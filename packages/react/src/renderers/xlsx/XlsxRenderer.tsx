@@ -78,7 +78,7 @@ export default function XlsxRenderer({ data, detection, zoom: zoomRequest, optio
   const shown = xl && model.structure?.length ? xl.viewBytes(model) : data;
   const restructured = shown !== data;
   const parseOptions = useMemo(() => (restructured ? { ...options, workers: false } : options), [restructured, options]);
-  const book = useWorkbook(detection.kind === 'ods' ? 'ods' : 'xlsx', shown, parseOptions, active);
+  const book = useWorkbook(detection.kind === 'ods' ? 'ods' : detection.kind === 'xls' ? 'xls' : 'xlsx', shown, parseOptions, active);
   if (book.status === 'pending' || !book.workbook) {
     if (book.status === 'error') return <ReadFailed error={book.error!} />;
     return (
