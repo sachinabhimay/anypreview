@@ -51,13 +51,14 @@ test.describe('wide screens', () => {
     await page.goto('/playground?sample=report.pdf');
     await expect(viewer(page)).toContainText('Rendered in your browser', { timeout: 30_000 });
     await expect(page.locator('[data-drop-hint]')).toContainText('Drop a file to preview it');
-    const target = page.getByRole('region', { name: 'Viewer', exact: true });
-    const data = await page.evaluateHandle(() => {
-      const dt = new DataTransfer();
-      dt.items.add(new File(['name,city\nAda,London\n'], 'dropped-people.csv', { type: 'text/csv' }));
-      return dt;
-    });
-    await target.dispatchEvent('dragover', { dataTransfer: data });
+    // Drag events built in the page (Playwright's dispatchEvent with a DataTransfer handle crashes Firefox).
+    const drag = (type: 'dragover' | 'drop') =>
+      page.evaluate((type) => {
+        const dt = new DataTransfer();
+        dt.items.add(new File(['name,city\nAda,London\n'], 'dropped-people.csv', { type: 'text/csv' }));
+        document.querySelector('section[aria-label="Viewer"]')!.dispatchEvent(new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true }));
+      }, type);
+    await drag('dragover');
     const overlay = page.locator('[data-drop-overlay]');
     await expect(overlay).toContainText('Drop to preview');
     // The overlay covers the viewer.
@@ -65,7 +66,7 @@ test.describe('wide screens', () => {
     const v = (await viewer(page).boundingBox())!;
     expect(o.width).toBeGreaterThanOrEqual(v.width - 2);
     expect(o.height).toBeGreaterThanOrEqual(v.height - 2);
-    await target.dispatchEvent('drop', { dataTransfer: data });
+    await drag('drop');
     await expect(overlay).toHaveCount(0);
     await expect(page.locator('.dp-toolbar__name')).toHaveAttribute('title', 'dropped-people.csv');
     await expect(viewer(page)).toContainText('London', { timeout: 30_000 });
