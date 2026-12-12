@@ -7,6 +7,8 @@ export const tagline = 'Open Word, Excel, PowerPoint, PDF and dozens more file t
 export const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://anypreview.pages.dev').replace(/\/$/, '');
 export const docsRoute = '/docs';
 export const docsImageRoute = '/og/docs';
+/** The social preview image of pages without their own (app/og/image.png). */
+export const siteImage = { url: '/og/image.png', width: 1200, height: 630, alt: 'AnyPreview: document viewer and editor for React' };
 
 /** npm package names, in one place so a rename touches one line. */
 export const pkg = { react: '@anypreview/react', core: '@anypreview/core' } as const;

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { IBM_Plex_Mono, Public_Sans } from 'next/font/google';
 import { Provider } from '@/components/provider';
-import { appName, siteUrl, tagline } from '@/lib/shared';
+import { appName, siteImage, siteUrl, tagline } from '@/lib/shared';
 import './global.css';
 
 const sans = Public_Sans({ subsets: ['latin'], variable: '--font-public-sans', display: 'swap' });
@@ -28,8 +28,10 @@ export const metadata: Metadata = {
     'file preview',
     'react',
   ],
-  openGraph: { type: 'website', siteName: appName, url: siteUrl },
-  twitter: { card: 'summary_large_image' },
+  openGraph: { type: 'website', siteName: appName, url: siteUrl, images: siteImage },
+  twitter: { card: 'summary_large_image', images: siteImage.url },
+  // The tab icon (public/icon.svg, light and dark), and a PNG for iOS home screens (a route, so it keeps its .png name in the static export).
+  icons: { icon: [{ url: '/icon.svg', type: 'image/svg+xml' }], apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }] },
   alternates: { canonical: '/' },
   // Google Search Console ownership check for anypreview.pages.dev (HTML tag method: a pages.dev
   // subdomain has no DNS of its own for a TXT record). Keep it while the property is verified.

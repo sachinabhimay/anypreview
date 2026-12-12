@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The site logo (a folded page with one highlighted line), on its own tile so it reads on light and dark tabs. -->
+  <style>
+    .tile { fill: #121826; }
+    .page { fill: #ffffff; stroke: #121826; }
+    @media (prefers-color-scheme: dark) { .tile { fill: #f6f7f9; } }
+  </style>
+  <rect class="tile" width="32" height="32" rx="7" />
+  <path class="page" d="M8 5.5h11l5 5V26.5H8z" stroke-width="1.5" stroke-linejoin="round" />
+  <path d="M19 5.5v5h5" fill="none" stroke="#121826" stroke-width="1.5" stroke-linejoin="round" />
+  <rect x="10.5" y="14" width="11" height="3.2" rx="0.6" fill="#ffd21f" />
+  <path d="M11 21h8" stroke="#121826" stroke-width="1.6" stroke-linecap="round" />
+</svg>
