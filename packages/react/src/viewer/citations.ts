@@ -9,6 +9,7 @@ import { domText, indexText } from '../citations/text';
 import { clearCitations, isOverlayNode, paintCitations, rangesHit, supportsHighlights } from '../citations/paint';
 import type { Citation, CitationResult, CitationText } from '../citations/types';
 import type { RendererInfo } from '../types';
+import { warn } from '../util';
 import type { RegionPages } from '../citations/region';
 import type { CitationAttachments, CitationCells, CitationSlides } from '../citations/hosts';
 import { citationName, citationSpeech, documentOrder, SHOWN } from '../citations/order';
@@ -87,7 +88,16 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
   const [version, bump] = useReducer((n: number) => n + 1, 0);
   const pendingReveal = useRef<string>(undefined);
   // `measured`: pages whose text citations were measured drawn (C5C).
-  type Run = { list: Citation[]; text: string | undefined; regions?: RegionPages; cells?: CitationCells; slides?: CitationSlides; attachments?: CitationAttachments; locate?: RendererInfo['citationLocate']; measured?: Set<number> };
+  type Run = {
+    list: Citation[];
+    text: string | undefined;
+    regions?: RegionPages;
+    cells?: CitationCells;
+    slides?: CitationSlides;
+    attachments?: CitationAttachments;
+    locate?: RendererInfo['citationLocate'];
+    measured?: Set<number>;
+  };
   const resolver = useRef<typeof import('../citations/resolve')>(undefined);
   const resolved = useRef<Run>(undefined);
   const inflight = useRef<Run & { ac: AbortController }>(undefined);
@@ -223,7 +233,20 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     void import('../citations/resolve')
       .then((mod) => {
         resolver.current = mod;
-        return mod.resolveInView(list, src, { pageCount, regions, cells, slides, signal: ac.signal, workers: callbacks.current.workers, createMatchWorker: callbacks.current.createMatchWorker, rotation: rotationRef.current, index: info.searchIndex, measured, attachments, locate });
+        return mod.resolveInView(list, src, {
+          pageCount,
+          regions,
+          cells,
+          slides,
+          signal: ac.signal,
+          workers: callbacks.current.workers,
+          createMatchWorker: callbacks.current.createMatchWorker,
+          rotation: rotationRef.current,
+          index: info.searchIndex,
+          measured,
+          attachments,
+          locate,
+        });
       })
       .then(
         (res) => {
@@ -236,7 +259,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
           callbacks.current.onCitationsResolved?.(res);
         },
         (e: unknown) => {
-          if ((e as Error)?.name !== 'AbortError') console.error(e);
+          if ((e as Error)?.name !== 'AbortError') warn('Citations could not be resolved.', e);
         },
       );
   }, [list, version, source, pageCount, regions, cells, slides, attachments, locate, callbacks]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -295,7 +318,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
     }
     if (!overlay) {
       if (resultList.some((r) => r.region) || list.some((c) => c.target.type === 'pages' || c.target.type === 'slide'))
-        import('../citations/overlay').then(setOverlay, (e: unknown) => console.error(e));
+        import('../citations/overlay').then(setOverlay, (e: unknown) => warn('The citation overlay failed to load.', e));
       return;
     }
     overlay.paintCitationShapes(id, regions, list, resultList, active, rotation);
@@ -339,7 +362,7 @@ export function useCitationsState({ id, bodyRef, ready, hasText, ownText, info, 
       return;
     }
     if (!marks) {
-      import('../citations/marks').then(setMarks, (e: unknown) => console.error(e));
+      import('../citations/marks').then(setMarks, (e: unknown) => warn('Citation marks failed to load.', e));
       return;
     }
     const byId = new Map(list.map((c) => [c.id, c]));

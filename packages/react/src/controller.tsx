@@ -4,7 +4,21 @@
  * Each concern lives in its own hook under `viewer/`; this file composes them. `ViewerBody` (in
  * `viewer/body.tsx`) draws the document for it.
  */
-import { lazy, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type LazyExoticComponent, type RefObject } from 'react';
+import {
+  lazy,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type LazyExoticComponent,
+  type RefObject,
+} from 'react';
 import type { DetectionResult, DocKind, DocSource, RangeOptions } from '@anypreview/core';
 import { detect } from '@anypreview/core/internal/detect/index';
 import { fingerprint } from '@anypreview/core/internal/fingerprint';
@@ -27,6 +41,7 @@ import { handleViewerKey } from './viewer/keyboard';
 import { shortcutsFor, type Command, type CommandId, type ShortcutOverrides } from './viewer/commands';
 import { useEditing, useEditMode, useRendererEditing, type EditChange, type EditingState, type EditOptions, type SaveInfo, type SaveStatus } from './viewer/editing';
 import { useCitationsState, type CitationsState } from './viewer/citations';
+import { mergeInfo } from './viewer/merge-info';
 import type { Citation, CitationResult } from './citations/types';
 
 export { ZOOM_STEPS } from './viewer/view';
@@ -247,10 +262,7 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
 
   // A viewer nested in another (a file in a ZIP, an email attachment) speaks the outer one's language.
   const parent = useContext(I18nContext);
-  const i18n = useMemo(
-    () => createI18n(messages ?? parent.m, locale ?? parent.locale, dir ?? (locale ? undefined : parent.dir)),
-    [messages, locale, dir, parent],
-  );
+  const i18n = useMemo(() => createI18n(messages ?? parent.m, locale ?? parent.locale, dir ?? (locale ? undefined : parent.dir)), [messages, locale, dir, parent]);
   const { m } = i18n;
   const callbacks = useRef(options);
   callbacks.current = options;
@@ -272,7 +284,11 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
     [pdf?.rangeRequests, rangeMinBytes, fileName, mimeType, type, renderers],
   );
 
-  const { state: doc, unlock, sourceKey } = useDocument(source, {
+  const {
+    state: doc,
+    unlock,
+    sourceKey,
+  } = useDocument(source, {
     fileName,
     mimeType,
     type,
@@ -293,13 +309,10 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
   const resetKey = useMemo(() => ({}), [sourceKey, fileName, mimeType, type, maxBytes]);
   useEffect(() => setInfo({}), [resetKey]);
   // Renderers report partial updates; merge them.
-  const onInfo = useCallback((next: RendererInfo) => setInfo((prev) => ({ ...prev, ...next })), []);
+  const onInfo = useCallback((next: RendererInfo) => setInfo((prev) => mergeInfo(prev, next)), []);
 
   // A protected Word / Excel / PowerPoint file is unlocked first, then shown like any other.
-  const locked = useMemo(
-    () => doc.status === 'ready' && !!doc.detection.encrypted && doc.detection.kind !== 'pdf' && !doc.original && isEncryptedOffice(doc.bytes),
-    [doc],
-  );
+  const locked = useMemo(() => doc.status === 'ready' && !!doc.detection.encrypted && doc.detection.kind !== 'pdf' && !doc.original && isEncryptedOffice(doc.bytes), [doc]);
   const ready = doc.status === 'ready';
   const renderer = ready && !locked ? pickRenderer(renderers, doc.detection) : undefined;
   const Renderer = renderer ? lazyFor(renderer) : undefined;
@@ -371,15 +384,18 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
 
   // Outbound links: the document area's click handler sees every renderer's links.
   const citationClick = citations.onClick;
-  const onBodyClick = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
-    if (citationClick(e.clientX, e.clientY)) return;
-    const handler = callbacks.current.onLinkClick;
-    const a = (e.target as Element | null)?.closest?.('a[href]');
-    if (!handler || !a || !e.currentTarget.contains(a)) return;
-    const href = a.getAttribute('href')!;
-    if (href.startsWith('#')) return; // inside the document
-    handler((a as HTMLAnchorElement).href || href, e.nativeEvent);
-  }, [citationClick]);
+  const onBodyClick = useCallback(
+    (e: ReactMouseEvent<HTMLDivElement>) => {
+      if (citationClick(e.clientX, e.clientY)) return;
+      const handler = callbacks.current.onLinkClick;
+      const a = (e.target as Element | null)?.closest?.('a[href]');
+      if (!handler || !a || !e.currentTarget.contains(a)) return;
+      const href = a.getAttribute('href')!;
+      if (href.startsWith('#')) return; // inside the document
+      handler((a as HTMLAnchorElement).href || href, e.nativeEvent);
+    },
+    [citationClick],
+  );
 
   const { page, pageCount } = nav;
   usePositionMemory({ enabled: !!rememberPosition, docKey, saved, bodyRef, navRef: nav.navRef, tracked: { zoom: view.zoom, rotation: view.rotation, page }, ready: !!Renderer, options: memory });

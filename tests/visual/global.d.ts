@@ -11,6 +11,7 @@ declare global {
     __dp: { status: 'loading' | 'loaded' | 'error'; kind?: string; error?: string; loadedAt?: number };
     /** How many app-supplied citation matching workers the harness started (`&matchworker=blob`). */
     __matchWorkers?: number;
+    __renders?: number;
     __edit: { saved: string[]; savedBase64: string[]; statuses: string[]; changes: string[]; failSaves: number };
     /** extractText over the open file, and search's text of an element (see apps/demo/src/harness.tsx). */
     __text: {

@@ -141,3 +141,12 @@ test('icons, social images and structured data are published', async ({ page, re
   expect(ld.map((d: { '@type': string }) => d['@type'])).toEqual(['TechArticle', 'BreadcrumbList']);
   expect(ld[1].itemListElement.map((i: { name: string }) => i.name)).toEqual(['Docs', 'Word (DOCX)']);
 });
+
+test('the sidebar still navigates after the Email and ZIP page (its examples settle)', async ({ page }) => {
+  await page.goto('/docs/formats/email-and-archives');
+  await expect(page.locator('.dp-root').first()).toContainText(/./, { timeout: 30_000 });
+  await page.waitForTimeout(1500);
+  await page.locator('aside').getByRole('link', { name: 'Images', exact: true }).click();
+  await expect(page).toHaveURL(/\/docs\/formats\/images$/, { timeout: 10_000 });
+  await expect(page.locator('h1')).toHaveText('Images');
+});

@@ -133,10 +133,13 @@ export const test = base.extend<{ allowConsole: RegExp[]; consoleGuard: void; js
           const url = m.location().url;
           if (!isReactMessage({ type: m.type(), text: m.text(), url })) return;
           // React logs a format string ("In HTML, %s cannot be …") with the values as arguments.
+          // Arguments can't be read once the page has navigated away: fall back to the message's text
+          // (read now, while it is still there) rather than report "?".
+          const text = m.text();
           pending.push(
-            Promise.all(m.args().map((a) => a.jsonValue().catch(() => '?')))
+            Promise.all(m.args().map((a) => a.jsonValue()))
               .then((args) => problems.push({ kind: 'console', text: formatConsole(args), url }))
-              .catch(() => problems.push({ kind: 'console', text: m.text(), url })),
+              .catch(() => problems.push({ kind: 'console', text, url })),
           );
         });
       };
