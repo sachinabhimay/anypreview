@@ -11,6 +11,7 @@ import { slideParsers } from './parsers/pptx-parsers';
 import { legacySlideParsers } from './parsers/ppt-parsers';
 import { legacySheetParsers, openXlsWorkbook } from './parsers/xls-parsers';
 import { wordParsers } from './parsers/docx-parsers';
+import { docParsers } from './parsers/doc-parsers';
 import { extractParsers } from './parsers/extract-parsers';
 
 import { openWorkbook as openOoxmlWorkbook, type WorkbookReader } from './parsers/xlsx-parsers';
@@ -22,7 +23,7 @@ export type WorkbookKind = 'xlsx' | 'ods' | 'xls';
 /** Open a workbook for reading sheet by sheet (the worker's sessions). */
 export const openWorkbook = (kind: WorkbookKind, bytes: Uint8Array): WorkbookReader => (kind === 'xls' ? openXlsWorkbook(bytes) : openOoxmlWorkbook(kind, bytes));
 
-export const PARSERS = { ...sheetParsers, ...wordParsers, ...slideParsers, ...legacySlideParsers, ...legacySheetParsers, ...jsonParsers, ...csvParsers, ...extractParsers };
+export const PARSERS = { ...sheetParsers, ...wordParsers, ...docParsers, ...slideParsers, ...legacySlideParsers, ...legacySheetParsers, ...jsonParsers, ...csvParsers, ...extractParsers };
 
 export type Parsers = typeof PARSERS;
 export type ParseKind = keyof Parsers;

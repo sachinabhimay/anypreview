@@ -110,8 +110,10 @@ export const SAMPLE_GROUPS: SampleGroup[] = [
     ],
   },
   {
-    title: 'Office',
-    status: 'next',
-    samples: [{ file: 'legacy.doc', label: 'Word 97 (DOC)' }],
+    title: 'Office 97–2003',
+    samples: [
+      { file: 'report.doc', label: 'Word 97 (DOC)', hint: 'the Word report, saved by LibreOffice' },
+      { file: 'legacy.doc', label: 'Word 97 from macOS' },
+    ],
   },
 ];

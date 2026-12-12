@@ -75,6 +75,7 @@ export { chartText, dataLabelText, pieLabelText, pieValues } from './chart/text'
 export type * from './chart/types';
 export { fingerprint } from './fingerprint';
 export { parseRtf, isRtf } from './rtf/parse';
+export { parseDoc, DocNotSupportedError } from './doc/parse';
 export { extractText, joinUnits, CORE_TEXT_KINDS, TextExtractionUnsupportedError } from './extract/index';
 // Each format's text on its own module, so a renderer that reuses one loads only that format.
 export { SearchText } from './extract/sink';
