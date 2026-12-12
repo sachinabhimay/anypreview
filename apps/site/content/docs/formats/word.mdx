@@ -7,7 +7,7 @@ Word files are laid out into pages by our own parser and layout engine, so what 
 
 <LiveExample file="report.docx" />
 
-**File types:** `.docx`, `.docm` (macros are never run), `.dotx`. Password-protected files open after the reader enters the password, or with the `password` prop.
+**File types:** `.docx`, `.docm` (macros are never run), `.dotx`. Word 97–2003 `.doc` files open too: see [Office 97–2003](/docs/formats/office-97-2003). Password-protected files open after the reader enters the password, or with the `password` prop.
 
 With `edit` on, paragraphs can be edited in place (text, splitting and joining, bold, italic and underline) and saved back into the same file, changing only the edited paragraphs. See [Editing](/docs/guides/editing#word).
 
@@ -60,4 +60,3 @@ A reader with a table of contents built from the headings, "Page 3 of 12", whole
 
 - Suggesting mode (typing as tracked changes).
 - Accepting or rejecting tracked changes in headers, footers and notes; tracked changes of table cells, table and section properties and numbering are shown as they are now.
-- Legacy Word 97–2003 `.doc` files are detected but not drawn yet. See [Coming later](/docs/formats/coming-later).
