@@ -302,10 +302,11 @@ const de: Partial<Messages> = {
 
 ## Roadmap
 
-1. **Common features on the formats we open ✅:** copy and selection, remember position, accessibility, translations and right-to-left UI, print.
+1. **Viewing ✅:** dozens of file types, including Office 97–2003 (.doc, .xls, .ppt) and RTF, with copy, search, print, remember position, accessibility, translations and right-to-left UI.
 2. **Headless hooks API ✅:** `useDocViewer` and building blocks for custom toolbars, sidebars or whole UIs.
-3. **Large documents (now):** virtualized PDF pages, canvas grid for spreadsheets, virtualized code view, range requests.
-4. **Benchmarks, optimisation and the npm release.**
-5. **Held for later:** more document types (EPUB, XLS / XLSB, DOC / PPT, iWork, fonts) and remaining per-format gaps.
+3. **Large documents and benchmarks ✅:** virtualized PDF, Word, slides and grids, range requests, per-format bundle budgets.
+4. **AI citations and text extraction ✅ (0.5.0):** highlight where an answer came from, in every format.
+5. **Editing (experimental):** PDF annotations and forms, CSV, Excel values, formulas, rows and columns, Word text and tracked changes.
+6. **Now: stability**, then the **1.0 release**. **Next:** Excel filters, grouping and formatting, Word Suggesting mode and comments, password-protected legacy files.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for detail.
