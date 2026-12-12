@@ -88,6 +88,30 @@ function asciiDigits(text: string): string {
   });
 }
 
+/**
+ * The file name, shortened in the middle when space is short: the stem gives way (with an
+ * ellipsis) and the extension stays, so "quarterly-report.docx" reads "quarterly-re….docx". The full
+ * name is the title.
+ */
+function FileName({ name, untitled }: { name: string | undefined; untitled: string }) {
+  if (!name) return <span className="dp-toolbar__name">{untitled}</span>;
+  const dot = name.lastIndexOf('.');
+  // A leading dot (".env") or a long tail after the last dot is not an extension worth keeping.
+  const split = dot > 0 && name.length - dot <= 10;
+  return (
+    <span className="dp-toolbar__name" title={name} dir="auto">
+      {split ? (
+        <>
+          <span className="dp-toolbar__stem">{name.slice(0, dot)}</span>
+          <span className="dp-toolbar__ext">{name.slice(dot)}</span>
+        </>
+      ) : (
+        <span className="dp-toolbar__stem">{name}</span>
+      )}
+    </span>
+  );
+}
+
 function PageBox({ page, pageCount, label, onGoTo }: { page: number; pageCount: number; label: ToolbarProps['pageLabel']; onGoTo: (n: number) => void }) {
   const [draft, setDraft] = useState(String(page));
   useEffect(() => setDraft(String(page)), [page]);
@@ -307,9 +331,7 @@ export function Toolbar({ layout, ...p }: ToolbarProps & { layout?: ToolbarLayou
       case 'fileName':
         return (
           <Fragment key={key}>
-            <span className="dp-toolbar__name" title={p.fileName}>
-              {p.fileName ?? m.untitled}
-            </span>
+            <FileName name={p.fileName} untitled={m.untitled} />
             {p.detection && <span className="dp-badge">{p.detection.ext.toUpperCase()}</span>}
           </Fragment>
         );

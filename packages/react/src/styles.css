@@ -88,9 +88,20 @@
 .dp-toolbar__name {
   color: var(--dp-text);
   font-weight: 600;
+  /* The stem shrinks with an ellipsis; the extension stays whole. */
+  display: inline-flex;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.dp-toolbar__stem {
+  min-width: 1ch;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.dp-toolbar__ext {
+  flex: none;
 }
 
 .dp-toolbar__meta {
