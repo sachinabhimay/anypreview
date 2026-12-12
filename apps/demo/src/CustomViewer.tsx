@@ -4,10 +4,26 @@
  */
 import { useState } from 'react';
 import './CustomViewer.css';
-import { DocumentSurface, Thumbnail, useCitations, useDocViewer, useDocumentSearch, useOutline, useThumbnails, type DocViewerController, type DocViewerOptions, type OutlineItem } from '@anypreview/react';
+import {
+  DocumentSurface,
+  Thumbnail,
+  useCitations,
+  useDocViewer,
+  useDocumentSearch,
+  useOutline,
+  useThumbnails,
+  type DocViewerController,
+  type DocViewerOptions,
+  type OutlineItem,
+} from '@anypreview/react';
+
+// `fresh=1` passes a new `pdf` object on every render, as apps that write `pdf: { assetsUrl }` inline do;
+// `window.__renders` counts renders so tests can check the viewer settles (no update loop).
+const fresh = new URLSearchParams(window.location.search).get('fresh') === '1';
 
 export function CustomViewer(props: DocViewerOptions) {
-  const viewer = useDocViewer(props);
+  window.__renders = (window.__renders ?? 0) + 1;
+  const viewer = useDocViewer(fresh ? { ...props, pdf: { ...props.pdf } } : props);
   const [query, setQuery] = useState('');
   const results = useDocumentSearch(viewer, query);
   const outline = useOutline(viewer);
@@ -52,7 +68,14 @@ export function CustomViewer(props: DocViewerOptions) {
         )}
         {viewer.can.search && (
           <span className="custom__group">
-            <input type="search" placeholder="Search…" aria-label="Search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.shiftKey ? results.prev() : results.next())} />
+            <input
+              type="search"
+              placeholder="Search…"
+              aria-label="Search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && (e.shiftKey ? results.prev() : results.next())}
+            />
             {query && <span className="custom__count">{results.count ? `${results.current + 1}/${results.count}` : '0'}</span>}
           </span>
         )}

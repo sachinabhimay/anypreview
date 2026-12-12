@@ -47,7 +47,6 @@ function buildSrcDoc(html: string, allowRemote: boolean): string {
   return insertAfterStartTag(clean, 'head', (m) => m + head) ?? `<!doctype html><html><head>${head}</head><body>${clean}</body></html>`;
 }
 
-
 /**
  * The message as one printable page: subject and header fields, then the body (sanitised, with the
  * same image policy as on screen) or the plain text.
@@ -99,7 +98,18 @@ function HtmlBody({ html, allowRemote, onLoaded }: { html: string; allowRemote: 
     };
   }, [fit, onLoaded]);
   // data-search-frame: search and citations read and highlight the body's text (C0B).
-  return <iframe ref={ref} className="dp-email__frame" title={m.messageBody} sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcDoc={srcDoc} style={{ height }} referrerPolicy="no-referrer" data-search-frame="" />;
+  return (
+    <iframe
+      ref={ref}
+      className="dp-email__frame"
+      title={m.messageBody}
+      sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+      srcDoc={srcDoc}
+      style={{ height }}
+      referrerPolicy="no-referrer"
+      data-search-frame=""
+    />
+  );
 }
 
 function when(iso: string | undefined, locale: string | undefined) {
@@ -159,6 +169,11 @@ export default function EmailRenderer({ data, theme, options, onInfo }: Renderer
 
   // Citations inside attachments: resolved from each attachment's text, shown in the nested viewer.
   const nestedRef = useRef<DocViewerHandle>(null);
+  // Read when an attachment's text is first needed, so the registration below doesn't depend on them:
+  // apps often pass `pdf={{ assetsUrl }}` inline, a new object on every render, which would re-register
+  // (and re-render the viewer) on every render.
+  const extractOptions = useRef({ pdf: options.pdf, workers: options.workers });
+  extractOptions.current = { pdf: options.pdf, workers: options.workers };
   const [nested, setNested] = useState<{ index: number; citations: Citation[]; go?: string }>();
   const listed = useMemo(() => {
     if (!('msg' in parsed)) return [];
@@ -173,7 +188,7 @@ export default function EmailRenderer({ data, theme, options, onInfo }: Renderer
       if (!t) {
         const a = listed[i]!;
         t = import('../extract')
-          .then(({ extractText }) => extractText(a.data, { fileName: a.name, mimeType: a.mime, pdf: options.pdf, workers: options.workers }))
+          .then(({ extractText }) => extractText(a.data, { fileName: a.name, mimeType: a.mime, ...extractOptions.current }))
           .then(
             (x) => {
               const paged = x.units.some((u) => u.kind !== 'document');
@@ -211,7 +226,7 @@ export default function EmailRenderer({ data, theme, options, onInfo }: Renderer
     };
     onInfo?.({ citationAttachments: host });
     return () => onInfo?.({ citationAttachments: undefined });
-  }, [listed, options.pdf, options.workers, onInfo]);
+  }, [listed, onInfo]);
   const onNestedResolved = useCallback(() => {
     setNested((n) => {
       if (n?.go) nestedRef.current?.citations.goTo(n.go);
@@ -245,7 +260,9 @@ export default function EmailRenderer({ data, theme, options, onInfo }: Renderer
   return (
     <article className="dp-email">
       <header className="dp-email__head">
-        <h1 ref={subjectRef} className="dp-email__subject" data-citation-part="subject">{msg.subject || m.noSubject}</h1>
+        <h1 ref={subjectRef} className="dp-email__subject" data-citation-part="subject">
+          {msg.subject || m.noSubject}
+        </h1>
         <dl className="dp-email__fields">
           {rows
             .filter(([, v]) => v)
@@ -262,7 +279,13 @@ export default function EmailRenderer({ data, theme, options, onInfo }: Renderer
               <li key={i}>
                 <button type="button" className="dp-email__chip" aria-pressed={preview === a} onClick={() => setPreview(preview === a ? undefined : a)} title={m.previewAttachment(a.name)}>
                   <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden>
-                    <path d="M10.5 4.5 5.2 9.8a1.5 1.5 0 0 0 2.1 2.1l5.6-5.6a3 3 0 0 0-4.2-4.2L3 7.8a4.5 4.5 0 0 0 6.4 6.4l4.1-4.1" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+                    <path
+                      d="M10.5 4.5 5.2 9.8a1.5 1.5 0 0 0 2.1 2.1l5.6-5.6a3 3 0 0 0-4.2-4.2L3 7.8a4.5 4.5 0 0 0 6.4 6.4l4.1-4.1"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.2"
+                      strokeLinecap="round"
+                    />
                   </svg>
                   <span className="dp-email__chip-name">{a.name}</span>
                   <span className="dp-muted">{bytes(a.data.length)}</span>
@@ -289,7 +312,14 @@ export default function EmailRenderer({ data, theme, options, onInfo }: Renderer
             ref={nestedRef}
             citations={nested && listed[nested.index] === preview ? nested.citations : undefined}
             onCitationsResolved={onNestedResolved}
-            source={preview.data} fileName={preview.name} mimeType={preview.mime} theme={theme} pdf={options.pdf} html={options.html} className="dp-email__viewer" />
+            source={preview.data}
+            fileName={preview.name}
+            mimeType={preview.mime}
+            theme={theme}
+            pdf={options.pdf}
+            html={options.html}
+            className="dp-email__viewer"
+          />
         </section>
       )}
 

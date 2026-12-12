@@ -33,6 +33,8 @@ declare global {
   interface Window {
     __dp: { status: 'loading' | 'loaded' | 'error'; kind?: string; error?: string; loadedAt?: number };
     __matchWorkers?: number;
+    /** Renders of the custom (headless) viewer, to check it settles. */
+    __renders?: number;
     /** Editing checks: what onSave received, every save status and change. */
     __edit: { saved: string[]; savedBase64: string[]; statuses: string[]; changes: string[]; failSaves: number };
     /** Text checks: extractText over the open file, and search's text of an element. */
@@ -113,9 +115,7 @@ createRoot(document.getElementById('root')!).render(
     createHighlightWorker={params.get('workers') === 'broken' ? brokenWorker : undefined}
     createMatchWorker={params.get('matchworker') === 'blob' ? blobMatchWorker : undefined}
     // Headless API checks: a replaced toolbar slot, and intercepted links.
-    {...(params.get('slot') === 'toolbar'
-      ? { slots: { toolbar: (v: DocViewerController) => <div className="test-slot">{`${v.fileName ?? ''} · ${v.pageCount} · ${v.status}`}</div> } }
-      : {})}
+    {...(params.get('slot') === 'toolbar' ? { slots: { toolbar: (v: DocViewerController) => <div className="test-slot">{`${v.fileName ?? ''} · ${v.pageCount} · ${v.status}`}</div> } } : {})}
     onLinkClick={
       params.get('links') === 'intercept'
         ? (href: string, e: MouseEvent) => {

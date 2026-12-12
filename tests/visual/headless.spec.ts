@@ -106,3 +106,16 @@ test('links inside PDFs are clickable and reported through onLinkClick', async (
   await expect(icon).toHaveAttribute('src', /^data:image\/svg\+xml,.*#annotation-/);
   expect(await icon.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
 });
+
+// Apps often write `useDocViewer({ source, pdf: { assetsUrl } })`, a new options object on every
+// render. The viewer must settle anyway: an email with attachments used to re-register its
+// attachments for citations on every render, an update loop that kept the page from navigating.
+for (const file of ['message.eml', 'archive.zip', 'report.pdf', 'report.docx', 'budget.xlsx']) {
+  test(`custom UI with options written inline settles: ${file}`, async ({ page }) => {
+    await open(page, file, '&ui=custom&fresh=1');
+    const before = await page.evaluate(() => window.__renders ?? 0);
+    await page.waitForTimeout(1000);
+    const after = await page.evaluate(() => window.__renders ?? 0);
+    expect(after - before, 'renders while idle').toBeLessThan(5);
+  });
+}
