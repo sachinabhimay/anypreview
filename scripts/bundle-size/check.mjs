@@ -207,6 +207,12 @@ function measure(manifest) {
     if (!owner) throw new Error(`${p.name}: no renderer unit named ${renderer}`);
     for (const f of owner.files) p.files.delete(f);
   }
+  // What opening the format already loaded (its parsers too, which have just joined it) is not
+  // downloaded again by its on-demand chunks.
+  for (const u of units.filter((x) => x.name.includes('+'))) {
+    const owner = units.find((x) => x.name === u.name.slice(0, u.name.indexOf('+')));
+    if (owner) u.files = subtract(u.files, owner.files);
+  }
   // A worker that several formats start is its own unit.
   const isWorker = (f) => /\.worker-[\w-]+\.js$/.test(f);
   const workerUsers = new Map();
