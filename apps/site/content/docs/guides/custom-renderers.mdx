@@ -22,3 +22,7 @@ const gpx: RendererDefinition = {
 ```
 
 A renderer gets `data` (the bytes), `detection`, `fileName`, `zoom`, `rotation`, `theme` and `options`. It reports facts back through `onInfo({ pageCount, currentPage, scale, outline, thumbnails })`, and paged renderers register `registerNavigation({ goTo })`. `domOutline` and `domThumbnails` help renderers that draw DOM pages.
+
+## Citations
+
+Text citations work without any code when your renderer draws its text in the page: the viewer reads the text as drawn. If your text is not in the page all at once, or not in reading order, set `ownText: true` on the definition and report it with `onInfo({ citationText })`. The viewer then waits for your text instead of reading the page.
