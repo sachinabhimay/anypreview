@@ -4,6 +4,7 @@ import type { RendererProps } from '../types';
 import { useI18n } from '../messages';
 import { useParsed } from '../parse';
 import { CsvTable } from './csv/CsvTable';
+import { Failed, Loading } from './Message';
 
 // The editable grid is its own chunk, loaded only when editing is on.
 const CsvEditor = lazy(() => import('./csv/CsvEditor'));
@@ -31,20 +32,10 @@ export default function CsvRenderer({ data, detection, options, onInfo, editing 
   const editable = !!editing && !truncated && result.status === 'ready' && !!result.model.source;
 
   if (result.status === 'pending') {
-    return (
-      <div className="dp-message" role="status">
-        <div className="dp-spinner" aria-hidden />
-        <span>{m.reading}</span>
-      </div>
-    );
+    return <Loading />;
   }
   if (result.status === 'error') {
-    return (
-      <div className="dp-message dp-message--error" role="alert">
-        <strong>{m.openFailed}</strong>
-        <span>{result.error.message}</span>
-      </div>
-    );
+    return <Failed title={m.openFailed} reason={result.error.message} />;
   }
 
   return (

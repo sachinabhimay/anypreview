@@ -52,3 +52,29 @@ test('RTF written by macOS opens', async ({ page }) => {
   await expect(page.getByText('Quarterly report')).toBeVisible();
   await expect(page.locator('.dp-docx__page table td', { hasText: 'North' })).toHaveCount(1);
 });
+
+test('a document forced to RTF or DOCX opens as what its bytes are', async ({ page }) => {
+  for (const [file, type, text] of [
+    ['report.docx', 'rtf', 'Quarterly'],
+    ['rich.rtf', 'docx', 'Rich Text Format sample'],
+  ] as const) {
+    await page.goto(`/harness.html?file=${encodeURIComponent(`/samples/${file}`)}&theme=light&type=${type}`);
+    await expect(page.locator('.dp-docx__page').first()).toContainText(text, { timeout: 30_000 });
+    expect(await page.evaluate(() => window.__dp)).toMatchObject({ status: 'loaded', kind: type });
+  }
+});
+
+test('the RTF parser is fetched alongside the Word renderer, not after it', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(/\/DocxRenderer[^/]*$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const parser = page.waitForRequest(/\/rtf-parsers[^/]*$/, { timeout: 30_000 });
+  await page.goto(`/harness.html?file=${encodeURIComponent('/samples/rich.rtf')}&theme=light`);
+  await parser;
+  await expect(page.locator('.dp-docx__page')).toHaveCount(0);
+  release();
+  await expect(page.locator('.dp-docx__page').first()).toBeVisible();
+});

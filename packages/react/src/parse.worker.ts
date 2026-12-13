@@ -1,5 +1,5 @@
 // Parses Office, OpenDocument and CSV files off the main thread (see parse.ts).
-import { openWorkbook, PARSERS, type ParseRequest, type ParseResponse, type SessionRequest, type WorkbookReader } from './parsers';
+import { OPENERS, PARSERS, type ParseRequest, type ParseResponse, type SessionRequest, type WorkbookOpener, type WorkbookReader } from './parsers';
 import { toError } from './util';
 
 /** Workbooks kept open between requests, by the id of the request that opened them. */
@@ -8,15 +8,18 @@ const open = new Map<number, WorkbookReader>();
 type Parse = (bytes: Uint8Array, args: unknown) => unknown;
 
 /**
- * The parsers a message may name: an explicit map built from PARSERS' own entries, so a message
+ * The parsers and openers a message may name: explicit maps built from the tables' own entries, so a message
  * can never reach an inherited property such as `constructor` or `__proto__`.
  */
 const parsers = new Map<string, Parse>(Object.entries(PARSERS).map(([kind, fn]) => [kind, fn as Parse]));
+const openers = new Map<string, WorkbookOpener>(Object.entries(OPENERS));
 
 function handle(req: ParseRequest | SessionRequest): unknown {
   switch (req.session) {
     case 'open': {
-      const reader = openWorkbook(req.kind, req.bytes);
+      const openWorkbook = openers.get(req.kind);
+      if (typeof openWorkbook !== 'function') throw new Error(`Unknown workbook kind: ${String(req.kind)}`);
+      const reader = openWorkbook(req.bytes);
       open.set(req.id, reader);
       return { handle: req.id, workbook: reader.workbook, first: reader.first };
     }

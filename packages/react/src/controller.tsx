@@ -23,6 +23,7 @@ import type { DetectionResult, DocKind, DocSource, RangeOptions } from '@anyprev
 import { detect } from '@anypreview/core/internal/detect/index';
 import { fingerprint } from '@anypreview/core/internal/fingerprint';
 import { isEncryptedOffice } from '@anypreview/core/internal/office/decrypt';
+import { prefetchParser } from './parser-loaders';
 import { defaultRenderers, pickRenderer } from './registry';
 import type { SearchState, useSearch } from './SearchBar';
 import type { SidebarTab } from './Sidebar';
@@ -316,6 +317,12 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
   const ready = doc.status === 'ready';
   const renderer = ready && !locked ? pickRenderer(renderers, doc.detection) : undefined;
   const Renderer = renderer ? lazyFor(renderer) : undefined;
+  // A built-in renderer comes with the parser of its usual format; that of another one (.rtf, .xls,
+  // .ppt) is fetched alongside it, not after it.
+  const kind = renderer && defaultRenderers.includes(renderer) && doc.status === 'ready' ? doc.detection.kind : undefined;
+  useEffect(() => {
+    if (kind) prefetchParser(kind);
+  }, [kind]);
   const zoomMode = renderer?.zoom ?? 'none';
   const viewerOptions = useMemo<ViewerOptions>(
     () => ({ pdf, html, password, workers, createParseWorker, createHighlightWorker }),
@@ -362,7 +369,7 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
     ready: ready && !!Renderer,
     hasText: canSearch,
     // Word lays out its own text; JSON reports the tree fully expanded, email its subject and body (C6).
-    ownText: renderer?.id === 'docx' || renderer?.id === 'json' || renderer?.id === 'email',
+    ownText: !!renderer?.ownText,
     info,
     pageCount: nav.pageCount,
     resetKey,

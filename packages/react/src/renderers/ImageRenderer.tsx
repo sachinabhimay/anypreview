@@ -8,6 +8,7 @@ import { useI18n } from '../messages';
 import type { PrintJob } from '../print';
 import { toError } from '../util';
 import { pictureDpi } from './picture-dpi';
+import { Failed, Loading } from './Message';
 
 /** Formats only some browsers decode natively. */
 const PARTIAL_SUPPORT: Record<string, string> = {
@@ -93,33 +94,16 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
   }, [shownUrl, natural, fileName, onInfo]);
 
   if (converted && 'error' in converted) {
-    return (
-      <div className="dp-message dp-message--error" role="alert">
-        <strong>{m.pictureCantShow(detection.ext.toUpperCase())}</strong>
-        <span>{converted.error}</span>
-      </div>
-    );
+    return <Failed title={m.pictureCantShow(detection.ext.toUpperCase())} reason={converted.error} />;
   }
 
   if (heic && typeof heic === 'object' && 'error' in heic) {
-    return (
-      <div className="dp-message dp-message--error" role="alert">
-        <strong>{m.cantDisplay('HEIC')}</strong>
-        <span>
-          {heic.error} {m.heicUnavailable}
-        </span>
-      </div>
-    );
+    return <Failed title={m.cantDisplay('HEIC')} reason={`${heic.error} ${m.heicUnavailable}`} />;
   }
 
   if (failed) {
     const name = PARTIAL_SUPPORT[detection.mime];
-    return (
-      <div className="dp-message dp-message--error" role="alert">
-        <strong>{name ? m.cantDisplay(name) : m.cantDecode(detection.ext.toUpperCase())}</strong>
-        <span>{name ? m.heicHelp : m.decodeHelp}</span>
-      </div>
-    );
+    return <Failed title={name ? m.cantDisplay(name) : m.cantDecode(detection.ext.toUpperCase())} reason={name ? m.heicHelp : m.decodeHelp} />;
   }
 
   const w = natural ? natural.w * scale : undefined;
@@ -130,10 +114,7 @@ export default function ImageRenderer({ data, detection, fileName, zoom, rotatio
   return (
     <div ref={containerRef} className="dp-image" data-checker={detection.mime === 'image/png' || detection.kind === 'svg' || undefined}>
       {heic === 'decoding' && (
-        <div className="dp-message" role="status">
-          <div className="dp-spinner" aria-hidden />
-          <span>{m.decodingHeic}</span>
-        </div>
+        <Loading>{m.decodingHeic}</Loading>
       )}
       {shownUrl && heic !== 'decoding' && (
         <div className="dp-image__box" style={{ width: boxW, height: boxH }}>

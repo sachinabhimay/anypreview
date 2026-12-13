@@ -3,6 +3,7 @@
  * documents are mapped onto our existing Word / Excel / PowerPoint models so the same renderers
  * draw them.
  */
+import { webImageMime } from '../util/image-mime';
 import { OpcPackage } from '../ooxml/package';
 import { attr, element, elements, localName, textContent, type XmlElement } from '../xml/parse';
 
@@ -19,6 +20,25 @@ export class OdfPackage {
   }
   bytes(path: string) {
     return this.pkg.bytes(path.replace(/^\.\//, ''));
+  }
+}
+
+/** The pictures a document uses, loaded from its package as they are met. */
+export class OdfPictures {
+  readonly media = new Map<string, { bytes: Uint8Array; mime: string }>();
+
+  constructor(private readonly pkg: OdfPackage) {}
+
+  /** The picture's path in `media`; undefined when it is missing or of a kind browsers cannot show. */
+  load(href: string | undefined): string | undefined {
+    if (!href) return undefined;
+    const path = href.replace(/^\.\//, '');
+    if (this.media.has(path)) return path;
+    const bytes = this.pkg.bytes(path);
+    const mime = webImageMime(path);
+    if (!bytes || !mime) return undefined;
+    this.media.set(path, { bytes, mime });
+    return path;
   }
 }
 

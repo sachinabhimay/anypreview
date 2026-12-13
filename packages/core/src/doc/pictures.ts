@@ -5,6 +5,7 @@
  */
 import { unzlibSync } from 'fflate';
 import { metafileToSvgBytes } from '../metafile';
+import { bmpFromDib } from '../metafile/bmp';
 import { ByteReader, StepLimit } from '../legacy/reader';
 import { readRecordHeader, recordData, walkRecords, type RecordHeader } from '../legacy/records';
 
@@ -27,7 +28,7 @@ const BLIP_TYPES: Record<number, { mime: string; metafile?: boolean }> = {
 const TWO_UIDS = new Set([0x3d5, 0x217, 0x543, 0x46b, 0x6e3, 0x6e1, 0x7a9, 0x6e5]);
 
 /** Read one blip record (OfficeArtBlip*) at the reader's position. */
-export function readBlip(r: ByteReader, h: RecordHeader): Blip | undefined {
+function readBlip(r: ByteReader, h: RecordHeader): Blip | undefined {
   const type = BLIP_TYPES[h.recType];
   if (!type) return undefined;
   const d = recordData(r, h);
@@ -54,25 +55,6 @@ export function readBlip(r: ByteReader, h: RecordHeader): Blip | undefined {
   const data = d.read(d.remaining);
   if (h.recType === 0xf01f) return { bytes: bmpFromDib(data), mime: 'image/bmp' };
   return { bytes: data, mime: type.mime };
-}
-
-/** A DIB with a BITMAPFILEHEADER in front, so browsers read it as a BMP. */
-function bmpFromDib(dib: Uint8Array): Uint8Array {
-  const view = new DataView(dib.buffer, dib.byteOffset, dib.byteLength);
-  const headerSize = dib.length >= 4 ? view.getUint32(0, true) : 40;
-  const bitCount = dib.length >= 16 ? view.getUint16(14, true) : 24;
-  const clrUsed = dib.length >= 36 ? view.getUint32(32, true) : 0;
-  const colors = clrUsed || (bitCount <= 8 ? 1 << bitCount : 0);
-  const compression = dib.length >= 20 ? view.getUint32(16, true) : 0;
-  const masks = compression === 3 && headerSize === 40 ? 12 : 0;
-  const out = new Uint8Array(14 + dib.length);
-  const o = new DataView(out.buffer);
-  out[0] = 0x42;
-  out[1] = 0x4d;
-  o.setUint32(2, out.length, true);
-  o.setUint32(10, 14 + headerSize + masks + colors * 4, true);
-  out.set(dib, 14);
-  return out;
 }
 
 /** Browsers show these as they are; metafiles become SVG. */

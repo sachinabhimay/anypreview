@@ -18,7 +18,7 @@ import { attr, decodeEntities, elements, element, relId } from '../xml/parse';
 import { escapeXmlText } from '../xml/escape';
 import { readZip } from '../zip/archive';
 import { patchZip } from '../zip/patch';
-import { columnLetters, parseCellRef, parseRange } from '../xlsx/parse';
+import { columnLetters, parseCellRef, parseRange } from '../xlsx/address';
 import { isDateFormat } from '../xlsx/numfmt';
 import { scanCells, scanRows } from './sheet-xml';
 import { PartOverlay, XlsxEditError } from './xlsx-parts';

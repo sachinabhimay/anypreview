@@ -93,3 +93,22 @@ test('files inside an archive speak the outer viewer’s language', async ({ pag
   await expect(nested).toHaveAttribute('dir', 'rtl');
   await expect(nested.locator('.dp-toolbar').first()).toHaveAttribute('aria-label', /\u202E/);
 });
+
+test('a damaged TIFF page says so in the viewer’s language', async ({ page }) => {
+  // One 2×2 page whose compression (tag 259) is one nobody defines.
+  const tags: Array<[tag: number, value: number]> = [[256, 2], [257, 2], [258, 8], [259, 9999], [262, 1], [273, 8], [277, 1], [278, 2], [279, 4]];
+  const tiff = Buffer.alloc(12 + 2 + tags.length * 12 + 4);
+  tiff.write('II*\0', 'latin1');
+  tiff.writeUInt32LE(12, 4);
+  tiff.writeUInt16LE(tags.length, 12);
+  tags.forEach(([tag, value], i) => {
+    const at = 14 + i * 12;
+    tiff.writeUInt16LE(tag, at);
+    tiff.writeUInt16LE(3, at + 2);
+    tiff.writeUInt32LE(1, at + 4);
+    tiff.writeUInt16LE(value, at + 8);
+  });
+  await page.route('**/__built__/damaged.tiff', (route) => route.fulfill({ status: 200, body: tiff, contentType: 'image/tiff' }));
+  await page.goto(`/harness.html?file=${encodeURIComponent('/__built__/damaged.tiff')}&theme=light&lang=pseudo`);
+  await expect(page.locator('.dp-tiff__page .dp-message strong')).toHaveText(/^⟦.*1.*⟧$/);
+});

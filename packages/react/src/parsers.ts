@@ -1,34 +1,43 @@
 /**
  * Every document parser, for the parse worker. The worker is one file (bundlers split workers
  * badly), so it holds them all; it is only started for large files. The main thread loads each
- * renderer's parsers on their own (see parser-loaders.ts), so a renderer's chunk carries only the
- * parsers it uses. Import values from here only in the worker; elsewhere use `import type`.
+ * group on its own (see parser-loaders.ts), so a renderer's chunk carries only the parsers it
+ * uses. Import values from here only in the worker; elsewhere use `import type`.
  */
 import { csvParsers } from './parsers/csv-parsers';
-import { jsonParsers } from './parsers/json-parsers';
-import { sheetParsers } from './parsers/xlsx-parsers';
-import { slideParsers } from './parsers/pptx-parsers';
-import { legacySlideParsers } from './parsers/ppt-parsers';
-import { legacySheetParsers, openXlsWorkbook } from './parsers/xls-parsers';
-import { wordParsers } from './parsers/docx-parsers';
 import { docParsers } from './parsers/doc-parsers';
+import { wordParsers } from './parsers/docx-parsers';
 import { extractParsers } from './parsers/extract-parsers';
+import { jsonParsers } from './parsers/json-parsers';
+import { legacySlideParsers } from './parsers/ppt-parsers';
+import { slideParsers } from './parsers/pptx-parsers';
+import { rtfParsers } from './parsers/rtf-parsers';
+import { legacySheetOpeners, legacySheetParsers } from './parsers/xls-parsers';
+import { sheetOpeners, sheetParsers } from './parsers/xlsx-parsers';
 
-import { openWorkbook as openOoxmlWorkbook, type WorkbookReader } from './parsers/xlsx-parsers';
-export type { SheetResult, WorkbookReader } from './parsers/xlsx-parsers';
+export type { SheetResult, WorkbookOpener, WorkbookReader } from './parsers/workbook-reader';
 
-/** Spreadsheets read sheet by sheet. */
-export type WorkbookKind = 'xlsx' | 'ods' | 'xls';
+export const PARSERS = {
+  ...wordParsers,
+  ...docParsers,
+  ...rtfParsers,
+  ...sheetParsers,
+  ...legacySheetParsers,
+  ...slideParsers,
+  ...legacySlideParsers,
+  ...csvParsers,
+  ...jsonParsers,
+  ...extractParsers,
+};
 
-/** Open a workbook for reading sheet by sheet (the worker's sessions). */
-export const openWorkbook = (kind: WorkbookKind, bytes: Uint8Array): WorkbookReader => (kind === 'xls' ? openXlsWorkbook(bytes) : openOoxmlWorkbook(kind, bytes));
-
-export const PARSERS = { ...sheetParsers, ...wordParsers, ...docParsers, ...slideParsers, ...legacySlideParsers, ...legacySheetParsers, ...jsonParsers, ...csvParsers, ...extractParsers };
+/** Spreadsheets, opened for reading sheet by sheet. */
+export const OPENERS = { ...sheetOpeners, ...legacySheetOpeners };
 
 export type Parsers = typeof PARSERS;
 export type ParseKind = keyof Parsers;
 export type ParseArgs<K extends ParseKind> = Parameters<Parsers[K]>[1];
 export type ParseResult<K extends ParseKind> = ReturnType<Parsers[K]>;
+export type WorkbookKind = keyof typeof OPENERS;
 
 export interface ParseRequest {
   session?: undefined;

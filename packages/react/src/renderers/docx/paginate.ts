@@ -175,7 +175,7 @@ export function columnLayout(s: DocxSection): { widths: number[]; gaps: number[]
 }
 
 /** Footnote labels referenced anywhere inside a block. */
-export function footnotesIn(block: Block): string[] {
+function footnotesIn(block: Block): string[] {
   const out: string[] = [];
   const walk = (inlines: Inline[]) => {
     for (const i of inlines) {

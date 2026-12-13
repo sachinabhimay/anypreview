@@ -12,6 +12,8 @@ Open an issue with:
 
 ## Development
 
+How the code is organised, and the steps to add a format, are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ```bash
 npm install
 npm run dev          # demo app at http://localhost:5173

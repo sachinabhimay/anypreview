@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
 import { parseXlsx } from '../src';
-import { columnLetters } from '../src/xlsx/parse';
+import { columnLetters } from '../src/xlsx/address';
 import { findDefinedName, formatReference, MAX_COLS, MAX_ROWS, parseAreaRef, parseReference, quoteSheetName, resolveGoTo, splitSheetPrefix } from '../src/xlsx/names';
 import { forEachCellIn, selectionStats } from '../src/xlsx/aggregate';
 import { packCells } from '../src/xlsx/cells';

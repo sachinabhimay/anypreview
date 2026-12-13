@@ -1,8 +1,12 @@
 import { OpcPackage, type Relationship } from '../ooxml/package';
-import { attr, boolAttr, element, elements, localName, numAttr, parseXml, path, textContent, relId, type XmlElement } from '../xml/parse';
+import { attr, boolAttr, descendant, element, elements, localName, numAttr, parseXml, path, textContent, relId, type XmlElement } from '../xml/parse';
 import { safeHref } from '../links';
 import { scanSheetData, splitSheetData, type RawCell } from './sheetData';
-import { emptyCells, packCells } from './cells';
+import { parseCellRef, parseRange } from './address';
+import { packCells } from './cells';
+import { emptySheet, readAllSheets, sheetReader, type SheetContent, type SheetReader } from './sheet';
+import { baseWidthToPx, maxDigitWidth, ptToPx, widthToPx } from './units';
+import { extensionOfPath, webImageMime } from '../util/image-mime';
 import { readIndexedPalette, readThemeColors, type ColorContext } from './colors';
 import { parseChartPart } from '../chart/parse';
 import { DEFAULT_CLR_MAP, readColorScheme, type ColorContext as DrawingColorContext } from '../drawingml/color';
@@ -14,36 +18,7 @@ import { readShapeTree } from '../pptx/parse';
 import { evaluateConditionalFormats, readConditionalFormats } from './conditional';
 import { readTable } from './tables';
 import { readDefinedNames } from './names';
-import type { Cell, CellAnchor, ColInfo, DiffStyle, FontStyle, MergeRange, RowInfo, Sheet, SheetComment, SheetDrawing, SheetTable, TableStyleElements, TextRun, Workbook } from './types';
-
-/** Column letters → 0-based index ("A" → 0, "AA" → 26). */
-export function columnIndex(letters: string): number {
-  let n = 0;
-  for (let i = 0; i < letters.length; i++) n = n * 26 + (letters.charCodeAt(i) - 64);
-  return n - 1;
-}
-
-/** 0-based index → column letters. */
-export function columnLetters(index: number): string {
-  let s = '';
-  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
-  return s;
-}
-
-/** "B3" → { row: 2, col: 1 }. Absolute markers ($) are ignored. */
-export function parseCellRef(ref: string): { row: number; col: number } | undefined {
-  const m = /^\$?([A-Za-z]{1,3})\$?(\d+)$/.exec(ref.trim());
-  if (!m) return undefined;
-  return { col: columnIndex(m[1]!.toUpperCase()), row: Number(m[2]) - 1 };
-}
-
-export function parseRange(ref: string): MergeRange | undefined {
-  const [a, b = a] = ref.split(':') as [string, string?];
-  const s = parseCellRef(a);
-  const e = parseCellRef(b!);
-  if (!s || !e) return undefined;
-  return { r1: Math.min(s.row, e.row), c1: Math.min(s.col, e.col), r2: Math.max(s.row, e.row), c2: Math.max(s.col, e.col) };
-}
+import type { Cell, CellAnchor, ColInfo, DiffStyle, FontStyle, RowInfo, Sheet, SheetComment, SheetDrawing, SheetTable, TableStyleElements, TextRun, Workbook } from './types';
 
 /** Excel escapes control characters in strings as _xHHHH_. */
 function unescapeOoxml(s: string): string {
@@ -66,18 +41,6 @@ function readStringItem(si: XmlElement, ctx: ColorContext): SharedString {
   return { text: runs.map((r) => r.text).join(''), runs };
 }
 
-/** Excel column width (characters) → CSS pixels, per ECMA-376 §18.3.1.13. */
-function widthToPx(chars: number, mdw: number): number {
-  return Math.trunc(((256 * chars + Math.trunc(128 / mdw)) / 256) * mdw);
-}
-
-const ptToPx = (pt: number) => Math.round((pt * 4) / 3);
-
-/** Approximate maximum digit width (px) of the workbook's default font. */
-function maxDigitWidth(font: FontStyle): number {
-  return Math.max(5, Math.round(font.size * 0.64));
-}
-
 export interface ParseXlsxOptions {
   /** Skip cells beyond this many rows per sheet (protects the main thread on huge files). */
   maxRows?: number;
@@ -85,25 +48,11 @@ export interface ParseXlsxOptions {
 
 /** Parse an XLSX / XLSM / XLTX file into a renderable workbook model, every sheet included. */
 export function parseXlsx(bytes: Uint8Array, options: ParseXlsxOptions = {}): Workbook {
-  const reader = openXlsx(bytes, options);
-  reader.workbook.sheets.forEach((_, i) => reader.readSheet(i));
-  return reader.workbook;
+  return readAllSheets(openXlsx(bytes, options));
 }
 
 /** A workbook opened for reading one sheet at a time. */
-export interface XlsxReader {
-  /**
-   * Styles and every sheet's name and state. Sheets not read yet are placeholders with
-   * `pending: true`; `readSheet` replaces them.
-   */
-  workbook: Workbook;
-  /**
-   * Read sheet `index` (cells, drawings, comments, conditional formatting), put it in
-   * `workbook.sheets` and return it with the images its drawings use. Reading it again returns the
-   * same sheet.
-   */
-  readSheet(index: number): { sheet: Sheet; media: Workbook['media'] };
-}
+export type XlsxReader = SheetReader;
 
 /**
  * Open an XLSX file without reading its sheets yet. The shared parts (styles, shared strings,
@@ -178,13 +127,8 @@ export function openXlsx(bytes: Uint8Array, options: ParseXlsxOptions = {}): Xls
     themePath: themeRel?.target,
   });
 
-  const done = new Map<number, { sheet: Sheet; media: Workbook['media'] }>();
-  const readSheet = (index: number) => {
-    const hit = done.get(index);
-    if (hit) return hit;
-    const src = sources[index];
-    if (!src) throw new RangeError(`This workbook has no sheet ${index}.`);
-    const { name, state, rel } = src;
+  const read = (index: number): SheetContent => {
+    const { name, state, rel } = sources[index]!;
     const sheetMedia: Workbook['media'] = new Map();
     let sheet: Sheet;
     if (rel?.type.endsWith('/chartsheet')) {
@@ -202,40 +146,9 @@ export function openXlsx(bytes: Uint8Array, options: ParseXlsxOptions = {}): Xls
       sheet = readSheetXml(doc, sheetData, name, state, sheetContext(rel.target));
       sheet.drawings = readDrawings(element(doc, 'drawing'), rel.target, drawingCtx(sheetMedia), sheet.unsupported);
     }
-    for (const [p, m] of sheetMedia) media.set(p, m);
-    workbook.sheets[index] = sheet;
-    const result = { sheet, media: sheetMedia };
-    done.set(index, result);
-    return result;
+    return { sheet, media: sheetMedia };
   };
-  return { workbook, readSheet };
-}
-
-export function emptySheet(name: string, state: Sheet['state'], font: FontStyle, unsupported: string[] = []): Sheet {
-  const mdw = maxDigitWidth(font);
-  return {
-    name,
-    state,
-    cells: emptyCells(),
-    rowCount: 0,
-    colCount: 0,
-    rows: new Map(),
-    cols: new Map(),
-    merges: [],
-    frozenRows: 0,
-    frozenCols: 0,
-    showGridLines: true,
-    defaultColWidth: widthToPx(8.43, mdw),
-    defaultRowHeight: ptToPx(15),
-    rightToLeft: false,
-    unsupported,
-    drawings: [],
-    isChartSheet: false,
-    comments: [],
-    conditionalFormats: [],
-    conditional: new Map(),
-    tables: [],
-  };
+  return sheetReader(workbook, read);
 }
 
 interface DrawingContext {
@@ -244,8 +157,6 @@ interface DrawingContext {
   color: DrawingColorContext;
   themePath?: string;
 }
-
-const IMAGE_MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml' };
 
 function readAnchor(el: XmlElement | undefined): CellAnchor | undefined {
   if (!el) return undefined;
@@ -279,11 +190,11 @@ function readDrawings(drawingEl: XmlElement | undefined, sheetPath: string, c: D
     if (content && localName(content.name) === 'AlternateContent') content = elements(element(content, 'Fallback') ?? element(content, 'Choice'))[0];
     if (!content) continue;
     const kind = localName(content.name);
-    const name = attr(findDescendant(content, 'cNvPr'), 'name');
+    const name = attr(descendant(content, 'cNvPr'), 'name');
     if (kind === 'graphicFrame') {
-      const data = findDescendant(content, 'graphicData');
+      const data = descendant(content, 'graphicData');
       const uri = attr(data, 'uri') ?? '';
-      const chartRel = drawingRels.get(relId(findDescendant(data, 'chart')) ?? '');
+      const chartRel = drawingRels.get(relId(descendant(data, 'chart')) ?? '');
       if (uri.endsWith('/chart') && chartRel) {
         try {
           const chart = parseChartPart(c.pkg, chartRel.target, c.color);
@@ -297,10 +208,10 @@ function readDrawings(drawingEl: XmlElement | undefined, sheetPath: string, c: D
       note(uri.includes('chartex') ? 'Office 2016 chart types (waterfall, treemap, ...)' : 'some charts');
       out.push({ ...base, kind: 'placeholder', name: name ?? 'Chart' });
     } else if (kind === 'pic') {
-      const imgRel = drawingRels.get(attr(findDescendant(content, 'blip'), 'embed') ?? '');
+      const imgRel = drawingRels.get(attr(descendant(content, 'blip'), 'embed') ?? '');
       if (imgRel && !imgRel.external) {
-        const ext2 = imgRel.target.split('.').pop()?.toLowerCase() ?? '';
-        const mime = IMAGE_MIME[ext2];
+        const ext2 = extensionOfPath(imgRel.target);
+        const mime = webImageMime(imgRel.target);
         const bytes = c.pkg.bytes(imgRel.target);
         if (mime && bytes) {
           c.media.set(imgRel.target, { bytes, mime });
@@ -341,17 +252,6 @@ function readDrawings(drawingEl: XmlElement | undefined, sheetPath: string, c: D
   return out;
 }
 
-function findDescendant(el: XmlElement | undefined, local: string): XmlElement | undefined {
-  if (!el) return undefined;
-  for (const ch of el.children) {
-    if (typeof ch === 'string') continue;
-    if (localName(ch.name) === local) return ch;
-    const hit = findDescendant(ch, local);
-    if (hit) return hit;
-  }
-  return undefined;
-}
-
 interface SheetContext {
   pkg: OpcPackage;
   sheetPath: string;
@@ -386,7 +286,7 @@ function readSheetXml(doc: XmlElement, sheetData: string | undefined, name: stri
   const fmt = element(doc, 'sheetFormatPr');
   const defaultColWidth = numAttr(fmt, 'defaultColWidth');
   const baseColWidth = numAttr(fmt, 'baseColWidth') ?? 8;
-  sheet.defaultColWidth = defaultColWidth ? widthToPx(defaultColWidth, mdw) : baseColWidth * mdw + 2 * Math.ceil(mdw / 4) + 1 + 4;
+  sheet.defaultColWidth = defaultColWidth ? widthToPx(defaultColWidth, mdw) : baseWidthToPx(baseColWidth, mdw);
   sheet.defaultRowHeight = ptToPx(numAttr(fmt, 'defaultRowHeight') ?? c.defaultFont.size * (15 / 11));
 
   for (const col of elements(element(doc, 'cols'), 'col')) {

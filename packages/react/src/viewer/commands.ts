@@ -46,7 +46,7 @@ export interface Command {
 /** Shortcut overrides: new key combinations for a command, or `false` to turn its keys off. */
 export type ShortcutOverrides = Partial<Record<CommandId, Shortcut[] | false>>;
 
-export const DEFAULT_SHORTCUTS: Record<CommandId, Shortcut[]> = {
+const DEFAULT_SHORTCUTS: Record<CommandId, Shortcut[]> = {
   print: [{ key: 'p', mod: true }],
   find: [{ key: 'f', mod: true, shift: 'any' }],
   findNext: [{ key: 'F3' }],

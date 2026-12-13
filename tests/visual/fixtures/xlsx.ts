@@ -232,6 +232,7 @@ export class SheetBuilder {
   #strings: string[];
   #cells = new Map<string, CellEntry>();
   #merges: string[] = [];
+  #links: Array<{ ref: string; location: string }> = [];
   #cols = new Map<number, { width?: number; hidden?: boolean }>();
   #rows = new Map<number, { height?: number; hidden?: boolean }>();
   #frozen?: { rows: number; cols: number };
@@ -264,6 +265,12 @@ export class SheetBuilder {
   /** Merges a range, e.g. "A9:H9". */
   merge(range: string): this {
     this.#merges.push(range);
+    return this;
+  }
+
+  /** Links a cell to a place in the workbook, written as Excel does: `link('A1', "'My sheet'!B4")`. */
+  link(ref: string, location: string): this {
+    this.#links.push({ ref, location });
     return this;
   }
 
@@ -429,11 +436,12 @@ export class SheetBuilder {
         ? `<pane${f.cols ? ` xSplit="${f.cols}"` : ''}${f.rows ? ` ySplit="${f.rows}"` : ''} topLeftCell="${colName(f.cols)}${f.rows + 1}" activePane="bottomRight" state="frozen"/>`
         : '';
     const merges = this.#merges.length ? `<mergeCells count="${this.#merges.length}">${this.#merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '';
+    const links = this.#links.length ? `<hyperlinks>${this.#links.map((l) => `<hyperlink ref="${l.ref}" location="${esc(l.location)}"/>`).join('')}</hyperlinks>` : '';
     const drawing = this.#charts.length ? '<drawing r:id="rIdD1"/>' : '';
     const tables = this.#tables.length ? `<tableParts count="${this.#tables.length}">${this.#tables.map((_, i) => `<tablePart r:id="rIdT${i + 1}"/>`).join('')}</tableParts>` : '';
     return (
       `${XML}<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"${this.#gridLines ? '' : ' showGridLines="0"'}${this.#rtl ? ' rightToLeft="1"' : ''}>${pane}</sheetView></sheetViews>` +
-      `<sheetFormatPr defaultRowHeight="15"${this.#defaultWidth ? ` defaultColWidth="${this.#defaultWidth}"` : ''}/>${colsXml}<sheetData>${rows.join('')}</sheetData>${merges}${drawing}${tables}</worksheet>`
+      `<sheetFormatPr defaultRowHeight="15"${this.#defaultWidth ? ` defaultColWidth="${this.#defaultWidth}"` : ''}/>${colsXml}<sheetData>${rows.join('')}</sheetData>${merges}${links}${drawing}${tables}</worksheet>`
     );
   }
 }

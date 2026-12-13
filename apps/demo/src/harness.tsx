@@ -8,7 +8,7 @@ import { createRoot } from 'react-dom/client';
 import '@anypreview/react/styles.css';
 import '@anypreview/react/office-fonts';
 import { createRef } from 'react';
-import { defaultRenderers, DocViewer, pseudoMessages, type Citation, type CitationResult, type DocViewerController, type DocViewerHandle, type ThemeMode } from '@anypreview/react';
+import { defaultRenderers, DocViewer, pseudoMessages, type Citation, type CitationResult, type DocKind, type DocViewerController, type DocViewerHandle, type ThemeMode } from '@anypreview/react';
 import { linesRenderer } from './LinesEditor';
 import { indexedDbDraftStore } from '@anypreview/react/drafts-indexeddb';
 import { CustomViewer } from './CustomViewer';
@@ -101,6 +101,7 @@ createRoot(document.getElementById('root')!).render(
     {...citationProps}
     showCitations={params.get('cite') === 'panel'}
     source={file}
+    type={(params.get('type') ?? undefined) as DocKind | undefined}
     theme={theme}
     password={params.get('password') ?? undefined}
     toolbar={
