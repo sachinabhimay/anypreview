@@ -1,9 +1,10 @@
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import type { Block, DocxComment, DocxDocument, DocxRevision, DocxTextMap, MarkupMode } from '@anypreview/core';
+import type { Block, DocKind, DocxComment, DocxDocument, DocxRevision, DocxTextMap, MarkupMode } from '@anypreview/core';
 import { revisionAuthors, revisionView } from '@anypreview/core/internal/docx/revisions';
 import { docxTextMap } from '@anypreview/core/internal/extract/docx';
+import { isRtf } from '@anypreview/core/internal/rtf/signature';
 import type { RendererProps, ThumbnailProvider } from '../../types';
 import { BlockBox, Blocks, DocxContext, TableView, type DocxRenderContext } from './blocks';
 import { useBlobUrls } from '../../useObjectUrl';
@@ -13,47 +14,34 @@ import { I18nContext, useI18n, type I18n } from '../../messages';
 import { useNearBlocks } from '../../virtual';
 import { collectText } from '../../search';
 import { cloneForPrint, type PrintJob } from '../../print';
-import { useParsed } from '../../parse';
+import { parserKind, useParsed } from '../../parse';
 import type { DocxOp, DocxPart, DocxRun } from '@anypreview/core/edit';
 import { applyEdits, caretLength, editableEntries, editKey, offsetAt, originalsOf, ParagraphEditor, useDocxDecisions, useDocxEditing, useDocxEdits, type CommitAction, type DocxEditing, type EditKey, type EditableEntry, type Originals } from './editing';
 import { columnLayout, contentWidth, type PageItem, type PageModel } from './paginate';
 import { MeasureCopy, useDocxLayout } from './measure';
 import { docxCitationText, domEdges, pageFlows, type EdgeOffset } from './flow';
+import { Loading, ReadFailed } from '../Message';
 
 /** Width of the comment margin beside each page, and its gap. */
 const COMMENTS_WIDTH = 248;
 const COMMENTS_GAP = 16;
 
+/** The parser for a document in the Word renderer. RTF named .docx (or forced to it) is read as RTF. */
+const wordKind = (kind: DocKind, data: Uint8Array) => (kind === 'docx' && isRtf(data) ? 'rtf' : parserKind(kind, ['docx', 'odt', 'rtf', 'doc']));
+
 export default function DocxRenderer({ data, detection, zoom, options, onInfo, registerNavigation, editing }: RendererProps) {
-  const { m } = useI18n();
   // Editing (E4): DOCX is read with sources, so editable paragraphs know where they are in the file.
   const sources = !!editing && detection.kind === 'docx';
-  const result = useParsed(detection.kind === 'odt' ? 'odt' : detection.kind === 'doc' ? 'doc' : 'docx', data, options, (sources ? { sources: true } : undefined) as never);
+  const result = useParsed(wordKind(detection.kind, data), data, options, sources ? { sources } : undefined);
   const dx = useDocxEditing(data, detection.kind, editing, onInfo);
   const edits = useDocxEdits(dx?.session);
   const decisions = useDocxDecisions(dx?.session);
-  const parsedDoc = result.status === 'ready' ? (result.model as DocxDocument) : undefined;
-  const originals = useMemo(() => (parsedDoc && sources ? originalsOf(parsedDoc) : undefined), [parsedDoc, sources]);
-  const shown = useMemo(() => (parsedDoc && originals ? applyEdits(parsedDoc, originals, edits) : parsedDoc), [parsedDoc, originals, edits]);
-  if (result.status === 'pending') {
-    return (
-      <div className="dp-message" role="status">
-        <div className="dp-spinner" aria-hidden />
-        <span>{m.reading}</span>
-      </div>
-    );
-  }
-  const parsed: { doc: DocxDocument } | { error: Error } = result.status === 'ready' ? { doc: result.model as DocxDocument } : { error: result.error };
-
-  if ('error' in parsed) {
-    return (
-      <div className="dp-message dp-message--error" role="alert">
-        <strong>{m.readFailed('document')}</strong>
-        <span>{parsed.error.message}</span>
-      </div>
-    );
-  }
-  return <DocxView doc={shown ?? parsed.doc} decisions={decisions} zoom={zoom} onInfo={onInfo} registerNavigation={registerNavigation} edit={dx && editing && originals ? { dx, edits, originals, writable: editing.mode !== 'view' } : undefined} />;
+  const parsed = result.status === 'ready' ? result.model : undefined;
+  const originals = useMemo(() => (parsed && sources ? originalsOf(parsed) : undefined), [parsed, sources]);
+  const shown = useMemo(() => (parsed && originals ? applyEdits(parsed, originals, edits) : parsed), [parsed, originals, edits]);
+  if (result.status === 'error') return <ReadFailed what="document" error={result.error} />;
+  if (!shown) return <Loading />;
+  return <DocxView doc={shown} decisions={decisions} zoom={zoom} onInfo={onInfo} registerNavigation={registerNavigation} edit={dx && editing && originals ? { dx, edits, originals, writable: editing.mode !== 'view' } : undefined} />;
 }
 
 /** blob: URLs for embedded images (shared, reference-counted cache). */
@@ -552,10 +540,7 @@ function DocxView({ doc: source, decisions, zoom, onInfo, registerNavigation, ed
         </div>
         </div>
       ) : (
-        <div className="dp-message" role="status">
-          <div className="dp-spinner" aria-hidden />
-          <span>{m.layingOut}</span>
-        </div>
+        <Loading>{m.layingOut}</Loading>
       )}
     </div>
   );

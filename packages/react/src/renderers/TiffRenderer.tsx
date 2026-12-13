@@ -7,6 +7,7 @@ import { domThumbnails } from '../outline';
 import { useI18n } from '../messages';
 import type { PrintJob } from '../print';
 import { toError } from '../util';
+import { Failed, ReadFailed } from './Message';
 
 /** Upright size of a page after its EXIF-style orientation (5–8 swap width and height). */
 const upright = (p: { width: number; height: number; orientation: number }) => (p.orientation >= 5 ? { w: p.height, h: p.width } : { w: p.width, h: p.height });
@@ -177,12 +178,7 @@ export default function TiffRenderer({ data, zoom, rotation, onInfo, registerNav
   }, [decodedCount, pages, states, onInfo]);
 
   if ('error' in parsed) {
-    return (
-      <div className="dp-message dp-message--error" role="alert">
-        <strong>{m.readFailed('tiff')}</strong>
-        <span>{parsed.error}</span>
-      </div>
-    );
+    return <ReadFailed what="tiff" error={parsed.error} />;
   }
 
   return (
@@ -202,10 +198,7 @@ export default function TiffRenderer({ data, zoom, rotation, onInfo, registerNav
               />
             )}
             {state && 'error' in state && (
-              <div className="dp-message dp-message--error" role="alert">
-                <strong>Page {i + 1} could not be decoded.</strong>
-                <span>{state.error}</span>
-              </div>
+              <Failed title={`Page ${i + 1} could not be decoded.`} reason={state.error} />
             )}
             {!state && <div className="dp-spinner" aria-hidden />}
           </div>

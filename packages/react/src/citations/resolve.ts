@@ -9,6 +9,7 @@ import { partLocation } from './part';
 import { resolveCitations as resolveHere, type MatchText, type ResolveOptions } from './matcher';
 import { MAX_CITATIONS, type Citation, type CitationLocation, type CitationResult, type CitationText } from './types';
 import type { SearchIndex } from '../types';
+import { WorkerClient } from '../worker-client';
 
 /** Texts at least this long (UTF-16 code units, about 1 MB) are matched in the worker. */
 export const WORKER_MIN_CHARS = 1 << 20;
@@ -25,47 +26,25 @@ function abortError(): Error {
   return e;
 }
 
-let worker: Worker | undefined;
-let broken = false;
 /** The text the worker holds, so it is sent only when it changes. */
 let sent: string | undefined;
-let nextId = 1;
-const jobs = new Map<number, { resolve: (r: CitationResult[]) => void; reject: (e: Error) => void; fallback: () => void }>();
 
-function getWorker(create?: () => Worker): Worker | undefined {
-  if (broken || typeof Worker === 'undefined') return undefined;
-  if (worker) return worker;
-  try {
-    // The app's own worker (createMatchWorker: strict CSPs, custom bundlers), else the bundled one (C1E).
-    worker = create ? create() : new Worker(new URL('./matcher.worker.ts', import.meta.url), { type: 'module' });
-  } catch {
-    broken = true;
-    return undefined;
-  }
-  worker.onmessage = (e: MessageEvent<MatchResponse>) => {
-    const job = jobs.get(e.data.id);
-    if (!job) return;
-    jobs.delete(e.data.id);
-    if ('error' in e.data) {
-      const err = e.data.error.name === 'AbortError' ? abortError() : new Error(e.data.error.message);
-      job.reject(err);
-    } else job.resolve(e.data.results);
-  };
-  // The worker could not load: match on the main thread from now on.
-  worker.onerror = (e) => {
-    e.preventDefault?.();
-    broken = true;
-    worker?.terminate();
-    worker = undefined;
+const client = new WorkerClient<MatchRequest, MatchResponse>({
+  spawn: () => new Worker(new URL('./matcher.worker.ts', import.meta.url), { type: 'module' }),
+  jobOf: (reply) => reply.id,
+  onStopped: () => {
     sent = undefined;
-    for (const job of jobs.values()) job.fallback();
-    jobs.clear();
-  };
-  return worker;
+  },
+});
+
+/** The results in a reply, or the matcher's error. */
+function resultsOf(reply: MatchResponse): CitationResult[] {
+  if (!('error' in reply)) return reply.results;
+  throw reply.error.name === 'AbortError' ? abortError() : new Error(reply.error.message);
 }
 
 /** Whether a text is matched in the worker. */
-export const usesWorker = (t: MatchText | undefined, workers = true) => !!t && workers && t.text.length >= WORKER_MIN_CHARS && !broken && typeof Worker !== 'undefined';
+export const usesWorker = (t: MatchText | undefined, workers = true) => !!t && workers && t.text.length >= WORKER_MIN_CHARS && client.usable;
 
 /** Cell and slide targets (C3), each kind in its own chunk, loaded by documents that cite one. */
 async function hosted(c: Citation, o: ResolveOptions): Promise<CitationResult> {
@@ -76,35 +55,46 @@ async function hosted(c: Citation, o: ResolveOptions): Promise<CitationResult> {
   return { id: c.id, status: 'unsupported', reason: 'target' };
 }
 
-/** Like the matcher's `resolveCitations`, with quote and character targets of large texts matched in a worker. */
-export async function resolveCitations(list: Citation[], t: MatchText | undefined, opts: ResolveOptions & { workers?: boolean; createMatchWorker?: () => Worker }): Promise<CitationResult[]> {
-  const options = { ...opts, hosted };
-  const textual = (c: Citation) => c.target?.type === 'quote' || c.target?.type === 'chars';
-  const w = usesWorker(t, options.workers) && list.some(textual) ? getWorker(options.createMatchWorker) : undefined;
-  if (!w || !t) return resolveHere(list, t, options);
-  // The worker takes the textual targets; the list's order is kept. Over the limit is reported here.
-  const within = list.slice(0, MAX_CITATIONS);
-  const remote = within.filter(textual);
-  const local = within.filter((c) => !textual(c));
-  const signal = options.signal;
-  const fromWorker = new Promise<CitationResult[]>((resolve, reject) => {
-    if (signal?.aborted) return reject(abortError());
-    const id = nextId++;
-    const fallback = () => resolveHere(remote, t, options).then(resolve, reject);
-    jobs.set(id, { resolve, reject, fallback });
-    const text = sent === t.text ? undefined : t.text;
-    sent = t.text;
-    w.postMessage({ type: 'resolve', id, list: remote, spans: t.spans, pageCount: options.pageCount, text } satisfies MatchRequest);
-    signal?.addEventListener(
+/** Match `list` in the worker; `here` does it on this thread if the worker stops. */
+function matchInWorker(list: Citation[], t: MatchText, pageCount: number, here: () => Promise<CitationResult[]>, signal?: AbortSignal): Promise<CitationResult[]> {
+  if (signal?.aborted) return Promise.reject(abortError());
+  let job = 0;
+  const results = client.request(
+    (id) => {
+      job = id;
+      const text = sent === t.text ? undefined : t.text;
+      sent = t.text;
+      return { type: 'resolve', id, list, spans: t.spans, pageCount, text };
+    },
+    resultsOf,
+    here,
+  );
+  if (!signal) return results;
+  return new Promise((resolve, reject) => {
+    results.then(resolve, reject);
+    signal.addEventListener(
       'abort',
       () => {
-        if (!jobs.delete(id)) return;
-        w.postMessage({ type: 'cancel', id } satisfies MatchRequest);
+        if (!client.finish(job)) return;
+        client.post({ type: 'cancel', id: job });
         reject(abortError());
       },
       { once: true },
     );
   });
+}
+
+/** Like the matcher's `resolveCitations`, with quote and character targets of large texts matched in a worker. */
+export async function resolveCitations(list: Citation[], t: MatchText | undefined, opts: ResolveOptions & { workers?: boolean; createMatchWorker?: () => Worker }): Promise<CitationResult[]> {
+  const options = { ...opts, hosted };
+  const textual = (c: Citation) => c.target?.type === 'quote' || c.target?.type === 'chars';
+  // With the app's own worker (createMatchWorker: strict CSPs, custom bundlers), else the bundled one (C1E).
+  if (!t || !usesWorker(t, options.workers) || !list.some(textual) || !client.start(options.createMatchWorker)) return resolveHere(list, t, options);
+  // The worker takes the textual targets; the list's order is kept. Over the limit is reported here.
+  const within = list.slice(0, MAX_CITATIONS);
+  const remote = within.filter(textual);
+  const local = within.filter((c) => !textual(c));
+  const fromWorker = matchInWorker(remote, t, options.pageCount, () => resolveHere(remote, t, options), options.signal);
   const [there, here] = await Promise.all([fromWorker, local.length ? resolveHere(local, t, options) : Promise.resolve([])]);
   // Each part comes back in its own order: take them in turn by target kind.
   let r = 0;

@@ -26,6 +26,7 @@ import type { PdfEditors } from './editors';
 import type { EditTool } from '../../types';
 import { SignatureDialog, type SignatureResult } from './SignatureDialog';
 import { assetUrls, getWorker, pageSearchText } from './worker';
+import { Loading, ReadFailed } from '../Message';
 
 /** Tools offered in Editing mode. Image and Signature ask for their picture, then place it. */
 const PDF_TOOL_LIST: EditTool[] = ['select', 'highlight', 'freeText', 'ink', 'stamp', 'signature'];
@@ -91,20 +92,10 @@ export default function PdfRenderer({ data, remote, zoom, rotation, options, onI
 
   if (passwordRequest && !doc) return <PasswordForm title={m.pdfProtected} incorrect={passwordRequest.incorrect} onSubmit={passwordRequest.submit} />;
   if (error) {
-    return (
-      <div className="dp-message dp-message--error" role="alert">
-        <strong>{m.readFailed('pdf')}</strong>
-        <span>{error.message}</span>
-      </div>
-    );
+    return <ReadFailed what="pdf" error={error} />;
   }
   if (!doc) {
-    return (
-      <div className="dp-message" role="status">
-        <div className="dp-spinner" aria-hidden />
-        <span>{m.openingPdf}</span>
-      </div>
-    );
+    return <Loading>{m.openingPdf}</Loading>;
   }
   return <PdfDocumentView doc={doc} data={data} remote={!!remote} zoom={zoom} rotation={rotation} onInfo={onInfo} registerNavigation={registerNavigation} editing={editing} />;
 }

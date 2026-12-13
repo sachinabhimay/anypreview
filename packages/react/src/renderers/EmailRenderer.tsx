@@ -12,6 +12,7 @@ import { purifier } from './markdown';
 import { FRAME_HIGHLIGHT_CSS, insertAfterStartTag } from './frame-highlights';
 import { useI18n } from '../messages';
 import { downloadBytes, toError } from '../util';
+import { ReadFailed } from './Message';
 
 const toBase64 = (b: Uint8Array) => {
   let s = '';
@@ -235,12 +236,7 @@ export default function EmailRenderer({ data, theme, options, onInfo }: Renderer
   }, []);
 
   if ('error' in parsed) {
-    return (
-      <div className="dp-message dp-message--error" role="alert">
-        <strong>{m.readFailed('message')}</strong>
-        <span>{parsed.error.message}</span>
-      </div>
-    );
+    return <ReadFailed what="message" error={parsed.error} />;
   }
   const { msg } = parsed;
   // Inline images the body actually shows aren't listed again as attachments.

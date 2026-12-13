@@ -10,6 +10,7 @@ import { useBlockHeights, useNearBlocks } from '../virtual';
 import { ARRAY, keyText, OBJECT, openTo, rowText, summarizer, visibleRows } from './jsonRows';
 import { jsonCitationText, jsonLines, nodesToOpen, type LineElement } from './jsonCitations';
 import { domText } from '../citations/text';
+import { Loading } from './Message';
 
 /** Rows per block; trees with more rows than VIRTUAL_MIN_ROWS mount only the blocks near the view. */
 const BLOCK_ROWS = 200;
@@ -25,16 +26,10 @@ const CLASS = ['dp-json__null', 'dp-json__bool', 'dp-json__number', 'dp-json__st
 export default function JsonRenderer({ data, detection, options, onInfo }: RendererProps) {
   // Large files are parsed into the flat tree in the worker.
   const result = useParsed('json', data, options, { encoding: detection.encoding });
-  const { m } = useI18n();
   const [view, setView] = useState<'tree' | 'raw'>('tree');
 
   if (result.status === 'pending') {
-    return (
-      <div className="dp-message" role="status">
-        <div className="dp-spinner" aria-hidden />
-        <span>{m.reading}</span>
-      </div>
-    );
+    return <Loading />;
   }
   if (result.status === 'error') {
     return <InvalidJson message={result.error.message} text={decodeText(data, detection.encoding).text} onInfo={onInfo} />;

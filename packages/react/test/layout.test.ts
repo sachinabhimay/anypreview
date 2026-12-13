@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptySheet } from '../../core/src/xlsx/parse';
+import { emptySheet } from '../../core/src/xlsx/sheet';
 import { computeLayout } from '../src/renderers/xlsx/layout';
 
 const font = { name: 'Calibri', size: 11, bold: false, italic: false, underline: 'none' as const, strike: false };

@@ -8,6 +8,7 @@ import { PasswordForm } from '../PasswordForm';
 import { I18nContext, useI18n } from '../messages';
 import { toError } from '../util';
 import type { DocViewerController } from '../controller';
+import { Failed, Loading } from '../renderers/Message';
 
 class RendererBoundary extends Component<{ children: ReactNode; onError?: (e: Error) => void }, { error?: Error }> {
   static override contextType = I18nContext;
@@ -21,12 +22,7 @@ class RendererBoundary extends Component<{ children: ReactNode; onError?: (e: Er
   }
   override render() {
     if (this.state.error) {
-      return (
-        <div className="dp-message dp-message--error" role="alert">
-          <strong>{this.context.m.displayFailed}</strong>
-          <span>{this.state.error.message}</span>
-        </div>
-      );
+      return <Failed title={this.context.m.displayFailed} reason={this.state.error.message} />;
     }
     return this.props.children;
   }
@@ -49,17 +45,11 @@ export function ViewerBody({ viewer, slots }: { viewer: DocViewerController; slo
   if (doc.status === 'loading') {
     const pct = doc.total ? Math.round((doc.loaded / doc.total) * 100) : undefined;
     body = slots?.loading?.(viewer) ?? (
-      <div className="dp-message" role="status" aria-live="polite">
-        <div className="dp-spinner" aria-hidden />
-        <span>{pct !== undefined ? m.loadingProgress(pct) : doc.loaded ? m.loadingBytes(bytes(doc.loaded)) : m.loading}</span>
-      </div>
+      <Loading live="polite">{pct !== undefined ? m.loadingProgress(pct) : doc.loaded ? m.loadingBytes(bytes(doc.loaded)) : m.loading}</Loading>
     );
   } else if (doc.status === 'error') {
     body = slots?.error?.(viewer) ?? (
-      <div className="dp-message dp-message--error" role="alert">
-        <strong>{m.openFailed}</strong>
-        <span>{doc.error.message}</span>
-      </div>
+      <Failed title={m.openFailed} reason={doc.error.message} />
     );
   } else if (locked) {
     body = <OfficeUnlock data={doc.bytes} password={password} onUnlocked={unlock} />;
@@ -70,10 +60,7 @@ export function ViewerBody({ viewer, slots }: { viewer: DocViewerController; slo
       <RendererBoundary key={String(sourceKey)} onError={onError}>
         <Suspense
           fallback={
-            <div className="dp-message" role="status">
-              <div className="dp-spinner" aria-hidden />
-              <span>{m.preparing}</span>
-            </div>
+            <Loading>{m.preparing}</Loading>
           }
         >
           {zoomMode === 'css' ? (
@@ -171,12 +158,7 @@ function OfficeUnlock({ data, password, onUnlocked }: { data: Uint8Array; passwo
   }, [attempt, password]);
 
   if (phase === 'auto') {
-    return (
-      <div className="dp-message" role="status">
-        <div className="dp-spinner" aria-hidden />
-        <span>{m.unlocking}</span>
-      </div>
-    );
+    return <Loading>{m.unlocking}</Loading>;
   }
   return (
     <PasswordForm

@@ -13,7 +13,8 @@ import { SlideCanvas, SlideContext, type SlideRenderContext } from './slide';
 import { citationShapes } from './citation-shapes';
 import { useI18n } from '../../messages';
 import { cloneForPrint, type PrintJob } from '../../print';
-import { useParsed } from '../../parse';
+import { parserKind, useParsed } from '../../parse';
+import { Loading, ReadFailed } from '../Message';
 
 /** Decks with more slides than this draw only the slides near the view (the rest keep their size). */
 const LONG_DECK = 30;
@@ -74,27 +75,10 @@ function renderedPrintJob(pres: Presentation, ctx: SlideRenderContext): PrintJob
 }
 
 export default function PptxRenderer({ data, detection, zoom, options, onInfo, registerNavigation }: RendererProps) {
-  const { m } = useI18n();
-  const result = useParsed(detection.kind === 'odp' ? 'odp' : detection.kind === 'ppt' ? 'ppt' : 'pptx', data, options);
-  if (result.status === 'pending') {
-    return (
-      <div className="dp-message" role="status">
-        <div className="dp-spinner" aria-hidden />
-        <span>{m.reading}</span>
-      </div>
-    );
-  }
-  const parsed: { pres: Presentation } | { error: Error } = result.status === 'ready' ? { pres: result.model as Presentation } : { error: result.error };
-
-  if ('error' in parsed) {
-    return (
-      <div className="dp-message dp-message--error" role="alert">
-        <strong>{m.readFailed('presentation')}</strong>
-        <span>{parsed.error.message}</span>
-      </div>
-    );
-  }
-  return <PresentationView pres={parsed.pres} zoom={zoom} onInfo={onInfo} registerNavigation={registerNavigation} />;
+  const result = useParsed(parserKind(detection.kind, ['pptx', 'ppt', 'odp']), data, options);
+  if (result.status === 'pending') return <Loading />;
+  if (result.status === 'error') return <ReadFailed what="presentation" error={result.error} />;
+  return <PresentationView pres={result.model} zoom={zoom} onInfo={onInfo} registerNavigation={registerNavigation} />;
 }
 
 function PresentationView({ pres, zoom, onInfo, registerNavigation }: { pres: Presentation } & Pick<RendererProps, 'zoom' | 'onInfo' | 'registerNavigation'>) {

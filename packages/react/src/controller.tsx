@@ -362,7 +362,7 @@ export function useDocViewer(options: DocViewerOptions): DocViewerController {
     ready: ready && !!Renderer,
     hasText: canSearch,
     // Word lays out its own text; JSON reports the tree fully expanded, email its subject and body (C6).
-    ownText: renderer?.id === 'docx' || renderer?.id === 'json' || renderer?.id === 'email',
+    ownText: !!renderer?.ownText,
     info,
     pageCount: nav.pageCount,
     resetKey,

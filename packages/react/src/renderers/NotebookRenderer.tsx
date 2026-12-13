@@ -8,6 +8,7 @@ import { ensureLanguage, getHighlighter, highlightToHtml } from './highlighter';
 import { md, purifier, sanitizeFragment } from './markdown';
 import { useI18n } from '../messages';
 import { toError } from '../util';
+import { ReadFailed } from './Message';
 
 /** Richest representation first, as Jupyter picks it. */
 const MIME_ORDER = ['text/html', 'image/svg+xml', 'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'text/markdown', 'text/latex', 'application/json', 'text/plain'];
@@ -133,12 +134,7 @@ export default function NotebookRenderer({ data, detection, onInfo }: RendererPr
   }, [parsed, onInfo]);
 
   if ('error' in parsed) {
-    return (
-      <div className="dp-message dp-message--error" role="alert">
-        <strong>{m.readFailed('notebook')}</strong>
-        <span>{parsed.error.message}</span>
-      </div>
-    );
+    return <ReadFailed what="notebook" error={parsed.error} />;
   }
   const { nb } = parsed;
   const cells: ReactNode[] = nb.cells.map((c, i) => <Cell key={i} cell={c} n={i + 1} highlight={highlight.fn} />);

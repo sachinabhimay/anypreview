@@ -18,7 +18,8 @@ import { fitNumber, fontString, measureText, useFontsVersion } from './cellFit';
 import { onTabKeyDown } from '../../a11y';
 import { useI18n } from '../../messages';
 import { useBlockHeights, useNearBlockState } from '../../virtual';
-import { useWorkbook, type WorkbookState } from '../../parse';
+import { parserKind } from '../../parse';
+import { useWorkbook, type WorkbookState } from '../../useWorkbook';
 import { edgeCss, fontCss, heavier, horizontalAlign } from './styles';
 import { SheetStyles } from './tables';
 import { blocksIn, computeLayout, HEADER_HEIGHT } from './layout';
@@ -30,6 +31,7 @@ import { ChartSheetView } from './ChartSheetView';
 import { spillAt, spillsFromOutside, textAnchor, type OverflowModel, type Spill } from './overflow';
 import { cellCitation, cellShapes, citationsInRows, citedCellsRect, sheetOfPage } from '../../citations/cell-look';
 import type { CellShape, CitationCells, CitationSheetGrid } from '../../citations/hosts';
+import { Loading, ReadFailed } from '../Message';
 
 /** Sheets with more visible rows than this mount groups of rows only near the view. */
 const VIRTUAL_MIN_ROWS = 2000;
@@ -66,7 +68,6 @@ interface Selection {
 export default function XlsxRenderer({ data, detection, zoom: zoomRequest, options, onInfo, registerNavigation, editing }: RendererProps) {
   // Spreadsheets have no page to fit: fit modes mean 100%.
   const zoom = typeof zoomRequest === 'number' ? zoomRequest : 1;
-  const { m } = useI18n();
   // The sheet on screen (undefined: the first visible one). Kept here so the workbook hook can read
   // it in place during render.
   const [active, setActive] = useState<number>();
@@ -78,27 +79,12 @@ export default function XlsxRenderer({ data, detection, zoom: zoomRequest, optio
   const shown = xl && model.structure?.length ? xl.viewBytes(model) : data;
   const restructured = shown !== data;
   const parseOptions = useMemo(() => (restructured ? { ...options, workers: false } : options), [restructured, options]);
-  const book = useWorkbook(detection.kind === 'ods' ? 'ods' : detection.kind === 'xls' ? 'xls' : 'xlsx', shown, parseOptions, active);
+  const book = useWorkbook(parserKind(detection.kind, ['xlsx', 'xls', 'ods']), shown, parseOptions, active);
   if (book.status === 'pending' || !book.workbook) {
-    if (book.status === 'error') return <ReadFailed error={book.error!} />;
-    return (
-      <div className="dp-message" role="status">
-        <div className="dp-spinner" aria-hidden />
-        <span>{m.reading}</span>
-      </div>
-    );
+    if (book.status === 'error') return <ReadFailed what="spreadsheet" error={book.error!} />;
+    return <Loading />;
   }
   return <WorkbookView wb={book.workbook} book={book} active={active} setActive={setActive} zoom={zoom} onInfo={onInfo} registerNavigation={registerNavigation} xl={xl} editing={editing} />;
-}
-
-function ReadFailed({ error }: { error: Error }) {
-  const { m } = useI18n();
-  return (
-    <div className="dp-message dp-message--error" role="alert">
-      <strong>{m.readFailed('spreadsheet')}</strong>
-      <span>{error.message}</span>
-    </div>
-  );
 }
 
 function WorkbookView({
@@ -435,12 +421,9 @@ function WorkbookView({
       )}
       {sheet.pending ? (
         book.sheetError(active) ? (
-          <ReadFailed error={book.sheetError(active)!} />
+          <ReadFailed what="spreadsheet" error={book.sheetError(active)!} />
         ) : (
-          <div className="dp-message dp-xl__loading" role="status">
-            <div className="dp-spinner" aria-hidden />
-            <span>{m.reading}</span>
-          </div>
+          <Loading className="dp-xl__loading" />
         )
       ) : sheet.isChartSheet ? (
         <ChartSheetView key={active} sheet={sheet} zoom={zoom} />
