@@ -5,7 +5,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
 import type { DocxDocument } from '@anypreview/core';
 import type { DocxOp, DocxPart, DocxRun } from '@anypreview/core/edit';
-import { caretLength, editableEntries, editKey, offsetAt, type CommitAction, type DocxEditing, type EditableEntry, type EditKey, type Originals, type useDocxEdits } from './editing';
+import { caretLength, editableEntries, editKey, type DocxEditing, type EditableEntry, type EditKey, type Originals, type useDocxEdits } from './editing';
+import { offsetAt } from './editor-dom';
+import type { CommitAction } from './ParagraphEditor';
 
 export interface DocxEditProps {
   dx: DocxEditing;
