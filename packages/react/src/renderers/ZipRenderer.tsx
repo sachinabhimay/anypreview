@@ -5,6 +5,7 @@ import type { RendererProps } from '../types';
 import { DocViewer } from '../DocViewer';
 import { useI18n } from '../messages';
 import { downloadBytes, toError } from '../util';
+import { Failed, ReadFailed } from './Message';
 
 interface Node {
   name: string;
@@ -118,12 +119,7 @@ export default function ZipRenderer({ data, theme, options }: RendererProps) {
   }, [data, selected]);
 
   if ('error' in parsed) {
-    return (
-      <div className="dp-message dp-message--error" role="alert">
-        <strong>{m.readFailed('archive')}</strong>
-        <span>{parsed.error.message}</span>
-      </div>
-    );
+    return <ReadFailed what="archive" error={parsed.error} />;
   }
   const total = files.reduce((n, f) => n + f.size, 0);
   const name = selected?.path.split('/').pop();
@@ -159,10 +155,7 @@ export default function ZipRenderer({ data, theme, options }: RendererProps) {
         <section className="dp-zip__preview" aria-label={m.preview}>
           {!selected && <div className="dp-message">{m.selectFile}</div>}
           {selected && content && 'error' in content && (
-            <div className="dp-message dp-message--error" role="alert">
-              <strong>{name}</strong>
-              <span>{content.error}</span>
-            </div>
+            <Failed title={name} reason={content.error} />
           )}
           {selected && content && 'bytes' in content && (
             <>

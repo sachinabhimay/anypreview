@@ -282,6 +282,8 @@ export interface Messages {
   decodingHeic: string;
   cantPlay: (format: string) => string;
   pageImage: (page: number) => string;
+  /** A page of a TIFF that could not be decoded. */
+  pageNotDecoded: (page: number) => string;
 
   // ---- notebooks ----
   notebookInfo: (language: string | undefined, cells: number) => string;
@@ -628,6 +630,7 @@ export const en: Messages = {
   decodingHeic: 'Decoding HEIC…',
   cantPlay: (f) => `This browser can't play ${f} files.`,
   pageImage: (p) => `Page ${p}`,
+  pageNotDecoded: (p) => `Page ${p} could not be decoded.`,
 
   notebookInfo: (lang, cells) => `Jupyter notebook${lang ? ` · ${lang}` : ''} · ${plural(cells, 'cell', 'cells')}`,
   savedOutputs: 'Saved outputs, not re-run',

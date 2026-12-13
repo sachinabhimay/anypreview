@@ -242,6 +242,11 @@ export interface RendererDefinition {
    * options (HTML pages: only without scripts).
    */
   search?: boolean | ((options: ViewerOptions) => boolean);
+  /**
+   * Reports its own text for citations (`onInfo({ citationText })`); the viewer waits for it instead
+   * of reading the text as drawn. Defaults to false.
+   */
+  ownText?: boolean;
   /** Higher wins when several renderers match. Defaults to 0. */
   priority?: number;
 }

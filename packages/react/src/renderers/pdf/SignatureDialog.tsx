@@ -13,7 +13,7 @@ type Tab = 'draw' | 'type' | 'upload';
 const TABS: Tab[] = ['draw', 'type', 'upload'];
 
 /** Handwriting-style fonts found on most systems, then the generic family. */
-export const SIGNATURE_FONT = "'Snell Roundhand', 'Segoe Script', 'Brush Script MT', 'Apple Chancery', 'URW Chancery L', 'Z003', cursive";
+const SIGNATURE_FONT = "'Snell Roundhand', 'Segoe Script', 'Brush Script MT', 'Apple Chancery', 'URW Chancery L', 'Z003', cursive";
 const INK = '#1a1a1a';
 const STROKE = 2.5;
 /** Signatures are drawn at this multiple of their CSS size, so they stay sharp when zoomed. */

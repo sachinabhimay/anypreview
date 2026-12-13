@@ -9,6 +9,7 @@
 import { unzlibSync } from 'fflate';
 import { readCfb, type Cfb } from '../cfb/reader';
 import { isMetafileMime, metafileToSvgBytes } from '../metafile';
+import { bmpFromDib } from '../metafile/bmp';
 import { safeHref } from '../links';
 import { presetGeometry } from '../drawingml/geometry';
 import type { Box, GeometryPath, Line, LineEnd, PictureElement, Presentation, ShapeElement, ShapeFill, Slide, SlideElement, TextBody } from '../pptx/types';
@@ -849,7 +850,6 @@ export function decodeBlip(rec: Rec): { bytes: Uint8Array; mime: string } | unde
       const compression = c.u8();
       c.skip(1);
       const data = c.bytes(saved);
-      // Claimed sizes far beyond the stream's are refused before allocating.
       // A claimed size far beyond what the stream could inflate to is refused before allocating.
       checkLength(size, Math.min(64 * 1024 * 1024, rec.data.length * 50), 'picture size');
       const bytes = compression === 0 ? unzlibSync(data, { out: new Uint8Array(size) }) : data.slice();
@@ -867,7 +867,7 @@ export function decodeBlip(rec: Rec): { bytes: Uint8Array; mime: string } | unde
       return { bytes: body(twoUids(rec.instance, 0x6e4) + 1).slice(), mime: 'image/tiff' };
     case 0xf01f: {
       const dib = body(twoUids(rec.instance, 0x7a8) + 1);
-      return { bytes: dibToBmp(dib), mime: 'image/bmp' };
+      return { bytes: bmpFromDib(dib), mime: 'image/bmp' };
     }
     default:
       return undefined;
@@ -893,25 +893,6 @@ function withPlaceableHeader(wmf: Uint8Array, rec: Rec, uidBytes: number): Uint8
   const out = new Uint8Array(22 + wmf.length);
   out.set(head);
   out.set(wmf, 22);
-  return out;
-}
-
-/** A device-independent bitmap → a .bmp file (adds the 14-byte file header). */
-function dibToBmp(dib: Uint8Array): Uint8Array {
-  const v = new DataView(dib.buffer, dib.byteOffset, dib.byteLength);
-  const headerSize = dib.length >= 4 ? v.getUint32(0, true) : 40;
-  const bitCount = dib.length >= 16 ? v.getUint16(14, true) : 24;
-  const clrUsed = dib.length >= 36 ? v.getUint32(32, true) : 0;
-  const compression = dib.length >= 20 ? v.getUint32(16, true) : 0;
-  const colors = clrUsed || (bitCount <= 8 ? 1 << bitCount : 0);
-  const masks = compression === 3 && headerSize === 40 ? 12 : 0;
-  const out = new Uint8Array(14 + dib.length);
-  const o = new DataView(out.buffer);
-  out[0] = 0x42;
-  out[1] = 0x4d;
-  o.setUint32(2, out.length, true);
-  o.setUint32(10, 14 + headerSize + masks + colors * 4, true);
-  out.set(dib, 14);
   return out;
 }
 

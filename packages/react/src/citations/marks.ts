@@ -9,7 +9,7 @@
  * Loaded on demand, the first time a document has a citation to show.
  */
 
-export const MARKS_LAYER = 'dp-citation-marks';
+const MARKS_LAYER = 'dp-citation-marks';
 
 export interface Mark {
   id: string;

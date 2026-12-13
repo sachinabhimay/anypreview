@@ -89,3 +89,73 @@ export function blocksIn(tops: ArrayLike<number>, starts: ArrayLike<number>, lo:
   for (let i = a; i < n && top(i) < hi; i++) out.push(i);
   return out;
 }
+
+/** Rows mounted together. */
+const BLOCK_ROWS = 100;
+
+/**
+ * Blocks of about a hundred rows, as [first, end) indexes into `layout.rows`. A block never splits
+ * a merge, and the first one also holds the frozen rows (always mounted, they stick to the top).
+ */
+export function rowBlocks(layout: Layout, frozenRows: number): Array<[number, number]> {
+  // The last row each row's merges reach.
+  const reach = layout.rows.map((_, i) => i);
+  const indexOf = new Map(layout.rows.map((r, i) => [r, i]));
+  for (const [key, span] of layout.spans) {
+    const i = indexOf.get(Number(key.split(',')[0]));
+    if (i !== undefined) reach[i] = Math.max(reach[i]!, i + span.rowSpan - 1);
+  }
+  const frozenEnd = layout.rows.findIndex((r) => r >= frozenRows);
+  const out: Array<[number, number]> = [];
+  for (let start = 0; start < layout.rows.length; ) {
+    let end = Math.min(layout.rows.length, start + BLOCK_ROWS);
+    if (start === 0 && frozenEnd > end) end = frozenEnd;
+    for (let i = start; i < end; i++) end = Math.max(end, reach[i]! + 1);
+    out.push([start, Math.min(end, layout.rows.length)]);
+    start = end;
+  }
+  return out;
+}
+
+/** First and last column of each merge over several columns, as indexes into `layout.cols`. */
+export function mergedColumns(layout: Layout, colIndex: Map<number, number>): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  for (const [key, span] of layout.spans) {
+    const i = span.colSpan > 1 ? colIndex.get(Number(key.split(',')[1])) : undefined;
+    if (i !== undefined) out.push([i, i + span.colSpan - 1]);
+  }
+  return out;
+}
+
+/** Column windows move in steps of this many columns, so scrolling re-renders rarely. */
+const COL_CHUNK = 16;
+
+/**
+ * The window of unfrozen columns covering `lo`…`hi`, as [first, end) indexes into `lefts` (each
+ * column's left edge, with the last one's right edge at the end), widened to whole chunks and merges.
+ */
+export function columnsWindow(lefts: ArrayLike<number>, frozen: number, merges: ReadonlyArray<[number, number]>, lo: number, hi: number): [number, number] {
+  const n = lefts.length - 1;
+  const at = (x: number) => {
+    let a = 0;
+    let b = n;
+    while (a < b) {
+      const mid = (a + b) >> 1;
+      if (lefts[mid + 1]! <= x) a = mid + 1;
+      else b = mid;
+    }
+    return Math.min(a, n - 1);
+  };
+  let a = Math.max(frozen, at(lo));
+  let b = Math.max(a + 1, at(hi) + 1);
+  a = frozen + Math.floor((a - frozen) / COL_CHUNK) * COL_CHUNK;
+  b = Math.min(n, frozen + Math.ceil((b - frozen) / COL_CHUNK) * COL_CHUNK);
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const [ma, mb] of merges) {
+      if (ma < a && mb >= a) [a, changed] = [ma, true];
+      if (ma < b && mb >= b) [b, changed] = [mb + 1, true];
+    }
+  }
+  return [a, b];
+}

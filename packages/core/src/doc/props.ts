@@ -10,7 +10,7 @@ export const px = (twips: number) => twips / 15;
 
 /** The 17 colours of the ico index (MS-DOC 2.9.119). */
 const ICO = [undefined, '#000000', '#0000ff', '#00ffff', '#00ff00', '#ff00ff', '#ff0000', '#ffff00', '#ffffff', '#000080', '#008080', '#008000', '#800080', '#800000', '#808000', '#808080', '#c0c0c0'];
-export const icoColor = (ico: number) => ICO[ico];
+const icoColor = (ico: number) => ICO[ico];
 
 /** A COLORREF (red, green, blue, then 0xFF for "auto"). */
 export function colorRef(v: number): string | undefined {

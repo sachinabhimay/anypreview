@@ -2,7 +2,7 @@
  * Rows and cells of a worksheet's <sheetData>, found with their positions in the XML, so edits can
  * rewrite just those spans and copy everything else as it is.
  */
-import { parseCellRef } from '../xlsx/parse';
+import { parseCellRef } from '../xlsx/address';
 
 const ATTR_R = /\br="([A-Z]+)?(\d+)?"/;
 const ATTR_S = /\bs="(\d+)"/;

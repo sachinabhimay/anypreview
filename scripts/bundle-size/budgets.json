@@ -2,68 +2,68 @@
   "$comment": "Bundle-size budgets in bytes, per format (see scripts/bundle-size/check.mjs). Regenerate with: npm run size:update",
   "units": {
     "base": {
-      "gzip": 66700,
-      "brotli": 59200
+      "gzip": 67600,
+      "brotli": 59900
     },
     "citationspanel": {
       "gzip": 2000,
       "brotli": 1900
     },
     "code": {
-      "gzip": 127000,
-      "brotli": 111500
+      "gzip": 127500,
+      "brotli": 111900
     },
     "csv": {
-      "gzip": 7200,
-      "brotli": 6600
+      "gzip": 6800,
+      "brotli": 6100
     },
     "csv+CsvEditor": {
       "gzip": 6300,
       "brotli": 5800
     },
     "doc": {
-      "gzip": 15300,
-      "brotli": 14000
+      "gzip": 15000,
+      "brotli": 13600
     },
     "docx": {
-      "gzip": 114500,
-      "brotli": 102500
+      "gzip": 105300,
+      "brotli": 94600
     },
     "docx+edit.js": {
-      "gzip": 71900,
-      "brotli": 64400
+      "gzip": 13200,
+      "brotli": 12100
     },
     "docx+tops": {
       "gzip": 1500,
       "brotli": 1400
     },
     "email": {
-      "gzip": 63700,
+      "gzip": 63800,
       "brotli": 56400
     },
     "email+src": {
-      "gzip": 3800,
-      "brotli": 3500
+      "gzip": 3400,
+      "brotli": 3000
     },
     "extract-parsers": {
-      "gzip": 147700,
-      "brotli": 133100
+      "gzip": 149600,
+      "brotli": 135000
     },
     "html": {
       "gzip": 2100,
       "brotli": 1800
     },
     "image": {
-      "gzip": 18200,
+      "gzip": 18300,
       "brotli": 16300
     },
     "json": {
-      "gzip": 7400,
-      "brotli": 6700
+      "gzip": 6900,
+      "brotli": 6300
     },
     "markdown": {
       "gzip": 124100,
-      "brotli": 108700
+      "brotli": 108800
     },
     "marks": {
       "gzip": 1500,
@@ -81,12 +81,8 @@
       "gzip": 3500,
       "brotli": 3200
     },
-    "parse.worker": {
-      "gzip": 146500,
-      "brotli": 123700
-    },
     "pdf": {
-      "gzip": 532500,
+      "gzip": 532600,
       "brotli": 442500
     },
     "pdf+editing": {
@@ -99,23 +95,23 @@
     },
     "ppt": {
       "gzip": 13900,
-      "brotli": 12500
+      "brotli": 12600
     },
     "pptx": {
-      "gzip": 71800,
+      "gzip": 71400,
       "brotli": 64000
     },
     "resolve": {
-      "gzip": 12200,
-      "brotli": 11100
+      "gzip": 12600,
+      "brotli": 11400
     },
     "resolve+attachments": {
       "gzip": 1000,
       "brotli": 900
     },
     "resolve+cells": {
-      "gzip": 5200,
-      "brotli": 4800
+      "gzip": 5300,
+      "brotli": 4900
     },
     "resolve+region": {
       "gzip": 1800,
@@ -125,29 +121,37 @@
       "gzip": 2500,
       "brotli": 2300
     },
+    "rtf": {
+      "gzip": 11100,
+      "brotli": 10200
+    },
     "tiff": {
       "gzip": 8900,
       "brotli": 8000
     },
     "unsupported": {
       "gzip": 1000,
-      "brotli": 900
+      "brotli": 1000
+    },
+    "xls": {
+      "gzip": 11700,
+      "brotli": 10300
     },
     "xlsx": {
-      "gzip": 108200,
-      "brotli": 97000
+      "gzip": 111100,
+      "brotli": 100100
     },
     "xlsx+edit.js": {
-      "gzip": 12900,
+      "gzip": 12800,
       "brotli": 11800
     },
     "zip": {
-      "gzip": 3900,
-      "brotli": 3600
+      "gzip": 3800,
+      "brotli": 3500
     },
-    "xls": {
-      "gzip": 11500,
-      "brotli": 10100
+    "parse.worker": {
+      "gzip": 147300,
+      "brotli": 124300
     }
   }
 }

@@ -14,7 +14,7 @@ type EditModule = typeof import('@anypreview/core/edit');
  * Open `data` for editing with `open` while `enabled` and editing is on. `open` should be a stable
  * (module-level) function: it runs again only when the data or the session options change.
  */
-export function useEditingSession<T extends { session: object }>(
+export function useEditingSession<T extends { session: EditSession<unknown, BaseOp> }>(
   enabled: boolean,
   data: Uint8Array,
   editing: RendererEditing | undefined,
@@ -39,7 +39,7 @@ export function useEditingSession<T extends { session: object }>(
   }, [data, enabled, options, open]);
   useEffect(() => {
     if (!state) return;
-    onInfo?.({ editor: { session: state.session as unknown as EditSession<unknown, BaseOp> } });
+    onInfo?.({ editor: { session: state.session } });
     return () => onInfo?.({ editor: undefined });
   }, [state, onInfo]);
   return state;

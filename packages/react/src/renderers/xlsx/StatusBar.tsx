@@ -6,9 +6,10 @@
  * Screen readers hear the figures once the selection settles, not on every Shift+Arrow step: the
  * visible figures are hidden from them and a polite live region repeats them after a pause.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SelectionStats } from '@anypreview/core';
 import { useI18n, type Messages } from '../../messages';
+import { usePopupMenu } from './usePopupMenu';
 
 export type StatKey = 'average' | 'count' | 'numericCount' | 'min' | 'max' | 'sum';
 const ORDER: readonly StatKey[] = ['average', 'count', 'numericCount', 'min', 'max', 'sum'];
@@ -117,38 +118,13 @@ export function StatusBar({ stats, format }: StatusBarProps) {
 /** A WAI-ARIA menu of checkable figures: arrows move, Enter or Space toggles, Escape closes. */
 function StatMenu({ x, y, shown, onToggle, onClose }: { x: number; y: number; shown: ReadonlySet<StatKey>; onToggle: (k: StatKey) => void; onClose: (refocus: boolean) => void }) {
   const { m } = useI18n();
-  const ref = useRef<HTMLDivElement>(null);
-  const items = () => [...(ref.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]') ?? [])];
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    // Opens above the bar, kept inside the window.
-    const r = el.getBoundingClientRect();
-    el.style.left = `${Math.max(4, Math.min(x - r.width, window.innerWidth - r.width - 4))}px`;
-    el.style.top = `${Math.max(4, Math.min(y - r.height - 4, window.innerHeight - r.height - 4))}px`;
-    items()[0]?.focus();
-  }, [x, y]);
-  useEffect(() => {
-    const close = (e: PointerEvent) => {
-      const t = e.target as Element;
-      if (!ref.current?.contains(t) && !t.closest?.('.dp-xl__statmenu')) onClose(false);
-    };
-    document.addEventListener('pointerdown', close, true);
-    return () => document.removeEventListener('pointerdown', close, true);
-  }, [onClose]);
-  const onKeyDown = (e: ReactKeyboardEvent) => {
-    const list = items();
-    const i = list.indexOf(document.activeElement as HTMLButtonElement);
-    const to = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : undefined;
-    e.stopPropagation();
-    if (to !== undefined) {
-      e.preventDefault();
-      list[(to + list.length) % list.length]?.focus();
-    } else if (e.key === 'Escape' || e.key === 'Tab') {
-      e.preventDefault();
-      onClose(true);
-    }
-  };
+  // Opens above the bar.
+  const { ref, onKeyDown } = usePopupMenu(x, y, {
+    place: ({ width, height }) => ({ left: x - width, top: y - height - 4 }),
+    items: '[role="menuitemcheckbox"]',
+    opener: '.dp-xl__statmenu',
+    onClose,
+  });
   return (
     <div ref={ref} className="dp-more__menu dp-xl__menu" role="menu" aria-label={m.customizeStatusBar} tabIndex={-1} onKeyDown={onKeyDown} style={{ left: x, top: y }}>
       {ORDER.map((k) => (

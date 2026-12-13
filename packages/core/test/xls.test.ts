@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cellAt, extractText, openXls, parseXls, XlsUnsupportedError } from '../src';
 import { decompile, type FormulaContext } from '../src/xls/formula';
-import { readHyperlink, rkValue } from '../src/xls/parse';
+import { rkValue } from '../src/xls/biff';
+import { readHyperlink } from '../src/xls/hyperlink';
 import { cfbFile } from './ppt-builder';
 import { biff, blank, boolErr, font, formula, label, labelSst, number, ptg, R, rk, str16, u16, u32, workbookStream, xf, xlsFile, type WorkbookSpec } from './xls-builder';
 

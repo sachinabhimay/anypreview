@@ -1,13 +1,13 @@
 import type { DetectionResult } from '@anypreview/core';
 import type { ParseKind } from './parsers';
-import { preloadParsers } from './parser-loaders';
+import { preloadParser } from './parser-loaders';
 import type { RendererDefinition } from './types';
 
-/** Load a renderer together with the parsers it uses, so they arrive as one step. */
-const withParsers =
-  (load: RendererDefinition['load'], kinds: ParseKind[]): RendererDefinition['load'] =>
+/** Load a renderer together with the parser of its usual format, so they arrive as one step. */
+const withParser =
+  (load: RendererDefinition['load'], kind: ParseKind): RendererDefinition['load'] =>
   () =>
-    Promise.all([load(), preloadParsers(kinds)]).then(([mod]) => mod);
+    Promise.all([load(), preloadParser(kind)]).then(([mod]) => mod);
 
 /** Built-in renderers. Each one is code-split and only downloaded when a matching file opens. */
 export const defaultRenderers: RendererDefinition[] = [
@@ -20,8 +20,8 @@ export const defaultRenderers: RendererDefinition[] = [
   // Pages without scripts are drawn in a same-origin frame that search reads; with scripts the
   // frame's origin is opaque and search and text citations are off (C6).
   { id: 'html', kinds: ['html'], load: () => import('./renderers/HtmlRenderer'), zoom: 'native', search: (o) => !o.html?.allowScripts },
-  { id: 'csv', kinds: ['csv', 'tsv'], load: withParsers(() => import('./renderers/CsvRenderer'), ['csv']), zoom: 'css' },
-  { id: 'json', kinds: ['json'], load: withParsers(() => import('./renderers/JsonRenderer'), ['json']), zoom: 'css' },
+  { id: 'csv', kinds: ['csv', 'tsv'], load: withParser(() => import('./renderers/CsvRenderer'), 'csv'), zoom: 'css' },
+  { id: 'json', kinds: ['json'], load: withParser(() => import('./renderers/JsonRenderer'), 'json'), zoom: 'css', ownText: true },
   {
     id: 'xlsx',
     // Excel 97–2003 (.xls) and ODS are read into the same workbook model.
@@ -29,8 +29,8 @@ export const defaultRenderers: RendererDefinition[] = [
     // XLSB is a binary format; it falls through to the unsupported view for now. Protected .xls
     // files and Excel 5/95 get the unsupported view's message (spec §5).
     test: (d) => d.ext !== 'xlsb' && !d.encrypted && !d.unsupportedVersion,
-    // An .xls's parser is its own chunk, fetched when the renderer first asks for it.
-    load: withParsers(() => import('./renderers/xlsx/XlsxRenderer'), ['xlsx']),
+    // An .xls's parser is its own chunk, fetched when such a file opens (prefetchParser).
+    load: withParser(() => import('./renderers/xlsx/XlsxRenderer'), 'xlsx'),
     // Zoom scales only the grid so the formula bar and sheet tabs stay put.
     zoom: 'native',
   },
@@ -39,7 +39,9 @@ export const defaultRenderers: RendererDefinition[] = [
     // ODT and RTF are read into the Word document model and laid out the same way.
     kinds: ['docx', 'odt', 'rtf'],
     test: (d) => !d.encrypted,
-    load: withParsers(() => import('./renderers/docx/DocxRenderer'), ['docx']),
+    // The RTF parser is its own chunk, fetched when such a file opens (prefetchParser).
+    load: withParser(() => import('./renderers/docx/DocxRenderer'), 'docx'),
+    ownText: true,
     // Zoom scales the pages; layout is measured at 100% so page breaks don't move.
     zoom: 'native',
     fit: true,
@@ -50,7 +52,8 @@ export const defaultRenderers: RendererDefinition[] = [
     id: 'doc',
     kinds: ['doc'],
     test: (d) => !d.encrypted && !d.unsupportedVersion,
-    load: withParsers(() => import('./renderers/docx/DocxRenderer'), ['doc']),
+    load: withParser(() => import('./renderers/docx/DocxRenderer'), 'doc'),
+    ownText: true,
     zoom: 'native',
     fit: true,
   },
@@ -60,8 +63,8 @@ export const defaultRenderers: RendererDefinition[] = [
     kinds: ['pptx', 'ppt', 'odp'],
     // Protected files and PowerPoint 95 get the unsupported view's message (spec §5).
     test: (d) => !d.encrypted && !d.unsupportedVersion,
-    // A .ppt's parser is its own chunk, fetched when the renderer first asks for it.
-    load: withParsers(() => import('./renderers/pptx/PptxRenderer'), ['pptx']),
+    // A .ppt's parser is its own chunk, fetched when such a file opens (prefetchParser).
+    load: withParser(() => import('./renderers/pptx/PptxRenderer'), 'pptx'),
     zoom: 'native',
     fit: true,
   },
@@ -69,7 +72,7 @@ export const defaultRenderers: RendererDefinition[] = [
   { id: 'notebook', kinds: ['notebook'], load: () => import('./renderers/NotebookRenderer'), zoom: 'css' },
   // Archives and mail show the files inside in nested viewers of their own.
   { id: 'zip', kinds: ['zip'], load: () => import('./renderers/ZipRenderer'), zoom: 'none' },
-  { id: 'email', kinds: ['email'], load: () => import('./renderers/EmailRenderer'), zoom: 'none' },
+  { id: 'email', kinds: ['email'], load: () => import('./renderers/EmailRenderer'), zoom: 'none', ownText: true },
 ];
 
 export const fallbackRenderer: RendererDefinition = {

@@ -10,7 +10,7 @@ import { columnLayout, mergedRowHeights, paginate, type Measurements, type Merge
 import { assembleLongIndex, clipEdges, LONG_DOC, offsetAtY, readBlock, type BlockRead, type LongIndex } from './long';
 import { collectText } from '../../search';
 
-export interface Layout {
+export interface DocxLayout {
   epoch: number;
   doc: DocxDocument;
   pages: PageModel[];
@@ -183,7 +183,7 @@ function measureBlock(m: Measurements, key: string, el: HTMLElement) {
  * previous layout stays until the new one is ready. Render `<MeasureCopy>` with the returned slice.
  */
 export function useDocxLayout(doc: DocxDocument, epoch: number) {
-  const [layout, setLayout] = useState<Layout>();
+  const [layout, setLayout] = useState<DocxLayout>();
   const [slice, setSlice] = useState<Slice>();
   const measureRef = useRef<HTMLDivElement>(null);
   const jobRef = useRef<Job>(undefined);

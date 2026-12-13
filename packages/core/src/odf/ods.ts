@@ -4,7 +4,7 @@
  */
 import { attr, element, elements, localName, type XmlElement } from '../xml/parse';
 import { isoToSerial } from '../xlsx/numfmt';
-import { emptySheet } from '../xlsx/parse';
+import { emptySheet } from '../xlsx/sheet';
 import { packCells } from '../xlsx/cells';
 import { FALLBACK_FONT } from '../xlsx/styles';
 import type { BorderEdge, Cell, CellStyle, FontStyle, Sheet, Workbook } from '../xlsx/types';
