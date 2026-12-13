@@ -50,8 +50,8 @@ describe('grid geometry', () => {
     const layout = computeLayout(sheet);
     const g = gridGeometry(sheet, layout, { cols: { 1: 30 }, rows: { 1: 50 } });
     expect([g.colWidth(0), g.colWidth(1), g.colWidth(2)]).toEqual([100, 30, 60]);
-    expect([...g.colLefts.slice(0, 4)]).toEqual([0, 100, 130, 190]);
-    expect([...g.rowTops.slice(0, 3)]).toEqual([HEADER_HEIGHT, HEADER_HEIGHT + 50, HEADER_HEIGHT + 70]);
+    expect(Array.from(g.colLefts.subarray(0, 4))).toEqual([0, 100, 130, 190]);
+    expect(Array.from(g.rowTops.subarray(0, 3))).toEqual([HEADER_HEIGHT, HEADER_HEIGHT + 50, HEADER_HEIGHT + 70]);
     // Row 0 is hidden, so only row 1 is frozen on screen.
     expect([...g.stickyTop]).toEqual([[1, HEADER_HEIGHT]]);
     expect([...g.stickyLeft]).toEqual([
