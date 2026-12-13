@@ -18,7 +18,7 @@ function handle(req: ParseRequest | SessionRequest): unknown {
   switch (req.session) {
     case 'open': {
       const openWorkbook = openers.get(req.kind);
-      if (!openWorkbook) throw new Error(`Unknown workbook kind: ${String(req.kind)}`);
+      if (typeof openWorkbook !== 'function') throw new Error(`Unknown workbook kind: ${String(req.kind)}`);
       const reader = openWorkbook(req.bytes);
       open.set(req.id, reader);
       return { handle: req.id, workbook: reader.workbook, first: reader.first };
@@ -33,7 +33,7 @@ function handle(req: ParseRequest | SessionRequest): unknown {
       return undefined;
     default: {
       const parse = parsers.get(req.kind);
-      if (!parse) throw new Error(`Unknown document kind: ${String(req.kind)}`);
+      if (typeof parse !== 'function') throw new Error(`Unknown document kind: ${String(req.kind)}`);
       return parse(req.bytes, req.args ?? {});
     }
   }
