@@ -109,7 +109,7 @@ export interface EditingDeps {
 const NO_STATE: SessionState<unknown> = { model: undefined, revision: 0, dirty: false, canUndo: false, canRedo: false };
 const noSubscribe = () => () => {};
 
-export function editOptions(edit: boolean | EditOptions | undefined): EditOptions | undefined {
+function editOptions(edit: boolean | EditOptions | undefined): EditOptions | undefined {
   return edit ? (edit === true ? {} : edit) : undefined;
 }
 

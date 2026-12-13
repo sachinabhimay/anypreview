@@ -66,7 +66,7 @@ export function originalsOf(doc: DocxDocument): Originals {
 }
 
 /** A run's style with its switched formatting. */
-export function runStyleOf(o: Originals, run: Pick<DocxRun, 'at' | 'k' | 'bold' | 'italic' | 'underline'>): RunStyle {
+function runStyleOf(o: Originals, run: Pick<DocxRun, 'at' | 'k' | 'bold' | 'italic' | 'underline'>): RunStyle {
   const base = o.style(run.at, run.k);
   if (run.bold === undefined && run.italic === undefined && run.underline === undefined) return base;
   const out: RunStyle = { ...base };
@@ -309,7 +309,7 @@ function selectItems(el: HTMLElement, start: number, end: number) {
 const itemsLength = (runs: ReadonlyArray<DocxRun>) => runs.reduce((n, r) => n + r.items.reduce((m, i) => m + (i.t === 'text' ? i.v.length : 1), 0), 0);
 
 /** Runs cut in two after `n` characters, tabs and line breaks. */
-export function splitRuns(runs: ReadonlyArray<DocxRun>, n: number): [DocxRun[], DocxRun[]] {
+function splitRuns(runs: ReadonlyArray<DocxRun>, n: number): [DocxRun[], DocxRun[]] {
   const left: DocxRun[] = [];
   const right: DocxRun[] = [];
   let rest = n;

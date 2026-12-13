@@ -94,7 +94,7 @@ export function* walkRecords(r: ByteReader, opts: { maxDepth?: number; limit?: S
 
 // ---- BIFF (MS-XLS) ----
 
-export const BIFF_CONTINUE = 0x003c;
+const BIFF_CONTINUE = 0x003c;
 
 export interface BiffRecord {
   type: number;

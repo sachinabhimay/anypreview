@@ -28,7 +28,7 @@ const BLIP_TYPES: Record<number, { mime: string; metafile?: boolean }> = {
 const TWO_UIDS = new Set([0x3d5, 0x217, 0x543, 0x46b, 0x6e3, 0x6e1, 0x7a9, 0x6e5]);
 
 /** Read one blip record (OfficeArtBlip*) at the reader's position. */
-export function readBlip(r: ByteReader, h: RecordHeader): Blip | undefined {
+function readBlip(r: ByteReader, h: RecordHeader): Blip | undefined {
   const type = BLIP_TYPES[h.recType];
   if (!type) return undefined;
   const d = recordData(r, h);

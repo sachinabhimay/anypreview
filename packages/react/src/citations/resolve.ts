@@ -12,7 +12,7 @@ import type { SearchIndex } from '../types';
 import { WorkerClient } from '../worker-client';
 
 /** Texts at least this long (UTF-16 code units, about 1 MB) are matched in the worker. */
-export const WORKER_MIN_CHARS = 1 << 20;
+const WORKER_MIN_CHARS = 1 << 20;
 
 export type MatchRequest =
   | { type: 'resolve'; id: number; list: Citation[]; spans: MatchText['spans']; pageCount: number; text?: string }
@@ -231,7 +231,7 @@ export async function resolveInView(
 }
 
 /** Where each text citation is, for formats without pages (C6): the renderer's own terms, or the DOM's marked parts. */
-export function withLocations(results: CitationResult[], src: CitationText, locate?: (start: number, end: number, text: string) => CitationLocation | undefined): CitationResult[] {
+function withLocations(results: CitationResult[], src: CitationText, locate?: (start: number, end: number, text: string) => CitationLocation | undefined): CitationResult[] {
   const { partAt } = src;
   const at = locate ? (s: number, e: number) => locate(s, e, src.text) : (src.locate ?? (partAt && ((s: number) => partLocation(partAt(s)))));
   if (!at) return results;

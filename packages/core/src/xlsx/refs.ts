@@ -108,7 +108,7 @@ function matchRef(src: string, at: number): { ref: ParsedRef; length: number } |
 const partText = (p: Part, axis: Axis) => `${p.abs ? '$' : ''}${axis === 'col' ? colText(p.n) : p.n + 1}`;
 
 /** A reference written back ("$A$1", "B2:C9", "A:C", "3:5"). */
-export function formatRef(ref: ParsedRef): string {
+function formatRef(ref: ParsedRef): string {
   if (ref.kind === 'cols') return `${partText(ref.c1, 'col')}:${partText(ref.c2, 'col')}`;
   if (ref.kind === 'rows') return `${partText(ref.r1, 'row')}:${partText(ref.r2, 'row')}`;
   const a = `${partText(ref.c1, 'col')}${partText(ref.r1, 'row')}`;
@@ -121,49 +121,41 @@ export function parseRef(text: string): ParsedRef | undefined {
   return m && m.length === text.length ? m.ref : undefined;
 }
 
+/** A reference with its rows and columns swapped. */
+function transpose(ref: ParsedRef): ParsedRef {
+  if (ref.kind === 'rows') return { kind: 'cols', c1: ref.r1, c2: ref.r2 };
+  if (ref.kind === 'cols') return { kind: 'rows', r1: ref.c1, r2: ref.c2 };
+  return { kind: 'area', c1: ref.r1, r1: ref.c1, ...(ref.c2 && ref.r2 ? { c2: ref.r2, r2: ref.c2 } : {}) };
+}
+
+/** `shiftRef` along the rows; `s` may be a shift of columns when `ref` is transposed. */
+function shiftRows(ref: Exclude<ParsedRef, { kind: 'cols' }>, s: AxisShift): ParsedRef | undefined {
+  if (!ref.r2) {
+    const n = shiftIndex(ref.r1.n, s);
+    return n === undefined ? undefined : { ...ref, r1: { ...ref.r1, n } };
+  }
+  // Keep each end's $ where it was (ends written high-to-low are written back low-to-high).
+  const inOrder = ref.r1.n <= ref.r2.n;
+  const [first, second] = inOrder ? [ref.r1, ref.r2] : [ref.r2, ref.r1];
+  const span = shiftSpan(first.n, second.n, s);
+  if (!span) return undefined;
+  const rows = { r1: { abs: first.abs, n: span[0] }, r2: { abs: second.abs, n: span[1] } };
+  if (ref.kind === 'rows') return { kind: 'rows', ...rows };
+  const [c1, c2] = inOrder ? [ref.c1, ref.c2!] : [ref.c2!, ref.c1];
+  return { kind: 'area', c1, c2, ...rows };
+}
+
 /** A reference moved by a row or column shift; undefined when it is deleted. */
-export function shiftRef(ref: ParsedRef, s: AxisShift): ParsedRef | undefined {
-  const span = (p1: Part, p2: Part): [Part, Part] | undefined => {
-    const lo = Math.min(p1.n, p2.n);
-    const hi = Math.max(p1.n, p2.n);
-    const r = shiftSpan(lo, hi, s);
-    if (!r) return undefined;
-    // Keep each end's $ where it was (ends written high-to-low are written back low-to-high).
-    const [first, second] = p1.n <= p2.n ? [p1, p2] : [p2, p1];
-    return [{ abs: first.abs, n: r[0] }, { abs: second.abs, n: r[1] }];
-  };
-  if (s.axis === 'row') {
-    if (ref.kind === 'cols') return ref;
-    if (ref.kind === 'rows') {
-      const r = span(ref.r1, ref.r2);
-      return r && { kind: 'rows', r1: r[0], r2: r[1] };
-    }
-    if (!ref.r2) {
-      const n = shiftIndex(ref.r1.n, s);
-      return n === undefined ? undefined : { ...ref, r1: { ...ref.r1, n } };
-    }
-    const r = span(ref.r1, ref.r2);
-    if (!r) return undefined;
-    const [c1, c2] = ref.r1.n <= ref.r2.n ? [ref.c1, ref.c2!] : [ref.c2!, ref.c1];
-    return { kind: 'area', c1, r1: r[0], c2, r2: r[1] };
-  }
-  if (ref.kind === 'rows') return ref;
-  if (ref.kind === 'cols') {
-    const c = span(ref.c1, ref.c2);
-    return c && { kind: 'cols', c1: c[0], c2: c[1] };
-  }
-  if (!ref.c2) {
-    const n = shiftIndex(ref.c1.n, s);
-    return n === undefined ? undefined : { ...ref, c1: { ...ref.c1, n } };
-  }
-  const c = span(ref.c1, ref.c2);
-  if (!c) return undefined;
-  const [r1, r2] = ref.c1.n <= ref.c2.n ? [ref.r1, ref.r2!] : [ref.r2!, ref.r1];
-  return { kind: 'area', c1: c[0], r1, c2: c[1], r2 };
+function shiftRef(ref: ParsedRef, s: AxisShift): ParsedRef | undefined {
+  // Whole columns do not move with rows, nor whole rows with columns.
+  if (ref.kind === (s.axis === 'row' ? 'cols' : 'rows')) return ref;
+  const along = s.axis === 'row' ? ref : transpose(ref);
+  const moved = along.kind === 'cols' ? along : shiftRows(along, s);
+  return moved && s.axis === 'col' ? transpose(moved) : moved;
 }
 
 /** A reference copied `dr` rows and `dc` columns away: its relative parts move. Undefined off the sheet. */
-export function translateRef(ref: ParsedRef, dr: number, dc: number): ParsedRef | undefined {
+function translateRef(ref: ParsedRef, dr: number, dc: number): ParsedRef | undefined {
   const move = (p: Part | undefined, d: number, max: number): Part | undefined | null => {
     if (!p) return undefined;
     if (p.abs) return p;

@@ -20,7 +20,6 @@ import { useI18n } from '../../messages';
 import type { PrintJob } from '../../print';
 import { toError, warn } from '../../util';
 import { createLinkService, NOTE_ICON_PATH, type ViewerLinkService } from './links';
-import type { BaseOp, EditSession } from '@anypreview/core/edit';
 import type { PdfEditing, PdfTool } from './editing';
 import type { PdfEditors } from './editors';
 import type { EditTool } from '../../types';
@@ -176,7 +175,7 @@ function PdfDocumentView({
   }, [writable]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!pdfEditing) return;
-    onInfo?.({ editor: { session: pdfEditing.session as unknown as EditSession<unknown, BaseOp>, modes: ['view', 'edit'], tools: PDF_TOOL_LIST, tool, setTool } });
+    onInfo?.({ editor: { session: pdfEditing.session, modes: ['view', 'edit'], tools: PDF_TOOL_LIST, tool, setTool } });
   }, [pdfEditing, tool, setTool, onInfo]);
   useEffect(() => () => onInfo?.({ editor: undefined }), [pdfEditing, onInfo]);
 

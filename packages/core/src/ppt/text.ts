@@ -6,7 +6,7 @@ import type { BulletDef, SlideTextRun, TextParagraph } from '../pptx/types';
 import { Cursor, type Rec } from './records';
 
 /** Master units (1/576 inch) to CSS px. */
-export const muPx = (v: number) => v / 6;
+const muPx = (v: number) => v / 6;
 
 /** A colour as stored in text properties: RGB, or an index into the slide's colour scheme. */
 export type ColorIndex = { rgb: string } | { scheme: number };
@@ -192,10 +192,10 @@ export interface TextEnv {
   slideNumber: number;
 }
 
-export const resolveColorIndex = (c: ColorIndex | undefined, scheme: string[]): string | undefined => (!c ? undefined : 'rgb' in c ? c.rgb : scheme[c.scheme]);
+const resolveColorIndex = (c: ColorIndex | undefined, scheme: string[]): string | undefined => (!c ? undefined : 'rgb' in c ? c.rgb : scheme[c.scheme]);
 
 /** Props for one level of a text type, from the defaults up through the master's styles. */
-export function levelStyle(env: TextEnv, textType: number, level: number): LevelStyle {
+function levelStyle(env: TextEnv, textType: number, level: number): LevelStyle {
   let para: ParaProps = { ...env.defaultPara };
   let char: CharProps = { ...env.defaultChar };
   for (const t of styleChain(textType)) {

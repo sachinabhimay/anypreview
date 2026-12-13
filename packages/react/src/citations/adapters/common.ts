@@ -142,7 +142,7 @@ export interface SourceOptions {
 }
 
 /** A URL in a form two spellings of the same page share; the string itself when it isn't a URL. */
-export function urlKey(url: string): string {
+function urlKey(url: string): string {
   const raw = url.trim();
   let u: URL;
   try {

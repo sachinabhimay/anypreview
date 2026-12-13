@@ -17,7 +17,7 @@ const FONT_KEYS = ['bold', 'italic', 'underline', 'strike', 'color'] as const;
  * A font property counts as set when it differs from the workbook's default font, a fill or a
  * border edge when the cell has one.
  */
-export function layerTableFormat(style: CellStyle, format: TableCellFormat, defaultFont: FontStyle): CellStyle {
+function layerTableFormat(style: CellStyle, format: TableCellFormat, defaultFont: FontStyle): CellStyle {
   const font: FontStyle = { ...style.font };
   for (const k of FONT_KEYS) {
     const v = format.font?.[k];

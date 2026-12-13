@@ -81,4 +81,4 @@ export function chartLines(t: SearchText, chart: ChartModel): void {
  * The zero-width space renderers put in empty paragraphs so they keep a line's height. Search
  * skips a text node that holds only this character.
  */
-export const ZWSP = '​';
+const ZWSP = '​';

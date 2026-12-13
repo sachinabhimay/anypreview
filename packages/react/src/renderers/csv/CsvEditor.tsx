@@ -10,7 +10,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react';
 import type { CsvParseResult } from '@anypreview/core';
 import { parseCsv } from '@anypreview/core/internal/csv/parse';
-import type { BaseOp, CsvModel, CsvOp, EditSession } from '@anypreview/core/edit';
+import type { CsvModel, CsvOp } from '@anypreview/core/edit';
 import { createEditSession } from '@anypreview/core/internal/edit/session';
 import { csvFromParsed } from '@anypreview/core/internal/edit/csv';
 import type { RendererEditing, RendererProps } from '../../types';
@@ -61,7 +61,7 @@ export default function CsvEditor({ data, parsed, encoding, hasHeader, editing, 
     return createEditSession(driver, data, model, editing.sessionOptions);
   }, [data, parsed, encoding, editing.sessionOptions]);
   useEffect(() => {
-    onInfo?.({ editor: { session: session as unknown as EditSession<unknown, BaseOp> } });
+    onInfo?.({ editor: { session: session } });
     return () => onInfo?.({ editor: undefined });
   }, [session, onInfo]);
   const state = useSyncExternalStore(session.subscribe, session.getState);

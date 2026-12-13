@@ -7,7 +7,7 @@ import { turnPoints } from './region';
 import type { RegionPages } from './region';
 import type { Citation, CitationResult } from './types';
 
-export const REGION_LAYER = 'dp-citation-regions';
+const REGION_LAYER = 'dp-citation-regions';
 const SVG = 'http://www.w3.org/2000/svg';
 
 export interface RegionShape {
@@ -56,7 +56,7 @@ const LOOK: Record<RegionShape['kind'], [Look, Look]> = {
 const fmt = (n: number) => String(Math.round(n * 1e6) / 1e6);
 
 /** Draw a viewer's region and page citations; pages not drawn are skipped (drawn again when they mount). */
-export function paintRegions(viewer: string, pages: RegionPages, shapes: RegionShape[], rotation: number) {
+function paintRegions(viewer: string, pages: RegionPages, shapes: RegionShape[], rotation: number) {
   const byPage = new Map<number, RegionShape[]>();
   for (const s of shapes) {
     const list = byPage.get(s.page) ?? [];

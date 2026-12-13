@@ -104,7 +104,7 @@ export function clipEdges(pages: PageModel[]): Map<string, number[]> {
 }
 
 /** Nest headings by level into an outline; entries go to their page. */
-export function nestOutline(heads: Array<{ title: string; level: number; page: number }>): OutlineItem[] {
+function nestOutline(heads: Array<{ title: string; level: number; page: number }>): OutlineItem[] {
   const root: OutlineItem[] = [];
   const stack: Array<{ level: number; item: OutlineItem }> = [];
   for (const h of heads) {
