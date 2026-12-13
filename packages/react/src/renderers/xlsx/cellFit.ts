@@ -7,6 +7,9 @@ import { fontFamily } from '../../fonts';
  * (Excel then shortens General numbers, or fills the cell with "#").
  */
 
+/** Horizontal padding plus the right border of a cell. */
+export const CELL_CHROME = 7;
+
 let ctx: CanvasRenderingContext2D | null | undefined;
 const cache = new Map<string, number>();
 

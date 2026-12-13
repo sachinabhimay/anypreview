@@ -189,6 +189,7 @@ function measure(manifest) {
     ['ppt-parsers', { name: 'ppt', renderer: 'pptx' }],
     ['xls-parsers', { name: 'xls', renderer: 'xlsx' }],
     ['doc-parsers', { name: 'doc', renderer: 'docx' }],
+    ['rtf-parsers', { name: 'rtf', renderer: 'docx' }],
   ]);
   const formatUnits = [];
   for (const p of units.filter((u) => FORMAT_PARSERS.has(u.name))) {
