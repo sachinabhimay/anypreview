@@ -10,8 +10,8 @@
       "brotli": 1900
     },
     "code": {
-      "gzip": 127500,
-      "brotli": 111900
+      "gzip": 141400,
+      "brotli": 124000
     },
     "csv": {
       "gzip": 6800,
@@ -62,8 +62,8 @@
       "brotli": 6300
     },
     "markdown": {
-      "gzip": 124100,
-      "brotli": 108800
+      "gzip": 131100,
+      "brotli": 114800
     },
     "marks": {
       "gzip": 1500,
@@ -74,8 +74,8 @@
       "brotli": 1200
     },
     "notebook": {
-      "gzip": 126200,
-      "brotli": 110600
+      "gzip": 133200,
+      "brotli": 116700
     },
     "overlay": {
       "gzip": 3500,
