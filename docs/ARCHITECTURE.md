@@ -66,7 +66,7 @@ Renderers, by what each file is for:
 3. `react/src/parsers/<format>-parsers.ts`: the parser under its kind. Add it to `PARSERS` in `parsers.ts` and to `GROUP_OF` in `parser-loaders.ts`. The compiler reports a kind that is missing from the second. A spreadsheet also needs an opener (`OPENERS`), so the viewer can read it one sheet at a time.
 4. `react/src/registry.ts`: add the kind to the family's renderer, and to the kinds that renderer passes to `parserKind`.
 5. `core/src/extract/index.ts`: a case in `extractText`, and the kind in `CORE_TEXT_KINDS`.
-6. If the parser is a chunk of its own, name it in `FORMAT_PARSERS` in `scripts/bundle-size/check.mjs` and run `npm run size:update`.
+6. If the parser is a chunk of its own, it is fetched alongside the renderer (`prefetchParser`); name it in `FORMAT_PARSERS` in `scripts/bundle-size/check.mjs` and run `npm run size:update`.
 
 **A new kind of view**: the same, plus a renderer: a default-exported component taking `RendererProps`, with its line in `registry.ts`. Start from `renderers/CsvRenderer.tsx`, which is the smallest one that uses a parser.
 

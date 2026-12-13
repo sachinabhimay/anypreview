@@ -123,17 +123,20 @@ test('a 65,536-row sheet shows its first screen as fast as the same .xlsx, under
   // X-6: as fast as an .xlsx of the same size. N-3: under a second (here ~0.6 s); CI's shared
   // runners take about twice as long for both formats, so there it gets more room.
   const limit = process.env.CI ? 2500 : 1000;
-  // Both go through the parse worker (over 512 KB); the .xlsx run also warms it up. The best of up
-  // to four runs of each: other work on the machine only ever makes them slower.
-  let xlsxMs = Infinity;
-  let xlsMs = Infinity;
-  for (let run = 0; run < 4 && !(xlsMs < limit && xlsMs < xlsxMs * 1.25 + 100); run++) {
-    xlsxMs = Math.min(xlsxMs, await firstScreen(page, xlsx, 'xlsx'));
-    xlsMs = Math.min(xlsMs, await firstScreen(page, xls, 'xls'));
+  // Both go through the parse worker (over 512 KB). Always five runs of each, in turn: their medians
+  // are compared, so a format that is slow most of the time fails and a busy machine slows both
+  // alike. The time limit is on the best run: other work on the machine only ever adds time.
+  const xlsxMs: number[] = [];
+  const xlsMs: number[] = [];
+  for (let run = 0; run < 5; run++) {
+    xlsxMs.push(await firstScreen(page, xlsx, 'xlsx'));
+    xlsMs.push(await firstScreen(page, xls, 'xls'));
   }
-  test.info().annotations.push({ type: 'first screen', description: `xls ${Math.round(xlsMs)} ms, xlsx ${Math.round(xlsxMs)} ms` });
-  expect(xlsMs).toBeLessThan(xlsxMs * 1.25 + 100);
-  expect(xlsMs).toBeLessThan(limit);
+  const median = (ms: number[]) => ms.toSorted((a, b) => a - b)[Math.floor(ms.length / 2)]!;
+  const list = (ms: number[]) => ms.map(Math.round).join(', ');
+  test.info().annotations.push({ type: 'first screen', description: `xls ${list(xlsMs)} ms; xlsx ${list(xlsxMs)} ms` });
+  expect(median(xlsMs), `xls ${list(xlsMs)} ms; xlsx ${list(xlsxMs)} ms`).toBeLessThan(median(xlsxMs) * 1.25 + 100);
+  expect(Math.min(...xlsMs)).toBeLessThan(limit);
   await expect(cell(page, 0, 1)).toHaveText('north');
 
   await nameBox(page).click();

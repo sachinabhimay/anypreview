@@ -144,11 +144,11 @@ export function SheetGrid({ wb, sheet, media, zoom, sizes, onResize, selection, 
     reveal: (at) => void showCell(refs, win, sel.anchorOf(at)),
     focusGrid,
   });
-  useCopyRange(scrollRef, sheet, wb.styles, sel.range);
+  useCopyRange(scrollRef, sheet, wb.styles, sel.range, cellView);
   const structure = useStructureMenu({ sheet, edit, sel, refs });
   const outlineRef = useRangeOutline({ layout, sel, win, refs });
   const resize = useLineResize({ sheet, geometry, refs, screenScale: win.screenScale, onResize, m });
-  useSheetSearch({ sheet, layout, win, refs, onInfo });
+  useSheetSearch({ sheet, cellView, layout, win, refs, onInfo });
   const comments = useComments(sheet);
 
   // The workbook view moves the selection after a commit from the formula bar.

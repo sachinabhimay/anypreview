@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { packCells } from '../src/xlsx/cells';
+import { cellAt, packCells } from '../src/xlsx/cells';
 import { copyRange, expandToMerges, rangeLabel, rangeOf, rowsToTsv, columnLetters } from '../src';
 import { emptySheet } from '../src/xlsx/sheet';
 import { FALLBACK_FONT } from '../src/xlsx/styles';
@@ -73,5 +73,14 @@ describe('copyRange', () => {
     expect(text).toBe('Title\t\r\na\tc');
     expect(html).toContain('colspan="2"');
     expect(html).not.toContain('hidden');
+  });
+
+  it('copies the cells as shown when they were edited', () => {
+    const s = sheetWith([[0, 0, '100'], [0, 1, 'same']]);
+    const edited: Cell = { type: 'string', value: '500', text: '500', style: 1 };
+    const { text, html } = copyRange(s, [plain, bold], { r1: 0, c1: 0, r2: 0, c2: 1 }, (r, c) => (c === 0 ? edited : cellAt(s.cells, r, c)));
+    expect(text).toBe('500\tsame');
+    expect(html).toContain('font-weight:bold');
+    expect(html).not.toContain('100');
   });
 });

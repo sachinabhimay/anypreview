@@ -113,6 +113,8 @@ describe('name box', () => {
   it('reads links inside the workbook', () => {
     expect(internalLink('#Sheet2!$B$4')).toEqual({ sheet: 'Sheet2', cell: 'B4' });
     expect(internalLink("#'My sheet'!A1")).toEqual({ sheet: 'My sheet', cell: 'A1' });
+    expect(internalLink("#'Bob''s data'!$B$4")).toEqual({ sheet: "Bob's data", cell: 'B4' });
+    expect(internalLink("#'A!B'!C3")).toEqual({ sheet: 'A!B', cell: 'C3' });
     expect(internalLink('https://example.com')).toBeUndefined();
   });
 });

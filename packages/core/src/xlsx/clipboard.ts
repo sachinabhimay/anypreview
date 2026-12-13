@@ -2,7 +2,7 @@
  * Copying cell ranges: tab-separated text (what spreadsheets paste as cells) and an HTML table with
  * basic formatting (what rich editors and spreadsheets prefer when it is there).
  */
-import type { CellStyle, MergeRange, Sheet } from './types';
+import type { Cell, CellStyle, MergeRange, Sheet } from './types';
 import { cellAt } from './cells';
 import { escapeHtml } from '../util/html';
 
@@ -98,9 +98,10 @@ function styleCss(st: CellStyle | undefined, color?: string): string {
 
 /**
  * A sheet range as TSV and HTML. Hidden rows and columns are left out (as when copying a filtered
- * range); merges inside the range become spans in the HTML.
+ * range); merges inside the range become spans in the HTML. `cellView` gives the cells as they are
+ * shown, when that differs from the sheet (edits).
  */
-export function copyRange(sheet: Sheet, styles: CellStyle[], range: CellRange): { text: string; html: string } {
+export function copyRange(sheet: Sheet, styles: CellStyle[], range: CellRange, cellView: (r: number, c: number) => Cell | undefined = (r, c) => cellAt(sheet.cells, r, c)): { text: string; html: string } {
   const rows: number[] = [];
   for (let r = range.r1; r <= range.r2; r++) if (!sheet.rows.get(r)?.hidden) rows.push(r);
   const cols: number[] = [];
@@ -125,7 +126,7 @@ export function copyRange(sheet: Sheet, styles: CellStyle[], range: CellRange): 
     const tRow: string[] = [];
     const hRow: Array<HtmlCell | null> = [];
     for (const c of cols) {
-      const cell = cellAt(sheet.cells, r, c);
+      const cell = cellView(r, c);
       // Number formats pad with spaces (`_)`); pasted values read better without them.
       const raw = cell?.text ?? '';
       const value = cell?.type === 'number' || cell?.type === 'date' ? raw.trim() : raw;

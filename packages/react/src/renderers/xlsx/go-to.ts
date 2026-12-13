@@ -40,8 +40,8 @@ export function goToError(m: Messages, error: GoToError, typed: string): string 
   }
 }
 
-/** A link inside the workbook, "#Sheet2!B4" or "#'My sheet'!A1": its sheet and cell as written. */
+/** A link inside the workbook, "#Sheet2!B4" or "#'Bob''s sheet'!A1" (a quote in a quoted name is doubled): its sheet's name and its cell. */
 export function internalLink(href: string): { sheet: string; cell: string } | undefined {
-  const m = /^#'?(.+?)'?!\$?([A-Z]+\$?\d+)/i.exec(href);
-  return m ? { sheet: m[1]!, cell: m[2]!.replace(/\$/g, '') } : undefined;
+  const m = /^#(?:'((?:[^']|'')+)'|(.+?))!\$?([A-Z]+\$?\d+)/i.exec(href);
+  return m ? { sheet: m[1]?.replaceAll("''", "'") ?? m[2]!, cell: m[3]!.replace(/\$/g, '') } : undefined;
 }

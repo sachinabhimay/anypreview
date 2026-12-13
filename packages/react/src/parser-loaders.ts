@@ -3,6 +3,7 @@
  * renderer that uses it (see registry.ts), so it is ready by the time the renderer first draws and
  * small files still parse during render. Anything that asks before then waits for the load.
  */
+import type { DocKind } from '@anypreview/core';
 import type { ParseKind, Parsers, WorkbookKind, WorkbookOpener } from './parsers';
 
 /** What the chunk with a kind's parser must hold; workbooks are opened sheet by sheet too. */
@@ -56,6 +57,11 @@ const GROUP_OF: { [K in ParseKind]: LazyGroup<GroupFor<K>> } = {
 
 /** Load the parser for a kind ahead of use (the registry calls this alongside a renderer's chunk). */
 export const preloadParser = (kind: ParseKind): Promise<unknown> => GROUP_OF[kind].load();
+
+/** Start loading the parser of a document's kind, when it has one. A failed load is tried again, and reported, by whoever needs the parser. */
+export function prefetchParser(kind: DocKind): void {
+  if (Object.hasOwn(GROUP_OF, kind)) preloadParser(kind as DocKind & ParseKind).catch(() => {});
+}
 
 /** The parser for a kind if its group is loaded. */
 export const loadedParser = <K extends ParseKind>(kind: K): Parsers[K] | undefined => (GROUP_OF[kind].loaded?.parsers as Pick<Parsers, K> | undefined)?.[kind];

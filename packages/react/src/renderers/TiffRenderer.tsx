@@ -198,7 +198,7 @@ export default function TiffRenderer({ data, zoom, rotation, onInfo, registerNav
               />
             )}
             {state && 'error' in state && (
-              <Failed title={`Page ${i + 1} could not be decoded.`} reason={state.error} />
+              <Failed title={m.pageNotDecoded(i + 1)} reason={state.error} />
             )}
             {!state && <div className="dp-spinner" aria-hidden />}
           </div>

@@ -1,18 +1,20 @@
 /**
- * Search in windowed sheets: every cell's shown text is read from the sheet, block by block. With
+ * Search in windowed sheets: every cell's shown text, edits included, is read block by block. With
  * windowed columns, matches are found cell by cell, so ones in unmounted columns can be revealed.
  * Then one unit a chart (C0G): charts are drawn after the grid, always mounted.
  */
 import { useEffect } from 'react';
 import type { Sheet } from '@anypreview/core';
 import { sheetCharts } from '@anypreview/core/internal/extract/sheets';
-import { textAt } from '@anypreview/core/internal/xlsx/cells';
 import type { RendererProps, SearchIndex } from '../../types';
 import type { Layout } from './layout';
+import type { CellScene } from './scene';
 import type { GridRefs, GridWindow } from './windowing';
 
 interface Source {
   sheet: Sheet;
+  /** Cells as edited. */
+  cellView: CellScene['cellView'];
   layout: Layout;
   /** Rows of each unit, as [first, end) indexes into `layout.rows`. */
   units: Array<[number, number]>;
@@ -22,7 +24,7 @@ interface Source {
   scrollTo: GridWindow['scrollTo'];
 }
 
-function sheetSearchIndex({ sheet, layout, units, byCell, refs, scrollTo }: Source): SearchIndex {
+function sheetSearchIndex({ sheet, cellView, layout, units, byCell, refs, scrollTo }: Source): SearchIndex {
   const charts = sheetCharts(sheet);
   const chartAt = (b: number) => charts[b - units.length];
   const chartElement = (b: number) => refs.canvas.current?.querySelector(`[data-drawing="${chartAt(b)!.drawing}"] svg`) ?? null;
@@ -35,7 +37,7 @@ function sheetSearchIndex({ sheet, layout, units, byCell, refs, scrollTo }: Sour
       const r = layout.rows[i]!;
       for (const c of layout.cols) {
         if (layout.covered.has(`${r},${c}`)) continue;
-        const t = sheet.conditional.get(r)?.get(c)?.text ?? textAt(sheet.cells, r, c);
+        const t = sheet.conditional.get(r)?.get(c)?.text ?? cellView(r, c)?.text;
         if (t) visit(t, r, c);
       }
     }
@@ -69,7 +71,7 @@ function sheetSearchIndex({ sheet, layout, units, byCell, refs, scrollTo }: Sour
   };
 }
 
-export function useSheetSearch({ sheet, layout, win, refs, onInfo }: { sheet: Sheet; layout: Layout; win: GridWindow; refs: GridRefs; onInfo: RendererProps['onInfo'] }): void {
+export function useSheetSearch({ sheet, cellView, layout, win, refs, onInfo }: { sheet: Sheet; cellView: CellScene['cellView']; layout: Layout; win: GridWindow; refs: GridRefs; onInfo: RendererProps['onInfo'] }): void {
   const { rowsVirtual, colsVirtual, blocks, scrollTo } = win;
   useEffect(() => {
     if (!rowsVirtual && !colsVirtual) {
@@ -77,7 +79,7 @@ export function useSheetSearch({ sheet, layout, win, refs, onInfo }: { sheet: Sh
       return;
     }
     const units: Source['units'] = rowsVirtual ? blocks : [[0, layout.rows.length]];
-    onInfo?.({ searchIndex: sheetSearchIndex({ sheet, layout, units, byCell: colsVirtual, refs, scrollTo }) });
+    onInfo?.({ searchIndex: sheetSearchIndex({ sheet, cellView, layout, units, byCell: colsVirtual, refs, scrollTo }) });
     return () => onInfo?.({ searchIndex: undefined });
-  }, [rowsVirtual, colsVirtual, blocks, layout, sheet, refs, scrollTo, onInfo]);
+  }, [rowsVirtual, colsVirtual, blocks, layout, sheet, cellView, refs, scrollTo, onInfo]);
 }

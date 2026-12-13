@@ -88,6 +88,7 @@ export function WorkbookView({ wb, book, active: activeSheet, setActive, zoom, o
     if (i < 0 || !cell) return;
     setActive(i);
     setSelection(cell);
+    extendReach(i, cell);
     setPendingScroll(cell);
   };
   const showRange = useCallback(

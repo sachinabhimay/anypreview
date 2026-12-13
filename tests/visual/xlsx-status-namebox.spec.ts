@@ -237,3 +237,21 @@ test('the name box explains references it cannot go to and keeps the text', asyn
   await expect(nameBox(page)).toHaveValue('B2');
   await expect(cell(page, 'B2')).toHaveAttribute('aria-selected', 'true');
 });
+
+test('links inside a workbook reach sheets with an apostrophe in the name and cells far outside the data', async ({ page }) => {
+  const wb = new WorkbookBuilder();
+  wb.sheet('Start').set('A1', 'To Bob').link('A1', "'Bob''s data'!B4").set('A2', 'Far down').link('A2', 'Start!AD500');
+  wb.sheet("Bob's data").set('B4', 'here');
+  await openWorkbook(page, wb.build());
+
+  await cell(page, 'A2').getByRole('link').click();
+  await expect(nameBox(page)).toHaveValue('AD500');
+  await expect(cell(page, 'AD500')).toBeInViewport();
+
+  await nameBox(page).fill('A1');
+  await nameBox(page).press('Enter');
+  await cell(page, 'A1').getByRole('link').click();
+  await expect(page.getByRole('tab', { name: "Bob's data" })).toHaveAttribute('aria-selected', 'true');
+  await expect(cell(page, 'B4')).toHaveText('here');
+  await expect(nameBox(page)).toHaveValue('B4');
+});

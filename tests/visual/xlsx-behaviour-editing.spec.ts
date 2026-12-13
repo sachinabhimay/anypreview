@@ -129,3 +129,33 @@ test('an undone edit is not saved', async ({ page }) => {
   expect(cellAt(wb.sheets[0]!.cells, 1, 1)?.value).toBe(100);
   expect(cellAt(wb.sheets[0]!.cells, 2, 1)?.value).toBe(2);
 });
+
+test('copying an edited cell, and a total that follows it, copies what they show', async ({ page }) => {
+  await open(page, (s) => s.set('B2', 100).set('B3', 5).set('B4', { formula: 'SUM(B2:B3)', result: 105 }));
+  await type(page, 'B2', '500');
+  await expect(cell(page, 'B4')).toHaveText('505');
+  await cell(page, 'B2').click();
+  await cell(page, 'B4').click({ modifiers: ['Shift'] });
+  const text = await page.evaluate(() => {
+    const data = new DataTransfer();
+    const ev = new ClipboardEvent('copy', { bubbles: true, cancelable: true });
+    // Firefox ignores clipboardData in the event's init dictionary; attach it directly.
+    Object.defineProperty(ev, 'clipboardData', { value: data });
+    document.activeElement!.dispatchEvent(ev);
+    return data.getData('text/plain');
+  });
+  expect(text).toBe('500\r\n5\r\n505');
+});
+
+test('search in a sheet too long to draw whole finds edited text, and not the text it replaced', async ({ page }) => {
+  await open(page, (s) => {
+    for (let r = 1; r <= 2500; r++) s.set(`A${r}`, `row ${r}`);
+    s.set('B2', 'before');
+  });
+  await type(page, 'B2', 'after');
+  await page.getByRole('button', { name: 'Find in document' }).click();
+  await page.locator('.dp-search__input').fill('after');
+  await expect(page.locator('.dp-search__status')).toHaveText('1 of 1', { timeout: 15_000 });
+  await page.locator('.dp-search__input').fill('before');
+  await expect(page.locator('.dp-search__status')).toHaveText('No results', { timeout: 15_000 });
+});

@@ -29,7 +29,7 @@ export const defaultRenderers: RendererDefinition[] = [
     // XLSB is a binary format; it falls through to the unsupported view for now. Protected .xls
     // files and Excel 5/95 get the unsupported view's message (spec §5).
     test: (d) => d.ext !== 'xlsb' && !d.encrypted && !d.unsupportedVersion,
-    // An .xls's parser is its own chunk, fetched when the renderer first asks for it.
+    // An .xls's parser is its own chunk, fetched when such a file opens (prefetchParser).
     load: withParser(() => import('./renderers/xlsx/XlsxRenderer'), 'xlsx'),
     // Zoom scales only the grid so the formula bar and sheet tabs stay put.
     zoom: 'native',
@@ -39,7 +39,7 @@ export const defaultRenderers: RendererDefinition[] = [
     // ODT and RTF are read into the Word document model and laid out the same way.
     kinds: ['docx', 'odt', 'rtf'],
     test: (d) => !d.encrypted,
-    // The RTF parser is its own chunk, fetched when the renderer first asks for it.
+    // The RTF parser is its own chunk, fetched when such a file opens (prefetchParser).
     load: withParser(() => import('./renderers/docx/DocxRenderer'), 'docx'),
     ownText: true,
     // Zoom scales the pages; layout is measured at 100% so page breaks don't move.
@@ -63,7 +63,7 @@ export const defaultRenderers: RendererDefinition[] = [
     kinds: ['pptx', 'ppt', 'odp'],
     // Protected files and PowerPoint 95 get the unsupported view's message (spec §5).
     test: (d) => !d.encrypted && !d.unsupportedVersion,
-    // A .ppt's parser is its own chunk, fetched when the renderer first asks for it.
+    // A .ppt's parser is its own chunk, fetched when such a file opens (prefetchParser).
     load: withParser(() => import('./renderers/pptx/PptxRenderer'), 'pptx'),
     zoom: 'native',
     fit: true,

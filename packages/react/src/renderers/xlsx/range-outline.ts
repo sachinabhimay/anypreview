@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import type { CellRange, CellStyle, Sheet } from '@anypreview/core';
 import { copyRange } from '@anypreview/core/internal/xlsx/clipboard';
 import type { Layout } from './layout';
+import type { CellScene } from './scene';
 import type { GridSelection } from './selection';
 import type { GridRefs, GridWindow } from './windowing';
 
@@ -42,8 +43,8 @@ export function useRangeOutline({ layout, sel, win, refs }: { layout: Layout; se
   return ref;
 }
 
-/** Copy the selected range (Ctrl/Cmd+C or the browser's Copy) as TSV plus an HTML table. */
-export function useCopyRange(scroll: GridRefs['scroll'], sheet: Sheet, styles: CellStyle[], range: CellRange): void {
+/** Copy the selected range (Ctrl/Cmd+C or the browser's Copy) as TSV plus an HTML table, with the edits made to it. */
+export function useCopyRange(scroll: GridRefs['scroll'], sheet: Sheet, styles: CellStyle[], range: CellRange, cellView: CellScene['cellView']): void {
   useEffect(() => {
     const onCopy = (e: ClipboardEvent) => {
       const host = scroll.current;
@@ -51,12 +52,12 @@ export function useCopyRange(scroll: GridRefs['scroll'], sheet: Sheet, styles: C
       // Text the user selected in the page (e.g. inside a comment card) copies as usual.
       const sel = window.getSelection();
       if (sel && !sel.isCollapsed && sel.toString()) return;
-      const { text, html } = copyRange(sheet, styles, range);
+      const { text, html } = copyRange(sheet, styles, range, cellView);
       e.clipboardData?.setData('text/plain', text);
       e.clipboardData?.setData('text/html', html);
       e.preventDefault();
     };
     document.addEventListener('copy', onCopy);
     return () => document.removeEventListener('copy', onCopy);
-  }, [scroll, sheet, styles, range]);
+  }, [scroll, sheet, styles, range, cellView]);
 }

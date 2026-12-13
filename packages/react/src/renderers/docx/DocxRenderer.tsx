@@ -2,14 +2,14 @@
 import { useMemo } from 'react';
 import type { DocKind } from '@anypreview/core';
 import { isRtf } from '@anypreview/core/internal/rtf/signature';
-import { parserKind, useParsed } from '../../parse';
+import { useParsed } from '../../parse';
 import type { RendererProps } from '../../types';
 import { Loading, ReadFailed } from '../Message';
 import { DocxView } from './DocxView';
 import { applyEdits, originalsOf, useDocxDecisions, useDocxEditing, useDocxEdits } from './editing';
 
-/** The parser for a document in the Word renderer. RTF named .docx (or forced to it) is read as RTF. */
-const wordKind = (kind: DocKind, data: Uint8Array) => (kind === 'docx' && isRtf(data) ? 'rtf' : parserKind(kind, ['docx', 'odt', 'rtf', 'doc']));
+/** The parser for a document in the Word renderer. Between DOCX and RTF the bytes decide, whichever of the two it was named or forced to. */
+const wordKind = (kind: DocKind, data: Uint8Array) => (kind === 'odt' || kind === 'doc' ? kind : isRtf(data) ? 'rtf' : 'docx');
 
 export default function DocxRenderer({ data, detection, zoom, options, onInfo, registerNavigation, editing }: RendererProps) {
   // Editing (E4): DOCX is read with sources, so editable paragraphs know where they are in the file.
