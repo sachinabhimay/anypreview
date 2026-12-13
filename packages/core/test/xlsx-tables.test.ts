@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRange } from '../src/xlsx/parse';
+import { parseRange } from '../src/xlsx/address';
 import { applyTint, DEFAULT_THEME } from '../src/xlsx/colors';
 import { BUILTIN_TABLE_STYLES, builtinTableStyle, readTable, tableAt, tableCellFormat } from '../src/xlsx/tables';
 import { parseXml } from '../src/xml/parse';

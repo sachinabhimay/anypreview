@@ -13,7 +13,7 @@
  */
 import { decodeEntities } from '../xml/parse';
 import { escapeXmlText } from '../xml/escape';
-import { columnLetters, parseRange } from '../xlsx/parse';
+import { columnLetters, parseRange } from '../xlsx/address';
 import { MAX_COLS, MAX_ROWS, scanFormulaRefs, shiftFormula, shiftIndex, shiftPosition, shiftRange, shiftSpan, shiftSqref, shiftTableRefs, translateFormula, type Axis, type SheetShift, type TableChange } from '../xlsx/refs';
 import { scanCells, scanRows, splitSheetData } from './sheet-xml';
 import type { BaseOp } from './session';

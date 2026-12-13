@@ -3,12 +3,11 @@
  */
 import { presetGeometry } from '../drawingml/geometry';
 import { safeHref } from '../links';
+import { webImageMime } from '../util/image-mime';
 import type { GeometryPath, Line, Presentation, ShapeElement, ShapeFill, Slide, SlideElement, SlideTableCell, SlideTextRun, TableElement, TextBody, TextParagraph } from '../pptx/types';
 import { attr, element, elements, localName, type XmlElement } from '../xml/parse';
 import { color, lengthPx, odfText, OdfPackage, OdfStyles, sizePt, type StyleProps } from './common';
 import { enhancedGeometry } from './geometry';
-
-const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', svg: 'image/svg+xml', webp: 'image/webp' };
 
 /** LibreOffice draw:type names → DrawingML presets (used when there is no enhanced path). */
 const TYPE_TO_PRESET: Record<string, string> = {
@@ -51,7 +50,7 @@ export function parseOdp(bytes: Uint8Array): Presentation {
     const path = href.replace(/^\.\//, '');
     if (media.has(path)) return path;
     const b = pkg.bytes(path);
-    const mime = MIME[path.split('.').pop()?.toLowerCase() ?? ''];
+    const mime = webImageMime(path);
     if (!b || !mime) return undefined;
     media.set(path, { bytes: b, mime });
     return path;

@@ -226,6 +226,25 @@ const sticky = (re: RegExp, src: string, at: number) => {
   return re.exec(src);
 };
 
+/** The end of a quoted run (a string or a sheet name) starting at `src[at]`; its quote doubled inside is a quote. */
+function quotedEnd(src: string, at: number): number {
+  const quote = src[at];
+  let i = at + 1;
+  while (i < src.length) {
+    if (src[i] !== quote) i++;
+    else if (src[i + 1] === quote) i += 2;
+    else break;
+  }
+  return i + 1;
+}
+
+/** The end of an array constant starting at `src[at] === '{'`: only literals inside, so a `}` in a string is skipped. */
+function arrayEnd(src: string, at: number): number {
+  let i = at + 1;
+  while (i < src.length && src[i] !== '}') i = src[i] === '"' ? quotedEnd(src, i) : i + 1;
+  return i + 1;
+}
+
 /** Every reference in a formula (written without the leading "="), in order. */
 export function scanFormulaRefs(formula: string): FormulaRef[] {
   const out: FormulaRef[] = [];
@@ -235,28 +254,11 @@ export function scanFormulaRefs(formula: string): FormulaRef[] {
   while (i < src.length) {
     const ch = src[i]!;
     if (ch === '"') {
-      // A string; "" inside is a quote.
-      i++;
-      while (i < src.length) {
-        if (src[i] === '"') {
-          if (src[i + 1] === '"') i += 2;
-          else break;
-        } else i++;
-      }
-      i++;
+      i = quotedEnd(src, i);
       continue;
     }
     if (ch === '{') {
-      // An array constant: only literals inside.
-      i++;
-      while (i < src.length && src[i] !== '}') {
-        if (src[i] === '"') {
-          i++;
-          while (i < src.length && !(src[i] === '"' && src[i + 1] !== '"')) i += src[i] === '"' ? 2 : 1;
-        }
-        i++;
-      }
-      i++;
+      i = arrayEnd(src, i);
       continue;
     }
     if (ch === '[') {
@@ -498,27 +500,12 @@ function scanTableTokens(src: string): TableToken[] {
   while (i < src.length) {
     const ch = src[i]!;
     if (ch === '"' || ch === "'") {
-      // A string, or a quoted sheet name; a doubled quote is a quote.
-      i++;
-      while (i < src.length) {
-        if (src[i] === ch) {
-          if (src[i + 1] === ch) i += 2;
-          else break;
-        } else i++;
-      }
-      i++;
+      // A string, or a quoted sheet name.
+      i = quotedEnd(src, i);
       continue;
     }
     if (ch === '{') {
-      i++;
-      while (i < src.length && src[i] !== '}') {
-        if (src[i] === '"') {
-          i++;
-          while (i < src.length && !(src[i] === '"' && src[i + 1] !== '"')) i += src[i] === '"' ? 2 : 1;
-        }
-        i++;
-      }
-      i++;
+      i = arrayEnd(src, i);
       continue;
     }
     if (isDigit(ch) || (ch === '.' && isDigit(src[i + 1]))) {

@@ -3,11 +3,10 @@
  */
 import { attr, element, elements, localName, type XmlElement } from '../xml/parse';
 import { safeHref } from '../links';
+import { webImageMime } from '../util/image-mime';
 import { formatNumber } from '../docx/numbering';
 import type { Block, BorderLine, Borders, DocxComment, DocxDocument, DocxNote, DocxSection, Inline, LineSpacing, PageSetup, Paragraph, ParagraphStyle, RunStyle, TabStopDef, Table, TableCell, TableRow } from '../docx/types';
 import { border, color, lengthPx, odfText, OdfPackage, OdfStyles, sizePt, type StyleProps } from './common';
-
-const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', svg: 'image/svg+xml', webp: 'image/webp' };
 
 function line(v: string | undefined): BorderLine | undefined {
   const b = border(v);
@@ -266,9 +265,9 @@ export function parseOdt(bytes: Uint8Array): DocxDocument {
       const href = attr(img, 'href') ?? '';
       const path = href.replace(/^\.\//, '');
       const bytesOf = pkg.bytes(path);
-      const ext = path.split('.').pop()?.toLowerCase() ?? '';
-      if (bytesOf && MIME[ext]) {
-        media.set(path, { bytes: bytesOf, mime: MIME[ext]! });
+      const mime = webImageMime(path);
+      if (bytesOf && mime) {
+        media.set(path, { bytes: bytesOf, mime });
         out.push({ type: 'image', src: path, width, height, alt: attr(c, 'name'), wrap });
       } else {
         // ODF keeps a PNG preview of objects it can't embed directly.
@@ -276,7 +275,7 @@ export function parseOdt(bytes: Uint8Array): DocxDocument {
         const pb = preview ? pkg.bytes((attr(preview, 'href') ?? '').replace(/^\.\//, '')) : undefined;
         if (preview && pb) {
           const p = (attr(preview, 'href') ?? '').replace(/^\.\//, '');
-          media.set(p, { bytes: pb, mime: MIME[p.split('.').pop()!.toLowerCase()]! });
+          media.set(p, { bytes: pb, mime: webImageMime(p)! });
           out.push({ type: 'image', src: p, width, height, wrap });
         } else {
           unsupported.add(element(c, 'object') ? 'embedded objects' : 'some images');

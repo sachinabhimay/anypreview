@@ -226,6 +226,18 @@ export function boolAttr(el: XmlElement | undefined, name: string, fallback = fa
   return v === '1' || v === 'true' || v === 'on';
 }
 
+/** First descendant with this local name, depth-first. */
+export function descendant(el: XmlElement | undefined, local: string): XmlElement | undefined {
+  if (!el) return undefined;
+  for (const c of el.children) {
+    if (typeof c === 'string') continue;
+    if (localName(c.name) === local) return c;
+    const hit = descendant(c, local);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
 /** Concatenated text of an element and its descendants. */
 export function textContent(el: XmlNode | undefined): string {
   if (el === undefined) return '';

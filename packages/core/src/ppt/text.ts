@@ -2,7 +2,7 @@
  * PowerPoint 97–2003 text (MS-PPT 2.9): paragraph and character property exceptions, the master
  * text styles (TextMasterStyleAtom) and style runs (StyleTextPropAtom), turned into a TextBody.
  */
-import type { BulletDef, SlideTextRun, TextBody, TextParagraph } from '../pptx/types';
+import type { BulletDef, SlideTextRun, TextParagraph } from '../pptx/types';
 import { Cursor, type Rec } from './records';
 
 /** Master units (1/576 inch) to CSS px. */
@@ -242,14 +242,6 @@ const ALIGN: TextParagraph['align'][] = ['left', 'center', 'right', 'justify', '
 
 /** Line or paragraph spacing: ≥ 0 is a percentage of the line, < 0 is master units. */
 const spacingPx = (v: number | undefined, size: number): number => (!v ? 0 : v < 0 ? muPx(-v) : (v / 100) * size * 1.2 * (4 / 3));
-
-export interface TextBodyShape {
-  insets: TextBody['insets'];
-  anchor: TextBody['anchor'];
-  anchorCenter: boolean;
-  wrap: boolean;
-  vertical?: TextBody['vertical'];
-}
 
 /**
  * Text with its style runs → paragraphs. `text` uses "\r" between paragraphs and "\v" for line

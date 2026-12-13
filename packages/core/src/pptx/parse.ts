@@ -1,7 +1,8 @@
 import { OpcPackage } from '../ooxml/package';
 import { isMetafileMime, metafileToSvgBytes } from '../metafile';
 import { safeHref } from '../links';
-import { attr, element, elements, localName, numAttr, relId, type XmlElement } from '../xml/parse';
+import { imageMime } from '../util/image-mime';
+import { attr, descendant, element, elements, localName, numAttr, relId, type XmlElement } from '../xml/parse';
 import { DEFAULT_CLR_MAP, readClrMap, readColorScheme, resolveColor, type ColorContext } from '../drawingml/color';
 import { emuPx, fillElement, readFill, readLine, readShadow } from '../drawingml/fill';
 import { customGeometry, presetGeometry } from '../drawingml/geometry';
@@ -22,10 +23,6 @@ import type {
   PictureElement,
 } from './types';
 
-const MIME_BY_EXT: Record<string, string> = {
-  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp',
-  svg: 'image/svg+xml', tif: 'image/tiff', tiff: 'image/tiff', emf: 'image/emf', wmf: 'image/wmf',
-};
 /** Media formats browsers can play (WMV / WMA / AVI are listed so they can be reported). */
 const MEDIA_BY_EXT: Record<string, string> = {
   mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', ogv: 'video/ogg',
@@ -351,8 +348,7 @@ class PptxParser {
     if (!this.media.has(rel.target)) {
       const bytes = this.pkg.bytes(rel.target);
       if (!bytes) return undefined;
-      const ext = rel.target.split('.').pop()?.toLowerCase() ?? '';
-      this.media.set(rel.target, { bytes, mime: MIME_BY_EXT[ext] ?? 'application/octet-stream' });
+      this.media.set(rel.target, { bytes, mime: imageMime(rel.target) ?? 'application/octet-stream' });
     }
     const mime = this.media.get(rel.target)!.mime;
     // EMF / WMF: drawn as SVG converted from the metafile.
@@ -617,7 +613,7 @@ class PptxParser {
       return { type: 'placeholder', ...box, label: 'SmartArt' };
     }
     if (uri.endsWith('/chart')) {
-      const rel = this.pkg.rels(ctx.part).get(relId(findDeep(data, 'chart')) ?? '');
+      const rel = this.pkg.rels(ctx.part).get(relId(descendant(data, 'chart')) ?? '');
       if (rel) {
         try {
           const chart = parseChartPart(this.pkg, rel.target, ctx.color);
@@ -649,7 +645,7 @@ class PptxParser {
     const relIds = element(data, 'relIds');
     const dataRel = this.pkg.rels(ctx.part).get(attr(relIds, 'dm') ?? '');
     const dataDoc = dataRel ? this.pkg.xml(dataRel.target) : undefined;
-    const ext = dataDoc ? findDeep(dataDoc, 'dataModelExt') : undefined;
+    const ext = dataDoc ? descendant(dataDoc, 'dataModelExt') : undefined;
     const drawingRel = this.pkg.rels(ctx.part).get(attr(ext, 'relId') ?? '');
     const drawing = drawingRel ? this.pkg.xml(drawingRel.target) : undefined;
     const tree = element(drawing, 'spTree');
@@ -767,17 +763,6 @@ class PptxParser {
 function textOf(el: XmlElement | undefined): string | undefined {
   if (!el) return undefined;
   return el.children.filter((c): c is string => typeof c === 'string').join('').trim() || undefined;
-}
-
-function findDeep(el: XmlElement | undefined, local: string): XmlElement | undefined {
-  if (!el) return undefined;
-  for (const c of el.children) {
-    if (typeof c === 'string') continue;
-    if (localName(c.name) === local) return c;
-    const hit = findDeep(c, local);
-    if (hit) return hit;
-  }
-  return undefined;
 }
 
 /** A synthetic a:lstStyle carrying a table style's bold / colour for every level. */

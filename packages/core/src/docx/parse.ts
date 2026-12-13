@@ -1,6 +1,7 @@
 import { OpcPackage } from '../ooxml/package';
-import { attr, boolAttr, element, elements, localName, numAttr, parseXml, textContent, relId, type XmlElement } from '../xml/parse';
+import { attr, boolAttr, descendant, element, elements, localName, numAttr, parseXml, textContent, relId, type XmlElement } from '../xml/parse';
 import { safeHref } from '../links';
+import { imageMime } from '../util/image-mime';
 import { Numbering, mapSymbolChar } from './numbering';
 import { parseChartPart } from '../chart/parse';
 import { DEFAULT_CLR_MAP } from '../drawingml/color';
@@ -44,23 +45,7 @@ import type {
   TableRow,
 } from './types';
 
-const MIME_BY_EXT: Record<string, string> = {
-  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp',
-  tif: 'image/tiff', tiff: 'image/tiff', svg: 'image/svg+xml', emf: 'image/emf', wmf: 'image/wmf', avif: 'image/avif',
-};
 const BROWSER_IMAGE = /^image\/(png|jpeg|gif|bmp|webp|svg\+xml|avif)$/;
-
-/** First descendant with this local name (depth-first). */
-function findDeep(el: XmlElement | undefined, local: string): XmlElement | undefined {
-  if (!el) return undefined;
-  for (const c of el.children) {
-    if (typeof c === 'string') continue;
-    if (localName(c.name) === local) return c;
-    const hit = findDeep(c, local);
-    if (hit) return hit;
-  }
-  return undefined;
-}
 
 type FormerRun = NonNullable<import('./types').TextInline['former']>;
 
@@ -709,8 +694,7 @@ class DocxParser {
     if (!this.media.has(rel.target)) {
       const bytes = this.pkg.bytes(rel.target);
       if (!bytes) return undefined;
-      const ext = rel.target.split('.').pop()?.toLowerCase() ?? '';
-      this.media.set(rel.target, { bytes, mime: MIME_BY_EXT[ext] ?? 'application/octet-stream' });
+      this.media.set(rel.target, { bytes, mime: imageMime(rel.target) ?? 'application/octet-stream' });
     }
     return rel.target;
   }
@@ -728,15 +712,15 @@ class DocxParser {
     const uri = attr(graphicData, 'uri') ?? '';
 
     if (uri.endsWith('/picture')) {
-      this.image(part, attr(findDeep(graphicData, 'blip'), 'embed'), width, height, alt, wrap, segments);
+      this.image(part, attr(descendant(graphicData, 'blip'), 'embed'), width, height, alt, wrap, segments);
     } else if (uri.endsWith('/wordprocessingShape') || uri.endsWith('/wordprocessingGroup')) {
-      const txbx = findDeep(graphicData, 'txbxContent');
-      const blip = findDeep(graphicData, 'blip');
+      const txbx = descendant(graphicData, 'txbxContent');
+      const blip = descendant(graphicData, 'blip');
       if (txbx) {
-        const spPr = findDeep(graphicData, 'spPr');
+        const spPr = descendant(graphicData, 'spPr');
         const fill = attr(element(element(spPr, 'solidFill'), 'srgbClr'), 'val');
         const ln = element(spPr, 'ln');
-        const lnColor = attr(findDeep(ln, 'srgbClr'), 'val');
+        const lnColor = attr(descendant(ln, 'srgbClr'), 'val');
         this.emit(segments, {
           type: 'textbox',
           width,
@@ -753,7 +737,7 @@ class DocxParser {
         this.emit(segments, { type: 'placeholder', label: 'Shape', width, height, ...wrap });
       }
     } else if (uri.endsWith('/chart')) {
-      const rel = this.pkg.rels(part).get(relId(findDeep(graphicData, 'chart')) ?? '');
+      const rel = this.pkg.rels(part).get(relId(descendant(graphicData, 'chart')) ?? '');
       try {
         if (!rel) throw new Error('missing chart part');
         const chart = parseChartPart(this.pkg, rel.target, { scheme: this.sheet.theme.colors, clrMap: DEFAULT_CLR_MAP });
@@ -783,11 +767,11 @@ class DocxParser {
    * model; the data part's dataModelExt names it. Its shapes are read with the PowerPoint shape code.
    */
   private smartArt(graphicData: XmlElement | undefined, part: string) {
-    const relIds = findDeep(graphicData, 'relIds');
+    const relIds = descendant(graphicData, 'relIds');
     const rels = this.pkg.rels(part);
     const dataRel = rels.get(attr(relIds, 'dm') ?? '');
     const dataDoc = dataRel ? this.pkg.xml(dataRel.target) : undefined;
-    const ext = dataDoc ? findDeep(dataDoc, 'dataModelExt') : undefined;
+    const ext = dataDoc ? descendant(dataDoc, 'dataModelExt') : undefined;
     const drawingRel = rels.get(attr(ext, 'relId') ?? '');
     const tree = drawingRel ? element(this.pkg.xml(drawingRel.target), 'spTree') : undefined;
     if (!drawingRel || !tree) return undefined;
@@ -909,7 +893,7 @@ class DocxParser {
 
   /** Legacy VML pictures and text boxes (w:pict / w:object). */
   private vml(el: XmlElement, part: string, segments: Inline[][]) {
-    const shape = findDeep(el, 'shape') ?? findDeep(el, 'rect');
+    const shape = descendant(el, 'shape') ?? descendant(el, 'rect');
     const css = Object.fromEntries(
       (attr(shape, 'style') ?? '').split(';').map((kv) => kv.split(':').map((s) => s.trim()) as [string, string]).filter(([k]) => k),
     );
@@ -924,8 +908,8 @@ class DocxParser {
     };
     const width = len(css.width) ?? 100;
     const height = len(css.height) ?? 100;
-    const imagedata = findDeep(el, 'imagedata');
-    const txbx = findDeep(el, 'txbxContent');
+    const imagedata = descendant(el, 'imagedata');
+    const txbx = descendant(el, 'txbxContent');
     if (imagedata) this.image(part, relId(imagedata), width, height, attr(imagedata, 'title'), { wrap: 'inline' }, segments);
     else if (txbx) this.emit(segments, { type: 'textbox', width, height, blocks: elements(txbx).flatMap((c) => this.block(c, part, undefined)), wrap: 'inline' });
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { packCells } from '../src/xlsx/cells';
 import { copyRange, expandToMerges, rangeLabel, rangeOf, rowsToTsv, columnLetters } from '../src';
-import { emptySheet } from '../src/xlsx/parse';
+import { emptySheet } from '../src/xlsx/sheet';
 import { FALLBACK_FONT } from '../src/xlsx/styles';
 import type { Cell, CellStyle } from '../src/xlsx/types';
 

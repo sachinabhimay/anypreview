@@ -108,9 +108,6 @@ export function decodeCodePage(bytes: Uint8Array, codePage = 1252): string {
   return d ? d.decode(bytes) : decodeCp1252(bytes);
 }
 
-/** Whether `decodeCodePage` decodes this code page itself rather than falling back to Windows-1252. */
-export const knowsCodePage = (codePage: number) => codePage === 1252 || (CODE_PAGE_LABELS[codePage] !== undefined && decoderFor(CODE_PAGE_LABELS[codePage]) !== null);
-
 /** ANSI code pages by primary language id (the low 10 bits of a Windows LCID). */
 const CODE_PAGE_BY_LANGUAGE: Record<number, number> = {
   0x01: 1256, // Arabic

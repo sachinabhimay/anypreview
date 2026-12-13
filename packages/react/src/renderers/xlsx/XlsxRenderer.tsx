@@ -6,7 +6,7 @@ import { cellAt, textAt } from '@anypreview/core/internal/xlsx/cells';
 import { copyRange, expandToMerges, rangeOf } from '@anypreview/core/internal/xlsx/clipboard';
 import { definedNameLabel, resolveGoTo } from '@anypreview/core/internal/xlsx/names';
 import { formatValue } from '@anypreview/core/internal/xlsx/numfmt';
-import { columnLetters, parseCellRef } from '@anypreview/core/internal/xlsx/parse';
+import { columnLetters, parseCellRef } from '@anypreview/core/internal/xlsx/address';
 import type { RendererEditing, RendererProps } from '../../types';
 import { cellViewFor, inputText, useXlsxEditing, useXlsxModel, type XlsxEditing } from './editing';
 import { HeaderMenu, type StructureAction } from './HeaderMenu';
